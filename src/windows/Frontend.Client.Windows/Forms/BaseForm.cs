@@ -470,7 +470,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			if (_errorList == null)
 			{
 				_errorButton = new ToolStripButton();
-				using (Stream stream = GetType().Assembly.GetManifestResourceStream("Alphora.Dataphor.Frontend.Client.Windows.Images.Warning.ico"))
+				// typeof(BaseForm).Assembly, not GetType().Assembly: the warning icon lives in this assembly only, so a
+				// BaseForm subclass declared in another assembly got a null stream here and threw while embedding the
+				// errors a form opened with. LoadBitmap below always read its images the right way.
+				using (Stream stream = typeof(BaseForm).Assembly.GetManifestResourceStream("Alphora.Dataphor.Frontend.Client.Windows.Images.Warning.ico"))
 				{
 					using (Icon icon = new Icon(stream, 16, 16))
 						_errorButton.Image = icon.ToBitmap();

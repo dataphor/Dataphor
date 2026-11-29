@@ -1,484 +1,204 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="12.0">
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Windows implementation of the Frontend user-interface layer: the form, dialog and menu infrastructure, every
+    visual element a form document can name, the client session, the error list, the webcam capture form and the text
+    editors. The client-neutral half is src\client\Frontend.Client; the shipped node-type table
+    libraries\Frontend\Documents\Windows.NodeTypes.dnt maps element names to classes across the two, and
+    tests\UI.Tests\NodeTypeRegistrationTest.cs holds it to the assemblies.
+
+    UseWPF as well as UseWindowsForms. Schedule.xaml is a ResourceDictionary that Schedule.cs loads with
+    Application.LoadComponent over the pack URI "Alphora.Dataphor.Frontend.Client.Windows;component/Schedule.xaml", so
+    an AssemblyName typo breaks the scheduler at run time and nothing else. UseWPF also makes this a two-pass compile
+    (the generated _wpftmp project), so every diagnostic appears twice in a build log, and it adds the manifest resource
+    Alphora.Dataphor.Frontend.Client.Windows.g.resources, which holds the compiled schedule.baml.
+
+    The reference to DAE.Client.Controls stays, unlike Frontend.Client's: this assembly builds those controls out of a
+    form document and names ten of their design-time editors with typeof (Element.cs, Tree.cs, Grid.cs, Frame.cs,
+    Notebook.cs, StaticElement.cs, DataElement.cs and TextEditor\DBTextEdit.cs). It does not reference the hosting
+    assembly - the service-host registration belongs to the client program.
+  -->
   <PropertyGroup>
-    <ProjectType>Local</ProjectType>
-    <ProductVersion>9.0.30729</ProductVersion>
-    <SchemaVersion>2.0</SchemaVersion>
-    <ProjectGuid>{E7152100-FDC7-4BF1-957C-75051BF7D8E8}</ProjectGuid>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ApplicationIcon>
-    </ApplicationIcon>
-    <AssemblyKeyContainerName>
-    </AssemblyKeyContainerName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <AssemblyName>Alphora.Dataphor.Frontend.Client.Windows</AssemblyName>
-    <AssemblyOriginatorKeyFile>..\Alphora.snk</AssemblyOriginatorKeyFile>
-    <DefaultClientScript>JScript</DefaultClientScript>
-    <DefaultHTMLPageLayout>Grid</DefaultHTMLPageLayout>
-    <DefaultTargetSchema>IE50</DefaultTargetSchema>
-    <DelaySign>false</DelaySign>
-    <OutputType>Library</OutputType>
     <RootNamespace>Alphora.Dataphor.Frontend.Client.Windows</RootNamespace>
-    <RunPostBuildEvent>OnOutputUpdated</RunPostBuildEvent>
-    <StartupObject>
-    </StartupObject>
-    <FileUpgradeFlags>
-    </FileUpgradeFlags>
-    <UpgradeBackupLocation>
-    </UpgradeBackupLocation>
-    <SignAssembly>false</SignAssembly>
-    <OldToolsVersion>3.5</OldToolsVersion>
-    <IsWebBootstrapper>false</IsWebBootstrapper>
-    <TargetFrameworkVersion>v4.5.2</TargetFrameworkVersion>
-    <TargetFrameworkProfile />
-    <PublishUrl>publish\</PublishUrl>
-    <Install>true</Install>
-    <InstallFrom>Disk</InstallFrom>
-    <UpdateEnabled>false</UpdateEnabled>
-    <UpdateMode>Foreground</UpdateMode>
-    <UpdateInterval>7</UpdateInterval>
-    <UpdateIntervalUnits>Days</UpdateIntervalUnits>
-    <UpdatePeriodically>false</UpdatePeriodically>
-    <UpdateRequired>false</UpdateRequired>
-    <MapFileExtensions>true</MapFileExtensions>
-    <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
-    <UseApplicationTrust>false</UseApplicationTrust>
-    <BootstrapperEnabled>true</BootstrapperEnabled>
+    <OutputType>Library</OutputType>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>..\bin\</OutputPath>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <BaseAddress>285212672</BaseAddress>
-    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
-    <ConfigurationOverrideFile>
-    </ConfigurationOverrideFile>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <DocumentationFile>
-    </DocumentationFile>
-    <DebugSymbols>true</DebugSymbols>
-    <FileAlignment>4096</FileAlignment>
-    <NoStdLib>false</NoStdLib>
-    <NoWarn>
-    </NoWarn>
-    <Optimize>false</Optimize>
-    <RegisterForComInterop>false</RegisterForComInterop>
-    <RemoveIntegerChecks>false</RemoveIntegerChecks>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningLevel>4</WarningLevel>
-    <DebugType>full</DebugType>
-    <ErrorReport>prompt</ErrorReport>
-    <Prefer32Bit>false</Prefer32Bit>
+
+  <!-- Constants: the legacy Release set without SIGNASSEMBLIES (signing is set in Directory.Build.props), which leaves none, plus DEBUG;TRACE in Debug as legacy Debug had them. Set outright; see Directory.Build.props. -->
+  <PropertyGroup>
+    <DefineConstants></DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>..\bin\</OutputPath>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <BaseAddress>285212672</BaseAddress>
-    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
-    <ConfigurationOverrideFile>
-    </ConfigurationOverrideFile>
-    <DefineConstants>SIGNASSEMBLIES</DefineConstants>
-    <DocumentationFile>FrontendClientWindows.xml</DocumentationFile>
-    <DebugSymbols>false</DebugSymbols>
-    <FileAlignment>4096</FileAlignment>
-    <NoStdLib>false</NoStdLib>
-    <NoWarn>
-    </NoWarn>
-    <Optimize>true</Optimize>
-    <RegisterForComInterop>false</RegisterForComInterop>
-    <RemoveIntegerChecks>false</RemoveIntegerChecks>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningLevel>3</WarningLevel>
-    <DebugType>none</DebugType>
-    <ErrorReport>prompt</ErrorReport>
-    <Prefer32Bit>false</Prefer32Bit>
-  </PropertyGroup>
+
+  <!-- The text-editor control the TextEditor\ nodes are built on, as the legacy project had it: a loose assembly under
+       external\, not a package. ui-editor-and-docking replaces it, with this project and Dataphoria both building.
+
+       NOTE: this file is copy-local here but does NOT reach the runtime layout's bin\ - GetDataphorLayoutItems in
+       Directory.Build.targets returns a project's own output plus its package runtime files, and a loose assembly
+       reference is neither (measured 2026-11-29). Nothing in the layout needs it yet; ui-windows-client-port is where it
+       starts to matter, and carries the decision as an arm on its ticket. -->
   <ItemGroup>
-    <Reference Include="ICSharpCode.TextEditor, Version=3.0.0.3800, Culture=neutral, PublicKeyToken=4d61825e8dd49f1a, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
+    <Reference Include="ICSharpCode.TextEditor">
       <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>
     </Reference>
-    <Reference Include="PresentationCore">
-      <RequiredTargetFramework>3.0</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="PresentationFramework">
-      <RequiredTargetFramework>3.0</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="System">
-      <Name>System</Name>
-    </Reference>
-    <Reference Include="System.Core">
-      <RequiredTargetFramework>3.5</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="System.Data">
-      <Name>System.Data</Name>
-    </Reference>
-    <Reference Include="System.Design">
-      <Name>System.Design</Name>
-    </Reference>
-    <Reference Include="System.Drawing">
-      <Name>System.Drawing</Name>
-    </Reference>
-    <Reference Include="System.Web">
-      <Name>System.Web</Name>
-    </Reference>
-    <Reference Include="System.Windows.Forms">
-      <Name>System.Windows.Forms</Name>
-    </Reference>
-    <Reference Include="System.Xaml" />
-    <Reference Include="System.Xml">
-      <Name>System.XML</Name>
-    </Reference>
-    <Reference Include="System.Xml.Linq">
-      <RequiredTargetFramework>3.5</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="WindowsBase">
-      <RequiredTargetFramework>3.0</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="WindowsFormsIntegration">
-      <RequiredTargetFramework>3.0</RequiredTargetFramework>
-    </Reference>
-    <ProjectReference Include="..\..\engine\Base.Windows\Base.Windows.csproj">
-      <Project>{24D70A7F-F43A-45A3-8C54-EA31764841C7}</Project>
-      <Name>Base.Windows</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\Base\Base.csproj">
-      <Name>Base</Name>
-      <Project>{6EC1F378-510B-48D0-8D00-E36BEF214766}</Project>
-      <Package>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</Package>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\protocol\Client\Client.csproj">
-      <Project>{F342F781-894F-4A6F-A59A-86080E1AC737}</Project>
-      <Name>Client %28Client\Client%29</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\protocol\Common\Common.csproj">
-      <Project>{B488ECA3-95AD-4814-BC9B-69D062B7B333}</Project>
-      <Name>Common %28Common\Common%29</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\DAE.Client.Controls\DAE.Client.Controls.csproj">
-      <Name>DAE.Client.Controls</Name>
-      <Project>{A295FB41-D9B6-418C-9EA7-0C0A17BA26DD}</Project>
-      <Package>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</Package>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\client\DAE.Client\DAE.Client.csproj">
-      <Name>DAE.Client</Name>
-      <Project>{146ABD06-FA98-4B90-9E85-1B4CE7BE598D}</Project>
-      <Package>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</Package>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\protocol\NativeCLI\DAE.NativeCLI.csproj">
-      <Project>{7CCBA92D-BB78-49E3-8C11-4CC29B173296}</Project>
-      <Name>DAE.NativeCLI</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\DAE\DAE.csproj">
-      <Name>Engine</Name>
-      <Project>{8FA5FA37-DC03-4E24-900B-AA863CA9650F}</Project>
-      <Package>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</Package>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\Frontend.Client.WPF\Frontend.Client.WPF.csproj">
-      <Project>{057EFD5F-E1A7-43BB-AD4A-0F4B02C00E1A}</Project>
-      <Name>Frontend.Client.WPF</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\client\Frontend.Client\Frontend.Client.csproj">
-      <Name>Frontend.Client</Name>
-      <Project>{D054B27F-366C-4C4E-BA32-472BD14DC86D}</Project>
-      <Package>{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</Package>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\Server\Server.csproj">
-      <Project>{1DB01C91-3F92-4094-A8AE-1F7FF01F2E1B}</Project>
-      <Name>Server %28Server\Server%29</Name>
-      <Private>False</Private>
-    </ProjectReference>
   </ItemGroup>
+
   <ItemGroup>
-    <Compile Include="AssemblyInfo.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="NotifyAction.cs">
-      <SubType>Actions</SubType>
-    </Compile>
-    <Compile Include="BaseElement.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="ClipboardAction.cs">
-      <SubType>Actions</SubType>
-    </Compile>
+    <ProjectReference Include="..\..\engine\Base\Base.csproj" />
+    <ProjectReference Include="..\..\engine\Base.Windows\Base.Windows.csproj" />
+    <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
+    <ProjectReference Include="..\..\engine\Server\Server.csproj" />
+    <ProjectReference Include="..\..\protocol\Common\Common.csproj" />
+    <ProjectReference Include="..\..\protocol\Client\Client.csproj" />
+    <ProjectReference Include="..\..\protocol\NativeCLI\DAE.NativeCLI.csproj" />
+    <ProjectReference Include="..\..\client\DAE.Client\DAE.Client.csproj" />
+    <ProjectReference Include="..\..\client\Frontend.Client\Frontend.Client.csproj" />
+    <ProjectReference Include="..\DAE.Client.Controls\DAE.Client.Controls.csproj" />
+    <ProjectReference Include="..\Frontend.Client.WPF\Frontend.Client.WPF.csproj" />
+  </ItemGroup>
+
+  <!-- EnableDefaultItems is false repository-wide, so the XAML is listed too. Schedule.xaml is a ResourceDictionary
+       rather than a control's template; Schedule.GetStyle() asks the compiled dictionary for DefaultSchedulerStyle. -->
+  <ItemGroup>
+    <Page Include="Schedule.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="NotifyAction.cs" />
+    <Compile Include="BaseElement.cs" />
+    <Compile Include="ClipboardAction.cs" />
     <Compile Include="Container.cs" />
-    <Compile Include="DataElement.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="DocumentExpression.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Element.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="ErrorListView.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="Exposed.cs">
-      <SubType>Non Visual</SubType>
-    </Compile>
-    <Compile Include="File.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="Form.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="FormAction.cs">
-      <SubType>Actions</SubType>
-    </Compile>
-    <Compile Include="Forms\ApplicationListForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\BaseForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="DataElement.cs" />
+    <Compile Include="DocumentExpression.cs" />
+    <Compile Include="Element.cs" />
+    <Compile Include="ErrorListView.cs" />
+    <Compile Include="Exposed.cs" />
+    <Compile Include="File.cs" />
+    <Compile Include="Form.cs" />
+    <Compile Include="FormAction.cs" />
+    <Compile Include="Forms\ApplicationListForm.cs" />
+    <Compile Include="Forms\BaseForm.cs" />
     <Compile Include="Forms\BaseForm.Designer.cs">
       <DependentUpon>BaseForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\EditInstanceForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\DialogForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\EditAliasForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\EditFilterForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="Forms\EditInstanceForm.cs" />
+    <Compile Include="Forms\DialogForm.cs" />
+    <Compile Include="Forms\EditAliasForm.cs" />
+    <Compile Include="Forms\EditFilterForm.cs" />
     <Compile Include="Forms\EditInstanceForm.Designer.cs">
       <DependentUpon>EditInstanceForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ErrorListForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\ExceptionForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\ImageCaptureForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="Forms\ErrorListForm.cs" />
+    <Compile Include="Forms\ExceptionForm.cs" />
+    <Compile Include="Forms\ImageCaptureForm.cs" />
     <Compile Include="Forms\ImageCaptureForm.Designer.cs">
       <DependentUpon>ImageCaptureForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ServerConnectForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Forms\StatusForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Frame.cs">
-      <SubType>Static Controls</SubType>
-    </Compile>
+    <Compile Include="Forms\ServerConnectForm.cs" />
+    <Compile Include="Forms\StatusForm.cs" />
+    <Compile Include="Frame.cs" />
     <Compile Include="General.Designer.cs">
-      <AutoGen>True</AutoGen>
-      <DesignTime>True</DesignTime>
       <DependentUpon>General.resx</DependentUpon>
     </Compile>
-    <Compile Include="Grid.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="Interface.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Lookup.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Menu.cs">
-      <SubType>Non Visual</SubType>
-    </Compile>
-    <Compile Include="NativeMethods.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Notebook.cs">
-      <SubType>Static Controls</SubType>
-    </Compile>
-    <Compile Include="Panel.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Include="Schedule.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="Search.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="Session.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="StaticButton.cs">
-      <SubType>Component</SubType>
-    </Compile>
-    <Compile Include="StaticElement.cs">
-      <SubType>Static Controls</SubType>
-    </Compile>
+    <Compile Include="Grid.cs" />
+    <Compile Include="Interface.cs" />
+    <Compile Include="Lookup.cs" />
+    <Compile Include="Menu.cs" />
+    <Compile Include="NativeMethods.cs" />
+    <Compile Include="Notebook.cs" />
+    <Compile Include="Panel.cs" />
+    <Compile Include="Schedule.cs" />
+    <Compile Include="Search.cs" />
+    <Compile Include="Session.cs" />
+    <Compile Include="StaticButton.cs" />
+    <Compile Include="StaticElement.cs" />
     <Compile Include="Strings.Designer.cs">
-      <AutoGen>True</AutoGen>
-      <DesignTime>True</DesignTime>
       <DependentUpon>Strings.resx</DependentUpon>
     </Compile>
-    <Compile Include="TextBox.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="TextEditor\DBTextEdit.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="TextEditor\FindReplaceForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="TextEditor\TextEdit.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Include="TextEditor\TextEditor.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="Theme.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Tree.cs">
-      <SubType>Data Controls</SubType>
-    </Compile>
-    <Compile Include="UnsafeNativeMethods.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="Utilities.cs">
-      <SubType>Code</SubType>
-    </Compile>
+    <Compile Include="TextBox.cs" />
+    <Compile Include="TextEditor\DBTextEdit.cs" />
+    <Compile Include="TextEditor\FindReplaceForm.cs" />
+    <Compile Include="TextEditor\TextEdit.cs" />
+    <Compile Include="TextEditor\TextEditor.cs" />
+    <Compile Include="Theme.cs" />
+    <Compile Include="Tree.cs" />
+    <Compile Include="UnsafeNativeMethods.cs" />
+    <Compile Include="Utilities.cs" />
     <Compile Include="Utility\ClipboardChangeNotifier.cs" />
     <Compile Include="Utility\WPFInteropUtility.cs" />
-    <Compile Include="WindowsInterfaces.cs">
-      <SubType>Code</SubType>
-    </Compile>
+    <Compile Include="WindowsInterfaces.cs" />
+  </ItemGroup>
+
+  <!--
+    Every DependentUpon below is load-bearing. EmbeddedResourceUseDependentUponConvention is false repository-wide, so a
+    resource named in that metadata takes the name of the first class in the named file - which for all eleven resources
+    under Forms\ and TextEditor\ is a class in the root namespace. Without the metadata the SDK would name them
+    ...Windows.Forms.BaseForm.resources and ...Windows.TextEditor.FindReplaceForm.resources, and no
+    ComponentResourceManager(typeof(TheForm)) would find them: every form icon and caption would silently fall back with
+    no compile error. General.resx and Strings.resx sit at the project root and carry no such metadata; their designers
+    name Alphora.Dataphor.Frontend.Client.Windows.General and ...Strings in hard-coded strings.
+    UI.Tests' WindowsClientResourceTest asserts the 24 manifest names against a checked-in list.
+  -->
+  <ItemGroup>
     <EmbeddedResource Include="ErrorListView.resx">
       <DependentUpon>ErrorListView.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\ApplicationListForm.resx">
       <DependentUpon>ApplicationListForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\BaseForm.resx">
-      <SubType>Designer</SubType>
       <DependentUpon>BaseForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\DialogForm.resx">
       <DependentUpon>DialogForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\EditAliasForm.resx">
       <DependentUpon>EditAliasForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\EditFilterForm.resx">
       <DependentUpon>EditFilterForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditInstanceForm.resx">
+      <DependentUpon>EditInstanceForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\ErrorListForm.resx">
       <DependentUpon>ErrorListForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\ExceptionForm.resx">
       <DependentUpon>ExceptionForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Forms\ServerConnectForm.resx">
-      <DependentUpon>ServerConnectForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Forms\StatusForm.resx">
-      <DependentUpon>StatusForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Images\Accept.png" />
-    <EmbeddedResource Include="Images\Close.png" />
-    <EmbeddedResource Include="Images\Reject.png" />
-    <EmbeddedResource Include="Images\Stop.ico" />
-    <EmbeddedResource Include="Images\Warning.ico" />
-    <EmbeddedResource Include="Strings.resx">
-      <SubType>Designer</SubType>
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Strings.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <EmbeddedResource Include="WinClient.ico" />
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="Forms\EditInstanceForm.resx">
-      <DependentUpon>EditInstanceForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Forms\ImageCaptureForm.resx">
       <DependentUpon>ImageCaptureForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
-    <EmbeddedResource Include="General.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>General.Designer.cs</LastGenOutput>
+    <EmbeddedResource Include="Forms\ServerConnectForm.resx">
+      <DependentUpon>ServerConnectForm.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="Forms\StatusForm.resx">
+      <DependentUpon>StatusForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="General.resx" />
+    <EmbeddedResource Include="Images\Accept.png" />
+    <EmbeddedResource Include="Images\Close.png" />
     <EmbeddedResource Include="Images\Collapse.png" />
     <EmbeddedResource Include="Images\Expand.png" />
+    <EmbeddedResource Include="Images\Reject.png" />
+    <EmbeddedResource Include="Images\Stop.ico" />
+    <EmbeddedResource Include="Images\Warning.ico" />
+    <EmbeddedResource Include="Strings.resx" />
     <EmbeddedResource Include="TextEditor\FindReplaceForm.resx">
       <DependentUpon>FindReplaceForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
+    <EmbeddedResource Include="WinClient.ico" />
   </ItemGroup>
-  <ItemGroup>
-    <BootstrapperPackage Include="Microsoft.Net.Client.3.5">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.5 SP1 Client Profile</ProductName>
-      <Install>false</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Net.Framework.2.0">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 2.0 %28x86%29</ProductName>
-      <Install>true</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Net.Framework.3.0">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.0 %28x86%29</ProductName>
-      <Install>false</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.5</ProductName>
-      <Install>false</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.5 SP1</ProductName>
-      <Install>false</Install>
-    </BootstrapperPackage>
-  </ItemGroup>
+
+  <!-- Not an embedded resource: Strings.resx holds a ResXFileRef to this file, so the build reads it off disk from
+       beside the resx and embeds the Bitmap it produces into Strings.resources. -->
   <ItemGroup>
     <None Include="Images\NoPhoto.png" />
   </ItemGroup>
-  <ItemGroup>
-    <Page Include="Schedule.xaml">
-      <Generator>MSBuild:Compile</Generator>
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-      <SubType>Designer</SubType>
-    </Page>
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="Properties\" />
-    <Folder Include="Resources\" />
-  </ItemGroup>
-  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
-  <PropertyGroup>
-    <PreBuildEvent>
-    </PreBuildEvent>
-    <PostBuildEvent>
-    </PostBuildEvent>
-  </PropertyGroup>
+
 </Project>

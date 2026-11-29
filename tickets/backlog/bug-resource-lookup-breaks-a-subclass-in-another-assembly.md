@@ -1,6 +1,6 @@
 description: A form, control or device that a customer extends in their own assembly can fail to start, because several places in the product look up their built-in pictures and scripts against whichever assembly the object's class happens to live in rather than the one the files are actually in.
 architecture: docs/modernization-plan.md#ws6-windows-client-and-dataphoria
-files: src/windows/Frontend.Client.Windows/Forms/BaseForm.cs, src/windows/Dataphoria/Dataphoria.cs, src/windows/Dataphoria/TextEditor/D4Editor.cs, src/windows/ConfigurationUtility/ApplicationForm.cs, src/windows/ConfigurationUtility/ConfigForm.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs, libraries/PGSQLDevice/Source/Device.PGSQL/PostgreSQLDevice.cs, src/windows/DAE.Client.Controls/DBFile.cs, src/engine/DAE/Device.Catalog/CatalogStore.cs
+files: src/windows/Dataphoria/Dataphoria.cs, src/windows/Dataphoria/TextEditor/D4Editor.cs, src/windows/ConfigurationUtility/ApplicationForm.cs, src/windows/ConfigurationUtility/ConfigForm.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs, libraries/PGSQLDevice/Source/Device.PGSQL/PostgreSQLDevice.cs, src/windows/DAE.Client.Controls/DBFile.cs, src/engine/DAE/Device.Catalog/CatalogStore.cs
 repro: static
 severity: edge-case
 likelihood: unusual
@@ -14,7 +14,7 @@ Several classes in the product carry files inside their own assembly - a warning
 
 This is not new on .NET 10 - it behaves the same way on .NET Framework - and it is not reachable from anything in this repository today, because every class that is derived from here is derived from inside its own assembly.
 
-**It was reached once, which is how it was found.** `ui-controls-port` could not write a test that derived from the data-aware file control, because constructing such a subclass threw. It fixed that control and two design-time forms beside it (see `ticket(implement): ui-controls-port` and the *Forms and the Windows client* entry in `docs/migration-notes.md`). This ticket is the rest of the same fault elsewhere in the tree.
+**It was reached once, which is how it was found.** `ui-controls-port` could not write a test that derived from the data-aware file control, because constructing such a subclass threw. It fixed that control and two design-time forms beside it (see `ticket(implement): ui-controls-port` and the *Forms and the Windows client* entry in `docs/migration-notes.md`). This ticket is the rest of the same fault elsewhere in the tree. `ui-windows-client-assembly` then struck the Windows client's base form from the list below for the same reason: `BaseForm.EmbedErrors` read the warning icon for its error button from `GetType().Assembly`, so a subclass in another assembly threw while embedding the errors a form opened with.
 
 ## The rule to hold
 
@@ -26,7 +26,6 @@ Ask the *assembly a known class lives in*, not the assembly of the object's run-
 
 Each of these reads a file that exists in one assembly only, so each breaks a subclass declared elsewhere:
 
-- The Windows client's base form, for the warning icon it shows in a message box.
 - The IDE: its own image loader, and the D4 editor's.
 - The tray configuration tool: the application form's icon and bitmap loader, and the configuration form's window icon.
 - The MSSQL and PostgreSQL devices, each reading the `SystemCatalog.d4` and `SystemCatalog.sql` scripts that seed a new catalog. These are the most exposed of the set: a device is a registered class, and deriving from a shipped device in a customer assembly is a supported thing to do.

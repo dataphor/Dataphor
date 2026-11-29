@@ -11,7 +11,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	{
 		protected override void InternalExecute(INode sender, EventParams paramsValue)
 		{
-			System.Diagnostics.Process.Start(URL);
+			// UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting a URL without it
+			// throws Win32Exception ("not a valid application for this OS platform"). Shell execution is what opening a
+			// link means: the browser the machine is configured with. Same fix as DBFileForm.OpenFile's.
+			System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(URL);
+			info.UseShellExecute = true;
+			System.Diagnostics.Process.Start(info);
 		}
 	}
 

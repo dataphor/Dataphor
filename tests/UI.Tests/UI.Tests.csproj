@@ -32,6 +32,7 @@
     <Compile Include="ContextMenuTest.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="FormDocumentNodeTreeTest.cs" />
     <Compile Include="FrontendClientEditorAttributeTest.cs" />
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />
@@ -39,6 +40,8 @@
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
+    <Compile Include="WindowsClientResourceTest.cs" />
+    <Compile Include="WindowsFormConstructionTest.cs" />
     <Compile Include="WindowsFormsSetUp.cs" />
   </ItemGroup>
 
@@ -62,6 +65,9 @@
     <ProjectReference Include="..\..\src\windows\DAE.Client.Controls\DAE.Client.Controls.csproj" />
     <!-- The client-neutral Frontend node classes the shipped node-type table names (NodeTypeRegistrationTest). -->
     <ProjectReference Include="..\..\src\client\Frontend.Client\Frontend.Client.csproj" />
+    <!-- The Windows half of the Frontend client: the visual elements and forms the other half of that table names
+         (NodeTypeRegistrationTest, WindowsClientResourceTest, WindowsFormConstructionTest, FormDocumentNodeTreeTest). -->
+    <ProjectReference Include="..\..\src\windows\Frontend.Client.Windows\Frontend.Client.Windows.csproj" />
     <!-- The data-access client the controls bind to: DataSession, DataView and DataSource (AttachedDataViewTest). -->
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- ServerConfiguration and the catalog store class name the hosted instance is configured with. -->

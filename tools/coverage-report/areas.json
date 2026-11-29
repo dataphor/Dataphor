@@ -19,6 +19,7 @@
       "Alphora.Dataphor.Frontend.Server",
       "Alphora.Dataphor.Frontend.Client",
       "Alphora.Dataphor.Frontend.Client.WPF",
+      "Alphora.Dataphor.Frontend.Client.Windows",
       "Alphora.Dataphor.DAE.Device.SQL",
       "AlphoraMSSQLDevice",
       "AlphoraPGSQLDevice",

@@ -26,11 +26,10 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Half of the table is covered. Of its 70 entries, 26 are in <c>Alphora.Dataphor.Frontend.Client</c>, which this
-	/// project references, and 44 in <c>Alphora.Dataphor.Frontend.Client.Windows</c>, which is not converted yet
-	/// (<c>ui-windows-client-port</c>): that item extends <see cref="EveryClientNeutralNodeTypeResolvesToANode"/> to the
-	/// other namespace and adds the pass this one cannot have - instantiating a node tree from every form document in
-	/// the repository, whose root element <c>interface</c> is one of the 44.
+	/// All 70 entries are covered: 26 in <c>Alphora.Dataphor.Frontend.Client</c> and 44 in
+	/// <c>Alphora.Dataphor.Frontend.Client.Windows</c>, each name checked in below and each resolved to a class that can
+	/// be constructed. <see cref="FormDocumentNodeTreeTest"/> is the pass beside this one: it builds a node tree from
+	/// every form document in the repository, which is what exercises those entries in combination.
 	/// </para>
 	/// <para>
 	/// The document is read from the repository rather than the runtime layout, because it is a source file and a
@@ -92,10 +91,81 @@ namespace Alphora.Dataphor.UI.Tests
 		};
 
 		/// <summary>
-		/// The Windows client's half. Only the count: the classes are in an assembly this project cannot reference yet,
-		/// so the number is here to make a lost entry a failure while <c>ui-windows-client-port</c> is still outstanding.
+		/// The Windows client's half, in document order, on the same terms as the list above: a form document naming one
+		/// of these is an application's source, so the set is a compatibility surface. The table's own spelling is kept -
+		/// the reader lower-cases every name as it loads, so the case here is the document's and not the lookup's.
 		/// </summary>
-		private const int WindowsClientNodeTypeCount = 44;
+		private static readonly string[] _windowsClientNodeTypes =
+		{
+			"forminterface",
+			"session",
+			"showlinkaction",
+			"exposed",
+			"menu",
+			"trigger",
+			"group",
+			"column",
+			"row",
+			"statictext",
+			"staticimage",
+			"htmlbox",
+			"text",
+			"image",
+			"textbox",
+			"checkbox",
+			"choice",
+			"datetimebox",
+			"numerictextbox",
+			"texteditor",
+			"grid",
+			"textcolumn",
+			"triggercolumn",
+			"imagecolumn",
+			"checkboxcolumn",
+			"sequencecolumn",
+			"search",
+			"searchcolumn",
+			"editfilteraction",
+			"tree",
+			"file",
+			"quicklookup",
+			"fulllookup",
+			"frame",
+			"notebook",
+			"notebookpage",
+			"notebookframepage",
+			"scheduleweekgrouped",
+			"scheduledaygrouped",
+			"scheduleappointmentverb",
+			"scheduletimeblockverb",
+			"copyaction",
+			"pasteaction",
+			"notifyaction"
+		};
+
+		/// <summary>
+		/// The one entry in the table that is not a node. <c>session</c> resolves to
+		/// <c>Alphora.Dataphor.Frontend.Client.Windows.Session</c>, which derives from the client-neutral
+		/// <c>Session : Disposable</c>, implements no <see cref="INode"/> and has only the constructor
+		/// <c>Session(DataSession, bool)</c>, which the deserializer could not call - measured 2026-11-29. So a form
+		/// document naming <c>session</c> could never have worked. The entry is in the shipped table all the same, and
+		/// the table is a compatibility surface, so it is recorded here rather than removed or left to fail; the
+		/// both-ways assertion in <see cref="EveryNodeTypeResolvesToANode"/> is what keeps a second one from joining it
+		/// unnoticed.
+		/// </summary>
+		private static readonly string[] _entriesThatAreNotNodes = { "session" };
+
+		/// <summary>
+		/// The one entry whose class is not public. <c>texteditor</c> resolves to
+		/// <c>Alphora.Dataphor.Frontend.Client.Windows.TextEditor</c>, declared with no access modifier and so internal
+		/// to its assembly, as it was on .NET Framework. It still works: the implicit parameterless constructor of an
+		/// internal class is public, and <c>Activator.CreateInstance</c> - which is what
+		/// <c>NodeTypeTable.CreateInstance</c> calls - builds the node and returns an <see cref="INode"/>, measured
+		/// 2026-11-29. So this is a recorded fact rather than a defect, and recording it is what makes a node class that
+		/// loses its public constructor along with its public visibility a failure here. No form document in this
+		/// repository names <c>texteditor</c>, so nothing else in the suite would notice.
+		/// </summary>
+		private static readonly string[] _entriesWhoseClassIsNotPublic = { "texteditor" };
 
 		/// <summary>
 		/// Every element in the document must be spelled <c>nodetype</c>. The reader does not require it - measured
@@ -140,41 +210,70 @@ namespace Alphora.Dataphor.UI.Tests
 			);
 			Assert.That
 			(
-				NodeTypeNamesOf(root, ns, WindowsClientNamespace).Count,
-				Is.EqualTo(WindowsClientNodeTypeCount),
+				NodeTypeNamesOf(root, ns, WindowsClientNamespace),
+				Is.EqualTo(_windowsClientNodeTypes),
 				WindowsClientNamespace
 			);
 		}
 
 		/// <summary>
-		/// Each client-neutral entry resolves, through the table the client itself uses, to a public concrete node class
-		/// in the namespace and assembly the table names, and can be constructed the way the deserializer constructs it.
+		/// Each entry resolves, through the table the client itself uses, to a concrete class in the namespace and assembly
+		/// the table names, and can be constructed the way the deserializer constructs it. Every entry is an
+		/// <see cref="INode"/> and every class is public, but for the two recorded exceptions below.
 		/// </summary>
+		/// <remarks>
+		/// One case over both namespaces rather than one per namespace: the two halves differ only in which assembly the
+		/// classes are in, and the table is loaded once, as a client loads it.
+		/// </remarks>
 		[Test]
-		public void EveryClientNeutralNodeTypeResolvesToANode()
+		public void EveryNodeTypeResolvesToANode()
 		{
 			NodeTypeTable table = new NodeTypeTable();
 			table.LoadFromString(NodeTypesRootOpen + ReadNodeTypesDocument() + NodeTypesRootClose);
 
 			// The reader adds each name to a dictionary, so a name repeated anywhere in the document would have thrown
 			// above; the count is the whole table because that load is what a client does with the whole table.
-			Assert.That(table.Count, Is.EqualTo(_clientNeutralNodeTypes.Length + WindowsClientNodeTypeCount));
+			Assert.That(table.Count, Is.EqualTo(_clientNeutralNodeTypes.Length + _windowsClientNodeTypes.Length));
 
-			foreach (string nodeTypeName in _clientNeutralNodeTypes)
+			AssertTheHalfResolves(table, _clientNeutralNodeTypes, ClientNeutralNamespace, typeof(INode).Assembly);
+			AssertTheHalfResolves(table, _windowsClientNodeTypes, WindowsClientNamespace, typeof(Alphora.Dataphor.Frontend.Client.Windows.Session).Assembly);
+
+			// The two recorded exceptions, asserted both ways, so that a second entry joining either is a failure rather
+			// than a quiet pass - and so that an entry whose exception is fixed has to lose its record.
+			List<string> everyNodeType = _clientNeutralNodeTypes.Concat(_windowsClientNodeTypes).ToList();
+			Assert.That
+			(
+				everyNodeType.Where(name => !typeof(INode).IsAssignableFrom(table.GetClassType(name))),
+				Is.EquivalentTo(_entriesThatAreNotNodes)
+			);
+			Assert.That
+			(
+				everyNodeType.Where(name => !table.GetClassType(name).IsPublic),
+				Is.EquivalentTo(_entriesWhoseClassIsNotPublic)
+			);
+		}
+
+		private static void AssertTheHalfResolves(NodeTypeTable table, string[] nodeTypeNames, string namespaceName, Assembly assembly)
+		{
+			foreach (string nodeTypeName in nodeTypeNames)
 			{
 				NodeTypeEntry entry;
 				Assert.That(table.TryGetValue(nodeTypeName, out entry), Is.True, nodeTypeName);
-				Assert.That(entry.Namespace, Is.EqualTo(ClientNeutralNamespace), nodeTypeName);
-				Assert.That(entry.Assembly, Is.EqualTo(ClientNeutralNamespace), nodeTypeName);
+				Assert.That(entry.Namespace, Is.EqualTo(namespaceName), nodeTypeName);
+				Assert.That(entry.Assembly, Is.EqualTo(namespaceName), nodeTypeName);
 
 				Type type = table.GetClassType(nodeTypeName);
 				Assert.That(type, Is.Not.Null, nodeTypeName);
-				Assert.That(type.Assembly, Is.EqualTo(typeof(INode).Assembly), nodeTypeName);
-				Assert.That(type.Namespace, Is.EqualTo(ClientNeutralNamespace), nodeTypeName);
-				Assert.That(type.IsPublic, Is.True, nodeTypeName);
+				Assert.That(type.Assembly, Is.EqualTo(assembly), nodeTypeName);
+				Assert.That(type.Namespace, Is.EqualTo(namespaceName), nodeTypeName);
 				Assert.That(type.IsAbstract, Is.False, nodeTypeName);
-				Assert.That(typeof(INode).IsAssignableFrom(type), Is.True, nodeTypeName);
 
+				// A recorded non-node is excluded from both of the remaining checks: being a node and being constructible
+				// the way the deserializer constructs one are the same fact about it, and session is neither.
+				if (_entriesThatAreNotNodes.Contains(nodeTypeName, StringComparer.Ordinal))
+					continue;
+
+				Assert.That(typeof(INode).IsAssignableFrom(type), Is.True, nodeTypeName);
 				AssertTheDeserializerCouldConstruct(type, nodeTypeName);
 			}
 		}

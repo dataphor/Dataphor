@@ -75,6 +75,8 @@ Nothing in the test suite references this program, and no coverage manifest entr
 - **No `DAERegister` and no registered class names.** This program declares no D4 class, so nothing in a catalog names it and no `.d4l` lists it. Verified by inspection of `Properties/AssemblyInfo.cs`.
 - **The layout's `bin\` gains an executable and its two JSON files.** `Layout.csproj` already handles that shape for `DAEServer.exe` and `DAEService.exe`; the reference needs `SkipGetTargetFrameworkProperties="true"` because the project is `net10.0-windows` and the layout project stays `net10.0`. Verified by the build, which fails the layout step if a `.d4l` or a file is missing.
 
+- **The layout does not carry `ICSharpCode.TextEditor.dll`, and this is the ticket where that starts to matter.** Found by `ui-windows-client-assembly`, measured 2026-11-29: `Frontend.Client.Windows` references that file as a loose `Reference` with a `HintPath` into `external\`, so the SDK copies it next to that project's own output (`artifacts/bin/Frontend.Client.Windows/debug/` has it) but the runtime layout's `bin\` does not (109 files, none of them it). `GetDataphorLayoutItems` in `Directory.Build.targets` returns a project's own output plus its *package* runtime files, and a loose assembly reference is neither. Nothing is wrong today - no executable in the layout's `bin` needs the file - but this item puts `WindowsClient.exe` there, and the moment someone opens a form with a `texteditor` element from the layout it fails with `FileNotFoundException`. The fix is a change to shared build machinery (carry a project's non-package copy-local references too), so weigh it against doing nothing until `ui-editor-and-docking` replaces the binary - if that item makes it a package, the layout carries it with no machinery change at all, and the right answer here may be a line in the handoff rather than a change. Whichever way it goes, say so: a client that ships without a run-time dependency is worse than one that is known not to ship yet.
+
 ## Migration notes
 
 `docs/migration-notes.md`, in the same commit:
@@ -90,6 +92,7 @@ Nothing in the test suite references this program, and no coverage manifest entr
 - Add the `DataphorServiceHostFactory.BuildCall` line to `Start.Main`.
 - Add the project to `Dataphor.slnx` (the `/windows/` folder), the layout's Bin list with `SkipGetTargetFrameworkProperties="true"`, and `WindowsClient` to `areas.json`'s `reported` list.
 - Build both configurations from `Dataphor.slnx`; confirm 0 errors and no `NU1902` from restore.
+- Decide the `ICSharpCode.TextEditor.dll` question above and record the decision.
 - Run `dotnet test tests/UI.Tests --no-build`.
 - Start the client by hand and do the four things listed under *Verification*; write what was clicked into the handoff, with no machine-specific names in it.
 - Write the migration notes and the plan's "Done" text for this work item, and update the WS6 work-item row and gate G3's first half with what is and is not proved.

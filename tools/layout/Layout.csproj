@@ -64,6 +64,7 @@
     <ProjectReference Include="..\..\src\windows\DAE.Client.Controls\DAE.Client.Controls.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\client\Frontend.Client\Frontend.Client.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\windows\Frontend.Client.WPF\Frontend.Client.WPF.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\windows\Frontend.Client.Windows\Frontend.Client.Windows.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
   <!-- Library: every converted library project (in <Name>\Source\, next to <Name>.d4l). The .d4l check below fails the build when one is missing here. -->

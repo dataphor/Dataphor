@@ -103,7 +103,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		private string _filter = String.Empty;
 		[DefaultValue("")]
 		[Description("Filter to apply to the main source of the target frame.")]
-		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor", "System.Drawing.Design.UITypeEditor,System.Drawing")]
+		[Editor(typeof(Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor), typeof(System.Drawing.Design.UITypeEditor))]
 		[DAE.Client.Design.EditorDocumentType("d4")]
 		public string Filter
 		{
