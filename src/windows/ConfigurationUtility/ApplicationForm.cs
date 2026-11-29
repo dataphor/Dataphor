@@ -174,6 +174,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 					break;
 			}
 
+			// NOTE: CheckServiceStatus calls this on every five-second tick whether or not the status changed, and the
+			// icon - and, with the window open, the bitmap - it replaces is not disposed; the finalizer releases the
+			// native handle, so this is handle churn rather than a leak. If it ever shows up in a handle count, set the
+			// images only when _serviceStatus has changed.
 			Icon icon = new Icon(this.GetType().Assembly.GetManifestResourceStream(iconName));
 			_trayIcon.Icon = icon;
 
