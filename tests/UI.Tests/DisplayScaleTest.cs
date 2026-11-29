@@ -95,7 +95,8 @@ namespace Alphora.Dataphor.UI.Tests
 
 				Assert.That(list.ImageSize, Is.EqualTo(new Size(32, 32)));
 				Assert.That(list.Images.Count, Is.EqualTo(2), "a straight assignment to ImageSize empties the collection");
-				using (Bitmap first = new Bitmap(list.Images[0]))
+				using (Image stretched = list.Images[0])
+				using (Bitmap first = new Bitmap(stretched))
 				{
 					Assert.That(first.Size, Is.EqualTo(new Size(32, 32)));
 					// The marked pixel moved with the stretch rather than the image coming back blank.

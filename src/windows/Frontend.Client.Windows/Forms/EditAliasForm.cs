@@ -11,6 +11,7 @@ using System.ComponentModel;
 using System.Windows.Forms;
 
 using Alphora.Dataphor.DAE.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 using Alphora.Dataphor.Frontend.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
 using Alphora.Dataphor.DAE.Server;
@@ -65,7 +66,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 			// so that the prop grid gets hidden.
 			Size size = ClientSize;
-			ClientSize = new Size(size.Width, size.Height - (SessionInfoPropertyGrid.Height + 12));
+			ClientSize = new Size(size.Width, size.Height - (SessionInfoPropertyGrid.Height + DisplayScale.Dots(12)));
 			SessionInfoPropertyGrid.Visible = false;
 			AdvancedButton.Text = Strings.CAdvancedButton;
 			FStatusBar.Visible = false;
@@ -597,14 +598,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			Size size = ClientSize;
 			if (SessionInfoPropertyGrid.Visible)
 			{
-				ClientSize = new Size(size.Width, size.Height - (SessionInfoPropertyGrid.Height + 12));
+				ClientSize = new Size(size.Width, size.Height - (SessionInfoPropertyGrid.Height + DisplayScale.Dots(12)));
 				SessionInfoPropertyGrid.Visible = false;
 				AdvancedButton.Text = Strings.CAdvancedButton;
 			}
 			else
 			{
 				SessionInfoPropertyGrid.Visible = true;
-				ClientSize = new Size(size.Width, size.Height + (SessionInfoPropertyGrid.Height + 12));
+				ClientSize = new Size(size.Width, size.Height + (SessionInfoPropertyGrid.Height + DisplayScale.Dots(12)));
 				AdvancedButton.Text = Strings.CBasicButton;
 			}		
 		}

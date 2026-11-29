@@ -16,6 +16,7 @@ using System.Text;
 using System.Windows.Forms;
 
 using Alphora.Dataphor.DAE.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -26,6 +27,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			SetStyle(ControlStyles.UserPaint, true);
 
 			InitializeComponent();
+			ScaleToDisplay();
 
 			CausesValidation = false;
 
@@ -45,6 +47,25 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			#endif
 
 			Disposed += new EventHandler(UninitializeAcceptReject);
+		}
+
+		// The two heights BaseForm.Designer.cs writes for the status bar and the hint panel inside it, in design dots.
+		private const int StatusBarHeight = 22;
+		private const int HintPanelHeight = 17;
+
+		/// <summary> Grows the status bar and the hint line inside it to the display's resolution. </summary>
+		/// <remarks> The rest of the docked chrome sizes itself from the live font - the menu does, and the tool bar does once
+		/// it holds an item - but the status bar cannot: the hint panel springs across the whole width and so carries AutoSize
+		/// false, and the strip measures itself from its items. Measured 2026-11-29 at 192 dots per inch: the strip stayed 22
+		/// dots tall and the hint panel 12, for a font 32 dots tall asking 36 for its text, which left the hint at the bottom
+		/// of every application form a sliver of each letter; converted, they come out 44 and 34. Both have to be assigned and
+		/// in this order - the strip is what limits the height an item inside it may take, and assigning the item alone was
+		/// measured to be discarded. The numbers are the designer's own, so this is exactly the identity at 96 dots per inch.
+		/// </remarks>
+		private void ScaleToDisplay()
+		{
+			FStatusBar.Height = DisplayScale.Dots(StatusBarHeight);
+			FHintPanel.Height = DisplayScale.Dots(HintPanelHeight);
 		}
 
 		// ContentPanel

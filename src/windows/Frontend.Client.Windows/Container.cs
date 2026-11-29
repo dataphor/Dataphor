@@ -233,7 +233,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 					if (child.GetVisible()) 
 					{
 						natural = child.NaturalSize;
-                        result.Height += natural.Height + child.MarginTop + child.MarginBottom + 2;
+						// NOTE: this adds the child's margins a second time - NaturalSize already includes them, Element.NaturalSize
+						// being InternalNaturalSize plus GetOverhead() - so a column of children asks for about twice the vertical
+						// margin it is given. That predates the design-dot work and is left exactly as it was: the slack is invisible
+						// where a container is stretched to its parent, and taking it out would move the natural size of every form
+						// anyone has designed. Revisit only with a decision that says what should happen to those forms.
+                        result.Height += natural.Height + DisplayScale.Dots(child.MarginTop) + DisplayScale.Dots(child.MarginBottom) + DisplayScale.Dots(2);
 						ConstrainMinWidth(ref result, natural.Width);
 					}
 				}

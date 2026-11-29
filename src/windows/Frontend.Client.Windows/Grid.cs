@@ -13,6 +13,7 @@ using WinForms = System.Windows.Forms;
 
 using DAE = Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.BOP;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -743,7 +744,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _maxRowHeight = -1;
 		[DefaultValue(-1)]
-		[Description("Restricts the height of rows in pixels not to exceed MaxRowHeight tall. If -1 then calculated.")]
+		[Description("Restricts the height of rows, in dots on a 96 dots-per-inch display, not to exceed MaxRowHeight tall; scaled to the display the client is drawn on. If -1 then calculated.")]
 		public int MaxRowHeight
 		{
 			get { return _maxRowHeight; }
@@ -768,7 +769,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		{
 			base.InternalUpdateColumn();
 			Column.HorizontalAlignment = (WinForms.HorizontalAlignment)_horizontalAlignment;
-			Column.MaxRowHeight = _maxRowHeight;
+			// Design dots, converted where the column reads them; the -1 sentinel ("as tall as the picture needs") passes
+			// through unconverted. The text column beside this one needs no conversion: its MaxRows is a row count, and
+			// RowsToPixelHeight multiplies it by a row height that already carries the display's resolution.
+			Column.MaxRowHeight = DisplayScale.Dots(_maxRowHeight);
 		}
 	}
 
@@ -1027,7 +1031,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				{
 					DAE.Client.Controls.GridColumn column = GridControl.Columns[i];
 					if (column.Visible)
-						pixelWidth += column.Width + 4;
+						// The column's own width is already in device dots - it is characters times a measured character width - but
+						// the gap beside it is four design dots.
+						pixelWidth += column.Width + DisplayScale.Dots(4);
 				}
 				return MinSize + new Size(pixelWidth, (GridControl.MinRowHeight * RowCount));
 			}
