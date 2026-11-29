@@ -1,0 +1,340 @@
+﻿/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+using System;
+// Not System.Data itself: its DataView would be ambiguous with the client's, which is this
+// fixture's subject. ConnectionState, the one type wanted from it, is named in full below.
+using System.Data.Common;
+
+using NUnit.Framework;
+
+using Alphora.Dataphor.DAE.Client;
+using Alphora.Dataphor.DAE.Client.Provider;
+
+namespace Alphora.Dataphor.DAE.Server.Tests
+{
+	/// <summary>
+	/// The two pieces of the shipped data-access client that nothing else in this suite drives end to end: the editable
+	/// result set a form binds to - a <see cref="DataView"/> over a <see cref="DataSession"/> - and opening a connection
+	/// through the ADO.NET provider, <see cref="DAEConnection"/>.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// This is the coverage the deleted out-of-process client test project took with it. That project could not run at
+	/// all: it registered an instance in the machine's instance list, started a built DAEServer.exe from a hard-coded
+	/// path on the default port, and connected through an alias looked up by name in the machine's alias list. Its
+	/// cursor cases were rewritten against the converted client protocol assembly by test-client-server-cursors; these
+	/// could not be, because DAE.Client and the provider were still unconverted then. ui-client-layering made both
+	/// plain net10.0 libraries, which is what lets this project reference them.
+	/// </para>
+	/// <para>
+	/// Neither subject is wire behaviour - <see cref="OutOfProcessProtocolTest"/> and <see cref="CoreWcfProtocolTest"/>
+	/// own that - and neither needs a separate process for its own sake; the reason the deleted cases were out of
+	/// process was the project they were in. A child server is simply what this project already has for a server the
+	/// shipped client stack reaches over a real connection, and reaching it through an alias <em>object</em> costs no
+	/// machine state at all: see <see cref="NewAlias"/>.
+	/// </para>
+	/// <para>
+	/// One fixture, so that the four cases start one child server between them rather than three. The case the deleted
+	/// project had that is not here is its attached data view - the same edit, insert and post with a DataSource and a
+	/// DBGrid on a shown Windows Forms form, pumping messages between the steps - which needs the Windows control
+	/// library and a message loop, and is recorded on ui-controls-port.
+	/// </para>
+	/// </remarks>
+	[TestFixture]
+	// Not [Parallelizable]: the child server shares no engine state with this process, but the clients these cases build
+	// do - each LocalServer starts a client-side engine here, and two engines in one process share whatever engine
+	// statics are left (see the note on TestServerInstance). Nothing in this project is parallelizable.
+	public class OutOfProcessClientTest
+	{
+		private const string InstanceName = "OutOfProcessClient";
+
+		/// <summary>One child server for the whole fixture: a start is a server start plus a catalog store creation.</summary>
+		private OutOfProcessInstance _instance;
+
+		/// <summary>The session the data-view cases create their tables through and open their views on.</summary>
+		private DataSession _session;
+
+		[OneTimeSetUp]
+		public void SetUpFixture()
+		{
+			_instance = new OutOfProcessInstance(InstanceName);
+			try
+			{
+				_session = new DataSession();
+				_session.Alias = NewAlias("DataViewCases");
+				_session.Open();
+			}
+			catch
+			{
+				// NUnit does not run the one-time teardown of a fixture whose one-time setup threw, and the child server
+				// is already up by here: without this it would be left holding a port and a temporary folder.
+				TearDownFixture();
+				throw;
+			}
+		}
+
+		/// <summary>Closes the session and stops the child; runs on the failure path too, for the reason above.</summary>
+		[OneTimeTearDown]
+		public void TearDownFixture()
+		{
+			try
+			{
+				if (_session != null)
+				{
+					_session.Dispose();
+					_session = null;
+				}
+			}
+			finally
+			{
+				if (_instance != null)
+				{
+					_instance.Dispose();
+					_instance = null;
+				}
+			}
+		}
+
+		/// <summary>
+		/// The alias every client in this fixture is built from: an object carrying the child's host name, instance name
+		/// and port.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// An object, never a name. <see cref="AliasManager"/> resolves a name against
+		/// %ProgramData%\Alphora\Dataphor\&lt;major&gt;\Aliases.config and the user's own copy of that file, and merely
+		/// resolving those paths creates both folders - PathUtility.CommonAppDataPath and UserAppDataPath create what
+		/// they return. An alias named out of that list is what made the deleted provider test unrunnable: it named
+		/// "LocalInstance", which exists only on a machine carrying a 3.1 installation. Nothing here may reintroduce it.
+		/// src/windows/WindowsClient/Start.cs hands DataSession.Alias an alias object in the same way.
+		/// </para>
+		/// <para>
+		/// A fresh object per client rather than one shared, so that nothing one client does to its alias can reach
+		/// another. That was not hypothetical: until this fixture was written, DAEConnection.Open stamped its environment
+		/// name onto the alias it was handed, where it outlived the connection. That is fixed, and this stays, an alias
+		/// being a client's own configuration.
+		/// </para>
+		/// </remarks>
+		private ConnectionAlias NewAlias(string name)
+		{
+			ConnectionAlias alias = new ConnectionAlias();
+			alias.Name = name;
+			alias.InstanceName = _instance.InstanceName;
+			alias.HostName = _instance.HostName;
+			// Given, so that the client builds the service URI from it rather than asking a listener where the instance
+			// is; the child serves no listener.
+			alias.OverridePortNumber = _instance.PortNumber;
+			return alias;
+		}
+
+		/// <summary>
+		/// A table of this fixture's own on the child server: two columns and a key, created through the session.
+		/// </summary>
+		/// <remarks>
+		/// Its own rather than a library's, so that no case depends on which libraries the child happens to register or
+		/// on a sample's row count - and the cancel case needs an empty table in any event. One child server serves every
+		/// case here and its catalog lives as long as the fixture, so each case names a table of its own.
+		/// </remarks>
+		private void CreateTable(string tableName)
+		{
+			_session.Execute("create table " + tableName + " { ID : Integer, Name : String, key { ID } };");
+		}
+
+		private void InsertRow(string tableName, int id, string name)
+		{
+			_session.Execute("insert row { " + id.ToString() + " ID, '" + name + "' Name } into " + tableName + ";");
+		}
+
+		/// <summary>The cursor definition a derived browse form opens its view on, over the given table.</summary>
+		/// <remarks>
+		/// Verbatim from the deleted cases, which is worth one note about what the view does with it: the view parses it
+		/// as a cursor definition, keeps the browse order and discards the capabilities and isolation clauses, rebuilding
+		/// those from its own properties (DataView.GetSeedExpression and InternalGetExpression).
+		/// </remarks>
+		private static string BrowseExpression(string tableName)
+		{
+			return tableName + " rename Main browse by { Main.ID } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
+		}
+
+		/// <summary>A browse view on the fixture's session, with application transactions off before it is ever opened.</summary>
+		/// <remarks>
+		/// Built here rather than taken from DataSession.OpenDataView, which opens the view before it returns it: whether
+		/// a case posts inside an application transaction is part of its specification - the two paths through
+		/// DataView.Post are different, and ApplicationTransactionTest covers the server side of the other one - so the
+		/// setting has to be made before the view opens and not left to the constructor's default of true.
+		/// </remarks>
+		private DataView OpenBrowseView(string tableName)
+		{
+			DataView view = new DataView();
+			try
+			{
+				view.Session = _session;
+				view.Expression = BrowseExpression(tableName);
+				view.UseApplicationTransactions = false;
+				view.Open();
+				return view;
+			}
+			catch
+			{
+				view.Dispose();
+				throw;
+			}
+		}
+
+		/// <summary>
+		/// The whole of an editable view's life against a server in another program: it sees the row the session
+		/// inserted, an edit to a column reaches the server, an inserted row posts and becomes the current one, and
+		/// deleting that row leaves the view on the one that remains.
+		/// </summary>
+		/// <remarks>
+		/// Refresh is what posts the edit: DataSet.Refresh calls EnsureBrowseState first, which posts an outstanding
+		/// modification rather than discarding it. The deleted case relied on that and asserted nothing about it; it is
+		/// asserted here, because an edit that was silently cancelled instead of posted would have looked the same.
+		/// </remarks>
+		[Test]
+		public void TheViewEditsInsertsPostsAndDeletesAgainstAServerInAnotherProgram()
+		{
+			const string TableName = "DataViewEditInsertDelete";
+			CreateTable(TableName);
+			InsertRow(TableName, 1, "Joe");
+
+			using (DataView view = OpenBrowseView(TableName))
+			{
+				Assert.That(view.IsEmpty(), Is.False, "The view did not see the row the session inserted.");
+
+				view.First();
+				view.Edit();
+				view["Name"].AsString = "John";
+				view.Refresh();
+
+				Assert.That(view.State, Is.EqualTo(DataSetState.Browse), "The refresh left the view in a modification state.");
+				Assert.That(view["Name"].AsString, Is.EqualTo("John"), "The edit did not reach the server, or the refresh did not read it back.");
+
+				view.Insert();
+				view["ID"].AsInt32 = 2;
+				view["Name"].AsString = "Jacob";
+				view.Post();
+
+				Assert.That(view.State, Is.EqualTo(DataSetState.Browse), "The post left the view in a modification state.");
+				Assert.That(view["ID"].AsInt32, Is.EqualTo(2), "The posted row is not the view's current row.");
+
+				view.Delete();
+
+				Assert.That(view.IsEmpty(), Is.False, "Deleting the inserted row emptied a view that still holds the first row.");
+				Assert.That(view["ID"].AsInt32, Is.EqualTo(1), "The view is not on the row that remains.");
+			}
+		}
+
+		/// <summary>
+		/// Deleting the view's last row: the view is not empty afterwards and is on the row before it.
+		/// </summary>
+		/// <remarks>
+		/// The engine-side boundary behaviour this case was really about - a browse cursor that deletes the row it is on
+		/// at the end of the set - is covered in process by <see cref="CursorTest.TestDeleteAtEOF"/> and
+		/// <see cref="CursorTest.TestDeleteAtBOF"/>, which is the lowest layer that shows it. What this adds is the
+		/// view's own state after the delete, which is the part a bound form sees.
+		/// </remarks>
+		[Test]
+		public void DeletingTheViewsLastRowLeavesItOnTheRowBefore()
+		{
+			const string TableName = "DataViewDeleteAtTheEnd";
+			CreateTable(TableName);
+			InsertRow(TableName, 1, "Joe");
+			InsertRow(TableName, 2, "John");
+
+			using (DataView view = OpenBrowseView(TableName))
+			{
+				view.Next();
+
+				Assert.That(view["ID"].AsInt32, Is.EqualTo(2), "The view did not move to the last row.");
+
+				view.Delete();
+
+				Assert.That(view.IsEmpty(), Is.False, "Deleting the last row emptied a view that still holds the first one.");
+				Assert.That(view["ID"].AsInt32, Is.EqualTo(1), "The view is not on the row before the one it deleted.");
+			}
+		}
+
+		/// <summary>
+		/// Starting an insert on a view over an empty table, filling both columns and cancelling it: the view goes back
+		/// to browse and is empty again.
+		/// </summary>
+		/// <remarks>
+		/// An empty set is the interesting one. Insert on an empty view has no row to position against and no bookmark to
+		/// return to, and Cancel resynchronizes the cursor from the active row - so the cancel path has nothing to work
+		/// from, which is what the deleted case was about.
+		/// </remarks>
+		[Test]
+		public void AnInsertOnAnEmptyViewCanBeCancelled()
+		{
+			const string TableName = "DataViewCancelOnEmpty";
+			CreateTable(TableName);
+
+			using (DataView view = OpenBrowseView(TableName))
+			{
+				Assert.That(view.IsEmpty(), Is.True, "The table this case creates is empty, and the view over it is not.");
+
+				view.Insert();
+
+				Assert.That(view.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the view into its insert state.");
+
+				view["ID"].AsInt32 = 2;
+				view["Name"].AsString = "Jacob";
+				view.Cancel();
+
+				Assert.That(view.State, Is.EqualTo(DataSetState.Browse), "Cancel did not return the view to browse.");
+				Assert.That(view.IsEmpty(), Is.True, "The cancelled insert left a row behind.");
+			}
+		}
+
+		/// <summary>
+		/// The ADO.NET provider against the same child server: a connection opens from an alias, a command runs on it,
+		/// and ExecuteScalar gives back the engine's own value.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The deleted provider case, minus its connection string. The provider's ConnectionString is not a connection
+		/// string in the ADO.NET sense - it is an alias <em>name</em>, which DAEConnection resolves through
+		/// <see cref="AliasManager"/> - so there is no form of it that names a host, an instance and a port, and the one
+		/// the deleted case used named an instance that exists only on a machine with a 3.1 installation. The alias
+		/// constructor is the public way to say where to connect without naming the machine's alias list; see
+		/// <see cref="NewAlias"/>.
+		/// </para>
+		/// <para>
+		/// The expression stays on built-in operators and types over the system catalog, for the reason ProtocolClient
+		/// records: a class alias the client-side engine cannot find sends LocalServer down the library-download path.
+		/// The group leaves one Integer column, so that is all that crosses the wire.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheProviderOpensAConnectionAndRunsACommandOnIt()
+		{
+			using (DAEConnection connection = new DAEConnection(NewAlias("ProviderCase")))
+			{
+				connection.Open();
+
+				Assert.That(connection.State, Is.EqualTo(System.Data.ConnectionState.Open), "The connection did not report itself open.");
+
+				using (DbCommand command = connection.CreateCommand())
+				{
+					// CreateCommand returns a command with no connection on it at all, so the association the ADO.NET
+					// contract promises has to be made by hand (bug-provider-command-connection-lifetime, arm one). The
+					// deleted case had this same line; it is kept, rather than switched to the constructor that takes a
+					// connection, because CreateCommand is what an ADO.NET consumer calls.
+					command.Connection = connection;
+					command.CommandText = "select Libraries group add { Count() LibCount }";
+
+					object count = command.ExecuteScalar();
+
+					Assert.That(count, Is.TypeOf<int>(), "A D4 Integer did not arrive as an Int32. Actual: " + (count == null ? "null" : count.GetType().FullName));
+					// The child server registers no libraries of its own, but System is built in and it creates General,
+					// so the only safe statement about the count is that the engine answered with one.
+					Assert.That((int)count, Is.GreaterThan(0), "The server reported no libraries at all.");
+				}
+			}
+		}
+	}
+}

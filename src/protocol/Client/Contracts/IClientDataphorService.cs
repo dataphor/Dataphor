@@ -17,6 +17,9 @@ namespace Alphora.Dataphor.DAE.Contracts
 	using Alphora.Dataphor.DAE.Streams;
 	using Alphora.Dataphor.DAE.Debug;
 
+	// The known type the BitArray that BeginInsert and BeginUpdate carry needs in order to be written at all: it is the
+	// type of a field inside BitArray, not of any parameter. The server's copy of this contract carries the full note.
+	[ServiceKnownType(typeof(int[]))]
 	[ServiceContract(Name = "IDataphorService", Namespace = "http://dataphor.org/dataphor/3.0/")]
 	public interface IClientDataphorService
 	{

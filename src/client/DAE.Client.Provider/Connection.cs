@@ -238,9 +238,17 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 				_server = _connection.Server;
 				try
 				{
-					_alias.SessionInfo.Environment = "ADO.NET";
-					_session = _server.Connect(_alias.SessionInfo);
-					_serverProcess = _session.StartProcess(new ProcessInfo(_alias.SessionInfo));
+					// A copy of the alias's session information rather than the alias's own object, for two reasons. A
+					// ServerAlias hands out a private SessionInfo descendent - ServerAlias.InternalSessionInfo, which exists
+					// only to hide the password from a property grid - and DataContractSerializer refuses to write a
+					// descendent the contract does not declare, so opening a connection alias over a network threw on the
+					// first call and faulted the channel. DataSession clones the same way when its Alias is set, which is why
+					// it has always worked over a network and this has not. And the environment name was being stamped onto
+					// the caller's alias, where it outlived this connection and reached whatever opened on that alias next.
+					SessionInfo sessionInfo = (SessionInfo)_alias.SessionInfo.Clone();
+					sessionInfo.Environment = "ADO.NET";
+					_session = _server.Connect(sessionInfo);
+					_serverProcess = _session.StartProcess(new ProcessInfo(sessionInfo));
 				}
 				catch
 				{
