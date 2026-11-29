@@ -83,6 +83,7 @@
     <Compile Include="PreparedPlanRecompileTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ProtocolClient.cs" />
+    <Compile Include="ProviderSchemaTableTest.cs" />
     <Compile Include="QuotaDeleteCostTest.cs" />
     <Compile Include="ReferenceSignatureGoldenTest.cs" />
     <Compile Include="RemoteEventHandlerCacheTest.cs" />
@@ -138,6 +139,8 @@
     <ProjectReference Include="..\..\src\hosts\Host\DAE.Host.csproj" />
     <!-- The data-access client, a plain net10.0 library since ui-client-layering, which is what lets this project reach it: ServerConnectionHostSeamTest and TerminalServiceUtilityTest. -->
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
+    <!-- The ADO.NET provider over that client, reached the same way: ProviderSchemaTableTest. -->
+    <ProjectReference Include="..\..\src\client\DAE.Client.Provider\DAE.Client.Provider.csproj" />
     <!-- The client's copies of the three service contracts, which ContractParityTest compares with the server's. Both are named explicitly, although the server reference already brings the NativeCLI one in, because this project compiles against them. -->
     <ProjectReference Include="..\..\src\protocol\Client\Client.csproj" />
     <ProjectReference Include="..\..\src\protocol\NativeCLI\DAE.NativeCLI.csproj" />

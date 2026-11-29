@@ -172,10 +172,17 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 			return ((TableType)_cursor.Plan.DataType).Columns[index];
 		}
 
+		/// <summary>The column's reported size: its ColumnSize tag if it carries one, else the documented default.</summary>
+		/// <remarks>
+		/// Tag.None, not null, is how an absent tag comes back: a metadata Tag is a struct (MetaData.cs defines
+		/// USESTRUCTTAG), so "tag != null" is always true, and Tag.None answers Value with the empty string rather
+		/// than with null - which Convert.ToInt32 rejects. This and the five lookups below it read absence that way
+		/// until ui-client-layering's review; GetNativeType above always had the idiom the engine uses everywhere.
+		/// </remarks>
 		private int GetColumnSize(TableVarColumn column)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.ColumnSize");
-			if (tag != null)
+			if (tag != Tag.None)
 				return System.Convert.ToInt32(tag.Value);
 			else
 				return System.Int32.MaxValue;
@@ -184,7 +191,7 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		private bool GetIsLong(TableVarColumn column, Schema.DataTypes dataTypes)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.IsLong");
-			if (tag != null)
+			if (tag != Tag.None)
 				return tag.Value.ToLower() == "true";
 			else
 				return (GetNativeType(column.DataType, column, dataTypes) == typeof(byte[]));
@@ -193,7 +200,7 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		private bool GetIsReadOnly(TableVarColumn column)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.IsReadOnly");
-			if (tag != null)
+			if (tag != Tag.None)
 				return tag.Value.ToLower() == "true";
 			else
 				return false;
@@ -202,7 +209,7 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		private bool GetIsAutoIncrement(TableVarColumn column)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.IsAutoIncrement");
-			if (tag != null)
+			if (tag != Tag.None)
 				return tag.Value.ToLower() == "true";
 			else
 				return false;
@@ -211,7 +218,7 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		private int GetNumericPrecision(TableVarColumn column)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.NumericPrecision");
-			if (tag != null)
+			if (tag != Tag.None)
 				return System.Convert.ToInt32(tag.Value);
 			else
 				return DefaultNumericPrecision;
@@ -220,7 +227,7 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		private int GetNumericScale(TableVarColumn column)
 		{
 			DAE.Language.D4.Tag tag = column.GetMetaDataTag("DAEDataReader.NumericScale");
-			if (tag != null)
+			if (tag != Tag.None)
 				return System.Convert.ToInt32(tag.Value);
 			else
 				return DefaultNumericScale;
@@ -259,7 +266,11 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 			result.Columns.Add(CreateSchemaColumn("NumericPrecision", typeof(Int32)));
 			result.Columns.Add(CreateSchemaColumn("NumericScale", typeof(Int32)));
 			result.Columns.Add(CreateSchemaColumn("DataType", typeof(Type)));
-			result.Columns.Add(CreateSchemaColumn("ProviderType", typeof(Type)));
+			// object, not Type: the value put in this column below is the Dataphor type of the column, an IDataType,
+			// which is what a provider type is here - there is no provider type enumeration to report. Declared as
+			// Type, as it was until ui-client-layering's review, storing that value threw and no query could get a
+			// schema table at all. DataType above is the CLR type, and is where a consumer reads that.
+			result.Columns.Add(CreateSchemaColumn("ProviderType", typeof(object)));
 			result.Columns.Add(CreateSchemaColumn("IsLong", typeof(Boolean)));
 			result.Columns.Add(CreateSchemaColumn("AllowDBNull", typeof(Boolean)));
 			result.Columns.Add(CreateSchemaColumn("IsReadOnly", typeof(Boolean)));
