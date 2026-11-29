@@ -160,8 +160,9 @@ namespace Alphora.Dataphor.UI.Tests
 			ResourceManager strings = new ResourceManager(Prefix + "Strings", WindowsClientAssembly);
 			Assert.That(strings.GetString("CloseButtonText"), Is.EqualTo("&Close"));
 			// NoPhoto is a ResXFileRef, read off disk at build time from beside the resx rather than stored in it as a
-			// byte array: it is the one resource here that the project file's <None Include="Images\NoPhoto.png" /> keeps
-			// working, and dropping that item would leave this null with the build still green.
+			// byte array, so what it needs is the file at Images\NoPhoto.png and not an item naming it: measured
+			// 2026-11-29, a project carrying the reference and no <None> item for the file still embeds the Bitmap.
+			// Moving or deleting the file is the change that would leave this null.
 			Assert.That(strings.GetObject("NoPhoto"), Is.InstanceOf<Bitmap>());
 
 			ResourceManager general = new ResourceManager(Prefix + "General", WindowsClientAssembly);

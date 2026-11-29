@@ -11,7 +11,8 @@
 
     One case here reaches a server: AttachedDataViewTest, the DBGrid over a live DataView that test-ui-attached-data-view
     recovered. It hosts the server in this process (HostedServerInstance), which is why this project references the engine,
-    the host and the SQLite catalog store; the other fixtures touch nothing but the control library.
+    the host and the SQLite catalog store. The rest reach no server: they ask the two Frontend client assemblies and the
+    control library what they ship, construct it, and read the repository's own form documents and node-type table.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -30,6 +31,7 @@
   <ItemGroup>
     <Compile Include="AttachedDataViewTest.cs" />
     <Compile Include="ContextMenuTest.cs" />
+    <Compile Include="ControlConstruction.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
     <Compile Include="FormDocumentNodeTreeTest.cs" />
@@ -37,6 +39,7 @@
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />
     <Compile Include="HostedServerInstance.cs" />
+    <Compile Include="NodeTypes.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
@@ -80,9 +83,10 @@
   </ItemGroup>
 
   <!--
-    The repository root, which NodeTypeRegistrationTest reads the shipped node-type table from (it is a source file
-    and a compatibility surface, not a build output). Normalized here rather than in code so that nothing spells the
-    path; like DAE.Server.Tests' copy of this item it is an absolute build-machine path in an assembly that never ships.
+    The repository root, which TestRepository reads back for the fixtures that read source files - the shipped node-type
+    table and every form document, both compatibility surfaces rather than build outputs. Normalized here rather than in
+    code so that nothing spells the path; like DAE.Server.Tests' copy of this item it is an absolute build-machine path
+    in an assembly that never ships.
   -->
   <ItemGroup>
     <AssemblyMetadata Include="DataphorRepositoryDir" Value="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))" />

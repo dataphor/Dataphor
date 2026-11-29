@@ -196,7 +196,9 @@
   </ItemGroup>
 
   <!-- Not an embedded resource: Strings.resx holds a ResXFileRef to this file, so the build reads it off disk from
-       beside the resx and embeds the Bitmap it produces into Strings.resources. -->
+       beside the resx and embeds the Bitmap it produces into Strings.resources. The item is only so that the file
+       shows in an IDE - measured 2026-11-29, the reference resolves with no item naming the file at all - so what
+       must not happen to Images\NoPhoto.png is being moved or deleted, not being dropped from here. -->
   <ItemGroup>
     <None Include="Images\NoPhoto.png" />
   </ItemGroup>

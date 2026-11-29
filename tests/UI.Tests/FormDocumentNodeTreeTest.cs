@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 
 using NUnit.Framework;
@@ -39,16 +38,8 @@ namespace Alphora.Dataphor.UI.Tests
 	[Apartment(ApartmentState.STA)]
 	public class FormDocumentNodeTreeTest
 	{
-		private const string NodeTypesDocumentPath = "libraries/Frontend/Documents/Windows.NodeTypes.dnt";
-
 		/// <summary>The class the table has for a form document's root, which the deserializer is handed rather than finding.</summary>
 		private const string RootClassName = "FormInterface";
-
-		/// <summary>What <c>Frontend.GetNodeTypes</c> wraps the per-library documents in; see NodeTypeRegistrationTest.</summary>
-		private const string NodeTypesRootOpen =
-			"<?xml version=\"1.0\" encoding=\"utf-8\" ?> <nodetypes xmlns=\"http://www.alphora.com/schemas/nodetypes\">";
-
-		private const string NodeTypesRootClose = "</nodetypes>";
 
 		private const string FormExtension = ".dfd";
 		private const string CustomizationExtension = ".dfdx";
@@ -91,10 +82,7 @@ namespace Alphora.Dataphor.UI.Tests
 		[OneTimeSetUp]
 		public void LoadTheNodeTypeTable()
 		{
-			string path = Path.Combine(RepositoryDirectory(), NodeTypesDocumentPath.Replace('/', Path.DirectorySeparatorChar));
-			Assert.That(File.Exists(path), Is.True, path);
-			_nodeTypes = new NodeTypeTable();
-			_nodeTypes.LoadFromString(NodeTypesRootOpen + File.ReadAllText(path) + NodeTypesRootClose);
+			_nodeTypes = NodeTypes.Load();
 		}
 
 		public static IEnumerable<TestCaseData> FormDocuments()
@@ -116,29 +104,39 @@ namespace Alphora.Dataphor.UI.Tests
 			// in the tree declare encoding="utf-16" while holding UTF-8 bytes, so a reader that honours the declaration
 			// refuses the file. The product reads them the same way, through a StreamReader; see
 			// FormDocumentCorpusTest.Reads in DAE.Server.Tests, whose comment this one follows.
-			string text = File.ReadAllText(Path.Combine(RepositoryDirectory(), relativePath.Replace('/', Path.DirectorySeparatorChar)));
+			string text = File.ReadAllText(TestRepository.Resolve(relativePath));
 
+			// A node is a Disposable and the tree is fifty trees over the run, so each one is released here rather than
+			// left to the collector, as NodeTypeRegistrationTest releases the single nodes it builds. Disposing an
+			// unactivated tree is also worth asserting in itself: it is what a client does when a form fails to load.
 			object root = null;
-			Assert.DoesNotThrow(() => { root = deserializer.Deserialize(text, _nodeTypes.CreateInstance(RootClassName)); }, relativePath);
-			Assert.That(root, Is.InstanceOf<IFormInterface>(), relativePath);
-
-			// More than the root: a document whose children all failed to build would otherwise pass this case.
-			Assert.That(CountNodes((INode)root), Is.GreaterThan(1), relativePath);
-
-			List<string> errors = deserializer.Errors.Select(error => error.Message).ToList();
-			if (_exclusions.TryGetValue(relativePath, out (string Reason, string[] Errors) exclusion))
+			try
 			{
-				Assert.That(errors, Is.Not.Empty, String.Format("\"{0}\" is excluded from this pass ({1}) but now deserializes cleanly. Remove its entry so that the case asserts the clean load.", relativePath, exclusion.Reason));
-				foreach (string expected in exclusion.Errors)
-					Assert.That
-					(
-						errors.Any(error => error.Contains(expected, StringComparison.Ordinal)),
-						Is.True,
-						String.Format("\"{0}\" still fails, but no longer for the recorded reason ({1}): {2}", relativePath, exclusion.Reason, String.Join(" / ", errors))
-					);
+				Assert.DoesNotThrow(() => { root = deserializer.Deserialize(text, _nodeTypes.CreateInstance(RootClassName)); }, relativePath);
+				Assert.That(root, Is.InstanceOf<IFormInterface>(), relativePath);
+
+				// More than the root: a document whose children all failed to build would otherwise pass this case.
+				Assert.That(CountNodes((INode)root), Is.GreaterThan(1), relativePath);
+
+				List<string> errors = deserializer.Errors.Select(error => error.Message).ToList();
+				if (_exclusions.TryGetValue(relativePath, out (string Reason, string[] Errors) exclusion))
+				{
+					Assert.That(errors, Is.Not.Empty, String.Format("\"{0}\" is excluded from this pass ({1}) but now deserializes cleanly. Remove its entry so that the case asserts the clean load.", relativePath, exclusion.Reason));
+					foreach (string expected in exclusion.Errors)
+						Assert.That
+						(
+							errors.Any(error => error.Contains(expected, StringComparison.Ordinal)),
+							Is.True,
+							String.Format("\"{0}\" still fails, but no longer for the recorded reason ({1}): {2}", relativePath, exclusion.Reason, String.Join(" / ", errors))
+						);
+				}
+				else
+					Assert.That(errors, Is.Empty, relativePath);
 			}
-			else
-				Assert.That(errors, Is.Empty, relativePath);
+			finally
+			{
+				((IDisposable)root)?.Dispose();
+			}
 		}
 
 		/// <summary>
@@ -174,7 +172,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </remarks>
 		private static List<string> EnumerateFormDocuments()
 		{
-			string repository = RepositoryDirectory();
+			string repository = TestRepository.Directory;
 			List<string> result = new List<string>();
 			foreach (string root in new[] { "libraries", "samples", Path.Combine("tests", "libraries") })
 			{
@@ -204,26 +202,6 @@ namespace Alphora.Dataphor.UI.Tests
 			foreach (INode child in node.Children)
 				total += CountNodes(child);
 			return total;
-		}
-
-		/// <summary>
-		/// The repository root is recorded by the project file (AssemblyMetadata "DataphorRepositoryDir"), as it is for
-		/// NodeTypeRegistrationTest and the corpus passes in DAE.Server.Tests, so that no path is spelled in code.
-		/// </summary>
-		private static string RepositoryDirectory()
-		{
-			string repository =
-				typeof(FormDocumentNodeTreeTest).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-					.Where(attribute => attribute.Key == "DataphorRepositoryDir")
-					.Select(attribute => attribute.Value)
-					.FirstOrDefault();
-			Assert.That
-			(
-				repository,
-				Is.Not.Null.And.Not.Empty,
-				"the test assembly does not record the repository directory; build it through its project file"
-			);
-			return repository;
 		}
 	}
 }

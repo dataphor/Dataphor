@@ -225,6 +225,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			catch (AbortException) { }
         }
 
+        // NOTE: on .NET 10 this comes back empty or short in any program that does not name the store assemblies
+        // in its own .deps.json - there is no app-local probing, so Assembly.Load below fails by name for a file
+        // this scan just found on disk, and the catch around the loop then abandons the rest of the folder. Only
+        // the autocomplete suggestions on the catalog store class name box are lost (it is a text box and the
+        // setting is optional), so nothing is broken; passing file.FullName to Assembly.LoadFrom would restore the
+        // .NET Framework behaviour and its cost of loading every assembly in the folder, and reading the metadata
+        // without loading is the better answer. ui-windows-client-port carries the decision, as the first program
+        // that shows this form.
         private string[] GetCatalogStoreClassNames()
         {
             string path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);

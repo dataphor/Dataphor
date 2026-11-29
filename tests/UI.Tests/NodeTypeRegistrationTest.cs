@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Xml.Linq;
@@ -32,28 +31,17 @@ namespace Alphora.Dataphor.UI.Tests
 	/// every form document in the repository, which is what exercises those entries in combination.
 	/// </para>
 	/// <para>
-	/// The document is read from the repository rather than the runtime layout, because it is a source file and a
-	/// compatibility surface; the layout carries a copy of it because <c>tools/layout/Layout.csproj</c> assembles the
-	/// Frontend library's tracked files.
+	/// <see cref="NodeTypes"/> reads the document and loads the table, shared with that fixture so that the two cannot
+	/// read it differently. It comes from the repository rather than the runtime layout because it is a source file
+	/// and a compatibility surface; the layout carries a copy only because <c>tools/layout/Layout.csproj</c> assembles
+	/// the Frontend library's tracked files.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
 	public class NodeTypeRegistrationTest
 	{
-		private const string NodeTypesDocumentPath = "libraries/Frontend/Documents/Windows.NodeTypes.dnt";
-
 		private const string ClientNeutralNamespace = "Alphora.Dataphor.Frontend.Client";
 		private const string WindowsClientNamespace = "Alphora.Dataphor.Frontend.Client.Windows";
-
-		/// <summary>
-		/// What <c>Frontend.GetNodeTypes</c> (libraries/Frontend/Documents/Register.d4) wraps the concatenated
-		/// per-library documents in before a client reads them. Each .dnt file is a fragment of <c>namespace</c>
-		/// elements with no root of its own, so reading one on its own means supplying this.
-		/// </summary>
-		private const string NodeTypesRootOpen =
-			"<?xml version=\"1.0\" encoding=\"utf-8\" ?> <nodetypes xmlns=\"http://www.alphora.com/schemas/nodetypes\">";
-
-		private const string NodeTypesRootClose = "</nodetypes>";
 
 		/// <summary>
 		/// Every element name the client-neutral half of the table carries, in document order. Checked in so that an
@@ -177,7 +165,7 @@ namespace Alphora.Dataphor.UI.Tests
 		[Test]
 		public void TheShippedTableIsSpelledTheWayItReads()
 		{
-			XElement root = XDocument.Parse(NodeTypesRootOpen + ReadNodeTypesDocument() + NodeTypesRootClose).Root;
+			XElement root = XDocument.Parse(NodeTypes.ReadWrappedDocument()).Root;
 			XNamespace ns = root.Name.Namespace;
 
 			Assert.That
@@ -228,8 +216,7 @@ namespace Alphora.Dataphor.UI.Tests
 		[Test]
 		public void EveryNodeTypeResolvesToANode()
 		{
-			NodeTypeTable table = new NodeTypeTable();
-			table.LoadFromString(NodeTypesRootOpen + ReadNodeTypesDocument() + NodeTypesRootClose);
+			NodeTypeTable table = NodeTypes.Load();
 
 			// The reader adds each name to a dictionary, so a name repeated anywhere in the document would have thrown
 			// above; the count is the whole table because that load is what a client does with the whole table.
@@ -329,29 +316,6 @@ namespace Alphora.Dataphor.UI.Tests
 					.Elements(ns + "nodetype")
 					.Select(element => (string)element.Attribute("name"))
 					.ToList();
-		}
-
-		/// <summary>
-		/// The repository root is recorded by the project file (AssemblyMetadata "DataphorRepositoryDir"), as it is for
-		/// the corpus passes in DAE.Server.Tests, so that no path is spelled in code.
-		/// </summary>
-		private static string ReadNodeTypesDocument()
-		{
-			string repository =
-				typeof(NodeTypeRegistrationTest).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-					.Where(attribute => attribute.Key == "DataphorRepositoryDir")
-					.Select(attribute => attribute.Value)
-					.FirstOrDefault();
-			Assert.That
-			(
-				repository,
-				Is.Not.Null.And.Not.Empty,
-				"the test assembly does not record the repository directory; build it through its project file"
-			);
-
-			string path = Path.Combine(repository, NodeTypesDocumentPath.Replace('/', Path.DirectorySeparatorChar));
-			Assert.That(File.Exists(path), Is.True, path);
-			return File.ReadAllText(path);
 		}
 	}
 }
