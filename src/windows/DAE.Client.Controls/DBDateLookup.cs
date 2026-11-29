@@ -118,6 +118,18 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			_calendar.MouseUp += new MouseEventHandler(CalendarMouseUp);
 			_calendar.Parent = this;
 
+			// A 96-dot-per-inch scaling baseline, which is the identity at 96 and doubles this popup at 192. Mode before
+			// dimensions - the mode setter discards dimensions already recorded. It is the right correction even though
+			// the two lines below read a live control: measured 2026-11-29, a MonthCalendar with no window handle yet
+			// reports 176 wide at 96 dots per inch and 178 at 192, so what is read here is a resolution-independent
+			// default rather than a physical size, and scaling it is what makes the popup fit at all. NOTE: it still
+			// does not quite fit. The calendar settles at 192x175 at 96 dots per inch and 404x317 at 192 once it has a
+			// handle, against a popup of 196x155 and 396x314, so the bottom of the calendar is cut by 20 pixels at 96
+			// and by 3 at 192 - a defect of this arithmetic rather than of the resolution, present at every resolution
+			// and far smaller after this change than the 2x shortfall before it;
+			// bug-calendar-popup-sized-from-a-stale-calendar owns it.
+			AutoScaleMode = AutoScaleMode.Dpi;
+			AutoScaleDimensions = new SizeF(96F, 96F);
 			Width = _calendar.Width + 20;
 			Height = _calendar.Height + 2;
 

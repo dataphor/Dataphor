@@ -206,6 +206,18 @@ No library shipped in this repository names an environment, because their assemb
 
 **`Sample.Rental` needs the `SimpleDevice` library registered first.** Its own descriptor does not name it as a requisite — the commented-out SQL Server variant in `CreateDevice.d4` is the only place the library inserts a requisite of its own — so the setup script registers `SimpleDevice` before it registers the sample.
 
+## Looking at the client at three display scalings
+
+The client is resolution-aware: it draws at the real resolution of the display rather than being drawn at 96 dots per inch and stretched (`docs/architecture/frontend.md` says how). Nothing automated can check that it *looks* right, because every continuous-integration runner is at 96 dots per inch and the test process is deliberately resolution-unaware, so this is the pass a person does. Repeat it after any change to the client's own dialogs or to the layout engine.
+
+At each of **100 %**, **150 %** and **200 %** display scaling:
+
+- Set the scaling in Settings, then **sign out of Windows and back in**. The client reads the scaling the machine was signed in at - changing it without signing out leaves Windows stretching the window instead, which is correct in size but soft, and is not what you are looking at.
+- Open, in this order: the connection form (start the client with no `-alias`), the alias editor (**Add**), the instance editor (**New...** on an in-process alias), the application list (an alias with more than one application), and the error dialog (anything that fails - a wrong password will do).
+- Then open a form from each of the three data-shaped samples and go through browse, edit, insert and lookup, and open `Sample.Components`' element forms.
+
+Look for a caption cut off, controls overlapping, a dialog taller than the screen, and a grid whose columns no longer line up. Write down what you saw, per screen; a screenshot is worth keeping in a scratch folder outside the repository, but the words are the record. Two things are known and are not what you are looking for: three explanatory labels in the alias editor wrap to one line more than they have room for at every scaling (`bug-dialog-captions-drawn-for-the-old-font`), and the date lookup's calendar popup cuts the bottom of its calendar (`bug-calendar-popup-sized-from-a-stale-calendar`).
+
 ## When something goes wrong
 
 **Read the client's own error list first.** A form that opens with a warning triangle at the right of its status bar has errors behind it; click the triangle and a window lists each one with its server-side stack. That list is where a failed `beginscript` shows up, and it is the difference between "the grid is empty" and knowing why.

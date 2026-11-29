@@ -27,7 +27,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows.Executable
 		public static void Main(string[] args)
 		{
 			WinForms.Application.SetUnhandledExceptionMode(WinForms.UnhandledExceptionMode.CatchException, true);
-			WinForms.Application.EnableVisualStyles();
+
+			// Visual styles, the text rendering default and the high-resolution mode in one call, which the build generates
+			// from this project's properties so that the mode is written in one place. It is the half of the switch that does
+			// the work: measured 2026-11-29, ApplicationHighDpiMode without this call leaves the program reporting
+			// Application.HighDpiMode DpiUnaware. Still after SetUnhandledExceptionMode, which must run before any window
+			// exists - Initialize() creates none, but the order says what depends on what.
+			ApplicationConfiguration.Initialize();
 
 			WinForms.Application.ThreadException += new ThreadExceptionEventHandler(ThreadException);
 			try

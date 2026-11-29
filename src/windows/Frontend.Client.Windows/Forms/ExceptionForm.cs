@@ -118,6 +118,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// ExceptionForm
 			// 
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/frontend.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.AcceptButton = this._closeButton;
 			this.CancelButton = this._closeButton;
 			this.ClientSize = new System.Drawing.Size(288, 81);

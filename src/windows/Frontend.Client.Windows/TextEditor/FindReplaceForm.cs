@@ -227,6 +227,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
             // 
             // FindReplaceForm
             // 
+            // Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/frontend.md.
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.CancelButton = this.CancelingButton;
             this.ClientSize = new System.Drawing.Size(368, 190);
             this.Controls.Add(this.panel2);

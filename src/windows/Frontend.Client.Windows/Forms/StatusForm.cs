@@ -82,7 +82,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
             // 
             // StatusForm
             // 
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
+            // Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/frontend.md.
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.ClientSize = new System.Drawing.Size(456, 62);
             this.Controls.Add(this.panel);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;

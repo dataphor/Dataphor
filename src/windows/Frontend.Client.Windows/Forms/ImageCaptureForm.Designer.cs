@@ -143,8 +143,11 @@
             // 
             // ImageCaptureForm
             // 
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            // Was a 6x13 font baseline set before the mode, which this form inherits as None from BaseForm: the mode setter
+            // discarded the 6x13 and re-recorded the live font dimensions, so the font baseline scaled by exactly 1 and had no
+            // effect at any resolution (measured 2026-11-29). Why 96, and why not Font: docs/architecture/frontend.md.
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.ClientSize = new System.Drawing.Size(627, 402);
             this.Location = new System.Drawing.Point(0, 0);

@@ -11,8 +11,9 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
-	/// Runs once before every fixture of this assembly, and makes an exception thrown inside a Windows Forms message
-	/// handler a test failure rather than a dialog.
+	/// Runs once before every fixture of this assembly, and settles two pieces of per-process state the fixtures here
+	/// depend on: an exception thrown inside a Windows Forms message handler becomes a test failure rather than a
+	/// dialog, and the screen resolution every control is built at is 96 dots per inch whatever the display is.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -39,6 +40,18 @@ namespace Alphora.Dataphor.UI.Tests
 		public void SetUpAssembly()
 		{
 			Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+
+			// Every control built here is built at 96 dots per inch, on any display, so that a geometry assertion is a
+			// statement about the code rather than about the machine running it. Without this the resolution changes
+			// part way through a run: the Windows client is resolution-aware since ui-client-dpi-mode but this process
+			// is not, and the first fixture to touch WPF - ClipboardActionTest, through System.Windows.Clipboard, and
+			// FormDocumentNodeTreeTest through the scheduling nodes - makes the process aware as a side effect of
+			// initialising WPF. Measured 2026-11-29 on a 192-dot-per-inch display: without this call, and only in a run
+			// including one of those two, nine controls of the client's dialogs came out at the live font size inside
+			// parents still at their 96-dot-per-inch coordinates, so WindowsFormConstructionTest's recorded geometry
+			// passed alone and failed in the full run. Process awareness can only be set once and only before the first
+			// window, which is what this fixture guarantees, so WPF's own later attempt is then a no-op.
+			Assert.That(Application.SetHighDpiMode(HighDpiMode.DpiUnaware), Is.True, "the resolution mode was already fixed before this fixture ran");
 		}
 	}
 }

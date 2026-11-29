@@ -126,6 +126,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// BaseForm
 			// 
+			// NOTE: this one stays None while the client's own dialogs carry a 96-dot-per-inch scaling baseline, and must. The
+			// window every application form is shown in docks its menu, toolbar and status bar and hands the rest to the Frontend
+			// layout engine, which recomputes the contents from live font metrics on every PerformLayout and takes the form's own
+			// size from OnGetNaturalSize() plus the live control sizes in GetBorderSize(). A one-off scaling at handle creation
+			// would be scaling something about to be recomputed, so it could only do harm. The descendants that add absolutely
+			// positioned children of their own set the baseline on themselves, which scales those children and leaves the docked
+			// chrome alone. docs/architecture/frontend.md has the whole picture.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.ClientSize = new System.Drawing.Size(272, 201);
 			this.Controls.Add(this.FContentPanel);
