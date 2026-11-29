@@ -96,6 +96,12 @@ namespace Alphora.Dataphor.Frontend.Client
 				nodeTypeEntry = new NodeTypeEntry();
 				nodeTypeEntry.Namespace = node.Attribute(NamespaceAttributeName).Value;
 				nodeTypeEntry.Assembly = node.Attribute(AssemblyAttributeName).Value;
+				// NOTE: every child element counts, whatever its tag: the loop reads the name attribute and never looks at
+				// the element name. So a misspelled tag in a node-type document registers the node type anyway - measured
+				// 2026-11-29 on the <notetype name="helpaction"/> that stood in Windows.NodeTypes.dnt, which had always
+				// resolved. Nothing here is the worse for that, but it means the shipped documents' tag names are not
+				// enforced anywhere but UI.Tests' NodeTypeRegistrationTest; if this reader is ever tightened, those
+				// documents have to be checked first.
 				foreach (XElement child in node.Elements())
 					_nodeTypes.Add(child.Attribute(NodeNameAttributeName).Value.ToLower(), nodeTypeEntry);
 			}

@@ -149,7 +149,10 @@ namespace Alphora.Dataphor.Frontend.Client
 			{
 				int length = StreamUtility.ReadInteger(stream);
 				data = new byte[length];
-				stream.Read(data, 0, length);
+				// ReadExactly, not Read: Read may return fewer bytes than asked for, which left the tail of the
+				// buffer zeroed and handed FromPhysical below a silently truncated row. A short cache entry now
+				// throws EndOfStreamException, which the caller's catch already turns into a reload from the server.
+				stream.ReadExactly(data, 0, length);
 			}
 			using (DAE.Runtime.Data.IRow row = ((DAE.Runtime.Data.IRow)DataValue.FromPhysical(process.GetServerProcess().ValueManager, GetCacheRowType(process), data, 0)))	// Uses GetServerProcess() as an optimization because this row is to remain local
 			{
@@ -429,6 +432,12 @@ namespace Alphora.Dataphor.Frontend.Client
 		}
 
 		/// <summary> Main asynchronous thread loop. </summary>
+		/// <remarks> This loop used to catch ThreadAbortException and call Thread.ResetAbort, so that an abort
+		/// aimed at this worker could not kill it (a catch does not stop an abort propagating). Both halves are gone
+		/// on .NET: Thread.Abort throws PlatformNotSupportedException, so nothing can raise the exception, and
+		/// ResetAbort throws the same. Nothing in the tree ever called Thread.Abort (searched 2026-11-28), so there
+		/// was no cooperative cancellation to replace it with - a request is cancelled by StopProcess on the server,
+		/// which AsyncCancelCurrent above does. </remarks>
 		private void ProcessAsync()
 		{
 			for (;;)
@@ -474,13 +483,6 @@ namespace Alphora.Dataphor.Frontend.Client
 						// Can't take a lock to ensure that FCancellingCurrent doesn't change before we invoke (might dead-lock on the SafelyInvoke back to the main thread... which might be waiting on the FAsyncLock)
 						if ((_currentRequest.ResponseHandler != null) && !_cancellingCurrent)
 							SafelyInvoke(_currentRequest.ResponseHandler, new object[] { _currentRequest, this });
-					}
-					catch (ThreadAbortException)
-					{
-						// An abort above will cause this thread to terminate.  This is because a catch will not 
-						//  prevent abort exception propagation.  Must prevent this by resetting the abort state.
-						System.Threading.Thread.ResetAbort();
-						// Don't rethrow - unnecessary
 					}
 					finally
 					{

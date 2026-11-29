@@ -29,9 +29,11 @@
   <Folder Name="/client/">
     <Project Path="src/client/DAE.Client/DAE.Client.csproj" />
     <Project Path="src/client/DAE.Client.Provider/DAE.Client.Provider.csproj" />
+    <Project Path="src/client/Frontend.Client/Frontend.Client.csproj" />
   </Folder>
   <Folder Name="/windows/">
     <Project Path="src/windows/DAE.Client.Controls/DAE.Client.Controls.csproj" />
+    <Project Path="src/windows/Frontend.Client.WPF/Frontend.Client.WPF.csproj" />
   </Folder>
   <Folder Name="/libraries/">
     <Project Path="libraries/Connection/Source/DAE.Connection.csproj" />
@@ -52,6 +54,8 @@
   <Folder Name="/tests/">
     <Project Path="tests/Common.Tests/Common.Tests.csproj" />
     <Project Path="tests/UI.Tests/UI.Tests.csproj" />
+    <!-- A hand-driven WPF program, not an automated test: it declares no test framework, so dotnet test ignores it. It is here so CI compiles it - it is the only harness the scheduling controls have. -->
+    <Project Path="tests/Frontend.Client.WPF.Tests/Frontend.Client.WPF.Tests.csproj" />
     <Project Path="tests/DAE.Server.Tests/DAE.Server.Tests.csproj" />
     <Project Path="tests/Dataphor.Benchmarks/DAE.Benchmarks.csproj" />
     <Project Path="tests/TestHarness/DAE.Test.Harness.csproj" />

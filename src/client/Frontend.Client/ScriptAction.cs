@@ -83,7 +83,7 @@ namespace Alphora.Dataphor.Frontend.Client
 
 		// Script
 		private string _script = String.Empty;
-		[Editor(typeof(Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor), typeof(System.Drawing.Design.UITypeEditor))]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		[Description(@"The script to execute.")]
 		public string Script
 		{
@@ -131,7 +131,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		private string _references = "";
 		[Description("Set of assembly references to use when compiling the dynamic script.  One fully qualified assembly name per line.")]
 		[DefaultValue("")]
-		[Editor(typeof(Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor), typeof(System.Drawing.Design.UITypeEditor))]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		public string References
 		{
 			get { return _references; }
@@ -491,7 +491,7 @@ namespace Alphora.Dataphor.Frontend.Client
 			}
 		}
 						 		
-		[Editor(typeof(Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor), typeof(System.Drawing.Design.UITypeEditor))]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		[Description("The boolean expression to evaluate.  The expression can either be a single expression or a compound statement ending in an expression. The latter must include the keyword for returning the result.")]
 		[DAE.Client.Design.EditorDocumentType("cs")]
 		public override string Condition

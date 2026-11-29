@@ -14,7 +14,7 @@
 		<nodetype name="setnextrequestaction"/>
 		<nodetype name="clearnextrequestaction"/>
 		<nodetype name="callaction"/>
-		<notetype name="helpaction"/>
+		<nodetype name="helpaction"/>
 		<nodetype name="executemoduleaction"/>
 		<nodetype name="showformaction"/>
 		<nodetype name="lookupaction"/>
