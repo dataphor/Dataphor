@@ -357,7 +357,7 @@ Cross-cutting requirements:
 
 ### Client/server tests
 
-**Done, in four tickets.** Layer L4 is the layer whose subject is the process boundary: the client code the product ships, reaching a server that is a separate program, over a real socket, with the two engines sharing no static state. Everything here is in `tests/DAE.Server.Tests`, and the server side of every case is `tests/TestHarness` (assembly `DAE.Test.Harness`), started and stopped by the helper `OutOfProcessInstance`. What each ticket covers:
+**Done, in five tickets.** Layer L4 is the layer whose subject is the process boundary: the client code the product ships, reaching a server that is a separate program, over a real socket, with the two engines sharing no static state. Everything here is in `tests/DAE.Server.Tests`, and the server side of every case is `tests/TestHarness` (assembly `DAE.Test.Harness`), started and stopped by the helper `OutOfProcessInstance`. What the first four cover:
 
 - **`test-client-server-fixture`** — the machinery and the proof of it: the child-process server from an instance list of its own, the client plumbing in `ProtocolClient.cs`, and two cases in `OutOfProcessProtocolTest` (the whole round trip against the child; the child stopping by itself with exit code 0 when asked).
 - **`test-client-server-cursors`** — the two cases that only mean something across the boundary: a cursor over ten times the client's fetch-block size, read, navigated, bookmarked and changed through itself; and two client connections where each one's client-side catalog cache refreshes to see the other's schema change. It also deleted `tests/DAE.Client.Tests`, which could not be made to run (K18); the two intents it could not rewrite then came back in a fifth ticket, below.

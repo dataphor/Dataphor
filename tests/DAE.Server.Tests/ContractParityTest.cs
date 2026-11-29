@@ -29,7 +29,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// from the operation name, and its message body from the parameter and return types, so those are compared; so are the
 	/// declared fault detail types, which decide whether the other side sees a typed fault or a bare one. An operation can
 	/// also name its action outright instead of letting WCF derive it, and can declare itself one-way, so those are compared
-	/// too. Parameter names are not on the wire and are not compared.
+	/// too, as are the known types each declaration names, without which a parameter type that writes its own serialized
+	/// form cannot be written at all. Parameter names are not on the wire and are not compared.
 	/// </para>
 	/// <para>
 	/// A client operation is an [OperationContract(AsyncPattern = true)] method named Begin&lt;Name&gt; paired with an
@@ -130,6 +131,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			List<string> differences = new List<string>();
 
 			CompareContractIdentity(serverInterface, clientInterface, differences);
+			CompareKnownTypes(serverInterface, clientInterface, differences);
 
 			Dictionary<string, Operation> serverOperations = ReadServerOperations(serverInterface, differences);
 			Dictionary<string, Operation> clientOperations = ReadClientOperations(clientInterface, differences);
@@ -174,6 +176,44 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			string clientNamespace = clientContract.Namespace ?? DefaultContractNamespace;
 			if (serverNamespace != clientNamespace)
 				differences.Add(String.Format("contract Namespace differs - server \"{0}\", client \"{1}\".", serverNamespace, clientNamespace));
+		}
+
+		/// <summary>Compares the known types the two declarations name, which decide whether a message can be written at all.</summary>
+		/// <remarks>
+		/// A known type is in no signature, so nothing else here compares it, and it is load-bearing: a parameter type that
+		/// writes its own serialized form - the BitArray that Insert and Update carry - cannot be written unless the contract
+		/// names the types of the entries it writes, as the note on IDataphorService sets out. Declared on one copy and not
+		/// the other, the side missing it throws on the first call that sends such a value and faults its channel.
+		/// </remarks>
+		private static void CompareKnownTypes(Type serverInterface, Type clientInterface, List<string> differences)
+		{
+			Type[] serverKnownTypes = ReadKnownTypes(serverInterface, differences);
+			Type[] clientKnownTypes = ReadKnownTypes(clientInterface, differences);
+
+			foreach (Type knownType in serverKnownTypes.Except(clientKnownTypes))
+				differences.Add(String.Format("{0} declares [ServiceKnownType(typeof({1}))] and {2} does not.", serverInterface.Name, knownType.Name, clientInterface.Name));
+			foreach (Type knownType in clientKnownTypes.Except(serverKnownTypes))
+				differences.Add(String.Format("{0} declares [ServiceKnownType(typeof({1}))] and {2} does not.", clientInterface.Name, knownType.Name, serverInterface.Name));
+		}
+
+		/// <summary>The known types one declaration names, on the interface and on its operations together.</summary>
+		/// <remarks>
+		/// One set out of both places: WCF applies an interface-level declaration to every operation, so a type declared on
+		/// the interface on one side and on the operations that need it on the other is no difference on the wire. The form
+		/// that names a method to call instead of a type is reported rather than read - nothing here uses it, and a
+		/// comparison that skipped it would pass on a difference it never looked at.
+		/// </remarks>
+		private static Type[] ReadKnownTypes(Type contractInterface, List<string> differences)
+		{
+			List<ServiceKnownTypeAttribute> attributes = new List<ServiceKnownTypeAttribute>(contractInterface.GetCustomAttributes<ServiceKnownTypeAttribute>());
+			foreach (MethodInfo method in contractInterface.GetMethods())
+				attributes.AddRange(method.GetCustomAttributes<ServiceKnownTypeAttribute>());
+
+			foreach (ServiceKnownTypeAttribute attribute in attributes)
+				if (attribute.Type == null)
+					differences.Add(String.Format("{0} names a known type through the method {1} rather than by type, which this comparison cannot read.", contractInterface.Name, attribute.MethodName));
+
+			return attributes.Select(attribute => attribute.Type).Where(type => type != null).Distinct().ToArray();
 		}
 
 		/// <summary>Reads the server's operations: every method carrying [OperationContract], keyed by its wire name.</summary>

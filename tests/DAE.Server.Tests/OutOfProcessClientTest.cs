@@ -235,7 +235,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// The engine-side boundary behaviour this case was really about - a browse cursor that deletes the row it is on
 		/// at the end of the set - is covered in process by <see cref="CursorTest.TestDeleteAtEOF"/> and
 		/// <see cref="CursorTest.TestDeleteAtBOF"/>, which is the lowest layer that shows it. What this adds is the
-		/// view's own state after the delete, which is the part a bound form sees.
+		/// view's own state after the delete, which is the part a bound form sees. The case above ends on that same
+		/// behaviour - it deletes the last of two rows and lands on the first - so what is distinct here is only how the
+		/// view arrived: a navigated browse buffer rather than one a post has just resynchronized. Kept for that, and
+		/// because it is one of the deleted project's recorded intents; not because its assertions differ.
 		/// </remarks>
 		[Test]
 		public void DeletingTheViewsLastRowLeavesItOnTheRowBefore()

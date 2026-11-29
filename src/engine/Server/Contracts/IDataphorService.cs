@@ -17,19 +17,22 @@ namespace Alphora.Dataphor.DAE.Contracts
 	using Alphora.Dataphor.DAE.Streams;
 	using Alphora.Dataphor.DAE.Debug;
 
-	// System.Int32[] is in no operation's signature: it is the type of the m_array field inside the BitArray that
-	// Insert and Update carry, and the serializer reaches it when it writes that BitArray. BitArray is [Serializable]
-	// and is not a valid collection type, so DataContractSerializer writes it field by field with each field's type
-	// named in the payload, and a type named that way must be a known type or the write throws "Type 'System.Int32[]'
-	// ... is not expected". So a non-null BitArray could not be sent at all, which went unnoticed because nothing sent
-	// one: every caller in this repository passed null until a DataView posted an edit (OutOfProcessClientTest). No
-	// operation's signature changes and nothing that works today can see a difference, the only alternative to the
-	// message this now writes having been an exception. Whether it is byte for byte what .NET Framework's WCF wrote
-	// for a BitArray was not measured - there is no 3.1 runtime to measure against - so a 3.1 client against a 4.0
-	// server is not proved by this; that pairing is not supported anyway (see docs/migration-notes.md).
-	// NOTE: any other framework [Serializable] type added to an operation here needs the same treatment, and nothing
-	// says so at build time - the contract describes and the host opens either way, and only a case that sends a
-	// non-null value of it fails. If one is added, give it a test that sends one.
+	// System.Int32[] is in no operation's signature. BitArray, which Insert and Update carry, implements ISerializable,
+	// so DataContractSerializer writes it by asking BitArray.GetObjectData what to write rather than by reading its
+	// fields: three entries under the legacy names .NET Framework used - m_array as an int[], m_length and _version -
+	// and an entry written that way names its type in the payload, which only a known type may do. So without this
+	// attribute the write threw "Type 'System.Int32[]' ... is not expected" and a non-null BitArray could not be sent
+	// at all; nothing noticed, every caller in this repository having passed null until a DataView posted an edit
+	// (OutOfProcessClientTest). The int[] is not a field - on .NET 10 the field is a byte[] named _array - and the
+	// wire shape survives that rename because GetObjectData pins the legacy names. No operation's signature changes
+	// and nothing that works today can see a difference, the only alternative to the message this now writes having
+	// been an exception. .NET Framework's WCF took the same ISerializable path; whether it wrote byte-identical bytes
+	// was not measured - there is no 3.1 runtime to measure against - so this does not prove a 3.1 client against a
+	// 4.0 server, a pairing that is not supported anyway (see docs/migration-notes.md).
+	// NOTE: a parameter type added here that implements ISerializable needs this for every non-primitive type its
+	// GetObjectData writes, and nothing says so at build time - the contract describes and the host opens either way,
+	// and only a case that sends a non-null value fails. ContractParityTest holds the two copies' known types in step
+	// but cannot know that a type needs one, so give such a parameter a test that sends a value.
 	[ServiceKnownType(typeof(int[]))]
 	[ServiceContract(Name = "IDataphorService", Namespace = "http://dataphor.org/dataphor/3.0/")]
 	public interface IDataphorService

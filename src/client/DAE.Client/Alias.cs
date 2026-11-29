@@ -63,6 +63,12 @@ namespace Alphora.Dataphor.DAE.Client
 		{
 		}
 
+		// NOTE: this is an InternalSessionInfo - a private descendent - and DataContractSerializer refuses to write a
+		// descendent where the contract declares the base, so handing this object itself to a server (IServer.Connect,
+		// ProcessInfo) throws on the first call and faults the channel. Every caller clones it first for that reason:
+		// DataSession when its Alias is set, DAEConnection.Open. The descendent exists only for the type converter the
+		// property below declares as well, so dropping it would retire the trap - but these objects are what BOP writes
+		// into Aliases.config, and whether that file names this type was not established. Settle that before changing it.
 		private SessionInfo _sessionInfo = new InternalSessionInfo();
 		[Publish(PublishMethod.Inline)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
