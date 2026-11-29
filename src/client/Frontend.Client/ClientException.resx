@@ -219,4 +219,7 @@
   <data name="201149" xml:space="preserve">
     <value>{0}</value>
   </data>
+  <data name="201150" xml:space="preserve">
+    <value>The clipboard does not hold Dataphor data from this version of the client.</value>
+  </data>
 </root>

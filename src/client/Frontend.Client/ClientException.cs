@@ -119,6 +119,9 @@ namespace Alphora.Dataphor.Frontend.Client
 			
 			/// <summary>Error code 201149: "{0}".</summary>
 			Error = 201149,
+
+			/// <summary>Error code 201150: "The clipboard does not hold Dataphor data from this version of the client."</summary>
+			InvalidClipboardPayload = 201150,
 		}
 
 		// Resource manager for this exception class

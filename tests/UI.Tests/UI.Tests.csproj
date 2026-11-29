@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Compile Include="AttachedDataViewTest.cs" />
+    <Compile Include="ClipboardActionTest.cs" />
     <Compile Include="ContextMenuTest.cs" />
     <Compile Include="ControlConstruction.cs" />
     <Compile Include="ControlConstructionTest.cs" />
