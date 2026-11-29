@@ -107,6 +107,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// it had when the form opened: disabled, unless the clipboard already held this format. A window of its own
 			// rather than the form's, because AssignHandle would subclass a window this node does not own, and because
 			// the chain has to be left exactly as it was found when the form closes.
+			// NOTE: the viewer chain is the pre-Vista mechanism, only as sound as every other viewer in it, and this costs
+			// one window per pasteaction node. Both were measured acceptable on a form with one such node; if a form ever
+			// needs many, or the trigger stops enabling on a working machine, move to AddClipboardFormatListener.
 			_notifier.CreateHandle(new System.Windows.Forms.CreateParams());
 			_notifier.Install();
 		}

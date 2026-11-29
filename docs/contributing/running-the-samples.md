@@ -77,7 +77,7 @@ The second command runs [`SetupSampleComponents.d4`](../../tests/libraries/TestF
 
 The third command runs [`SetupSampleApplications.d4`](../../tests/libraries/TestFramework.Controls/Documents/SetupSampleApplications.d4), which does the same job for the three samples that have real data in them — `Sample.Rental`, `Sample.DetailAdd` and `Sample.Forms`. It is in the same test library for the same reason, and *What the data-shaped samples need* below says what it has to do that `SetupSampleComponents` did not. Leave it out if only `Sample.Components` is wanted; nothing in the second command depends on it.
 
-Registering `TestFramework.Controls` also runs its own `Register` document, which adds two more applications — `ProbeControls` and `ProbeScheduleWeek`, plus `ProbeSchedule` — over the probe forms described in [the node type checklist](node-type-checklist.md). They need nothing else: each builds its own session tables.
+Registering `TestFramework.Controls` also runs its own `Register` document, which adds three more applications — `ProbeControls`, `ProbeSchedule` and `ProbeScheduleWeek` — over the probe forms described in [the node type checklist](node-type-checklist.md). They need nothing else: each builds its own session tables.
 
 Two further libraries are worth registering if you mean to exercise the script compiler or the client's library download:
 
@@ -88,7 +88,7 @@ C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "insert row { System.Name('B
 
 `Sample.ScriptAction`'s own `Register` document adds the `BCLAccess` application, whose single button compiles a C# fragment at run time against assemblies outside the client's own reference closure. The second command adds `LibraryLoadingProbe` to that application's libraries, which is what makes the client download and load an assembly on connect — see *The client downloads an application's assemblies* below.
 
-All three commands are once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
+Every command in this step is once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
 
 ### 6. Create the alias
 
