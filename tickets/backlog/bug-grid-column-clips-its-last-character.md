@@ -18,7 +18,7 @@ Measured on the font the client runs with (Microsoft Sans Serif 8.25 point, whic
 
 | Quantity | Pixels |
 |---|---|
-| average character, over those 62 characters | 6.62, truncated to 6 or taken as 7 depending on rounding - the code truncates, giving 7 here |
+| average character, over those 62 characters | 7 (`(int)(MeasureString("A..Za..z0..9").Width / 62)`, which truncates) |
 | the string `1999` | 29 |
 | the column for `Frontend.Width = "4"` | 30 (the larger of 4 x 7 and the 28-pixel title plus 2) |
 | what is left for the text after the cell padding | 26 |

@@ -37,7 +37,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// machine state at all: see <see cref="NewAlias"/>.
 	/// </para>
 	/// <para>
-	/// One fixture, so that the four cases start one child server between them rather than three. The case the deleted
+	/// One fixture, so that the cases in it start one child server between them rather than one each. The case the deleted
 	/// project had that is not here is its attached data view - the same edit, insert and post with a DataSource and a
 	/// DBGrid on a shown Windows Forms form, pumping messages between the steps - which needs the Windows control
 	/// library and a message loop, and is recorded on ui-controls-port.
@@ -143,6 +143,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			_session.Execute("create table " + tableName + " { ID : Integer, Name : String, key { ID } };");
 		}
 
+		/// <summary>
+		/// The other table the application-transaction cases need: a detail whose own key carries the master's column.
+		/// </summary>
+		private void CreateDetailTable(string tableName)
+		{
+			_session.Execute("create table " + tableName + " { Master_ID : Integer, Tag : String, key { Master_ID, Tag } };");
+		}
+
 		private void InsertRow(string tableName, int id, string name)
 		{
 			_session.Execute("insert row { " + id.ToString() + " ID, '" + name + "' Name } into " + tableName + ";");
@@ -174,6 +182,37 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				view.Session = _session;
 				view.Expression = BrowseExpression(tableName);
 				view.UseApplicationTransactions = false;
+				view.Open();
+				return view;
+			}
+			catch
+			{
+				view.Dispose();
+				throw;
+			}
+		}
+
+		/// <summary>
+		/// A detail view on the fixture's session over the given table, linked to the given master, and left to begin an
+		/// application transaction of its own.
+		/// </summary>
+		/// <remarks>
+		/// The last of those is the point of the two cases that use this - the view has to be the one that
+		/// <em>begins</em> the transaction rather than one that joins a transaction somebody else began - so it is set
+		/// here rather than left to the constructor's default of true, where a reader would have to know the default to
+		/// see the case.
+		/// </remarks>
+		private DataView OpenDetailView(DataSource masterSource, string tableName)
+		{
+			DataView view = new DataView();
+			try
+			{
+				view.Session = _session;
+				view.Expression = tableName + " browse by { Master_ID, Tag } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
+				view.MasterSource = masterSource;
+				view.MasterKeyNames = "ID";
+				view.DetailKeyNames = "Master_ID";
+				view.UseApplicationTransactions = true;
 				view.Open();
 				return view;
 			}
@@ -347,10 +386,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// <para>
 		/// The first of the two faults that stopped Sample.DetailAdd - a derived detail browse whose Add action is a
-		/// script calling Insert on the browse's own source - from inserting anything at all. Both are on one path: a view
-		/// that is a detail <em>and</em> is the view that begins the application transaction. Every other view either has
-		/// no master (a root edit form) or joins a transaction somebody else began (a derived add form), and neither of
-		/// those meets them.
+		/// script calling Insert on the browse's own source - from inserting anything at all. What both faults need is a
+		/// view that names a param of its own <em>and</em> is the view that begins the application transaction; every
+		/// other view either names none or joins a transaction somebody else began (a derived add form). A detail is the
+		/// usual way to get the first, because the master restriction is what puts the params there, so it is what this
+		/// case builds - but a root view carrying its own <c>ParamGroups</c> reaches this fault too, which is why the fix
+		/// is not conditioned on there being a master.
 		/// </para>
 		/// <para>
 		/// <c>DataView.PrepareApplicationTransactionServer</c> opens a second cursor on the view's own expression, into
@@ -364,36 +405,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			const string MasterTableName = "DataViewATMaster";
 			const string DetailTableName = "DataViewATDetail";
-			_session.Execute("create table " + MasterTableName + " { ID : Integer, Name : String, key { ID } };");
-			_session.Execute("create table " + DetailTableName + " { Master_ID : Integer, Tag : String, key { Master_ID, Tag } };");
+			CreateTable(MasterTableName);
+			CreateDetailTable(DetailTableName);
 			InsertRow(MasterTableName, 1, "Northwind");
 
 			using (DataView master = OpenBrowseView(MasterTableName))
 			using (DataSource masterSource = new DataSource())
-			using (DataView detail = new DataView())
 			{
 				masterSource.DataSet = master;
 
-				detail.Session = _session;
-				detail.Expression = DetailTableName + " browse by { Master_ID, Tag } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
-				detail.MasterSource = masterSource;
-				detail.MasterKeyNames = "ID";
-				detail.DetailKeyNames = "Master_ID";
-				// The point of the case: left at its default of true, so that this view is the one that begins the
-				// transaction rather than one that joins a transaction already begun.
-				detail.UseApplicationTransactions = true;
-				detail.Open();
+				using (DataView detail = OpenDetailView(masterSource, DetailTableName))
+				{
+					detail.Insert();
 
-				detail.Insert();
+					Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
+					Assert.That(detail["Master_ID"].HasValue(), Is.True, "The new row did not get the master's key from the restriction it is opened under.");
+					Assert.That(detail["Master_ID"].AsInt32, Is.EqualTo(1), "The new row carries a master key the master view is not on.");
 
-				Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
-				Assert.That(detail["Master_ID"].HasValue(), Is.True, "The new row did not get the master's key from the restriction it is opened under.");
-				Assert.That(detail["Master_ID"].AsInt32, Is.EqualTo(1), "The new row carries a master key the master view is not on.");
+					detail["Tag"].AsString = "first";
+					detail.Post();
 
-				detail["Tag"].AsString = "first";
-				detail.Post();
-
-				Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "The post left the detail view in a modification state.");
+					Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "The post left the detail view in a modification state.");
+				}
 			}
 
 			// Read back on the session rather than off the view, so that the assertion is about what the application
@@ -433,33 +466,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			const string MasterTableName = "DataViewATEmptyMaster";
 			const string DetailTableName = "DataViewATEmptyMasterDetail";
-			_session.Execute("create table " + MasterTableName + " { ID : Integer, Name : String, key { ID } };");
-			_session.Execute("create table " + DetailTableName + " { Master_ID : Integer, Tag : String, key { Master_ID, Tag } };");
+			CreateTable(MasterTableName);
+			CreateDetailTable(DetailTableName);
 
 			using (DataView master = OpenBrowseView(MasterTableName))
 			using (DataSource masterSource = new DataSource())
-			using (DataView detail = new DataView())
 			{
 				Assert.That(master.IsEmpty(), Is.True, "The master table this case creates is empty, and the view over it is not.");
 
 				masterSource.DataSet = master;
 
-				detail.Session = _session;
-				detail.Expression = DetailTableName + " browse by { Master_ID, Tag } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
-				detail.MasterSource = masterSource;
-				detail.MasterKeyNames = "ID";
-				detail.DetailKeyNames = "Master_ID";
-				detail.UseApplicationTransactions = true;
-				detail.Open();
+				using (DataView detail = OpenDetailView(masterSource, DetailTableName))
+				{
+					detail.Insert();
 
-				detail.Insert();
+					Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
+					Assert.That(detail["Master_ID"].HasValue(), Is.False, "The new row took a master key from a master that has no row.");
 
-				Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
-				Assert.That(detail["Master_ID"].HasValue(), Is.False, "The new row took a master key from a master that has no row.");
+					detail.Cancel();
 
-				detail.Cancel();
-
-				Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "Cancel did not return the detail view to browse.");
+					Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "Cancel did not return the detail view to browse.");
+				}
 			}
 		}
 	}

@@ -35,9 +35,15 @@ namespace Alphora.Dataphor.DAE.Server
 			// Started with none, every stack reference in that tree is off by the number of params: a cursor over a
 			// master/detail restriction, whose condition names the master value, then fails its first Default with
 			// "Stack index out of range".
-			// NOTE: the two orders agree only while the process has no locals. The compile pushes params and then
-			// ProcessLocals; Program.Start pushes ProcessLocals and then params. Nothing in the product sets a process
-			// local on a client process today; if one ever does, the indices cross and this is where to start.
+			// NOTE: this matches the compile only while the internal process has no locals of its own. The compile
+			// (LocalExpressionPlan.GetDataType) pushes a symbol per param and then one per ServerProcess.ProcessLocals,
+			// while this program pushes no locals at all - ShouldPushLocals is left false, so Start pushes nothing but
+			// the params - which would leave the tree counting from a symbol that is never on the stack. Reordering the
+			// compile would not close that: the process's set of locals can change between the plan's compile and this
+			// open. Nothing puts a local on a client's internal process today - only a var in the catalog script
+			// GetDataType runs would - which is why this is a note rather than a fix; if one ever does, start here and
+			// at GetDataType. Dispose's Stop(null) is right for the same reason: there are no locals for it to pop
+			// back, no param here is written to, and Program.Stop discards the rest of its window either way.
 			_internalProgram.Start(_plan.Params);
 			_buffer = new LocalRows();
 			_bookmarks = new LocalBookmarks();

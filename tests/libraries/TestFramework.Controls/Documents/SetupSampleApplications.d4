@@ -12,7 +12,10 @@
 //   D4Runner.exe /Instance:<name> "RegisterLibrary('Frontend'); RegisterLibrary('TestFramework.Controls');"
 //   D4Runner.exe /Instance:<name> "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleApplications');"
 
-var LLibrary := LibraryName();
+// Named differently from SetupSampleComponents' variable of the same purpose: a var in a script run through
+// Frontend.ExecuteScript becomes a process local that outlives the script, so two scripts declaring one name
+// cannot both be run on one session.
+var LCurrentLibrary := LibraryName();
 
 // Sample.Rental --------------------------------------------------------------------------------
 //
@@ -32,7 +35,7 @@ var LLibrary := LibraryName();
 //    current-library selector does for a person working in the IDE.
 //
 // CreateDevice.d4 creates RentalDevice as a SimpleDevice, which writes its tables to files under the
-// instance's LibraryData folder, so this sample's data survives a server restart. The class lives in
+// instance's own Data folder, so this sample's data survives a server restart. The class lives in
 // the SimpleDevice library, which Sample.Rental does not name as a requisite, so register it first.
 
 RegisterLibrary('SimpleDevice');
@@ -41,7 +44,7 @@ RegisterLibrary('Sample.Rental');
 SetLibrary('Sample.Rental');
 Frontend.ExecuteScript('Sample.Rental', 'CopyCompleted');
 Frontend.ExecuteScript('Sample.Rental', 'Register');
-SetLibrary(LLibrary);
+SetLibrary(LCurrentLibrary);
 
 Frontend.AddApplication('Rental', 'Sample.Rental - the video rental application', ".Frontend.Form('Sample.Rental', 'MainForm')", 'Sample.Rental');
 Frontend.AddApplication('RentalMovieActor', 'Sample.Rental - movies and actors, a customized derived browse', ".Frontend.Form('Sample.Rental', 'BrowseMovieActor')", 'Sample.Rental');
@@ -80,7 +83,7 @@ Category := table
 	row { 3 ID, 'Services' Name },
 	row { 4 ID, 'Training' Name }
 };
-SetLibrary(LLibrary);
+SetLibrary(LCurrentLibrary);
 
 Frontend.AddApplication('DetailAdd', 'Sample.DetailAdd - a master browse with the customized detail', ".Frontend.Derive('Sample.DetailAdd.Master', 'Browse')", 'Sample.DetailAdd');
 Frontend.AddApplication('DetailAddDetail', 'Sample.DetailAdd - the customized detail browse on its own', ".Frontend.Form('Sample.DetailAdd', 'DetailBrowse')", 'Sample.DetailAdd');
@@ -99,7 +102,7 @@ Customer := table
 	row { 1 ID, 'Acme Supply' Name, '555-0100' Phone, '1 Industrial Way' Address, 'Provo' City, 'UT' State, '84601' Zip },
 	row { 2 ID, 'Benson Freight' Name, '555-0101' Phone, '22 Dock Road' Address, 'Orem' City, 'UT' State, '84057' Zip }
 };
-SetLibrary(LLibrary);
+SetLibrary(LCurrentLibrary);
 
 Frontend.AddApplication('Forms', 'Sample.Forms - a derived browse over Customer', ".Frontend.Derive('Sample.Forms.Customer', 'Browse')", 'Sample.Forms');
 Frontend.AddApplication('FormsAdd', 'Sample.Forms - the add customization over two ancestors', ".Frontend.Form('Sample.Forms', 'CustomerAdd')", 'Sample.Forms');

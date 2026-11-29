@@ -879,8 +879,10 @@ namespace Alphora.Dataphor.DAE.Client
 						_aTCursor.Expression = InternalGetExpression();
 						// The same params the main cursor has, because the expression is the same one: InternalGetExpression
 						// writes the master restriction into it, and the AMaster... identifiers that restriction names are
-						// supplied by nothing but this collection. They are the same DataParam objects, so the SetParamValues
-						// below - which binds the main cursor's collection - gives this cursor its values too.
+						// supplied by nothing but this collection - as are the params a view's own ParamGroups put there,
+						// which is why this is not conditioned on there being a master. They are the same DataParam
+						// objects, so the SetParamValues below - which binds the main cursor's collection - gives this
+						// cursor its values too.
 						_aTCursor.Params.AddRange(_cursor.Params);
 						_aTCursor.Prepare();
 						try
