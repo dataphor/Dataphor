@@ -50,8 +50,11 @@ namespace Alphora.Dataphor.UI.Tests
 			// including one of those two, nine controls of the client's dialogs came out at the live font size inside
 			// parents still at their 96-dot-per-inch coordinates, so WindowsFormConstructionTest's recorded geometry
 			// passed alone and failed in the full run. Process awareness can only be set once and only before the first
-			// window, which is what this fixture guarantees, so WPF's own later attempt is then a no-op.
-			Assert.That(Application.SetHighDpiMode(HighDpiMode.DpiUnaware), Is.True, "the resolution mode was already fixed before this fixture ran");
+			// window, which is what this fixture guarantees, so WPF's own later attempt is then a no-op. The assertion is on
+			// the state that results rather than on the call's own answer, which is also false when the process is already
+			// unaware for a reason of its own - harmless, and not worth failing a whole namespace over.
+			Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
+			Assert.That(Application.HighDpiMode, Is.EqualTo(HighDpiMode.DpiUnaware), "this process is resolution-aware, so every geometry recorded here would be measured at the display's own scaling");
 		}
 	}
 }

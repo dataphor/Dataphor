@@ -21,9 +21,10 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </summary>
 	/// <remarks>
 	/// Shared by <see cref="ControlConstructionTest"/> and <see cref="WindowsFormConstructionTest"/>, which bring their
-	/// own assembly and their own recorded list and nothing else. The handle dance below is the part that must not
-	/// drift between them: its correctness is not obvious from reading it, and a copy that lost the <c>Handle</c> read
-	/// would still pass while testing almost nothing.
+	/// own assembly and their own recorded list and nothing else. Both passes here go through the one
+	/// <see cref="ForEachConstructedControl"/> below, because the handle dance it holds must not be copied: its
+	/// correctness is not obvious from reading it, and a copy that lost the <c>Handle</c> read would still pass while
+	/// testing almost nothing.
 	/// </remarks>
 	internal static class ControlConstruction
 	{
@@ -35,17 +36,13 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		public static void AssertEveryControlConstructsAndCreatesItsHandle(Assembly assembly, string[] withoutAParameterlessConstructor)
 		{
-			List<Type> controls = ConcreteControls(assembly);
-
 			Assert.That
 			(
-				controls.Where(type => type.GetConstructor(Type.EmptyTypes) == null).Select(Signature),
+				ConcreteControls(assembly).Where(type => type.GetConstructor(Type.EmptyTypes) == null).Select(Signature),
 				Is.EquivalentTo(withoutAParameterlessConstructor)
 			);
 
-			using (Form host = NewOffscreenForm())
-				foreach (Type type in Constructible(controls))
-					AssertConstructsAndCreatesItsHandle(type, host);
+			ForEachConstructedControl(assembly, (type, control) => Assert.That(control.IsHandleCreated, Is.True, type.FullName));
 		}
 
 		/// <summary>
@@ -64,10 +61,10 @@ namespace Alphora.Dataphor.UI.Tests
 		/// coordinates would stay at 96 while the font inside it grew.
 		/// </para>
 		/// <para>
-		/// Measuring a caption is not <see cref="TextRenderer.MeasureText(string, Font)"/> on its own: a label wraps,
-		/// so a long explanatory caption needs the width it has and as many lines as that takes, and the ampersand that
-		/// marks a keyboard mnemonic is not drawn. Measured 2026-11-29, taking the width of one unwrapped line instead
-		/// calls three wrapped labels of <c>EditAliasForm</c> clipped when none of them is.
+		/// Measuring a caption is not <see cref="TextRenderer.MeasureText(string, Font)"/> on its own: a label wraps, so
+		/// a long explanatory caption needs the width it has and as many lines as that takes. Measured 2026-11-29, taking
+		/// the width of one unwrapped line instead calls three wrapped labels of <c>EditAliasForm</c> clipped when none of
+		/// them is, and on a 192-dot-per-inch display eight buttons whose captions fit on the one line they have.
 		/// </para>
 		/// </remarks>
 		public static void AssertEveryChildFitsWhereItIsDrawn(Assembly assembly, string[] childrenOutsideTheirParent, string[] captionsNarrowerThanTheirText)
@@ -75,31 +72,7 @@ namespace Alphora.Dataphor.UI.Tests
 			List<string> outside = new List<string>();
 			List<string> narrower = new List<string>();
 
-			using (Form host = NewOffscreenForm())
-				foreach (Type type in Constructible(ConcreteControls(assembly)))
-				{
-					Control control = (Control)Activator.CreateInstance(type);
-					try
-					{
-						if (!(control is Form))
-							host.Controls.Add(control);
-						else
-							MoveOffscreen((Form)control);
-
-						// The same handle dance AssertConstructsAndCreatesItsHandle explains: it is what runs the
-						// layout, and without it every child here would still be at its constructed coordinates.
-						IntPtr unused = control.Handle;
-						control.CreateControl();
-
-						Collect(type.Name, control, outside, narrower);
-					}
-					finally
-					{
-						if (!(control is Form))
-							host.Controls.Remove(control);
-						control.Dispose();
-					}
-				}
+			ForEachConstructedControl(assembly, (type, control) => Collect(type.Name, control, outside, narrower));
 
 			Assert.Multiple
 			(
@@ -113,12 +86,14 @@ namespace Alphora.Dataphor.UI.Tests
 
 		private static void Collect(string owner, Control control, List<string> outside, List<string> narrower)
 		{
+			// A parent with no client area has nothing to be inside and has not been laid out: the property grid's own
+			// editors are built that way, and reporting them would bury the forms this pass is about.
+			Rectangle available = control.ClientRectangle;
+			bool laidOut = (available.Width > 0) && (available.Height > 0);
+
 			foreach (Control child in control.Controls)
 			{
-				// A parent with no client area has nothing to be inside and has not been laid out: the property grid's
-				// own editors are built that way, and reporting them would bury the forms this pass is about.
-				Rectangle available = child.Parent.ClientRectangle;
-				if ((available.Width > 0) && (available.Height > 0) && !available.Contains(child.Bounds))
+				if (laidOut && !available.Contains(child.Bounds))
 					outside.Add(owner + "." + Name(child));
 
 				if (IsFixedCaption(child) && !CaptionFits(child))
@@ -137,23 +112,27 @@ namespace Alphora.Dataphor.UI.Tests
 					&& !String.IsNullOrEmpty(control.Text);
 		}
 
+		/// <summary>
+		/// Whether the control's text fits the height it has, wrapped to the width it has. NOTE: the width used is the
+		/// whole control's, where a check box or radio button spends its leftmost dozen-odd pixels on the glyph and a
+		/// button its border, so each of those has rather less room for text than this allows. The measure finds clipping
+		/// without proving its absence, which is the right way round for a recorded list.
+		/// </summary>
 		private static bool CaptionFits(Control control)
 		{
+			// No NoPrefix flag, so the ampersand that marks the keyboard mnemonic is left out of the measurement exactly
+			// as the control leaves it out of what it draws - measured 2026-11-29, "&Cancel" and "Cancel" both come back 43
+			// pixels wide in the default font, and 53 with NoPrefix. Stripping the marker here as well would be the same
+			// answer written twice.
 			Size needed =
 				TextRenderer.MeasureText
 				(
-					WithoutMnemonicMarkers(control.Text),
+					control.Text,
 					control.Font,
 					new Size(control.Width, Int32.MaxValue),
 					TextFormatFlags.WordBreak
 				);
 			return needed.Height <= control.Height;
-		}
-
-		/// <summary> The text as the control draws it: a single ampersand marks the mnemonic and is not drawn, a doubled one draws as one. </summary>
-		private static string WithoutMnemonicMarkers(string text)
-		{
-			return String.Join("&", text.Split("&&").Select(part => part.Replace("&", String.Empty)));
 		}
 
 		private static string Name(Control control)
@@ -175,33 +154,45 @@ namespace Alphora.Dataphor.UI.Tests
 			return controls.Where(type => type.GetConstructor(Type.EmptyTypes) != null);
 		}
 
-		private static void AssertConstructsAndCreatesItsHandle(Type type, Form host)
+		/// <summary>
+		/// Constructs each control of <paramref name="assembly"/> that can be constructed, gives it a window handle and
+		/// so runs its layout, hands it to <paramref name="examine"/> and disposes it.
+		/// </summary>
+		/// <remarks>
+		/// Forcing the handle first is what makes <see cref="Control.CreateControl"/> do its work: CreateControl is a
+		/// no-op while the control's visible chain is false, which it is under a host form that is never shown, and it
+		/// ignores that only once the handle exists. Together they run the handle, layout and paint setup - so without
+		/// both, a geometry pass would read every child at the coordinates it was constructed with.
+		/// </remarks>
+		private static void ForEachConstructedControl(Assembly assembly, Action<Type, Control> examine)
 		{
-			Control control = null;
-			try
-			{
-				Assert.DoesNotThrow(() => { control = (Control)Activator.CreateInstance(type); }, type.FullName);
-				if (!(control is Form))
-					host.Controls.Add(control);
-				else
-					MoveOffscreen((Form)control);
-
-				// Forcing the handle first is what makes CreateControl do its work: CreateControl is a no-op while the
-				// control's visible chain is false, which it is under a host form that is never shown, and it ignores
-				// that only once the handle exists. Together they run the handle, layout and paint setup.
-				Assert.DoesNotThrow(() => { IntPtr unused = control.Handle; }, type.FullName);
-				Assert.DoesNotThrow(() => control.CreateControl(), type.FullName);
-				Assert.That(control.IsHandleCreated, Is.True, type.FullName);
-			}
-			finally
-			{
-				if (control != null)
+			using (Form host = NewOffscreenForm())
+				foreach (Type type in Constructible(ConcreteControls(assembly)))
 				{
-					if (!(control is Form))
-						host.Controls.Remove(control);
-					control.Dispose();
+					Control control = null;
+					try
+					{
+						Assert.DoesNotThrow(() => { control = (Control)Activator.CreateInstance(type); }, type.FullName);
+						if (!(control is Form))
+							host.Controls.Add(control);
+						else
+							MoveOffscreen((Form)control);
+
+						Assert.DoesNotThrow(() => { IntPtr unused = control.Handle; }, type.FullName);
+						Assert.DoesNotThrow(() => control.CreateControl(), type.FullName);
+
+						examine(type, control);
+					}
+					finally
+					{
+						if (control != null)
+						{
+							if (!(control is Form))
+								host.Controls.Remove(control);
+							control.Dispose();
+						}
+					}
 				}
-			}
 		}
 
 		/// <summary>The type and the parameters of each of its public constructors, as a recorded list spells them.</summary>

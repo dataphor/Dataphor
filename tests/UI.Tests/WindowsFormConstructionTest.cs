@@ -57,7 +57,9 @@ namespace Alphora.Dataphor.UI.Tests
 		/// dialogs: all three are coordinates drawn for 8-point MS Sans Serif and drawn ever since in 9-point Segoe UI,
 		/// so each wraps to one line more than it has room for. They are cosmetic defects of their own, which
 		/// <c>bug-dialog-captions-drawn-for-the-old-font</c> owns; widening a control to shorten this list would hide
-		/// the defect rather than fix it.
+		/// the defect rather than fix it. Two of the three are short by only 3 and 2 pixels, so a machine whose Segoe UI
+		/// metrics differ by one would fail this list from the other side - which is the intended outcome, this being the
+		/// record of what these dialogs measure rather than a tolerance.
 		/// </summary>
 		private static readonly string[] _captionsNarrowerThanTheirText =
 		{

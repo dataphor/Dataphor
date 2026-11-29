@@ -53,3 +53,7 @@ A fix should also say what happens to a column whose declared width is already g
 - A browse form over a table with an Integer year column declared four characters wide shows all four digits.
 - A date column with the default width shows the whole date.
 - A column whose declared width is comfortably larger than its content does not visibly change.
+
+## The measurements above predate the display-resolution change
+
+They were taken with the client still drawn at 96 dots per inch and stretched by Windows. `ui-client-dpi-mode` has since made it draw at the display's real resolution, so on a display scaled above 100 % the same shortfall is a smaller fraction of a character: the cause is a truncation that throws away up to one dot per character, and there are twice as many dots per character at 200 %. The defect and its arithmetic are unchanged and nothing moved at 100 % - but anyone re-measuring or re-screenshotting this should say which scaling they were at.

@@ -45,6 +45,7 @@
     <Compile Include="NodeTypes.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ScalingBaselineTest.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
     <Compile Include="WindowsClientResourceTest.cs" />
     <Compile Include="WindowsFormConstructionTest.cs" />
