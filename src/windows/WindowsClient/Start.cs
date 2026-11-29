@@ -10,6 +10,7 @@ using WinForms = System.Windows.Forms;
 using Alphora.Dataphor.Frontend.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
 using Alphora.Dataphor.DAE.Client;
+using Alphora.Dataphor.DAE.Service;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows.Executable
 {
@@ -27,6 +28,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows.Executable
 		{
 			WinForms.Application.SetUnhandledExceptionMode(WinForms.UnhandledExceptionMode.CatchException, true);
 			WinForms.Application.EnableVisualStyles();
+
+			// A non-embedded in-process alias starts a full server with network endpoints inside this process. DAE.Client
+			// holds that host behind IDataphorServiceHost so that the client libraries need not reference the hosting
+			// assembly (DataphorServiceHostFactory's remarks say why); a host application installs the call, and with none
+			// installed such an alias raises ClientException 121137. Here rather than in Frontend.Client.Windows because a
+			// process-wide static belongs to start-up and that library's other consumers must not acquire the dependency.
+			// Above the try deliberately: a failure to build a host is a start-up failure, not an application error.
+			DataphorServiceHostFactory.BuildCall = () => new DataphorServiceHost();
 
 			WinForms.Application.ThreadException += new ThreadExceptionEventHandler(ThreadException);
 			try

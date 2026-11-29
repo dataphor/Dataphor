@@ -35,6 +35,7 @@
     <Project Path="src/windows/DAE.Client.Controls/DAE.Client.Controls.csproj" />
     <Project Path="src/windows/Frontend.Client.WPF/Frontend.Client.WPF.csproj" />
     <Project Path="src/windows/Frontend.Client.Windows/Frontend.Client.Windows.csproj" />
+    <Project Path="src/windows/WindowsClient/Frontend.Client.Windows.Executable.csproj" />
   </Folder>
   <Folder Name="/libraries/">
     <Project Path="libraries/Connection/Source/DAE.Connection.csproj" />

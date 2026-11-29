@@ -36,10 +36,11 @@
   <!-- The text-editor control the TextEditor\ nodes are built on, as the legacy project had it: a loose assembly under
        external\, not a package. ui-editor-and-docking replaces it, with this project and Dataphoria both building.
 
-       NOTE: this file is copy-local here but does NOT reach the runtime layout's bin\ - GetDataphorLayoutItems in
-       Directory.Build.targets returns a project's own output plus its package runtime files, and a loose assembly
-       reference is neither (measured 2026-11-29). Nothing in the layout needs it yet; ui-windows-client-port is where it
-       starts to matter, and carries the decision as an arm on its ticket. -->
+       It reaches the runtime layout's bin\ since ui-windows-client-port, which put WindowsClient.exe there and so made
+       a layout without this file one whose client cannot open a form with a texteditor element. GetDataphorLayoutItems
+       in Directory.Build.targets used to return a project's own output plus its package runtime files only; it now also
+       returns a project's loose-reference copy-local files, and the comment at that line says how the three origins are
+       told apart. -->
   <ItemGroup>
     <Reference Include="ICSharpCode.TextEditor">
       <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>

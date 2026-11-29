@@ -225,14 +225,21 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			catch (AbortException) { }
         }
 
-        // NOTE: on .NET 10 this comes back empty or short in any program that does not name the store assemblies
-        // in its own .deps.json - there is no app-local probing, so Assembly.Load below fails by name for a file
-        // this scan just found on disk, and the catch around the loop then abandons the rest of the folder. Only
-        // the autocomplete suggestions on the catalog store class name box are lost (it is a text box and the
-        // setting is optional), so nothing is broken; passing file.FullName to Assembly.LoadFrom would restore the
-        // .NET Framework behaviour and its cost of loading every assembly in the folder, and reading the metadata
-        // without loading is the better answer. ui-windows-client-port carries the decision, as the first program
-        // that shows this form.
+        // Loads by path, not by name: on .NET 10 there is no app-local probing, so Assembly.Load with a simple name
+        // fails for a file this scan just found on disk unless the running program names it in its own .deps.json.
+        // That threw FileNotFoundException, which the per-file catch below did not cover, so the catch around the
+        // whole loop abandoned the folder at the first such file - and in the Windows client that file sorts before
+        // every store, so the list came back empty rather than short (measured 2026-11-29: 13 of the 66 .dll files
+        // in the runtime layout's bin\ are outside the client's own dependency list). LoadFrom restores what .NET
+        // Framework did here, and a file's own failure is now caught per file.
+        //
+        // NOTE: accepted tradeoff - this loads every managed assembly in the program's folder into the process when the
+        // dialog opens, which is what .NET Framework's probing did too, and in a client folder that now carries Roslyn
+        // that is tens of megabytes mapped for a list of autocomplete suggestions. Weighed against reading each file's
+        // metadata without loading it (System.Reflection.MetadataLoadContext, a package, plus walking base types across
+        // files by hand) and kept, because the cost falls once on a modal dialog a user opens rarely and the behaviour
+        // is then exactly 3.1's. Revisit if opening this dialog becomes slow, or if anything else in the client needs a
+        // metadata-only reader anyway.
         private string[] GetCatalogStoreClassNames()
         {
             string path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
@@ -247,8 +254,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 					// Load the file into the application domain.
 					try
 					{
-						AssemblyName assemblyName = AssemblyName.GetAssemblyName(file.FullName);
-						var assembly = Assembly.Load(assemblyName.ToString());
+						Assembly assembly = Assembly.LoadFrom(file.FullName);
+						AssemblyName assemblyName = assembly.GetName();
 						foreach (var type in assembly.GetTypes())
 						{
 							if (type.IsSubclassOf(typeof(Alphora.Dataphor.DAE.Store.SQLStore)))
@@ -262,6 +269,16 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						//HACK: How do I know if a .dll file is (or not) a .NET assembly?
 						// BTR: According to Microsoft, this hack is the correct way to determine whether you have a .NET assembly.
 						// See the FileUtility.IsAssembly
+					}
+					catch (FileLoadException)
+					{
+						// A managed assembly in this folder that will not load - a dependency of its own is missing, or a
+						// copy of it is already loaded under a different version. Skip the file and go on: one such file
+						// must not cost the suggestions every other file in the folder would contribute.
+					}
+					catch (ReflectionTypeLoadException)
+					{
+						// GetTypes could not resolve the base type or an interface of some type in the assembly. Same answer.
 					}
 				}
 			}

@@ -38,9 +38,11 @@
 
   <!--
     GetDataphorLayoutItems returns, and copies nothing:
-      DataphorLayoutKind=Output   the assembly, its .pdb and satellite assemblies, and for an executable project also its
-                                  application host, .deps.json and .runtimeconfig.json (never .runtimeconfig.dev.json: the
-                                  development runtime configuration names the building developer's NuGet cache);
+      DataphorLayoutKind=Output   the assembly, its .pdb and satellite assemblies, the copy-local files of the project's own
+                                  loose assembly references (a <Reference> with a HintPath into external\, which is neither
+                                  a package nor a project), and for an executable project also its application host,
+                                  .deps.json and .runtimeconfig.json (never .runtimeconfig.dev.json: the development
+                                  runtime configuration names the building developer's NuGet cache);
       DataphorLayoutKind=Package  the package runtime files, keeping NuGetPackageId, AssetType, RuntimeIdentifier and
                                   DestinationSubPath, and DataphorPrivate=true when no project this one references has the package.
     DataphorLayoutPath is the file's path relative to the folder it goes to, in the SDK's copy-local shape. A project in a library's
@@ -83,6 +85,22 @@
       <_DataphorLayoutItem Include="$(TargetPath)" DataphorLayoutKind="Output" DataphorLayoutPath="$(TargetFileName)" />
       <_DataphorLayoutItem Include="@(DebugSymbolsProjectOutputGroupOutput->'%(FinalOutputPath)')" Condition="Exists('%(DebugSymbolsProjectOutputGroupOutput.FinalOutputPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(DebugSymbolsProjectOutputGroupOutput.TargetPath)" />
       <_DataphorLayoutItem Include="@(SatelliteDllsProjectOutputGroupOutput->'%(FinalOutputPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(SatelliteDllsProjectOutputGroupOutput.TargetPath)" />
+      <!--
+        A loose assembly reference - a <Reference> whose HintPath names a checked-in file under external\ - is copy-local
+        like a package file but reaches none of the package item lists above, so without this line the layout would hold a
+        .deps.json naming a file the layout does not have, and the first form with a texteditor element would fail with
+        FileNotFoundException. ReferenceCopyLocalPaths carries all three origins, told apart by metadata: a package file has
+        NuGetPackageId, a referenced project's output has ReferenceSourceTarget=ProjectReference (and reaches the layout
+        through that project's own answer to this target), and what is left is resolved by RAR from a HintPath. Treated as
+        Output rather than Package because that is what it is to the layout - a file that must sit beside this project's
+        assembly - and because the private/shared split the package files get is about NuGet package ids, which these have
+        none of. Today that is external\ICSharpCode.TextEditor.dll in Frontend.Client.Windows; ui-editor-and-docking and
+        ui-dataphoria-port bring the docking and Ascend binaries through the same route until they are replaced.
+      -->
+      <_DataphorLayoutItem Include="@(ReferenceCopyLocalPaths)"
+                           Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)' == '' and '%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ResolveAssemblyReference'"
+                           DataphorLayoutKind="Output"
+                           DataphorLayoutPath="%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
       <!--
         An executable project also contributes the three files a host needs beside its assembly. $(ProjectDepsFilePath) and
         $(ProjectRuntimeConfigFilePath) are the SDK's own properties for them (Microsoft.NET.Sdk.targets) and both point into

@@ -33,6 +33,7 @@
       "DAEServer",
       "DAEService",
       "D4Runner",
+      "WindowsClient",
       "Alphora.Shipping"
     ],
     "ignored": [
