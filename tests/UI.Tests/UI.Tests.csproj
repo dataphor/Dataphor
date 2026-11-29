@@ -39,6 +39,7 @@
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />
     <Compile Include="HostedServerInstance.cs" />
+    <Compile Include="ImageCaptureFormTest.cs" />
     <Compile Include="NodeTypes.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

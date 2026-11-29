@@ -58,6 +58,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		public const int CapabilityNameSize = 100;
 		public const int CapabilityVersionSize = 100;
+
+		/// <summary> Fills the device list with the capture drivers the machine reports. </summary>
+		/// <remarks>
+		/// Asking for the descriptions is a query and nothing more - it opens no window and connects to nothing - so it
+		/// belongs in the constructor. Acting on the answer does not; see <see cref="SelectTheOnlyDevice"/>.
+		/// </remarks>
 		private void InitializeDrivers()
 		{
 			string name = "".PadRight(100);
@@ -65,10 +71,40 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			short driverIndex = 0;
 			while (capGetDriverDescriptionA(driverIndex++, ref name, CapabilityNameSize, ref version, CapabilityVersionSize))
 				FDevices.Items.Add(name.Trim());
-			if (FDevices.Items.Count == 1)
+		}
+
+		private bool _onlyDeviceSelected;
+
+		/// <summary> 3.1's convenience: a machine reporting exactly one capture device has it selected for the user. </summary>
+		/// <remarks>
+		/// <para>
+		/// Done when the form is shown, which is where 3.1 did not have it: 3.1 selected the device from the
+		/// constructor. Selecting one connects to its driver (<see cref="FDevices_SelectedIndexChanged"/> sends
+		/// WM_CAP_DRIVER_CONNECT), and a device reached through the Video for Windows compatibility layer - the
+		/// "Microsoft WDM Image Capture (Win32)" shim, which is present on a machine with no camera at all - answers
+		/// that message with its capture-source property page: a modal window titled "Video Source" that only a person
+		/// can close. From the constructor that window opens before this form is on screen, over whatever the user was
+		/// looking at, and anything that merely constructs the form without showing it blocks on it with nothing to
+		/// explain why. Measured 2026-11-29: that is what it does to <c>WindowsFormConstructionTest</c>, which
+		/// constructs every form this assembly ships - the run sat for 11 minutes and finished only because someone
+		/// closed the dialog by hand. Here the connection happens where the user asked for it, with this form already
+		/// behind the dialog.
+		/// </para>
+		/// <para>
+		/// Once only: <see cref="Form.OnShown"/> is raised again if the form is hidden and shown a second time, and a
+		/// second pass would disconnect and reconnect the device - another "Video Source" dialog - for no gain. The
+		/// assignment alone connects: 3.1 called the handler by hand after it, which the designer's
+		/// <c>SelectedIndexChanged</c> wiring had already done, so the device was connected, disconnected and connected
+		/// again. Measured 2026-11-29: assigning <see cref="ComboBox.SelectedIndex"/> over its initial -1 raises the
+		/// event exactly once, with or without a window handle.
+		/// </para>
+		/// </remarks>
+		private void SelectTheOnlyDevice()
+		{
+			if (!_onlyDeviceSelected && (FDevices.Items.Count == 1))
 			{
+				_onlyDeviceSelected = true;
 				FDevices.SelectedIndex = 0;
-				FDevices_SelectedIndexChanged(this, null);
 			}
 		}
 
@@ -263,6 +299,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			base.OnShown(e);
 			// HACK: The first control doesn't have focus when this form is shown (???) so we have to explicitly focus it.
 			FDevices.Focus();
+			SelectTheOnlyDevice();
 		}                             
 	}
 }
