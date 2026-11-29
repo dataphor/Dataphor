@@ -36,6 +36,21 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
+  <!--
+    Roslyn, which ScriptCompiler compiles a form's script actions with. Versions are in Directory.Packages.props; the
+    two packages must stay on one version, both depending on Microsoft.CodeAnalysis.Common.
+
+    NOTE: these three assemblies cost the runtime layout's bin\ 24.87 MiB (measured 2026-11-29 in Debug: 42 files,
+    26,079,504 bytes, which took bin\ from 39.75 to 64.64 MiB). Ten and a half of those megabytes are 39 localized
+    resource assemblies, thirteen languages of Roslyn's own diagnostic messages, which is what a script author sees in
+    a compile error. If the ClickOnce payload (WS9, installer-clickonce-client) needs to be smaller,
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages> drops them and leaves English diagnostics.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.VisualBasic" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\engine\Base\Base.csproj" />
     <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
@@ -76,6 +91,7 @@
     <Compile Include="ImageUtility.cs" />
     <Compile Include="LookupUtility.cs" />
     <Compile Include="ScriptAction.cs" />
+    <Compile Include="ScriptCompiler.cs" />
     <Compile Include="SetPropertyAction.cs" />
     <Compile Include="ShowLinkAction.cs" />
   </ItemGroup>

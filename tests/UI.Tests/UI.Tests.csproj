@@ -38,6 +38,7 @@
     <Compile Include="HostedServerInstance.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ScriptCompilerTest.cs" />
     <Compile Include="WindowsFormsSetUp.cs" />
   </ItemGroup>
 

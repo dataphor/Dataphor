@@ -12,6 +12,15 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CoreWCF.NetTcp" Version="1.9.1" />
     <PackageVersion Include="CoreWCF.Primitives" Version="1.9.1" />
+    <!--
+      Roslyn, the compiler ScriptAction compiles a form's script actions with (ui-scriptaction-roslyn); CodeDom, which it
+      used, throws PlatformNotSupportedException on .NET 10. 5.12.0 is the newest stable release of both packages as of
+      2026-11-29 (`dotnet package search Microsoft.CodeAnalysis.CSharp` with the exact-match switch; the only prerelease
+      in the 5.x line is 5.3.0-2.final). The two must stay on one version: both depend on Microsoft.CodeAnalysis.Common, and a
+      flat library folder cannot load two versions of that assembly.
+    -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.VisualBasic" Version="5.12.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <!-- The native SQL Server network interface, which Microsoft.Data.SqlClient 7.1.2 depends on; one version per package id, so it tracks that client. -->
     <PackageVersion Include="Microsoft.Data.SqlClient.SNI.runtime" Version="7.1.2" />

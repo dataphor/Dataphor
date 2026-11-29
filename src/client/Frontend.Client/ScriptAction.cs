@@ -5,13 +5,10 @@
 */
 
 using System;
-using System.CodeDom.Compiler;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text;
-using Microsoft.CSharp;
-using Microsoft.VisualBasic;
 using System.Linq;
 
 namespace Alphora.Dataphor.Frontend.Client
@@ -172,28 +169,49 @@ namespace Alphora.Dataphor.Frontend.Client
 			
 			execute = script;
 		}
-		
-		private static object _assemblyCacheLock = new Object();
-		private static Dictionary<string, CompilerResults> _assemblyCache = new Dictionary<string, CompilerResults>(); // key - FSourceCode, value - FResults
-		
-		private CompilerResults FindCompilerResults()
-		{
-			if (_sourceCode == null)
-				BuildSourceCode();
-				
-			lock (_assemblyCacheLock)
-				if (_assemblyCache.ContainsKey(_sourceCode))
-					return _assemblyCache[_sourceCode];
 
-			return null;
-		}
-		
-		private static string AssemblyReferenceName(AssemblyName LName)
+		/// <summary> Composes the source a script compiles to: the template for the language, filled in. </summary>
+		/// <remarks>
+		/// <para>
+		/// The <c>#unit</c> and <c>#class</c> sections are lifted out of the script and placed where the template puts
+		/// them, and what is left becomes the body of <c>Execute</c>. <paramref name="nodeNamespace"/> is the namespace
+		/// the template imports - for a form's own compile, the action class's own namespace - and
+		/// <paramref name="nodeFieldDeclarations"/> the field declaration per named node in the form, which
+		/// <see cref="SetNodeReferences(ScriptBase)"/> fills in after the generated class is instantiated.
+		/// </para>
+		/// <para>
+		/// Public so that a compile can be exercised without a running form, composing the source being what produces
+		/// the text <see cref="ScriptCompiler"/> is given; the repository has no InternalsVisibleTo convention to use
+		/// instead.
+		/// </para>
+		/// </remarks>
+		public static string ComposeSource(ScriptLanguages language, string nodeNamespace, string script, string nodeFieldDeclarations)
 		{
-			// TODO : Come up with way to compile against assemblies in the GAC
-			return LName.Name + ".dll";
+			string unit;
+			string classValue;
+			string execute;
+			PreprocessScript(script, out unit, out classValue, out execute);
+
+			string template;
+			switch (language)
+			{
+				case ScriptLanguages.CSharp : template = SharpTemplate; break;
+				case ScriptLanguages.VisualBasic : template = VBTemplate; break;
+				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, language);
+			}
+
+			return String.Format
+			(
+				template,
+				nodeNamespace,
+				unit,
+				typeof(ScriptBase).FullName,
+				nodeFieldDeclarations,
+				classValue,
+				execute
+			);
 		}
-		
+
 		private string[] GetReferencedAssemblyNames(Assembly assembly)
 		{
 			return assembly.GetReferencedAssemblies().Select(a => Assembly.Load(a).Location)
@@ -222,11 +240,11 @@ namespace Alphora.Dataphor.Frontend.Client
 		
 		private string _sourceCode;
 		private List<string> _referencedAssemblies;
-		private CompilerResults _results;
+		private Assembly _assembly;
 
 		private void InvalidateResults()
 		{
-			_results = null;
+			_assembly = null;
 			_referencedAssemblies = null;
 			_sourceCode = null;
 		}
@@ -248,125 +266,26 @@ namespace Alphora.Dataphor.Frontend.Client
 		
 		private void BuildSourceCode()
 		{
-			string unit;
-			string classValue;
-			string execute;
-			PreprocessScript(GetScript(), out unit, out classValue, out execute);
-			string template;
-
-			switch (_language)
-			{
-				case ScriptLanguages.CSharp : template = SharpTemplate; break;
-				case ScriptLanguages.VisualBasic : template = VBTemplate; break;
-				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, _language);
-			}
-
 			_referencedAssemblies = new List<string>();
 			AddReferencedAssemblies(_referencedAssemblies, typeof(ScriptAction).Assembly);
-			_sourceCode = String.Format
-			(
-				template,
-				GetType().Namespace,
-				unit,
-				typeof(ScriptBase).FullName,
-				BuildNodeReferences(_referencedAssemblies),
-				classValue,
-				execute
-			);
+			// The node walk adds each node type's assembly to the reference list as it goes, so it must run before the
+			// list is handed to the compiler.
+			string nodeFieldDeclarations = BuildNodeReferences(_referencedAssemblies);
+			_sourceCode = ComposeSource(_language, GetType().Namespace, GetScript(), nodeFieldDeclarations);
 		}
-		
+
 		private Assembly GetCompiledAssembly()
 		{
-			if (_results == null)
+			if (_assembly == null)
 			{
-				_results = FindCompilerResults();
-				if (_results == null)
-				{
-					CompilerParameters parameters = new CompilerParameters();
-					foreach (string stringValue in _referencedAssemblies)
-						parameters.ReferencedAssemblies.Add(stringValue);
-					parameters.GenerateExecutable = false;
-					parameters.GenerateInMemory = true;
-					parameters.IncludeDebugInformation = _compileWithDebug;
-					//CompilerParameters LParameters = new CompilerParameters(LReferencedAssembliesArray, GetTempAssemblyFileName(), FCompileWithDebug);
-	
-					CodeDomProvider provider;
-					switch (_language)
-					{
-						case ScriptLanguages.CSharp : provider = new CSharpCodeProvider(); break;
-						case ScriptLanguages.VisualBasic : provider = new VBCodeProvider(); break;
-						default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, _language);
-					}
-
-					_results = provider.CompileAssemblyFromSource(parameters, _sourceCode);
-					lock (_assemblyCacheLock)
-						if (!_assemblyCache.ContainsKey(_sourceCode))
-							_assemblyCache.Add(_sourceCode, _results);
-				}
+				if (_sourceCode == null)
+					BuildSourceCode();
+				_assembly = ScriptCompiler.Compile(_language, _sourceCode, _referencedAssemblies, _compileWithDebug);
 			}
 
-			if (_results.NativeCompilerReturnValue != 0)
-				lock (_assemblyCacheLock)	// Error enumeration is not concurrent, must lock
-				{
-					StringBuilder errors = new StringBuilder();
-					foreach (CompilerError error in _results.Errors)
-						errors.AppendFormat
-						(
-							"{0} {1} at line ({2}) column ({3}): {4}\r\n",
-							(error.IsWarning ? "Warning" : "Error"),
-							error.ErrorNumber,
-							error.Line,
-							error.Column,
-							error.ErrorText
-						);
-					errors.AppendFormat("Script:\r\n{0}\r\n----------End Script----------\r\n", EmbedErrorAnnotatedSourceScript(_sourceCode, _results));
-					throw new ClientException(ClientException.Codes.ScriptCompilerError, errors.ToString());
-				}
-
-			return _results.CompiledAssembly;
+			return _assembly;
 		}
 
-		/// <summary> Emits the given source code with the given set of error messages annotated within. </summary>
-		private static string EmbedErrorAnnotatedSourceScript(string sourceCode, CompilerResults results)
-		{
-			var result = new StringBuilder(sourceCode.Length);
-			var pos = 0;
-			var line = 1;																	 
-			while (true)
-			{
-				var match = sourceCode.IndexOf("\n", pos);
-				if (match >= 0)
-				{
-					var sourceLine = sourceCode.Substring(pos, match - pos + 1);
-					result.Append(sourceLine);
-					foreach (CompilerError error in results.Errors)
-						if (error.Line == line)
-						{
-							result.Append(GenerateSpaces(sourceLine, error.Column - 1));
-							result.AppendFormat("^{0}\r\n", error.ErrorNumber);
-						}
-					pos = match + 1;
-					line++;
-				}
-				else
-					break;
-			}
-			return result.ToString();
-		}
-
-		/// <summary> Generate a given number of leading whitespace characters, using a given string as preference for those characters. </summary>
-		/// <remarks> This ensures that the resulting string has tabs where the source line had them. </remarks>
-		private static string GenerateSpaces(string source, int count)
-		{
-			var spaces = new StringBuilder(count);
-			for (int i = 0; i < count; i++)
-				if (source.Length > i && source[i] == '\t')
-					spaces.Append('\t');
-				else
-					spaces.Append(' ');
-			return spaces.ToString();
-		}
-		
 		private ScriptBase CreateScript(Assembly assembly)
 		{
 			return (ScriptBase)Activator.CreateInstance(assembly.GetType("Script", true, false), new object[]{this});
