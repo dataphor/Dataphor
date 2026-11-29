@@ -39,10 +39,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		public System.Windows.Forms.Button StartStopButton;
 		private System.Windows.Forms.GroupBox ServiceStatus;
 		private System.Windows.Forms.Button configureButton;
-		private System.Windows.Forms.MainMenu mainMenu1;
-		private System.Windows.Forms.MenuItem menuItem1;
-		private System.Windows.Forms.MenuItem ShowTrayIcon;
-		private System.Windows.Forms.MenuItem AppAutoStart;
+		private System.Windows.Forms.MenuStrip mainMenu1;
+		private System.Windows.Forms.ToolStripMenuItem menuItem1;
+		private System.Windows.Forms.ToolStripMenuItem ShowTrayIcon;
+		private System.Windows.Forms.ToolStripMenuItem AppAutoStart;
 		private ComboBox cbInstance;
 		private Button NewInstanceButton;
 		private Label label1;
@@ -63,10 +63,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			this.configureButton = new System.Windows.Forms.Button();
 			this.ServiceAutoStart = new System.Windows.Forms.CheckBox();
 			this.ServerStatusPicture = new System.Windows.Forms.PictureBox();
-			this.mainMenu1 = new System.Windows.Forms.MainMenu(this.components);
-			this.menuItem1 = new System.Windows.Forms.MenuItem();
-			this.ShowTrayIcon = new System.Windows.Forms.MenuItem();
-			this.AppAutoStart = new System.Windows.Forms.MenuItem();
+			this.mainMenu1 = new System.Windows.Forms.MenuStrip();
+			this.menuItem1 = new System.Windows.Forms.ToolStripMenuItem();
+			this.ShowTrayIcon = new System.Windows.Forms.ToolStripMenuItem();
+			this.AppAutoStart = new System.Windows.Forms.ToolStripMenuItem();
 			this.cbInstance = new System.Windows.Forms.ComboBox();
 			this.NewInstanceButton = new System.Windows.Forms.Button();
 			this.label1 = new System.Windows.Forms.Label();
@@ -129,26 +129,23 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			// 
 			// mainMenu1
 			// 
-			this.mainMenu1.MenuItems.AddRange(new System.Windows.Forms.MenuItem[] {
+			this.mainMenu1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.menuItem1});
 			// 
 			// menuItem1
 			// 
-			this.menuItem1.Index = 0;
-			this.menuItem1.MenuItems.AddRange(new System.Windows.Forms.MenuItem[] {
+			this.menuItem1.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.ShowTrayIcon,
             this.AppAutoStart});
 			this.menuItem1.Text = "&Options";
 			// 
 			// ShowTrayIcon
 			// 
-			this.ShowTrayIcon.Index = 0;
 			this.ShowTrayIcon.Text = "Show &Icon in the System Tray";
 			this.ShowTrayIcon.Click += new System.EventHandler(this.ShowTrayIcon_Click);
 			// 
 			// AppAutoStart
 			// 
-			this.AppAutoStart.Index = 1;
 			this.AppAutoStart.Text = "&Run Configuration Utility at Startup";
 			this.AppAutoStart.Click += new System.EventHandler(this.AppAutoStart_Click);
 			// 
@@ -198,10 +195,11 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			this.Controls.Add(this.NewInstanceButton);
 			this.Controls.Add(this.cbInstance);
 			this.Controls.Add(this.ServiceStatus);
+			this.Controls.Add(this.mainMenu1);
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
 			this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+			this.MainMenuStrip = this.mainMenu1;
 			this.MaximizeBox = false;
-			this.Menu = this.mainMenu1;
 			this.Name = "MainForm";
 			this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
 			this.Text = "Dataphor Status";
@@ -221,6 +219,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			MakeRoomForTheMenuStrip();
 
 			_appForm = LAppForm;
 
@@ -230,6 +229,26 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			AppAutoStart.Checked = _appForm._configurationUtilitySettings.AppAutoStart;
 		}
 	
+		/// <summary> Grows the form by the menu strip's height and moves everything else down by the same amount. </summary>
+		/// <remarks>
+		/// 3.1 set Form.Menu, which put the menu bar in the window's non-client area, so the designer's ClientSize
+		/// measured the space below it. A MenuStrip is a child control docked to the top of the client area instead:
+		/// without this the menu would sit over the instance row and the window would be a menu bar shorter than it
+		/// was. Call once, after InitializeComponent has placed every control at its designed position.
+		/// <para>
+		/// NOTE: every other control on this form is positioned absolutely, which is what makes moving them all down by
+		/// one offset right; a docked or anchored control added later must not be shifted with them.
+		/// </para>
+		/// </remarks>
+		private void MakeRoomForTheMenuStrip()
+		{
+			int menuHeight = mainMenu1.PreferredSize.Height;
+			foreach (Control control in Controls)
+				if (control != mainMenu1)
+					control.Top += menuHeight;
+			ClientSize = new Size(ClientSize.Width, ClientSize.Height + menuHeight);
+		}
+
 		private void ShowTrayIcon_Click(object sender, System.EventArgs args)
 		{
 			_appForm._configurationUtilitySettings.ShowTrayIcon = !_appForm._configurationUtilitySettings.ShowTrayIcon;

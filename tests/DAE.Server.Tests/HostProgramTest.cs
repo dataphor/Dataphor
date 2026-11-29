@@ -123,13 +123,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// tools\layout\Layout.csproj.
 		private static readonly Type[] _shippedCatalogStoreTypes = new Type[] { typeof(SQLiteStore), typeof(MSSQLStore), typeof(PostgreSQLStore) };
 
-		// Every program the runtime layout's bin\ holds, by dependency file: the two host executables and the Windows
-		// client, which starts a server in its own process for an in-process alias and so loads a catalog store by name
-		// exactly as they do. A program added to the Bin list of tools\layout\Layout.csproj belongs here - the two cases
-		// below are what keep its dependency file and the layout in step, and neither failure mode is visible at compile
-		// time. The client is also what makes the second case cover a loose assembly reference (ICSharpCode.TextEditor.dll,
-		// which its dependency file names and only GetDataphorLayoutItems' loose-reference branch puts in bin\).
-		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json" };
+		// Every program the runtime layout's bin\ holds, by dependency file. A program added to the Bin list of
+		// tools\layout\Layout.csproj belongs here: the second case below is what keeps its dependency file and the layout
+		// in step, and that failure mode is not visible at compile time. The Windows client is what makes that case cover a
+		// loose assembly reference (ICSharpCode.TextEditor.dll, which its dependency file names and only
+		// GetDataphorLayoutItems' loose-reference branch puts in bin\).
+		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json" };
+
+		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host
+		// executables and the Windows client, which does it for an in-process alias. The tray configuration utility
+		// (DAEConfigUtil) is deliberately not one of them - it registers and controls the Windows service and starts no
+		// server itself - so it references no store and its dependency file names none.
+		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json" };
 
 		[Test]
 		public void TheHostsDependencyFilesNameTheAssembliesTheServerLoadsByName()
@@ -152,7 +157,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 
 			string binDirectory = Path.Combine(TestEnvironment.LayoutDirectory, "bin");
-			foreach (string dependencyFileName in _layoutProgramDependencyFileNames)
+			foreach (string dependencyFileName in _serverProgramDependencyFileNames)
 			{
 				string dependencyFilePath = Path.Combine(binDirectory, dependencyFileName);
 				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; that program is not in it", dependencyFileName));

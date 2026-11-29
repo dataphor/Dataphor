@@ -1,150 +1,97 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="12.0">
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The tray configuration utility: a notification-area program that lists the server instances on this machine, adds,
+    edits and removes one, registers or unregisters the Windows service for an instance and starts or stops it. It is
+    the one Windows program here that does not use the Dataphor client to reach a server - it talks to InstanceManager
+    and ServiceUtility directly - and half of what it does needs an elevated session.
+
+    AssemblyName DAEConfigUtil is load-bearing beyond the usual compatibility reasons: Program.Main calls
+    Process.GetProcessesByName("DAEConfigUtil") and exits when more than one is running, so a renamed executable
+    starts a second copy of the program silently, with a second tray icon and a second status timer.
+  -->
   <PropertyGroup>
-    <ProjectType>Local</ProjectType>
-    <ProductVersion>9.0.30729</ProductVersion>
-    <SchemaVersion>2.0</SchemaVersion>
-    <ProjectGuid>{BC0647DF-60D0-4F62-81B8-AFAA673A3198}</ProjectGuid>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ApplicationIcon>Images\ConfigUtil-big.ico</ApplicationIcon>
-    <AssemblyKeyContainerName>
-    </AssemblyKeyContainerName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>DAEConfigUtil</AssemblyName>
-    <AssemblyOriginatorKeyFile>
-    </AssemblyOriginatorKeyFile>
-    <DefaultClientScript>JScript</DefaultClientScript>
-    <DefaultHTMLPageLayout>Grid</DefaultHTMLPageLayout>
-    <DefaultTargetSchema>IE50</DefaultTargetSchema>
-    <DelaySign>false</DelaySign>
-    <OutputType>WinExe</OutputType>
     <RootNamespace>Alphora.Dataphor.DAE.Service.ConfigurationUtility</RootNamespace>
-    <RunPostBuildEvent>OnOutputUpdated</RunPostBuildEvent>
+    <OutputType>WinExe</OutputType>
     <StartupObject>Alphora.Dataphor.DAE.Service.ConfigurationUtility.Program</StartupObject>
-    <FileUpgradeFlags>
-    </FileUpgradeFlags>
-    <UpgradeBackupLocation>
-    </UpgradeBackupLocation>
-    <OldToolsVersion>3.5</OldToolsVersion>
-    <TargetFrameworkVersion>v4.5.2</TargetFrameworkVersion>
-    <TargetFrameworkProfile />
-    <PublishUrl>publish\</PublishUrl>
-    <Install>true</Install>
-    <InstallFrom>Disk</InstallFrom>
-    <UpdateEnabled>false</UpdateEnabled>
-    <UpdateMode>Foreground</UpdateMode>
-    <UpdateInterval>7</UpdateInterval>
-    <UpdateIntervalUnits>Days</UpdateIntervalUnits>
-    <UpdatePeriodically>false</UpdatePeriodically>
-    <UpdateRequired>false</UpdateRequired>
-    <MapFileExtensions>true</MapFileExtensions>
-    <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
-    <IsWebBootstrapper>false</IsWebBootstrapper>
-    <UseApplicationTrust>false</UseApplicationTrust>
-    <BootstrapperEnabled>true</BootstrapperEnabled>
+    <ApplicationIcon>Images\ConfigUtil-big.ico</ApplicationIcon>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>..\bin\</OutputPath>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <BaseAddress>285212672</BaseAddress>
-    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
-    <ConfigurationOverrideFile>
-    </ConfigurationOverrideFile>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <DocumentationFile>
-    </DocumentationFile>
-    <DebugSymbols>true</DebugSymbols>
-    <FileAlignment>4096</FileAlignment>
-    <NoStdLib>false</NoStdLib>
-    <NoWarn>
-    </NoWarn>
-    <Optimize>false</Optimize>
-    <RegisterForComInterop>false</RegisterForComInterop>
-    <RemoveIntegerChecks>false</RemoveIntegerChecks>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningLevel>4</WarningLevel>
-    <DebugType>full</DebugType>
-    <ErrorReport>prompt</ErrorReport>
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
+
+  <!-- The legacy menu types are gone from this assembly (ContextMenuStrip, MenuStrip and ToolStripMenuItem replace
+       them); WFDEV006 is an error here so a shell that throws PlatformNotSupportedException cannot come back. -->
+  <PropertyGroup>
+    <WarningsAsErrors>WFDEV006</WarningsAsErrors>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>..\bin\</OutputPath>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <BaseAddress>285212672</BaseAddress>
-    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
-    <ConfigurationOverrideFile>
-    </ConfigurationOverrideFile>
-    <DefineConstants>SIGNASSEMBLIES</DefineConstants>
-    <DocumentationFile>DAEServiceConfigurationUtility.xml</DocumentationFile>
-    <DebugSymbols>false</DebugSymbols>
-    <FileAlignment>4096</FileAlignment>
-    <NoStdLib>false</NoStdLib>
-    <NoWarn>
-    </NoWarn>
-    <Optimize>true</Optimize>
-    <RegisterForComInterop>false</RegisterForComInterop>
-    <RemoveIntegerChecks>false</RemoveIntegerChecks>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <WarningLevel>3</WarningLevel>
-    <DebugType>none</DebugType>
-    <ErrorReport>prompt</ErrorReport>
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
+
+  <!-- Constants: the legacy Release set without SIGNASSEMBLIES (signing is set in Directory.Build.props), which leaves none, plus DEBUG;TRACE in Debug as legacy Debug had them. Set outright; see Directory.Build.props. -->
+  <PropertyGroup>
+    <DefineConstants></DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
+
+  <!--
+    No app.config: the legacy one carried a <supportedRuntime> element and nothing else, which is a .NET Framework
+    concept. No catalog store references either, unlike the host executables and the Windows client - this program
+    never starts a server, in process or otherwise; it registers and controls the one the Windows service runs.
+  -->
   <ItemGroup>
-    <Reference Include="System">
-      <Name>System</Name>
-    </Reference>
-    <Reference Include="System.Core">
-      <RequiredTargetFramework>3.5</RequiredTargetFramework>
-    </Reference>
-    <Reference Include="System.Data">
-      <Name>System.Data</Name>
-    </Reference>
-    <Reference Include="System.Drawing">
-      <Name>System.Drawing</Name>
-    </Reference>
-    <Reference Include="System.ServiceProcess">
-      <Name>System.ServiceProcess</Name>
-    </Reference>
-    <Reference Include="System.Windows.Forms">
-      <Name>System.Windows.Forms</Name>
-    </Reference>
-    <Reference Include="System.Xml">
-      <Name>System.XML</Name>
-    </Reference>
-    <Reference Include="System.Xml.Linq">
-      <RequiredTargetFramework>3.5</RequiredTargetFramework>
-    </Reference>
+    <ProjectReference Include="..\..\engine\Base\Base.csproj" />
+    <ProjectReference Include="..\..\engine\Base.Windows\Base.Windows.csproj" />
+    <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
+    <ProjectReference Include="..\..\engine\Server\Server.csproj" />
+    <ProjectReference Include="..\..\client\Frontend.Client\Frontend.Client.csproj" />
+    <ProjectReference Include="..\Frontend.Client.Windows\Frontend.Client.Windows.csproj" />
+    <ProjectReference Include="..\..\hosts\Host\DAE.Host.csproj" />
   </ItemGroup>
+
+  <!--
+    System.ServiceProcess.ServiceController replaces the legacy System.ServiceProcess framework reference: MainForm
+    starts and stops the service through ServiceController and ServiceControllerStatus. DAE.Host, which this program
+    registers the service through, declares the same package.
+    CoreWCF.NetTcp and the framework reference: this project gets CoreWCF.NetTcp through project references, and a
+    project that gets it only that way reports the package-audit warning NU1902 for its Microsoft.AspNetCore.* 2.3.10
+    dependencies. Declaring the package here as well lets NuGet's package-override mechanism substitute the in-box
+    ASP.NET Core 10 assemblies; Server.Hosting.csproj records the measurement. So this program needs the ASP.NET Core
+    shared runtime as well as the .NET one, as every other program here that reaches the server assemblies does.
+  -->
   <ItemGroup>
-    <Compile Include="ApplicationForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="Properties\AssemblyInfo.cs">
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Include="ConfigForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <PackageReference Include="CoreWCF.NetTcp" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!--
+    ConfigForm and FolderBrowser are compiled and unreferenced, as in the legacy project: the instance editor the New
+    and Configure buttons open is Frontend.Client.Windows' EditInstanceForm, and the folder picker in that form is the
+    framework's FolderBrowserDialog. Both are kept so that the port changes what the program is built with and not
+    what it contains.
+  -->
+  <ItemGroup>
+    <Compile Include="ApplicationForm.cs" />
+    <Compile Include="ConfigForm.cs" />
     <Compile Include="ConfigurationUtilitySettings.cs" />
     <Compile Include="FolderBrowser.cs" />
-    <Compile Include="MainForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="MainForm.cs" />
     <Compile Include="Program.cs" />
-    <Compile Include="StatusForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="StatusForm.cs" />
+  </ItemGroup>
+
+  <!--
+    The three tray-icon images are looked up by manifest resource name (ApplicationForm's RunningIconName and its
+    five siblings), so the names must stay $(RootNamespace).Images.<file>; that is what the SDK produces here because
+    EnableDefaultItems and EmbeddedResourceUseDependentUponConvention are both off in Directory.Build.props. The .ico
+    files are embedded as well as named by ApplicationIcon above - the tray icon reads them out of the assembly.
+  -->
+  <ItemGroup>
     <EmbeddedResource Include="ApplicationForm.resx">
       <DependentUpon>ApplicationForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="ConfigForm.resx">
       <DependentUpon>ConfigForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="FolderBrowser.bmp" />
     <EmbeddedResource Include="Images\ConfigUtil-big.ico" />
@@ -156,74 +103,10 @@
     <EmbeddedResource Include="Images\Unavailable.ico" />
     <EmbeddedResource Include="MainForm.resx">
       <DependentUpon>MainForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="StatusForm.resx">
       <DependentUpon>StatusForm.cs</DependentUpon>
-      <SubType>Designer</SubType>
     </EmbeddedResource>
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\engine\Base.Windows\Base.Windows.csproj">
-      <Project>{24D70A7F-F43A-45A3-8C54-EA31764841C7}</Project>
-      <Name>Base.Windows</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\hosts\Host\DAE.Host.csproj">
-      <Name>DAE.Host</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\Frontend.Client.Windows\Frontend.Client.Windows.csproj">
-      <Project>{E7152100-FDC7-4BF1-957C-75051BF7D8E8}</Project>
-      <Name>Frontend.Client.Windows</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\client\Frontend.Client\Frontend.Client.csproj">
-      <Project>{D054B27F-366C-4C4E-BA32-472BD14DC86D}</Project>
-      <Name>Frontend.Client</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\Base\Base.csproj">
-      <Project>{6EC1F378-510B-48D0-8D00-E36BEF214766}</Project>
-      <Name>Base</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\DAE\DAE.csproj">
-      <Project>{8FA5FA37-DC03-4E24-900B-AA863CA9650F}</Project>
-      <Name>Engine</Name>
-      <Private>False</Private>
-    </ProjectReference>
-    <ProjectReference Include="..\..\engine\Server\Server.csproj">
-      <Project>{1DB01C91-3F92-4094-A8AE-1F7FF01F2E1B}</Project>
-      <Name>Server %28Server\Server%29</Name>
-      <Private>False</Private>
-    </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="app.config" />
-  </ItemGroup>
-  <ItemGroup>
-    <BootstrapperPackage Include="Microsoft.Net.Client.3.5">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.5 SP1 Client Profile</ProductName>
-      <Install>false</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Net.Framework.3.5.SP1">
-      <Visible>False</Visible>
-      <ProductName>.NET Framework 3.5 SP1</ProductName>
-      <Install>true</Install>
-    </BootstrapperPackage>
-    <BootstrapperPackage Include="Microsoft.Windows.Installer.3.1">
-      <Visible>False</Visible>
-      <ProductName>Windows Installer 3.1</ProductName>
-      <Install>true</Install>
-    </BootstrapperPackage>
-  </ItemGroup>
-  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
-  <PropertyGroup>
-    <PreBuildEvent>
-    </PreBuildEvent>
-    <PostBuildEvent>
-    </PostBuildEvent>
-  </PropertyGroup>
+
 </Project>

@@ -48,8 +48,6 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
         public static void HandleException(Exception exception)
         {
-            if (exception is ThreadAbortException)
-                Thread.ResetAbort();
             Session.HandleException(exception);
         }
     }

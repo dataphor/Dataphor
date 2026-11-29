@@ -31,7 +31,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		public ConfigurationUtilitySettings _configurationUtilitySettings = new ConfigurationUtilitySettings();
 		public ServiceStatus _serviceStatus = ServiceStatus.Unassigned;
 		public NotifyIcon _trayIcon = new NotifyIcon();
-		private ContextMenu _menu = new ContextMenu();
+		private ContextMenuStrip _menu = new ContextMenuStrip();
 		private MainForm _mainForm;
 		
 		public string SelectedInstanceName
@@ -78,9 +78,15 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 				_trayIcon.Visible = _configurationUtilitySettings.ShowTrayIcon;
 				_trayIcon.DoubleClick += new System.EventHandler(this.TrayIcon_DoubleClick);
 				// Set up the context pop-up menu
-				_menu.MenuItems.Add(new MenuItem("Open", new System.EventHandler(this.TrayIcon_DoubleClick)));
-				_menu.MenuItems.Add(new MenuItem("Exit", new System.EventHandler(this.TrayIcon_PopupMenu_Exit)));
-				_trayIcon.ContextMenu = _menu;
+				_menu.Items.Add(new ToolStripMenuItem("Open", null, new System.EventHandler(this.TrayIcon_DoubleClick)));
+				_menu.Items.Add(new ToolStripMenuItem("Exit", null, new System.EventHandler(this.TrayIcon_PopupMenu_Exit)));
+				_trayIcon.ContextMenuStrip = _menu;
+
+				// The notification icon, its menu and the status timer below belong to this form and nothing else would
+				// dispose them: the form is never shown, so its Dispose is never reached, and a ContextMenuStrip on a
+				// NotifyIcon has no parent form. Disposing the icon is also what takes it out of the notification area,
+				// whichever of the two exit paths got here.
+				Application.ApplicationExit += new System.EventHandler(this.Application_ApplicationExit);
 
 				// Check every n second(s) to see if the service status has been changed by some other program
 				_timer.Tick += new System.EventHandler(this.Timer_Tick);
@@ -102,6 +108,13 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			}
 		}
 
+
+		private void Application_ApplicationExit(object sender, System.EventArgs args)
+		{
+			_timer.Dispose();
+			_trayIcon.Dispose();
+			_menu.Dispose();
+		}
 
 		private void TrayIcon_DoubleClick(object sender, System.EventArgs args)
 		{

@@ -10,7 +10,6 @@ using System.Text;
 using System.Drawing;
 using System.Windows.Forms;
 using System.ComponentModel;
-using System.Security.Permissions;
 
 namespace Microsoft.Samples.WinForms.Extras
 {
@@ -288,7 +287,10 @@ namespace Microsoft.Samples.WinForms.Extras
 		{
 			get 
 			{
-				new FileIOPermission ( FileIOPermissionAccess.PathDiscovery, directoryPath ).Demand ( );
+				// The code-access-security demands this class's three properties made are gone - a FileIOPermission
+				// PathDiscovery demand here, and a UIPermission AllWindows demand in the StartLocation and Description
+				// setters below. Code access security is not honoured by the runtime (SYSLIB0003), so they asked for
+				// nothing; the shell calls under them are unchanged.
 				return directoryPath;
 			}
 		}
@@ -311,7 +313,6 @@ namespace Microsoft.Samples.WinForms.Extras
 			}
 			set 
 			{
-				new UIPermission ( UIPermissionWindow.AllWindows ).Demand ( );
 				startLocation = value;
 			}
 		}
@@ -331,7 +332,6 @@ namespace Microsoft.Samples.WinForms.Extras
 			}
 			set
 			{
-				new UIPermission ( UIPermissionWindow.AllWindows ).Demand ( );
 				descriptionText = ( value == null ) ? String.Empty: value;
 			}
 		}
