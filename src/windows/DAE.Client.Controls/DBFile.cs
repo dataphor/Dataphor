@@ -418,8 +418,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			item = new DBFileMenuItem(this, true, false);
 			item.Text = Strings.Get("DBFile.Menu.OpenText");
 			item.Click += new EventHandler(OpenClicked);
-			// MenuItem.DefaultItem drew the caption bold and named the item a double-click invoked; ToolStripMenuItem has
-			// no equivalent, and only the caption needs reproducing - OnDoubleClick and the space key already call OpenClicked.
+			// MenuItem.DefaultItem only drew the caption bold - Windows Forms never invoked the default item itself - so a bold
+			// caption is the whole of what ToolStripMenuItem, which has no equivalent, has to reproduce. Opening the file on a
+			// double-click is this control's own OnDoubleClick, not anything the menu did.
+			// NOTE: the Font is one per control instance whose menu was built, and ToolStripItem.Dispose does not dispose an
+			// explicitly set Font, so it waits for finalization. If font handles ever show up in a long-running client, share one
+			// bold font per control and dispose it with the strip.
 			item.Font = new Font(item.Font, FontStyle.Bold);
 			ContextMenuStrip.Items.Add(item);
 

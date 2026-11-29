@@ -507,8 +507,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			item = new DBImageAspectMenuItem(this, false, true);
 			item.Text = Strings.Get("DBImageAspect.Menu.CaptureText");
 			item.Click += new EventHandler(CaptureClicked);
-			// MenuItem.DefaultItem drew the caption bold and named the item a double-click invoked; ToolStripMenuItem has
-			// no equivalent, and only the caption needs reproducing - ImageAspect already handles its own double-click.
+			// MenuItem.DefaultItem only drew the caption bold - Windows Forms never invoked the default item itself - so a bold
+			// caption is the whole of what ToolStripMenuItem, which has no equivalent, has to reproduce. Neither this control nor
+			// ImageAspect handles a double-click at all, and neither did before.
+			// NOTE: as in DBFile, the bold Font is one per control instance and is not disposed; the note there says what to do
+			// if that ever matters.
 			item.Font = new Font(item.Font, FontStyle.Bold);
 			ContextMenuStrip.Items.Add(item);
 

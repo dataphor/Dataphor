@@ -47,8 +47,8 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// The file control's menu. The bold caption is what is left of MenuItem.DefaultItem, which ToolStripMenuItem has
-		/// no equivalent for; the item a double-click invokes is handled by the control itself either way.
+		/// The file control's menu. The bold caption is all there is to reproduce of MenuItem.DefaultItem, which Windows
+		/// Forms drew bold and nothing more; opening the file on a double-click is the control's own OnDoubleClick.
 		/// </summary>
 		[Test]
 		public void TheFileControlBuildsItsContextMenu()
@@ -120,8 +120,42 @@ namespace Alphora.Dataphor.UI.Tests
 				if (menuItem != null)
 				{
 					Assert.That(menuItem.ShortcutKeys, Is.EqualTo(expected[index].ShortcutKeys), where);
-					Assert.That(menuItem.ShowShortcutKeys, Is.True, where);
+					// Only where a shortcut is expected: ShowShortcutKeys is true by default, so asserting it on an item the
+					// product never sets it on would assert the framework rather than the conversion.
+					if (expected[index].ShortcutKeys != Keys.None)
+						Assert.That(menuItem.ShowShortcutKeys, Is.True, where);
 				}
+			}
+		}
+
+		/// <summary>
+		/// Which strip the control owns. Building the menu is the only thing ui-controls-port added rather than ported, so
+		/// 3.1 behaviour cannot characterize it: the control disposes a strip it built itself, and leaves a strip assigned
+		/// from outside alone - neither replacing its items nor disposing it. Assigning one from outside is what
+		/// Dataphoria's debug views do to share one menu between a grid and its own rows.
+		/// </summary>
+		[Test]
+		public void OnlyTheContextMenuStripTheControlBuiltIsDisposedWithIt()
+		{
+			ContextMenuStrip builtStrip;
+			using (FileControlProbe control = new FileControlProbe())
+			{
+				control.Build();
+				builtStrip = control.ContextMenuStrip;
+				Assert.That(builtStrip, Is.Not.Null);
+			}
+			Assert.That(builtStrip.IsDisposed, Is.True, "a strip the control built");
+
+			using (ContextMenuStrip assignedStrip = new ContextMenuStrip())
+			{
+				using (FileControlProbe control = new FileControlProbe())
+				{
+					control.ContextMenuStrip = assignedStrip;
+					control.Build();
+					Assert.That(control.ContextMenuStrip, Is.SameAs(assignedStrip));
+					Assert.That(assignedStrip.Items, Is.Empty);
+				}
+				Assert.That(assignedStrip.IsDisposed, Is.False, "a strip assigned from outside");
 			}
 		}
 

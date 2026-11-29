@@ -3,10 +3,10 @@
   <!--
     The data-aware Windows Forms control library: the grid, tree view, notebook, lookup boxes, incremental search,
     image and file aspects, the numeric and date editors, and the design-time editors Dataphoria's property grid opens
-    at run time (Design\). The Windows client and the IDE are both built from it. Nothing here is ever placed by the
-    Visual Studio form designer - Dataphor builds these controls in code from a form document - which is why
-    ui-client-layering deleted this repository's designer integration and why WFO1000 is suppressed in
-    Directory.Build.props rather than answered with 35 attributes.
+    at run time (Design\). The Windows client and the IDE are both built from it, and a client builds these controls in
+    code at run time from a form document rather than from designer-generated code - though Dataphoria's five debug
+    views do place a DBGrid through the Visual Studio designer, which is why the controls keep [ToolboxItem(true)].
+    Directory.Build.props says why WFO1000 is suppressed there rather than answered with 35 attributes here.
 
     Two things the item lists below carry deliberately:
 

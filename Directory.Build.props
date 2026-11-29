@@ -86,11 +86,22 @@
     public settable property of a Component or Control that carries neither [DefaultValue] nor
     [DesignerSerializationVisibility]; measured 2026-11-28, that is 35 errors in DAE.Client.Controls alone, and the
     three UI projects after it need the same thing. The diagnostic exists so the Visual Studio form designer can decide
-    whether to emit a property into designer-generated code, and nothing in this repository is ever placed by that
-    designer: Dataphor builds its controls in code at run time from a form document, which is why ui-client-layering
-    deleted the designer integration. Annotating the properties would add attributes that change nothing but which a
-    later reader would have to read as meaningful. The analyzer only runs in UseWindowsForms projects, so this costs the
-    other projects nothing.
+    whether to emit a property into designer-generated code.
+
+    Why suppressing it changes nothing, measured 2026-11-28. The designer is not how Dataphor builds a form - the
+    client builds its controls in code at run time from a form document - but it is not unused either: the controls
+    carry [ToolboxItem(true)] so that they can be dropped on a design surface, and five Dataphoria debug views
+    (src/windows/Dataphoria/Debug/*.Designer.cs) do place a DBGrid that way. What the analyzer names in those 35 is the
+    value-typed surface - colours, intervals, offsets, captions - and not one of the properties those generated files
+    actually serialize: DBGrid.Source and DBGrid.Columns already carry their attributes. So the generated code the
+    designer produces is the same code it produced on .NET Framework, where the same attributes were missing and no
+    analyzer said so. Answering the 35 means inventing a default value for each, and a [DefaultValue] that is wrong
+    stops the designer serializing a value it should have kept - a worse outcome than the advice. The analyzer only
+    runs in UseWindowsForms projects, so this costs the other projects nothing.
+
+    NOTE: a project that sets NoWarn outright loses this, the way D4Runner.csproj does with its own `649`. Harmless
+    today - that project is not UseWindowsForms - but the next UI project that needs a NoWarn of its own has to write
+    $(NoWarn) into it, or it will fail to build with 35 WFO1000 errors and no clue where the suppression went.
   -->
   <PropertyGroup>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
