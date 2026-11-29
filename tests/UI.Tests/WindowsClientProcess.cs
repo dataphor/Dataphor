@@ -121,9 +121,8 @@ namespace Alphora.Dataphor.UI.Tests
 		private readonly string _temporaryDirectory;
 		private readonly string _instanceDirectory;
 
-		private readonly string _aliasDirectory;
 		/// <summary>The folder holding the one alias file the client reads; <c>DATAPHOR_ALIAS_DIRECTORY</c> names it.</summary>
-		public string AliasDirectory => _aliasDirectory;
+		private readonly string _aliasDirectory;
 
 		private readonly string _aliasName;
 		private readonly string _applicationID;
@@ -336,10 +335,18 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>Waits for a window to go away - closed by the case, or by the client finishing with it.</summary>
+		/// <remarks>
+		/// A client that exited has closed the window too, and is reported as a failure rather than as a close: every
+		/// case here waits for one of this client's windows to go while the client itself carries on, so an exit is the
+		/// diagnosis, and a case that took it for a close would go on to fail on whatever it asserted next instead.
+		/// </remarks>
 		public void WaitForWindowToClose(string titlePart)
 		{
 			for (int waited = 0; waited < WindowTimeoutMilliseconds; waited += PollMilliseconds)
 			{
+				if (!IsRunning)
+					throw new AssertionException(Diagnostic(String.Format("The client exited while this case was waiting for the window titled \"{0}\" to close.", titlePart)));
+
 				bool found = false;
 				foreach (AutomationElement window in Windows())
 					if (NameOf(window).Contains(titlePart, StringComparison.OrdinalIgnoreCase))

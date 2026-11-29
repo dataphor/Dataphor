@@ -45,7 +45,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public const string GoldensDirectoryMetadataKey = "DataphorGoldensDir";
 
 		/// <summary>Set to 1 to turn on the engine's logging and keep every test directory; see AGENTS.md "Build and test".</summary>
-		public const string LoggingVariable = "DATAPHOR_TEST_LOGGING";
+		public const string LoggingVariable = TestFixtureEnvironment.LoggingVariable;
 
 		/// <summary>
 		/// Set to a connection string naming a <em>SQL Server</em> - not a database - to run the passes that need a live one;

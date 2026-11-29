@@ -225,11 +225,14 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>The derived edit form's window title, the same rule for the Edit page the browse form's Edit trigger opens.</summary>
 		private const string EditFormTitle = "Edit UISmokeCustomer";
 
+		/// <summary>The derived browse form's Edit trigger, as the derivation titles it and the accessibility bridge reports it.</summary>
+		private const string EditActionName = "Edit...";
+
 		/// <summary>
 		/// The four triggers derivation puts on a browse page, by the names the accessibility bridge reports - the
 		/// button titles with the mnemonic ampersand removed.
 		/// </summary>
-		private static readonly string[] DerivedBrowseActions = new string[] { "Add...", "Edit...", "Delete...", "View..." };
+		private static readonly string[] DerivedBrowseActions = new string[] { "Add...", EditActionName, "Delete...", "View..." };
 
 		/// <summary>
 		/// The client starts on an application whose start document is a derived browse form, and that form is on screen
@@ -307,9 +310,6 @@ namespace Alphora.Dataphor.UI.Tests
 				"the edit form was accepted but the row in the database is unchanged, so nothing the client did reached the server"
 			);
 		}
-
-		/// <summary>The derived browse form's Edit trigger, as the derivation titles it and the accessibility bridge reports it.</summary>
-		private const string EditActionName = "Edit...";
 
 		/// <summary>The Accept button of a form that is being edited; Frontend.Client.Windows' own AcceptButtonText.</summary>
 		private const string AcceptButtonName = "Accept";
