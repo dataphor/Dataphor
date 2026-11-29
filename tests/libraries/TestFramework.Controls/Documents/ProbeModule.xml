@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-16"?>
+<module xmlns:bop="www.alphora.com/schemas/bop" bop:name="ProbeModule">
+  <datascriptaction script="update ProbeControlsData where ID = 1 set { Notes := 'The module action ran.' };" bop:name="ModuleAction" />
+</module>

@@ -1,0 +1,40 @@
+// TestFramework.Controls registers the probe forms as applications, so that the Windows client can be
+// started straight onto one of them. These are probes, not samples: each exists because some node type in
+// the shipped node-type table is named by no sample and no derived form, and a node type nothing exercises
+// is one the next port breaks silently. See docs/contributing/node-type-checklist.md.
+//
+// ProbeShown has no application of its own on purpose: ProbeSchedule opens it, and its source reads a
+// session table that ProbeSchedule's own beginscript creates.
+
+insert
+	table
+	{
+		row
+		{
+			System.Name("ProbeControls") ID,
+			"Probe: file, text editor, clipboard, conditionals and a module" Description,
+			".Frontend.Form('TestFramework.Controls', 'ProbeControls')" StartDocument
+		},
+		row
+		{
+			System.Name("ProbeSchedule") ID,
+			"Probe: the day scheduler, its verbs, and the argument and default nodes" Description,
+			".Frontend.Form('TestFramework.Controls', 'ProbeSchedule')" StartDocument
+		},
+		row
+		{
+			System.Name("ProbeScheduleWeek") ID,
+			"Probe: the week scheduler" Description,
+			".Frontend.Form('TestFramework.Controls', 'ProbeScheduleWeek')" StartDocument
+		}
+	}
+	into Applications;
+
+insert
+	table
+	{
+		row { System.Name("ProbeControls") Application_ID, System.Name("TestFramework.Controls") Library_Name },
+		row { System.Name("ProbeSchedule") Application_ID, System.Name("TestFramework.Controls") Library_Name },
+		row { System.Name("ProbeScheduleWeek") Application_ID, System.Name("TestFramework.Controls") Library_Name }
+	}
+	into ApplicationLibraries;

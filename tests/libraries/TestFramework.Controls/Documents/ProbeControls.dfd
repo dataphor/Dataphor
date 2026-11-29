@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-16"?>
+<interface xmlns:bop="www.alphora.com/schemas/bop" text="Probe: Controls" mainsource="Main">
+  <source expression="ProbeControlsData" beginscript="create session table ProbeControlsData&#xA;{&#xA;&#x9;ID : Integer,&#xA;&#x9;Name : String&#xA;&#x9; tags { Frontend.Width = &quot;12&quot; },&#xA;&#x9;Ext : String&#xA;&#x9; tags { Frontend.Width = &quot;4&quot; },&#xA;&#x9;Notes : String,&#xA;&#x9;Content : Binary { nil },&#xA;&#x9;Picture : Graphic { nil },&#xA;&#x9;key { ID }&#xA;};&#xA;&#xA;insert&#xA;&#x9;table&#xA;&#x9;{&#xA;&#x9;&#x9;row { 1 ID, 'probe-one' Name, 'txt' Ext, 'Type here to prove the text editor edits.' Notes },&#xA;&#x9;&#x9;row { 2 ID, 'probe-two' Name, 'txt' Ext, 'A second row, so the clipboard has somewhere to paste.' Notes }&#xA;&#x9;}&#xA;&#x9;into ProbeControlsData;" bop:name="Main" />
+  <scriptaction script="System.Windows.Forms.ContextMenuStrip rowMenu = new System.Windows.Forms.ContextMenuStrip();&#xA;rowMenu.Items.Add(&quot;Probe row menu item&quot;);&#xA;System.Windows.Forms.ContextMenuStrip headerMenu = new System.Windows.Forms.ContextMenuStrip();&#xA;headerMenu.Items.Add(&quot;Probe header menu item&quot;);&#xA;RowGrid.GridControl.ContextMenuStrip = rowMenu;&#xA;RowGrid.GridControl.HeaderContextMenu = headerMenu;&#xA;Status.Text = &quot;Grid menus assigned. Right-click a row for one, the column header for the other.&quot;;" bop:name="AssignMenus" />
+  <scriptaction script="Status.Text = &quot;The C# conditional action ran.&quot;;" bop:name="MarkCSharp" />
+  <conditionalaction condition="true" bop:name="CSharpConditional">
+    <callaction action="MarkCSharp" bop:name="CSharpCall" />
+  </conditionalaction>
+  <datascriptaction script="update ProbeControlsData where ID = 2 set { Notes := 'The D4 conditional action ran.' };" bop:name="MarkD4" />
+  <dataconditionalaction condition="AProbeState = 'unset'" bop:name="D4Conditional">
+    <userstateargument paramname="AProbeState" keyname="Probe.Mode" defaultvalue="'unset'" bop:name="StateArg" />
+    <callaction action="MarkD4" bop:name="D4Call" />
+  </dataconditionalaction>
+  <sourceaction source="Main" action="Refresh" bop:name="RefreshMain" />
+  <blockaction bop:name="RunD4Conditional">
+    <callaction action="D4Conditional" bop:name="D4ConditionalCall" />
+    <callaction action="RefreshMain" bop:name="D4RefreshCall" />
+  </blockaction>
+  <executemoduleaction moduleexpression="Load('TestFramework.Controls', 'ProbeModule')" actionname="ModuleAction" bop:name="RunModuleAction" />
+  <blockaction bop:name="RunModule">
+    <callaction action="RunModuleAction" bop:name="ModuleCall" />
+    <callaction action="RefreshMain" bop:name="ModuleRefreshCall" />
+  </blockaction>
+  <copyaction bop:name="CopyRow">
+    <dataargument source="Main" columns="Name;Notes" bop:name="CopyArg" />
+  </copyaction>
+  <pasteaction bop:name="PasteRow">
+    <dataargument source="Main" columns="Name;Notes" modifier="Out" bop:name="PasteArg" />
+  </pasteaction>
+  <notifyaction tiptitle="Dataphor probe" tiptext="The notify action ran." tipicon="Info" bop:name="Notify" />
+  <scriptaction script="string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), &quot;DataphorProbe.html&quot;);&#xA;System.IO.File.WriteAllText(path, &quot;&lt;html&gt;&lt;body style='font-family:sans-serif'&gt;&quot;&#xA;&#x9;+ &quot;&lt;h1&gt;Probe&lt;/h1&gt;&lt;p&gt;Rendered by the embedded browser control from a local file.&lt;/p&gt;&quot;&#xA;&#x9;+ &quot;&lt;p style='color:#b00020'&gt;Red paragraph, to show that style is applied.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;&quot;);&#xA;Browser.URL = new System.Uri(path).AbsoluteUri;&#xA;Status.Text = &quot;The browser was pointed at &quot; + Browser.URL;" bop:name="ShowLocalPage" />
+  <column bop:name="Root">
+    <row bop:name="TopRow">
+      <file columnname="Content" extensioncolumnname="Ext" namecolumnname="Name" source="Main" title="Attach&amp;ment" bop:name="Attachment" />
+      <texteditor columnname="Notes" source="Main" title="&amp;Notes" height="6" bop:name="NotesEditor" />
+      <image columnname="Picture" source="Main" title="&amp;Picture" imagewidth="200" imageheight="150" bop:name="Picture" />
+    </row>
+    <grid source="Main" rowcount="4" bop:name="RowGrid">
+      <textcolumn columnname="ID" bop:name="IDColumn" />
+      <textcolumn columnname="Name" bop:name="NameColumn" />
+      <textcolumn columnname="Ext" bop:name="ExtColumn" />
+    </grid>
+    <htmlbox pixelwidth="400" pixelheight="120" bop:name="Browser" />
+    <statictext text="Nothing has run yet." width="60" bop:name="Status" />
+    <row bop:name="ButtonsOne">
+      <trigger action="AssignMenus" text="Assign &amp;Grid Menus" bop:name="AssignMenusTrigger" />
+      <trigger action="CSharpConditional" text="C# &amp;Conditional" bop:name="CSharpTrigger" />
+      <trigger action="RunD4Conditional" text="&amp;D4 Conditional" bop:name="D4Trigger" />
+      <trigger action="RunModule" text="Run &amp;Module" bop:name="ModuleTrigger" />
+    </row>
+    <row bop:name="ButtonsTwo">
+      <trigger action="CopyRow" text="Cop&amp;y Row" bop:name="CopyTrigger" />
+      <trigger action="PasteRow" text="&amp;Paste Row" bop:name="PasteTrigger" />
+      <trigger action="Notify" text="No&amp;tify" bop:name="NotifyTrigger" />
+      <trigger action="ShowLocalPage" text="&amp;Browse Local Page" bop:name="BrowseTrigger" />
+    </row>
+  </column>
+</interface>

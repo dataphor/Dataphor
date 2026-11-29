@@ -1,4 +1,7 @@
 <library xmlns:bop="www.alphora.com/schemas/bop" version="*" defaultdevicename="" assembliesasstring="" librariesasstring="" settings="" name="LibraryLoadingProbe" issystem="False" generatorid="-1" isgenerated="False" isremotable="True" xmlns="Alphora.Dataphor.DAE.Schema,Alphora.Dataphor.DAE">
-    <files.filereference filename="Alphora.Dataphor.Diagnostics.LibraryLoadingProbe.dll" isassembly="True" />
+    <files.filereference filename="Alphora.Dataphor.Diagnostics.LibraryLoadingProbe.dll" isassembly="True">
+        <environments.string value="WindowsServer" xmlns="System,mscorlib" />
+        <environments.string value="WindowsClient" xmlns="System,mscorlib" />
+    </files.filereference>
     <libraries.libraryreference name="System" version="*" />
 </library>

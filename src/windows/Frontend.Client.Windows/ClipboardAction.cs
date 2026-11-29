@@ -100,6 +100,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			base.Activate();
 			_notifier = new vbAccelerator.Components.Clipboard.ClipboardChangeNotifier();
 			_notifier.ClipboardChanged += new EventHandler(ClipboardChanged);
+
+			// The notifier is a NativeWindow and notifies nothing until it has a window to receive WM_DRAWCLIPBOARD on
+			// and has joined the clipboard viewer chain. Nothing ever gave it either - its own remarks say AssignHandle
+			// must be called first and no caller did - so the trigger bound to this action kept whatever enabled state
+			// it had when the form opened: disabled, unless the clipboard already held this format. A window of its own
+			// rather than the form's, because AssignHandle would subclass a window this node does not own, and because
+			// the chain has to be left exactly as it was found when the form closes.
+			_notifier.CreateHandle(new System.Windows.Forms.CreateParams());
+			_notifier.Install();
 		}
 
 		private void ClipboardChanged(object sender, EventArgs e)
@@ -111,7 +120,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		{
 			try
 			{
+				// Dispose leaves the viewer chain; the window it was receiving on is this node's to destroy.
 				_notifier.Dispose();
+				_notifier.DestroyHandle();
 			}
 			finally
 			{

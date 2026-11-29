@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-16"?>
+<interface xmlns:bop="www.alphora.com/schemas/bop" text="Probe: Shown Form" mainsource="Target">
+  <source expression="ProbeShowTarget" bop:name="Target" />
+  <column bop:name="Root">
+    <textbox columnname="Note" source="Target" title="&amp;Note (from datavaluedefault)" bop:name="NoteBox" />
+    <textbox columnname="WhichGroup" source="Target" title="&amp;Group (from dataparamdefault)" bop:name="GroupBox" />
+    <textbox columnname="FromSource" source="Target" title="&amp;Description (from datasourcedefault)" bop:name="FromBox" />
+  </column>
+</interface>

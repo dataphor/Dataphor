@@ -252,6 +252,38 @@ Result = number.ToString() & text.Substring(1)
 			);
 		}
 
+		/// <summary>
+		/// The reproduction of a defect <c>ui-windows-client-runs</c> met on a form carrying a <c>texteditor</c>: the
+		/// node-field walk declared a field of each node's own class, that class is not public, and the whole script
+		/// failed to compile with CS0122 - so one such element stopped every script action on the form from running.
+		/// </summary>
+		/// <remarks>
+		/// Composed and compiled the way a form's own script is, because that is where the error came out; the field
+		/// declaration is built here rather than by the walk because the walk needs a host and a node tree, which is
+		/// the boundary this fixture's remarks already draw. Reverting <see cref="ScriptAction.ScriptVisibleType"/> to
+		/// the node's own type fails this case and no other.
+		/// </remarks>
+		[Test]
+		public void AScriptCompilesOnAFormCarryingANodeWhoseClassIsNotPublic()
+		{
+			Type nodeType = NodeTypes.Load().GetClassType("texteditor");
+			Assert.That(nodeType.IsVisible, Is.False, "texteditor's class is the non-public one this case is about");
+
+			Type declaredType = ScriptAction.ScriptVisibleType(nodeType);
+			Assert.That(declaredType.IsVisible, Is.True, declaredType.FullName);
+			Assert.That(declaredType.IsAssignableFrom(nodeType), Is.True, "the declared type must hold the node");
+
+			var declarations = String.Format("public {0} NotesEditor;\r\n", declaredType.FullName);
+			var source = ScriptAction.ComposeSource(ScriptLanguages.CSharp, ClientNamespace, "NotesEditor.Title = \"set by the script\";", declarations);
+
+			var paths = ClientReferencePaths();
+			paths.Add(nodeType.Assembly.Location);
+			foreach (var name in nodeType.Assembly.GetReferencedAssemblies())
+				paths.Add(Assembly.Load(name).Location);
+
+			Assert.DoesNotThrow(() => ScriptCompiler.Compile(ScriptLanguages.CSharp, source, paths, false));
+		}
+
 		/// <summary> The namespace the template imports, which for a form's own compile is the action class's own. </summary>
 		private static string ClientNamespace
 		{

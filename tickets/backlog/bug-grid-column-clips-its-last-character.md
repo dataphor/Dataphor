@@ -27,6 +27,17 @@ So the text needs 29 pixels and gets 26. The two reasons compound: digits are wi
 
 **This is not something the port changed.** The same arithmetic on the same font gives the same answer, so a column declared four characters wide has been too narrow for `1999` for as long as this code has existed. It is recorded now because a by-hand pass finally looked at it.
 
+## A second arm: the same arithmetic clips other elements too, vertically as well
+
+Added by `35.2-ui-windows-client-runs`, 2026-11-29, which met the same class on a probe form rather than in a grid. It is one ticket because it is one decision: whether an element's natural size is allowed to be computed from an average character instead of from the text it must hold.
+
+Measured on `tests/libraries/TestFramework.Controls/Documents/ProbeControls.dfd`, same machine and same font as above:
+
+- A `statictext` holding "Nothing has run yet." was laid out **11 pixels high** for a font whose `Height` is 13, so the text was cut across the middle. `StaticText.SetLabelText` measures with `Graphics.MeasureString(text, font, maxWidth)` where `maxWidth` is `averageCharacter x Width`, and takes the measured size as the label's; the same average that is too small horizontally makes the string wrap differently from how it draws, and the height that comes back is wrong with it.
+- Trigger captions were cut: "Assign Grid Menus" drew as "Assign Gri" in a button 64 pixels wide.
+
+The samples mostly escape this because their text sits in titled boxes and groups that size themselves differently; a form built mostly of bare `statictext` and `trigger` elements does not. Whatever a fix does for grid columns should be the same answer here, so that one form does not get two sizing rules.
+
 ## What a fix has to decide
 
 Whichever way it goes, every form in every application changes width, so this is a decision rather than a repair:

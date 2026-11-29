@@ -31,7 +31,7 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// The root element of a form document is <c>&lt;interface&gt;</c> and no node-type table has an <c>interface</c>
 	/// entry, so the root object has to be supplied, exactly as <c>Session.LoadForm</c> supplies it. With <c>null</c>
-	/// instead, all 50 documents fail with <c>Class (interface) not found</c>. docs/architecture/frontend.md explains it.
+	/// instead, every document fails with <c>Class (interface) not found</c>. docs/architecture/frontend.md explains it.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -45,7 +45,7 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string CustomizationExtension = ".dfdx";
 
 		/// <summary>The counts the corpus has today, asserted so that a document which stops being discovered fails the run rather than shrinking it.</summary>
-		private const int ExpectedFormCount = 50;
+		private const int ExpectedFormCount = 54;
 
 		private const int ExpectedCustomizationCount = 26;
 

@@ -357,13 +357,37 @@ namespace Alphora.Dataphor.Frontend.Client
 			}
 		}
 		
+		/// <summary>
+		/// The type a generated script may declare a field of for a node of <paramref name="nodeType"/>: the node's own
+		/// class where the script's assembly can name it, and otherwise the nearest base class that it can.
+		/// </summary>
+		/// <remarks>
+		/// A script is compiled into an assembly of its own, so it can only name a type that is visible outside the
+		/// assembly the node class lives in. The shipped node-type table allows a node class that is not - the
+		/// <c>texteditor</c> entry resolves to an internal class, which <c>NodeTypeRegistrationTest</c> records as a
+		/// recognized exception - and naming such a class in a field declaration failed the whole compile with CS0122,
+		/// so one <c>texteditor</c> on a form broke every script action on that form. Declaring the nearest visible
+		/// base keeps the field, and with it as much of the node's surface as a script could name. Every node class in
+		/// this repository derives from the public <c>Node</c>, so the walk stops there at the latest; the one that
+		/// implemented <see cref="INode"/> without deriving from it would walk to <c>Object</c>, and
+		/// <see cref="INode"/> is the more useful field type in that case.
+		/// </remarks>
+		public static Type ScriptVisibleType(Type nodeType)
+		{
+			Type type = nodeType;
+			while (!type.IsVisible)
+				type = type.BaseType;
+			return type == typeof(object) ? typeof(INode) : type;
+		}
+
 		private void BuildNodeReference(List<string> assemblies, StringBuilder script, INode node)
 		{
 			AddReferencedAssemblies(assemblies, node.GetType().Assembly);
+			string typeName = ScriptVisibleType(node.GetType()).FullName;
 			switch (_language)
 			{
-				case ScriptLanguages.CSharp : script.AppendFormat("public {0} {1};\r\n", node.GetType().FullName, GetValidName(node.Name)); break;
-				case ScriptLanguages.VisualBasic : script.AppendFormat("Public {0} As {1}\r\n", GetValidName(node.Name), node.GetType().FullName); break;
+				case ScriptLanguages.CSharp : script.AppendFormat("public {0} {1};\r\n", typeName, GetValidName(node.Name)); break;
+				case ScriptLanguages.VisualBasic : script.AppendFormat("Public {0} As {1}\r\n", GetValidName(node.Name), typeName); break;
 				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, _language);
 			}
 		}

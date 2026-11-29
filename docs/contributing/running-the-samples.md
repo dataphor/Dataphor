@@ -77,6 +77,17 @@ The second command runs [`SetupSampleComponents.d4`](../../tests/libraries/TestF
 
 The third command runs [`SetupSampleApplications.d4`](../../tests/libraries/TestFramework.Controls/Documents/SetupSampleApplications.d4), which does the same job for the three samples that have real data in them — `Sample.Rental`, `Sample.DetailAdd` and `Sample.Forms`. It is in the same test library for the same reason, and *What the data-shaped samples need* below says what it has to do that `SetupSampleComponents` did not. Leave it out if only `Sample.Components` is wanted; nothing in the second command depends on it.
 
+Registering `TestFramework.Controls` also runs its own `Register` document, which adds two more applications — `ProbeControls` and `ProbeScheduleWeek`, plus `ProbeSchedule` — over the probe forms described in [the node type checklist](node-type-checklist.md). They need nothing else: each builds its own session tables.
+
+Two further libraries are worth registering if you mean to exercise the script compiler or the client's library download:
+
+```
+C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "RegisterLibrary('Sample.ScriptAction'); RegisterLibrary('LibraryLoadingProbe');"
+C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "insert row { System.Name('BCLAccess') Application_ID, System.Name('LibraryLoadingProbe') Library_Name } into ApplicationLibraries;"
+```
+
+`Sample.ScriptAction`'s own `Register` document adds the `BCLAccess` application, whose single button compiles a C# fragment at run time against assemblies outside the client's own reference closure. The second command adds `LibraryLoadingProbe` to that application's libraries, which is what makes the client download and load an assembly on connect — see *The client downloads an application's assemblies* below.
+
 All three commands are once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
 
 ### 6. Create the alias
@@ -121,6 +132,56 @@ The application IDs `SetupSampleComponents` creates are `Samples` (an index of e
 | `DetailAddDetail` | That customized detail browse on its own |
 | `Forms`, `FormsAdd`, `FormsEdit`, `FormsRow` | A derived browse over Customer, the add and edit customizations that each merge two ancestors, and the row form they share |
 
+## The three connection shapes
+
+Steps 6 and 7 use the first of three, and it is the one a deployment uses. The other two put the server inside the client's own process, and both are worth running at least once because nothing else in the tree does.
+
+| Alias kind | What it does | What to watch |
+|---|---|---|
+| **Connection** | Reaches a server in another process over the listener. This page's main path. | Nothing special. |
+| **In-process, embedded** | The client builds a `Server.Server` of its own from an instance's configuration and talks to it directly. No sockets, no listener. | It needs an instance that already exists and already has its libraries registered. |
+| **In-process, not embedded** | The same server, plus the WCF service host and the listener, all inside the client process — so other processes can reach it. | It binds the instance's ports, so nothing else may be serving them. |
+
+**Give the in-process aliases an instance of their own**, and populate it before the client ever opens it. The simplest way is to serve it out of process for a minute:
+
+```
+C:\DataphorRun\bin\DAEServer.exe -n InProcRun
+C:\DataphorRun\bin\D4Runner.exe /Instance:InProcRun "RegisterLibrary('Frontend'); RegisterLibrary('TestFramework.Controls');"
+C:\DataphorRun\bin\D4Runner.exe /Instance:InProcRun "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleComponents');"
+```
+
+Then stop that server with Ctrl+C. A client pointed at an instance that is not in the list fails with *Instance not found*, and one pointed at an empty catalog fails at `Unknown identifier "Applications"`.
+
+**Add the aliases** on the connect form's **Add...**, choosing **In-process** rather than **Connect**, naming the instance, and ticking or clearing **Embedded**. As in step 6 there is no command-line way to do it; the same throwaway program works, building an `InProcessAlias` with its `Name`, `InstanceName` and `IsEmbedded` instead of a `ConnectionAlias`.
+
+Then start the client as usual, naming the alias:
+
+```
+C:\DataphorRun\bin\WindowsClient.exe -alias InProcEmbedded -application Sample02
+```
+
+Three things to expect:
+
+- **The instance's own catalog and log are written by the client**, into `C:\DataphorRun\Instances\InProcRun`, one log per run. The embedded shape logs as far as `ServerStarted`; the non-embedded one goes on through `Creating WCF Service`, `Configuring Service Host`, `Opening Service Host` and `Starting Listener Service`.
+- **Run them one at a time.** Two clients over the same in-process alias would both open the same catalog store, and in the non-embedded shape both would try to bind the same ports. Nothing stops you; the second one fails.
+- **The non-embedded shape really is a server.** With the client up, `D4Runner.exe /Instance:InProcRun /Host:localhost "select Count(System.Sessions);"` connects to it from outside and answers.
+
+## The client downloads an application's assemblies
+
+When the client connects over a **connection** alias it downloads every file of the application's libraries and loads each assembly, into `<the client's bin>\LocalBin\<instance name>\`. It does not do this for an in-process alias, where the server is in the same process and there is nothing to download.
+
+A file is downloaded only if the library's `.d4l` names the client environment on it:
+
+```xml
+<files.filereference filename="Something.dll" isassembly="True">
+    <environments.string value="WindowsClient" xmlns="System,mscorlib" />
+</files.filereference>
+```
+
+**The two ends read an empty list in opposite ways**, which is the trap here. The server loads a library's assembly when the list is empty *or* names `WindowsServer`; the client downloads a file only when the list names `WindowsClient`. So an empty list means "the server loads it and no client ever gets it", and the moment any environment is named the list becomes exclusive - a file needed on both sides must name both, as `tests/libraries/LibraryLoadingProbe`'s does.
+
+No library shipped in this repository names an environment, because their assemblies are all server-side; the probe library carries the entry so that the path has something to exercise it. Add that library to an application as shown in step 5, start the client on that application, and the assembly appears in `LocalBin`.
+
 ## What each sample needs
 
 `Sample.Components` is the element showcase and the cheapest thing to run: each of its forms builds its own session table in its source's `beginscript`, so the library needs no device, no data and no registration script.
@@ -158,6 +219,7 @@ The application IDs `SetupSampleComponents` creates are `Samples` (an index of e
 Nothing of this run is inside the repository, and `git status` should be clean when you are done. To put the machine back as it was:
 
 - Stop the server with Ctrl+C.
-- Delete the scratch folder (`C:\DataphorRun`), which takes the instance list, the catalog, the written-to library folders and the downloaded help file with it.
+- Delete the scratch folder (`C:\DataphorRun`), which takes the instance list, every instance's catalog and logs, the written-to library folders, the downloaded help file and the `bin\LocalBin` download cache with it.
+- Delete `%TEMP%\Dataphor\WindowsClientCache`, which holds one folder of cached documents per application.
 - Delete `%APPDATA%\Alphora\Dataphor\4\Aliases.config` and `%ProgramData%\Alphora\Dataphor\4\Aliases.config` if you do not want the alias to persist.
 - If you allowed `DAEServer.exe` through the firewall, remove the rule.

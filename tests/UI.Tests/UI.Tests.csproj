@@ -41,6 +41,7 @@
     <Compile Include="HostedServerInstance.cs" />
     <Compile Include="ImageCaptureFormTest.cs" />
     <Compile Include="NodeTypes.cs" />
+    <Compile Include="NodeTypeChecklistTest.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
