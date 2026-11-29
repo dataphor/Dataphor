@@ -58,11 +58,8 @@ namespace Alphora.Dataphor.UI.Tests
 		[OneTimeSetUp]
 		public void SetUpFixture()
 		{
-			// Windows Forms otherwise turns an exception thrown inside a message handler into a thread-exception dialog,
-			// which in a test run is a case waiting for someone to close a window nobody is looking at. The grid's paint
-			// path runs inside a message handler, so this is what makes a control that throws while painting a failure.
-			Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
-
+			// What keeps an exception thrown inside this case's paint path a failure rather than a thread-exception dialog
+			// is WindowsFormsSetUp, which runs before every fixture of this assembly; it cannot be done here, see there.
 			_instance = new HostedServerInstance(InstanceName);
 			try
 			{
@@ -173,7 +170,7 @@ namespace Alphora.Dataphor.UI.Tests
 			using (DataView view = OpenBrowseView(TableName))
 			using (DataSource source = new DataSource())
 			using (RecordingGrid grid = new RecordingGrid())
-			using (Form form = NewShownForm(grid))
+			using (Form form = NewOnScreenForm(grid))
 			{
 				grid.Source = source;
 				form.Show();
@@ -244,7 +241,7 @@ namespace Alphora.Dataphor.UI.Tests
 			Application.DoEvents();
 		}
 
-		/// <summary>A form sized for a few rows, holding the grid; shown, never run modally.</summary>
+		/// <summary>A form sized for a few rows, holding the grid; on screen once the case shows it, never run modally.</summary>
 		/// <remarks>
 		/// On screen rather than at the off-screen position <see cref="ControlConstructionTest"/> uses, because Windows
 		/// clips a window's update region to what is actually visible: a window with no visible area is asked to paint
@@ -257,7 +254,7 @@ namespace Alphora.Dataphor.UI.Tests
 		// happens, the fix is to report a skip with the reason, not to assert on the grid's rows instead: the rows are
 		// maintained synchronously and would pass without a message loop at all, which is the one thing this case is for.
 		// test-ui-smoke carries the same question for the cases that drive whole applications.
-		private static Form NewShownForm(Control control)
+		private static Form NewOnScreenForm(Control control)
 		{
 			Form form = new Form();
 			try
@@ -302,17 +299,28 @@ namespace Alphora.Dataphor.UI.Tests
 				base.OnPaintDataCell(graphics, column, cellRect, row, isSelected, linePen, rowIndex);
 
 				DataColumn dataColumn = column as DataColumn;
-				string columnName = dataColumn != null ? dataColumn.ColumnName : column.Title;
 				_paintedCells.Add
 				(
 					new PaintedCell
 					{
 						RowIndex = rowIndex,
-						ColumnName = columnName,
-						Value = row.HasValue(columnName) ? Convert.ToString(row[columnName]) : "<no value>",
+						ColumnName = dataColumn != null ? dataColumn.ColumnName : column.Title,
+						Value = CellValue(dataColumn, row),
 						IsSelected = isSelected
 					}
 				);
+			}
+
+			/// <summary>What the row holds for the given column, for a column that is bound to one of the view's columns.</summary>
+			/// <remarks>
+			/// An action or sequence column is not: it has no column in the row to read, and asking the row for one under
+			/// its title would throw inside the paint path. Only its presence is recorded.
+			/// </remarks>
+			private static string CellValue(DataColumn column, IRow row)
+			{
+				if (column == null)
+					return "<not a data column>";
+				return row.HasValue(column.ColumnName) ? Convert.ToString(row[column.ColumnName]) : "<no value>";
 			}
 
 			public void ClearPaintedRows()
