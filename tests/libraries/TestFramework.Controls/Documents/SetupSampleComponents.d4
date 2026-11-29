@@ -1,0 +1,44 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+// Setup for a by-hand run of the Sample.Components element showcase in the Windows client.
+// The procedure this belongs to is docs/contributing/running-the-samples.md; it lives here, in a test
+// library that requires only TestFramework and Frontend, because Sample.Components itself has no
+// Register document and a sample library may not be edited to grow one.
+//
+// Run against a started server with:
+//   D4Runner.exe /Instance:<name> "RegisterLibrary('Frontend'); RegisterLibrary('TestFramework.Controls');"
+//   D4Runner.exe /Instance:<name> "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleComponents');"
+// Frontend has to be registered first and on its own: a catalog built from nothing has no Applications
+// table variable, and every operator below is one of its.
+
+RegisterLibrary('Sample.Components');
+
+// Sample01, Sample11STH and Sample11MTH default a key column from GetNextGenerator, which EnsureGenerators
+// creates in whatever library is current, together with the Generators table behind it. A library that uses it
+// calls EnsureGenerators from its own Register document; Sample.Components has no Register document, so the
+// generators are made here, in that library, on its behalf - anywhere else and the forms cannot see them.
+var LLibrary := LibraryName();
+SetLibrary('Sample.Components');
+EnsureGenerators();
+SetLibrary(LLibrary);
+
+// Sample02 ships its own application row because it is the help sample: the row it writes into
+// WindowsClientApplications carries the compiled help file the client downloads. Every other sample
+// needs only the Applications row and the ApplicationLibraries row that binds it to the library, which
+// is exactly the pair AddApplication writes.
+Frontend.ExecuteScript('Sample.Components', 'Sample02CreateApplication');
+
+Frontend.AddApplication('Samples', 'Sample.Components - index of every sample', ".Frontend.Form('Sample.Components', 'Samples')", 'Sample.Components');
+Frontend.AddApplication('Sample01', 'Sample01 - source, find and set property', ".Frontend.Form('Sample.Components', 'Sample01')", 'Sample.Components');
+Frontend.AddApplication('Sample03', 'Sample03 - grid columns and images', ".Frontend.Form('Sample.Components', 'Sample03')", 'Sample.Components');
+Frontend.AddApplication('Sample04', 'Sample04 - lookups', ".Frontend.Form('Sample.Components', 'Sample04')", 'Sample.Components');
+Frontend.AddApplication('Sample05', 'Sample05 - hyperlink and embedded browser', ".Frontend.Form('Sample.Components', 'Sample05')", 'Sample.Components');
+Frontend.AddApplication('Sample06', 'Sample06 - opening forms and chaining requests', ".Frontend.Form('Sample.Components', 'Sample06')", 'Sample.Components');
+Frontend.AddApplication('Sample07', 'Sample07 - filtering, searching and scripts', ".Frontend.Form('Sample.Components', 'Sample07')", 'Sample.Components');
+Frontend.AddApplication('Sample08', 'Sample08 - data script actions and static text', ".Frontend.Form('Sample.Components', 'Sample08')", 'Sample.Components');
+Frontend.AddApplication('Sample09', 'Sample09 - check box, choice and numeric entry', ".Frontend.Form('Sample.Components', 'Sample09')", 'Sample.Components');
+Frontend.AddApplication('Sample10', 'Sample10 - notebooks, frames and the timer', ".Frontend.Form('Sample.Components', 'Sample10')", 'Sample.Components');
+Frontend.AddApplication('Sample11STH', 'Sample11STH - tree over a single-table hierarchy', ".Frontend.Form('Sample.Components', 'Sample11STH')", 'Sample.Components');
+Frontend.AddApplication('Sample11MTH', 'Sample11MTH - tree over a two-table hierarchy', ".Frontend.Form('Sample.Components', 'Sample11MTH')", 'Sample.Components');

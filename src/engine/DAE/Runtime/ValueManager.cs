@@ -39,6 +39,12 @@ namespace Alphora.Dataphor.DAE.Runtime
 		IDataValue GetAsDataValue(Schema.Representation ARepresentation, object AValue);
 		object GetAsNative(Schema.Representation ARepresentation, object AValue);
 		object SetAsNative(Schema.Representation ARepresentation, object AValue, object ANewValue);
+		/// <summary>The data type of a value, found from the value itself.</summary>
+		/// <remarks>
+		/// Takes the value, not its Type: it calls GetType for itself. Handing it a Type answers the generic
+		/// System.Scalar for everything, which has no class definition and so no conveyor, and the value then throws
+		/// the first time anything asks for its physical size.
+		/// </remarks>
 		Schema.IDataType GetRuntimeType(object AValue);
 	}
 	

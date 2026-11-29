@@ -1,6 +1,6 @@
 # Contributing
 
-How to build, test and document Dataphor. Three short pages; this one is the setup and the map.
+How to build, test and document Dataphor, and how to run it by hand. A handful of short pages; this one is the setup and the map.
 
 For what Dataphor is and what it does, read the [repository README](../../README.md) — it is not repeated here. For how the system fits together, [Architecture](../architecture.md); for where the port stands and what is left, the [modernization plan](../modernization-plan.md).
 
@@ -33,6 +33,8 @@ Shared build settings are in `Directory.Build.props` and package versions in `Di
 
 - **[Build and test](build-and-test.md)** — the build commands and what they cost, how to run part of the test suite instead of all of it, the runtime layout, and the environment variables that turn tests on or make them talk.
 - **[Writing documentation](writing-docs.md)** — what the documentation under `docs/` is made of, where a new page goes, and the two checks that gate it.
+- **[Running the samples](running-the-samples.md)** — how to put a form on screen: start a server out of process, register the sample libraries, and run the Windows client against them, without writing into the repository or the machine.
+- **[Node type checklist](node-type-checklist.md)** — the record of which user-interface elements have been seen working on .NET 10, which have not, and which no document in the tree can reach at all.
 
 A release checklist belongs in this folder too. It is not written yet: it needs an installer and a release workflow to describe, and the work item that writes it (`release-checklist-and-changelog`, in WS9 of the plan) waits on both.
 

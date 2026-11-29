@@ -16,7 +16,7 @@
   </datascriptaction>
   <blockaction bop:name="RefreshAll">
     <sourceaction action="Refresh" source="Countries" bop:name="RefreshCountries" />
-    <scriptaction script="CountryCountStaticText.Text =&#xD;&#xA;	&quot;There are &quot;&#xD;&#xA;	+ Host.Session.Evaluate(&quot;Count(Country)&quot;).AsString&#xD;&#xA;	+ &quot; countries listed.&quot;;&#xD;&#xA;" bop:name="UpdateCountryCountText" />
+    <scriptaction script="CountryCountStaticText.Text =&#xD;&#xA;	&quot;There are &quot;&#xD;&#xA;	+ Host.Session.EvaluateScalar(&quot;Count(Country)&quot;).AsString&#xD;&#xA;	+ &quot; countries listed.&quot;;&#xD;&#xA;" bop:name="UpdateCountryCountText" />
   </blockaction>
   <exposed action="RestoreAllCountries" bop:name="RestoreAllCountriesExposed" />
   <row bop:name="MainRow">

@@ -42,7 +42,7 @@ The following sample components are available in the Sample.Components library:
 
 - Group - Sample01
 
-- HelpAciton - Sample02
+- HelpAction - Sample02
 
 - HtmlBox - Sample05
 
@@ -56,7 +56,7 @@ The following sample components are available in the Sample.Components library:
 
 - Notebook - Sample10
 
-- NotebookFramePage - Sample01
+- NotebookFramePage - Sample10
 
 - NotebookPage - Sample10
 
@@ -72,7 +72,7 @@ The following sample components are available in the Sample.Components library:
 
 - SearchColumn - Sample07
 
-- SequenceColumn - Sample06
+- SequenceColumn - Sample03
 
 - SetNextRequestAction - Sample06
 

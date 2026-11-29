@@ -48,6 +48,7 @@
     <Compile Include="FrontendClientTypesTest.cs" />
     <Compile Include="FrontendDerivationGoldenTest.cs" />
     <Compile Include="FrontendFixture.cs" />
+    <Compile Include="GenericSlotRuntimeTypeTest.cs" />
     <Compile Include="HostBindingHookTest.cs" />
     <Compile Include="HostCommandLineTest.cs" />
     <Compile Include="HostProgramTest.cs" />

@@ -366,7 +366,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			if (tempValue is StreamID)
 				return new Scalar(manager, manager.DataTypes.SystemScalar, (StreamID)tempValue);
 				
-			return new Scalar(manager, (Schema.ScalarType)manager.GetRuntimeType(tempValue.GetType()), tempValue);
+			// GetRuntimeType takes the value, not its Type: it calls GetType itself. Passing the Type asked it for the
+			// scalar type of a System.RuntimeType, which it knows nothing about, so every value came back as the generic
+			// System.Scalar - a type with no class definition, and so no conveyor, which made the first physical write of
+			// the value throw. See the note on IValueManager.GetRuntimeType.
+			return new Scalar(manager, (Schema.ScalarType)manager.GetRuntimeType(tempValue), tempValue);
 		}
 		
 		/// <summary>Returns the host representation of the given native value.  This is a by-reference operation.</summary>		
@@ -379,7 +383,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				if (tempValue is StreamID)
 					return new Scalar(manager, scalarType, (StreamID)tempValue);
 				if (scalarType.IsGeneric)
-					return new Scalar(manager, (Schema.ScalarType)manager.GetRuntimeType(tempValue.GetType()), tempValue);
+					return new Scalar(manager, (Schema.ScalarType)manager.GetRuntimeType(tempValue), tempValue);
 				return new Scalar(manager, scalarType, tempValue);
 			}
 				
