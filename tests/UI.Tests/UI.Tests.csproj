@@ -32,7 +32,9 @@
     <Compile Include="ContextMenuTest.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="FrontendClientEditorAttributeTest.cs" />
     <Compile Include="FrontendClientResourceTest.cs" />
+    <Compile Include="FrontendClientSerializationTest.cs" />
     <Compile Include="HostedServerInstance.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

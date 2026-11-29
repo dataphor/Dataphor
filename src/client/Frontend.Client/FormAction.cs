@@ -348,7 +348,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		private string _filter = String.Empty;
 		[DefaultValue("")]
 		[Description("Filter to apply to the main source of the target form.")]
-		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor", "System.Drawing.Design.UITypeEditor,System.Drawing")]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		[DAE.Client.Design.EditorDocumentType("d4")]
 		public string Filter
 		{

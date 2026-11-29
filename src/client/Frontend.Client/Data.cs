@@ -1318,7 +1318,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		private string _beginScript = String.Empty;
 		[DefaultValue("")]
 		[Description("A script that will be executed when the source is activated (before opening the expression).")]
-		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor", "System.Drawing.Design.UITypeEditor,System.Drawing")]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		[DAE.Client.Design.EditorDocumentType("d4")]
 		public string BeginScript
 		{
@@ -1331,7 +1331,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		private string _endScript = String.Empty;
 		[DefaultValue("")]
 		[Description("A script that will be executed when the source is deactivated.")]
-		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor", "System.Drawing.Design.UITypeEditor,System.Drawing")]
+		[Editor("Alphora.Dataphor.DAE.Client.Controls.Design.MultiLineEditor,Alphora.Dataphor.DAE.Client.Controls", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		[DAE.Client.Design.EditorDocumentType("d4")]
 		public string EndScript
 		{
