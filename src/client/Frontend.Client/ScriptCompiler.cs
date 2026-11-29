@@ -71,6 +71,15 @@ namespace Alphora.Dataphor.Frontend.Client
 		/// </summary>
 		private static readonly object _cacheLock = new Object();
 
+		/// <remarks>
+		/// NOTE: keying on the reference list as well as the source means the same script compiles again whenever its
+		/// reference list differs, and a session's list grows as libraries are registered into its node-type table - so
+		/// a form opened before and after a library is registered is two entries and two loaded assemblies where 3.1 had
+		/// one. Bounded by the distinct (script, reference list) pairs a session reaches, which for an application with a
+		/// settled library set is one per script; if a long-lived session ever shows the client's memory climbing with
+		/// every library it loads, this is the place to look, and an assembly load context per compilation is the only
+		/// way to give the memory back.
+		/// </remarks>
 		private static readonly Dictionary<CompilationKey, CompilationResult> _cache = new Dictionary<CompilationKey, CompilationResult>();
 
 		/// <summary> Metadata read from a reference path, kept for the life of the process. </summary>
@@ -105,19 +114,24 @@ namespace Alphora.Dataphor.Frontend.Client
 			Compilation compilation;
 			switch (language)
 			{
-				// The language version is the compiler's own default, which is the newest it supports. It is not pinned to
-				// what the .NET Framework in-box compiler accepted: a newer version accepts more, so every script that
-				// compiled before still compiles, and a script is written against whichever client runs it.
+				// The language version is the compiler's own default, the newest it treats as released. It is not pinned
+				// to what the .NET Framework in-box compiler accepted, because a script is written against whichever
+				// client runs it and pinning would reject one written against a newer client. Later versions are additive
+				// almost everywhere, so in practice a script that compiled before still compiles; "almost" because a few
+				// C# versions changed overload resolution rather than only adding syntax, which no script in the sample
+				// set is near.
 				case ScriptLanguages.CSharp :
 					compilation =
 						CSharpCompilation.Create
 						(
 							assemblyName,
-							new[] { CSharpSyntaxTree.ParseText(source) },
+							new[] { CSharpSyntaxTree.ParseText(source, ParseOptionsForCSharp(withDebug)) },
 							references,
 							new CSharpCompilationOptions
 							(
 								OutputKind.DynamicallyLinkedLibrary,
+								// CodeDom's csc command line carried "/optimize-" with "/debug+" and "/optimize+" without it,
+								// which is exactly this; the program database itself is emitted below.
 								optimizationLevel: withDebug ? OptimizationLevel.Debug : OptimizationLevel.Release
 							)
 						);
@@ -128,7 +142,7 @@ namespace Alphora.Dataphor.Frontend.Client
 						VisualBasicCompilation.Create
 						(
 							assemblyName,
-							new[] { VisualBasicSyntaxTree.ParseText(source) },
+							new[] { VisualBasicSyntaxTree.ParseText(source, ParseOptionsForVisualBasic(withDebug)) },
 							references,
 							VisualBasicOptions(withDebug)
 						);
@@ -137,49 +151,76 @@ namespace Alphora.Dataphor.Frontend.Client
 				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, language);
 			}
 
+			// With debug information, a portable program database handed to Assembly.Load alongside the assembly is what
+			// gives a stack trace out of a script its line numbers - what IncludeDebugInformation bought before. Both
+			// streams are disposed either way; using on a null is a no-op.
 			using (var code = new MemoryStream())
+			using (var symbols = withDebug ? new MemoryStream() : null)
 			{
-				// With debug information, a portable program database handed to Assembly.Load alongside the assembly is
-				// what gives a stack trace out of a script its line numbers - what IncludeDebugInformation bought before.
-				var symbols = withDebug ? new MemoryStream() : null;
-				try
-				{
-					var emitResult =
-						compilation.Emit
-						(
-							code,
-							symbols,
-							options: withDebug ? new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb) : null
-						);
+				var emitResult =
+					compilation.Emit
+					(
+						code,
+						symbols,
+						options: withDebug ? new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb) : null
+					);
 
-					if (!emitResult.Success)
-						return new CompilationResult(FormatDiagnostics(source, emitResult.Diagnostics));
+				if (!emitResult.Success)
+					return new CompilationResult(FormatDiagnostics(source, emitResult.Diagnostics));
 
-					// The default load context, which is where an in-memory CodeDom compile also put the assembly: the
-					// generated types keep identity with the node assemblies the script was compiled against, and nothing
-					// that was unloadable before becomes unloadable now.
-					return
-						new CompilationResult
-						(
-							withDebug
-								? Assembly.Load(code.ToArray(), symbols.ToArray())
-								: Assembly.Load(code.ToArray())
-						);
-				}
-				finally
-				{
-					if (symbols != null)
-						symbols.Dispose();
-				}
+				// The default load context, which is where an in-memory CodeDom compile also put the assembly: the
+				// generated types keep identity with the node assemblies the script was compiled against, and nothing
+				// that was unloadable before becomes unloadable now.
+				return
+					new CompilationResult
+					(
+						withDebug
+							? Assembly.Load(code.ToArray(), symbols.ToArray())
+							: Assembly.Load(code.ToArray())
+					);
 			}
+		}
+
+		/// <summary> The conditional compilation symbols a script is compiled with. </summary>
+		/// <remarks>
+		/// A compatibility surface, and the one part of the command line CodeDom built that is not expressible as a
+		/// compilation option: it passed csc <c>/D:DEBUG</c> and vbc <c>/D:DEBUG=1</c> when <c>IncludeDebugInformation</c>
+		/// was set and neither otherwise, so a script's <c>#if DEBUG</c> followed <c>CompileWithDebug</c>. Roslyn defines
+		/// nothing it is not told to, so a script with that directive would silently take the other branch without this.
+		/// </remarks>
+		private static CSharpParseOptions ParseOptionsForCSharp(bool withDebug)
+		{
+			return new CSharpParseOptions(preprocessorSymbols: withDebug ? new[] { "DEBUG" } : null);
+		}
+
+		/// <remarks> See <see cref="ParseOptionsForCSharp"/>; vbc's form of the symbol carries the value 1. </remarks>
+		private static VisualBasicParseOptions ParseOptionsForVisualBasic(bool withDebug)
+		{
+			return
+				new VisualBasicParseOptions
+				(
+					preprocessorSymbols: withDebug ? new[] { new KeyValuePair<string, object>("DEBUG", 1) } : null
+				);
 		}
 
 		/// <summary> The Visual Basic command-line compiler's options, which is what <c>VBCodeProvider</c> compiled a script with. </summary>
 		/// <remarks>
+		/// <para>
 		/// These are a compatibility surface: an existing script may rely on any of them, and <c>Option Strict Off</c>
 		/// above all - a script that assigns across types or calls a member on <c>Object</c> compiles only with it off.
 		/// Every one is set outright rather than left to the compilation's own default, so that tightening one is a
 		/// visible edit to this method; <c>ScriptCompilerTest</c> pins <c>Option Strict Off</c> for the same reason.
+		/// </para>
+		/// <para>
+		/// NOTE: accepted tradeoff - the optimization level is the exception. CodeDom passed vbc no <c>/optimize</c> at
+		/// all, so a Visual Basic script was compiled unoptimized whether or not it asked for debug information, where
+		/// the C# command line carried <c>/optimize+</c> without debug and <c>/optimize-</c> with it. Both languages are
+		/// treated as C# was here, so a Visual Basic script is now optimized in a non-debug compile: an optimization
+		/// level is not part of the script contract - it changes how fast the code runs and which frames an exception's
+		/// stack trace keeps, nothing a script can read - and matching the two languages was weighed over reproducing a
+		/// gap in the old command line. Revisit if a script is ever reported behaving differently with and without
+		/// <c>CompileWithDebug</c>.
+		/// </para>
 		/// </remarks>
 		private static VisualBasicCompilationOptions VisualBasicOptions(bool withDebug)
 		{
@@ -200,11 +241,21 @@ namespace Alphora.Dataphor.Frontend.Client
 
 		/// <summary> The references a script is compiled against: what the caller computed, plus the platform. </summary>
 		/// <remarks>
+		/// <para>
 		/// CodeDom handed the compiler a command line and the framework came along for free; Roslyn is given nothing and
 		/// must be told everything, down to <c>System.Runtime</c> and <c>System.Private.CoreLib</c>. The platform list is
 		/// the one the host process was started with, which is also the set the compiled script will run against. The
 		/// union is de-duplicated by simple assembly name with the caller's own paths winning, so that a script compiles
 		/// against the same assembly it will run against and cannot be shown two identities of one type.
+		/// </para>
+		/// <para>
+		/// NOTE: the platform list is every assembly the host was started with, not just the framework, so a script now
+		/// sees the API of everything deployed beside the client - its data provider, Roslyn itself - where CodeDom
+		/// showed it only the caller's list. That is additive, so no script that compiled before stops compiling for it;
+		/// the one way it could bite is two of those assemblies declaring the same full type name, which would make a
+		/// script that names that type ambiguous (CS0433 / BC30560) where it used to compile. Nothing in the shipped
+		/// layout does, and narrowing the addition to the shared framework folder is the fix if something ever does.
+		/// </para>
 		/// </remarks>
 		private static List<MetadataReference> BuildMetadataReferences(IList<string> referencePaths)
 		{

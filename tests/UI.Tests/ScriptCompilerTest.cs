@@ -26,9 +26,10 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <c>PlatformNotSupportedException</c> on .NET 10 (known defect K8). What these cases hold is the part of the
 	/// script contract that a different compiler could silently change: that the reference set a script is compiled
 	/// against reaches past the client's own assemblies into the framework, that Visual Basic is compiled with
-	/// <c>Option Strict Off</c> as the command-line compiler's defaults had it, that a failed compile reports
+	/// <c>Option Strict Off</c> as the command-line compiler's defaults had it, that <c>CompileWithDebug</c> defines
+	/// the <c>DEBUG</c> conditional compilation symbol as the old command line did, that a failed compile reports
 	/// diagnostics in the shape it always did, and that the compiled-assembly cache tells two scripts apart by their
-	/// reference lists as well as their text.
+	/// reference lists as well as their text while still telling two equal ones together.
 	/// </para>
 	/// <para>
 	/// Nothing here covers the node-field walk or the preprocessor beyond what the first case exercises: those need a
@@ -45,8 +46,9 @@ namespace Alphora.Dataphor.UI.Tests
 		/// compiles only if the platform assemblies are in the reference set.
 		/// </summary>
 		/// <remarks>
-		/// One line differs from the sample: it ends by assigning the text it computed to the form's caption, which
-		/// needs a form, so here it is assigned to a static field of the generated class that the case reads back.
+		/// It differs from the sample only in where it puts its answer: the sample's last line assigns the text to the
+		/// form's caption, which needs a form, so here the <c>#class</c> section declares a static field and the last
+		/// line assigns to that instead, which the case reads back.
 		/// </remarks>
 		private const string BCLAccessScript =
 @"#unit
@@ -80,6 +82,34 @@ var ms = new MemoryStream(Encoding.UTF8.GetBytes(jsonString));
 var person = (Person)s.ReadObject(ms);
 
 Result = String.Format(""{0} {1}, age {2}"", person.FirstName, person.LastName, person.Age);
+";
+
+		/// <summary>
+		/// A script that takes one branch or the other on the <c>DEBUG</c> conditional compilation symbol, in each
+		/// language's spelling of the directive.
+		/// </summary>
+		private const string DebugSymbolScript =
+@"#class
+	public static string Result;
+#endclass
+
+#if DEBUG
+Result = ""debug"";
+#else
+Result = ""release"";
+#endif
+";
+
+		private const string VisualBasicDebugSymbolScript =
+@"#class
+	Public Shared Result As String
+#endclass
+
+#If DEBUG Then
+Result = ""debug""
+#Else
+Result = ""release""
+#End If
 ";
 
 		/// <summary>
@@ -162,6 +192,31 @@ Result = number.ToString() & text.Substring(1)
 		}
 
 		/// <summary>
+		/// <c>CompileWithDebug</c> defines the <c>DEBUG</c> conditional compilation symbol, in both languages.
+		/// </summary>
+		/// <remarks>
+		/// The reproduction of a defect the review of <c>ui-scriptaction-roslyn</c> found: CodeDom built a command line
+		/// carrying <c>/D:DEBUG</c> for csc and <c>/D:DEBUG=1</c> for vbc when <c>IncludeDebugInformation</c> was set,
+		/// and Roslyn defines no symbol it is not told to, so a script with <c>#if DEBUG</c> in it silently took the
+		/// other branch. Nothing else here would notice: the symbol changes which statements exist, not whether the
+		/// compile succeeds.
+		/// </remarks>
+		[TestCase(ScriptLanguages.CSharp, false, "release")]
+		[TestCase(ScriptLanguages.CSharp, true, "debug")]
+		[TestCase(ScriptLanguages.VisualBasic, false, "release")]
+		[TestCase(ScriptLanguages.VisualBasic, true, "debug")]
+		public void CompileWithDebugDefinesTheDebugSymbol(ScriptLanguages language, bool withDebug, string expected)
+		{
+			var script = (language == ScriptLanguages.CSharp ? DebugSymbolScript : VisualBasicDebugSymbolScript);
+			var source = ScriptAction.ComposeSource(language, ClientNamespace, script, String.Empty);
+
+			var assembly = ScriptCompiler.Compile(language, source, ClientReferencePaths(), withDebug);
+			ExecuteScript(assembly);
+
+			Assert.That(ReadResult(assembly), Is.EqualTo(expected));
+		}
+
+		/// <summary>
 		/// One source compiled twice with different reference lists is two compilations. Before the cache was keyed on
 		/// the reference list, the language and the debug flag as well as the source, the second compilation here got
 		/// the first one's cached *failure* - a failed compile being cached and re-raised - so a script action whose
@@ -186,6 +241,15 @@ Result = number.ToString() & text.Substring(1)
 
 			var assembly = ScriptCompiler.Compile(ScriptLanguages.CSharp, source, ClientReferencePaths(), false);
 			Assert.That(assembly.GetType("Script", false, false), Is.Not.Null);
+
+			// The other direction of the same key, and the half a hand-written Equals and GetHashCode can get wrong
+			// without any visible symptom: an equal source and an equal reference list are one compilation, not a fresh
+			// assembly loaded on every execution.
+			Assert.That
+			(
+				ScriptCompiler.Compile(ScriptLanguages.CSharp, source, ClientReferencePaths(), false),
+				Is.SameAs(assembly)
+			);
 		}
 
 		/// <summary> The namespace the template imports, which for a form's own compile is the action class's own. </summary>
