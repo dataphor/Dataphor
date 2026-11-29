@@ -697,7 +697,7 @@ One more thing the chain changed rather than gave up: **the AsciiDoc conversion 
 | `installer-msi` | New WiX project, on the newest WiX major version without the maintenance fee (Q11); delete `Setup/` and `Utilities/Wix`. | `installer-publish-profiles` | hard |
 | `installer-service-and-firewall` | Service, firewall and Event Log registration; default instance option. | `installer-msi` | medium |
 | `installer-test` | L8 scripted install, upgrade and uninstall test. | `installer-service-and-firewall` | medium |
-| `installer-clickonce-client` | ClickOnce publish profile and signing for the Windows client; documented update procedure. | `ui-windows-client-runs` | medium |
+| `installer-clickonce-client` | ClickOnce publish profile and signing for the Windows client; documented update procedure. The profile is built from the project's real reference closure - `ui-windows-client-port` deleted the legacy hand-written published-file list rather than carry it over - and its prerequisite list needs **both** shared runtimes: `WindowsClient.runtimeconfig.json` names `Microsoft.WindowsDesktop.App` and `Microsoft.AspNetCore.App`, so the client does not start with only the Desktop Runtime installed. | `ui-windows-client-runs` | medium |
 | `release-checklist-and-changelog` | Checklist, `CHANGELOG.md`, release workflow in CI. | `installer-msi`, `build-ci` | easy |
 
 ## WS10 Utilities and developer tooling

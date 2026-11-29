@@ -233,6 +233,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
         // in the runtime layout's bin\ are outside the client's own dependency list). LoadFrom restores what .NET
         // Framework did here, and a file's own failure is now caught per file.
         //
+        // NOTE: loading by path also suggests stores from assemblies the running program does not name in its own
+        // .deps.json, and Type.GetType - how CatalogStore.CreateStore resolves the setting - finds one of those only in
+        // a process where this scan has already run, so such a choice would fail with error 115107 in a client started
+        // without opening this dialog. Not reachable today: every catalog store the runtime layout ships is referenced
+        // by the client. If an unreferenced store assembly ever ships beside a program that shows this form, limit the
+        // list to assemblies that were already loaded.
+        //
         // NOTE: accepted tradeoff - this loads every managed assembly in the program's folder into the process when the
         // dialog opens, which is what .NET Framework's probing did too, and in a client folder that now carries Roslyn
         // that is tens of megabytes mapped for a list of autocomplete suggestions. Weighed against reading each file's
@@ -270,15 +277,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						// BTR: According to Microsoft, this hack is the correct way to determine whether you have a .NET assembly.
 						// See the FileUtility.IsAssembly
 					}
-					catch (FileLoadException)
+					catch (Exception)
 					{
-						// A managed assembly in this folder that will not load - a dependency of its own is missing, or a
-						// copy of it is already loaded under a different version. Skip the file and go on: one such file
-						// must not cost the suggestions every other file in the folder would contribute.
-					}
-					catch (ReflectionTypeLoadException)
-					{
-						// GetTypes could not resolve the base type or an interface of some type in the assembly. Same answer.
+						// Any other failure of this one file - it will not load because a dependency of its own is missing or
+						// a different version is already loaded (FileLoadException), GetTypes cannot resolve the base type of
+						// something in it (ReflectionTypeLoadException), it is unreadable, it was deleted since the folder was
+						// listed. Caught whatever it is, deliberately: this list is a convenience, and the bug being fixed here
+						// was one file's exception escaping to the catch around the loop and costing the folder, so naming
+						// types one at a time would leave the next unnamed one to reproduce it.
 					}
 				}
 			}

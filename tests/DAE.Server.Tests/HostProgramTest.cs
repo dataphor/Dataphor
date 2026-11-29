@@ -24,9 +24,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
 	/// The host program (<see cref="DataphorHost"/>), which both host executables are one line over: that the .NET
-	/// Generic Host it builds brings a server up when it is started and takes it down when it is stopped, that a
-	/// failure to start is not swallowed, that each executable's dependency file names every assembly the server loads
-	/// by simple name, and that the runtime layout holds every file those dependency files name.
+	/// Generic Host it builds brings a server up when it is started and takes it down when it is stopped, and that a
+	/// failure to start is not swallowed. Then the two halves of the same check over every program the runtime layout
+	/// ships - the two host executables and the Windows client, which hosts a server in its own process for an
+	/// in-process alias: that each one's dependency file names every assembly the server loads by simple name, and that
+	/// the layout holds every file those dependency files name.
 	/// </summary>
 	/// <remarks>
 	/// The server here is handed in already started from a configuration of this suite's own, which is what
@@ -121,6 +123,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// tools\layout\Layout.csproj.
 		private static readonly Type[] _shippedCatalogStoreTypes = new Type[] { typeof(SQLiteStore), typeof(MSSQLStore), typeof(PostgreSQLStore) };
 
+		// Every program the runtime layout's bin\ holds, by dependency file: the two host executables and the Windows
+		// client, which starts a server in its own process for an in-process alias and so loads a catalog store by name
+		// exactly as they do. A program added to the Bin list of tools\layout\Layout.csproj belongs here - the two cases
+		// below are what keep its dependency file and the layout in step, and neither failure mode is visible at compile
+		// time. The client is also what makes the second case cover a loose assembly reference (ICSharpCode.TextEditor.dll,
+		// which its dependency file names and only GetDataphorLayoutItems' loose-reference branch puts in bin\).
+		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json" };
+
 		[Test]
 		public void TheHostsDependencyFilesNameTheAssembliesTheServerLoadsByName()
 		{
@@ -142,10 +152,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 
 			string binDirectory = Path.Combine(TestEnvironment.LayoutDirectory, "bin");
-			foreach (string dependencyFileName in new string[] { "DAEServer.deps.json", "DAEService.deps.json" })
+			foreach (string dependencyFileName in _layoutProgramDependencyFileNames)
 			{
 				string dependencyFilePath = Path.Combine(binDirectory, dependencyFileName);
-				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; the host executables are not in it", dependencyFileName));
+				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; that program is not in it", dependencyFileName));
 				string dependencies = File.ReadAllText(dependencyFilePath);
 				foreach (Type storeType in _shippedCatalogStoreTypes)
 					Assert.That
@@ -176,10 +186,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			foreach (string file in Directory.GetFiles(binDirectory, "*", SearchOption.AllDirectories))
 				present.Add(Path.GetFileName(file));
 
-			foreach (string dependencyFileName in new string[] { "DAEServer.deps.json", "DAEService.deps.json" })
+			foreach (string dependencyFileName in _layoutProgramDependencyFileNames)
 			{
 				string dependencyFilePath = Path.Combine(binDirectory, dependencyFileName);
-				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; the host executables are not in it", dependencyFileName));
+				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; that program is not in it", dependencyFileName));
 
 				// Compared by file name alone, not by the path the dependency file gives: those paths are the package's own
 				// (lib\net10.0\Npgsql.dll), which the layout flattens into bin\, and the files that keep a subfolder keep the
@@ -190,7 +200,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					(
 						present,
 						Does.Contain(named),
-						String.Format("{0} names {1}, which the runtime layout's bin folder does not hold, so a host that loads it fails at run time; add what brings it to tools\\layout\\Layout.csproj", dependencyFileName, named)
+						String.Format("{0} names {1}, which the runtime layout's bin folder does not hold, so a program that loads it fails at run time; add what brings it to the Bin list in tools\\layout\\Layout.csproj, or to GetDataphorLayoutItems in Directory.Build.targets if nothing there returns it", dependencyFileName, named)
 					);
 			}
 		}
