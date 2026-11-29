@@ -1,0 +1,107 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+// Setup for a by-hand run of the three data-shaped samples in the Windows client: Sample.Rental,
+// Sample.DetailAdd and Sample.Forms. The procedure this belongs to is
+// docs/contributing/running-the-samples.md. It lives here, in a test library requiring only
+// TestFramework and Frontend, for the same reason SetupSampleComponents does: a sample library is
+// not edited to grow the scaffolding a by-hand run needs.
+//
+// Run against a started server, after SetupSampleComponents or on its own, with:
+//   D4Runner.exe /Instance:<name> "RegisterLibrary('Frontend'); RegisterLibrary('TestFramework.Controls');"
+//   D4Runner.exe /Instance:<name> "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleApplications');"
+
+var LLibrary := LibraryName();
+
+// Sample.Rental --------------------------------------------------------------------------------
+//
+// Three things about this library make its order particular, and all three are in the library
+// rather than in the product:
+//
+//  - Its shipped documents are the "...Completed" ones. MainFormCompleted opens
+//    Form('Sample.Rental','BrowseMovieActor'), and the library holds BrowseMovieActorCompleted.
+//    CopyCompleted.d4 is the library's own reconciliation of that: it copies all six ...Completed
+//    documents onto their plain names and refreshes the document list.
+//  - One of those six copies RegisterCompleted onto Register, and the shipped Register document is
+//    empty. So registering the library creates nothing at all, and the copy has to happen before
+//    the real registration script can be run.
+//  - Frontend.ExecuteScript does not change the current library, and both scripts name operators
+//    unqualified (ExecuteScript, CopyDocument) and create every table variable in whatever library
+//    is current. So the library has to be set around both calls, which is what Dataphoria's
+//    current-library selector does for a person working in the IDE.
+//
+// CreateDevice.d4 creates RentalDevice as a SimpleDevice, which writes its tables to files under the
+// instance's LibraryData folder, so this sample's data survives a server restart. The class lives in
+// the SimpleDevice library, which Sample.Rental does not name as a requisite, so register it first.
+
+RegisterLibrary('SimpleDevice');
+RegisterLibrary('Sample.Rental');
+
+SetLibrary('Sample.Rental');
+Frontend.ExecuteScript('Sample.Rental', 'CopyCompleted');
+Frontend.ExecuteScript('Sample.Rental', 'Register');
+SetLibrary(LLibrary);
+
+Frontend.AddApplication('Rental', 'Sample.Rental - the video rental application', ".Frontend.Form('Sample.Rental', 'MainForm')", 'Sample.Rental');
+Frontend.AddApplication('RentalMovieActor', 'Sample.Rental - movies and actors, a customized derived browse', ".Frontend.Form('Sample.Rental', 'BrowseMovieActor')", 'Sample.Rental');
+Frontend.AddApplication('RentalAddSale', 'Sample.Rental - a sale with its embedded sale-item detail', ".Frontend.Form('Sample.Rental', 'AddSale')", 'Sample.Rental');
+Frontend.AddApplication('RentalReturnVideo', 'Sample.Rental - return a rented video', ".Frontend.Form('Sample.Rental', 'ReturnVideo')", 'Sample.Rental');
+Frontend.AddApplication('RentalMovie', 'Sample.Rental - a derived browse over Movie', ".Frontend.Derive('Sample.Rental.Movie', 'Browse')", 'Sample.Rental');
+Frontend.AddApplication('RentalAccount', 'Sample.Rental - a derived browse over Account', ".Frontend.Derive('Sample.Rental.Account', 'Browse')", 'Sample.Rental');
+Frontend.AddApplication('RentalAvailable', 'Sample.Rental - a derived browse over the AvailableVideo view', ".Frontend.Derive('Sample.Rental.AvailableVideo', 'Browse')", 'Sample.Rental');
+
+// Sample.DetailAdd -----------------------------------------------------------------------------
+//
+// Register.d4 creates Master, Category and Detail on the default (memory) device, and leaves them
+// empty; the rows below are what the forms need to have anything to show. The sample's point is the
+// customization DetailBrowse.dfdx makes to the derived detail browse: its Add action is a
+// Query-mode browse of Category with a script on the accepted event that does the insert, so the
+// master browse below is what reaches it (the Detail_Master reference carries
+// Frontend.Detail.Document, which is how the customization is picked up rather than the derivation).
+//
+// These rows are on the memory device and do not survive a server restart, unlike Sample.Rental's, which
+// are on a SimpleDevice. After a restart the two table-literal assignments below have to be run again;
+// the rest of this script must not be, because registering a library twice fails.
+
+RegisterLibrary('Sample.DetailAdd');
+
+SetLibrary('Sample.DetailAdd');
+Master := table
+{
+	row { 1 ID, 'Northwind' Name },
+	row { 2 ID, 'Southwind' Name },
+	row { 3 ID, 'Crosswind' Name }
+};
+Category := table
+{
+	row { 1 ID, 'Hardware' Name },
+	row { 2 ID, 'Software' Name },
+	row { 3 ID, 'Services' Name },
+	row { 4 ID, 'Training' Name }
+};
+SetLibrary(LLibrary);
+
+Frontend.AddApplication('DetailAdd', 'Sample.DetailAdd - a master browse with the customized detail', ".Frontend.Derive('Sample.DetailAdd.Master', 'Browse')", 'Sample.DetailAdd');
+Frontend.AddApplication('DetailAddDetail', 'Sample.DetailAdd - the customized detail browse on its own', ".Frontend.Form('Sample.DetailAdd', 'DetailBrowse')", 'Sample.DetailAdd');
+
+// Sample.Forms ---------------------------------------------------------------------------------
+//
+// Three documents about form shape rather than data: a plain row form, and add and edit
+// customizations that each name two ancestors - the derived form and that row form - so opening one
+// is the product merging a customization onto more than one ancestor.
+
+RegisterLibrary('Sample.Forms');
+
+SetLibrary('Sample.Forms');
+Customer := table
+{
+	row { 1 ID, 'Acme Supply' Name, '555-0100' Phone, '1 Industrial Way' Address, 'Provo' City, 'UT' State, '84601' Zip },
+	row { 2 ID, 'Benson Freight' Name, '555-0101' Phone, '22 Dock Road' Address, 'Orem' City, 'UT' State, '84057' Zip }
+};
+SetLibrary(LLibrary);
+
+Frontend.AddApplication('Forms', 'Sample.Forms - a derived browse over Customer', ".Frontend.Derive('Sample.Forms.Customer', 'Browse')", 'Sample.Forms');
+Frontend.AddApplication('FormsAdd', 'Sample.Forms - the add customization over two ancestors', ".Frontend.Form('Sample.Forms', 'CustomerAdd')", 'Sample.Forms');
+Frontend.AddApplication('FormsEdit', 'Sample.Forms - the edit customization over two ancestors', ".Frontend.Form('Sample.Forms', 'CustomerEdit')", 'Sample.Forms');
+Frontend.AddApplication('FormsRow', 'Sample.Forms - the shared row form on its own', ".Frontend.Form('Sample.Forms', 'CustomerRow')", 'Sample.Forms');

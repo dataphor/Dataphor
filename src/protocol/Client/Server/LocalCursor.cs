@@ -30,7 +30,15 @@ namespace Alphora.Dataphor.DAE.Server
 			_cursor = cursor;
 			_internalProcess = _plan._process._internalProcess;
 			_internalProgram = new Program(_internalProcess);
-			_internalProgram.Start(null);
+			// Started with the plan's own params, because the node tree this program runs - the proposable calls below
+			// hand TableNode to it - was compiled with one symbol per param already on the stack (LocalExpressionPlan.Params).
+			// Started with none, every stack reference in that tree is off by the number of params: a cursor over a
+			// master/detail restriction, whose condition names the master value, then fails its first Default with
+			// "Stack index out of range".
+			// NOTE: the two orders agree only while the process has no locals. The compile pushes params and then
+			// ProcessLocals; Program.Start pushes ProcessLocals and then params. Nothing in the product sets a process
+			// local on a client process today; if one ever does, the indices cross and this is where to start.
+			_internalProgram.Start(_plan.Params);
 			_buffer = new LocalRows();
 			_bookmarks = new LocalBookmarks();
 			_fetchCount = _plan._process.ProcessInfo.FetchCount;

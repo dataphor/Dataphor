@@ -877,9 +877,11 @@ namespace Alphora.Dataphor.DAE.Client
 					{
 						_aTCursor.OnErrors += new CursorErrorsOccurredHandler(CursorOnErrors);
 						_aTCursor.Expression = InternalGetExpression();
-						// Copy the params, but only if they are not already pushed on the process through the FCursor
-						if ((_cursor == null) || !_cursor.ShouldOpen)
-							_aTCursor.Params.AddRange(_cursor.Params);
+						// The same params the main cursor has, because the expression is the same one: InternalGetExpression
+						// writes the master restriction into it, and the AMaster... identifiers that restriction names are
+						// supplied by nothing but this collection. They are the same DataParam objects, so the SetParamValues
+						// below - which binds the main cursor's collection - gives this cursor its values too.
+						_aTCursor.Params.AddRange(_cursor.Params);
 						_aTCursor.Prepare();
 						try
 						{

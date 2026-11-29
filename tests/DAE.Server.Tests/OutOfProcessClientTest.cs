@@ -339,5 +339,128 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				}
 			}
 		}
+
+		/// <summary>
+		/// A detail view that starts an application transaction of its own can insert a row, and the row arrives with the
+		/// master's key already in it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The first of the two faults that stopped Sample.DetailAdd - a derived detail browse whose Add action is a
+		/// script calling Insert on the browse's own source - from inserting anything at all. Both are on one path: a view
+		/// that is a detail <em>and</em> is the view that begins the application transaction. Every other view either has
+		/// no master (a root edit form) or joins a transaction somebody else began (a derived add form), and neither of
+		/// those meets them.
+		/// </para>
+		/// <para>
+		/// <c>DataView.PrepareApplicationTransactionServer</c> opens a second cursor on the view's own expression, into
+		/// which <c>InternalGetExpression</c> has written the master restriction - and it copied the params that
+		/// restriction names onto that cursor only when the main cursor was <em>not</em> open, which is the one case they
+		/// are not needed. The insert failed with <c>Unknown identifier "AMasterMaster_ID"</c>.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ADetailViewThatStartsItsOwnApplicationTransactionCanInsert()
+		{
+			const string MasterTableName = "DataViewATMaster";
+			const string DetailTableName = "DataViewATDetail";
+			_session.Execute("create table " + MasterTableName + " { ID : Integer, Name : String, key { ID } };");
+			_session.Execute("create table " + DetailTableName + " { Master_ID : Integer, Tag : String, key { Master_ID, Tag } };");
+			InsertRow(MasterTableName, 1, "Northwind");
+
+			using (DataView master = OpenBrowseView(MasterTableName))
+			using (DataSource masterSource = new DataSource())
+			using (DataView detail = new DataView())
+			{
+				masterSource.DataSet = master;
+
+				detail.Session = _session;
+				detail.Expression = DetailTableName + " browse by { Master_ID, Tag } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
+				detail.MasterSource = masterSource;
+				detail.MasterKeyNames = "ID";
+				detail.DetailKeyNames = "Master_ID";
+				// The point of the case: left at its default of true, so that this view is the one that begins the
+				// transaction rather than one that joins a transaction already begun.
+				detail.UseApplicationTransactions = true;
+				detail.Open();
+
+				detail.Insert();
+
+				Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
+				Assert.That(detail["Master_ID"].HasValue(), Is.True, "The new row did not get the master's key from the restriction it is opened under.");
+				Assert.That(detail["Master_ID"].AsInt32, Is.EqualTo(1), "The new row carries a master key the master view is not on.");
+
+				detail["Tag"].AsString = "first";
+				detail.Post();
+
+				Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "The post left the detail view in a modification state.");
+			}
+
+			// Read back on the session rather than off the view, so that the assertion is about what the application
+			// transaction committed and not about what the view still has in its buffer.
+			Assert.That
+			(
+				_session.Evaluate("Count(" + DetailTableName + " where Master_ID = 1 and Tag = 'first')").AsInt32,
+				Is.EqualTo(1),
+				"The posted detail row is not in the table."
+			);
+		}
+
+		/// <summary>
+		/// The same detail view with nothing in its master: the insert still starts, and the new row simply has no value
+		/// for the column the master would have filled.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The second fault, and the empty master is what reaches it. With a master row,
+		/// <see cref="TableDataSet.InternalInitializeRow"/> copies the master's key into the new row before it asks the
+		/// cursor for defaults, so the restriction's own default has nothing left to fill and never evaluates the param
+		/// it compares against. With no master row that copy is skipped, the default runs, and the param is read.
+		/// </para>
+		/// <para>
+		/// The client answers a proposal in its own engine where it can (<c>LocalCursor.Default</c>) - and that program
+		/// was started with no params, though the node tree it runs was compiled with one symbol per param. So reading
+		/// the param failed with <c>Stack index out of range</c>. Both cases here take that local path (measured with a
+		/// throw in the branch); only this one evaluates a param on it.
+		/// </para>
+		/// <para>
+		/// The insert is cancelled rather than posted: with no master there is no value for the key column, so a post
+		/// would be rejected by the table's own key and would say nothing about the fault.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ADetailViewWithAnEmptyMasterCanStartAnInsertInItsOwnApplicationTransaction()
+		{
+			const string MasterTableName = "DataViewATEmptyMaster";
+			const string DetailTableName = "DataViewATEmptyMasterDetail";
+			_session.Execute("create table " + MasterTableName + " { ID : Integer, Name : String, key { ID } };");
+			_session.Execute("create table " + DetailTableName + " { Master_ID : Integer, Tag : String, key { Master_ID, Tag } };");
+
+			using (DataView master = OpenBrowseView(MasterTableName))
+			using (DataSource masterSource = new DataSource())
+			using (DataView detail = new DataView())
+			{
+				Assert.That(master.IsEmpty(), Is.True, "The master table this case creates is empty, and the view over it is not.");
+
+				masterSource.DataSet = master;
+
+				detail.Session = _session;
+				detail.Expression = DetailTableName + " browse by { Master_ID, Tag } capabilities { navigable, backwardsnavigable, bookmarkable, searchable, updateable } isolation browse";
+				detail.MasterSource = masterSource;
+				detail.MasterKeyNames = "ID";
+				detail.DetailKeyNames = "Master_ID";
+				detail.UseApplicationTransactions = true;
+				detail.Open();
+
+				detail.Insert();
+
+				Assert.That(detail.State, Is.EqualTo(DataSetState.Insert), "Insert did not put the detail view into its insert state.");
+				Assert.That(detail["Master_ID"].HasValue(), Is.False, "The new row took a master key from a master that has no row.");
+
+				detail.Cancel();
+
+				Assert.That(detail.State, Is.EqualTo(DataSetState.Browse), "Cancel did not return the detail view to browse.");
+			}
+		}
 	}
 }

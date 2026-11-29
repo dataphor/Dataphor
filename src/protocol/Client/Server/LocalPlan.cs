@@ -205,6 +205,13 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 
 		protected DataParams _params;
+		/// <summary>The params the expression was opened with, which the node tree below was compiled against.</summary>
+		/// <remarks>
+		/// GetDataType pushes one symbol per param before it emits <see cref="TableNode"/>, so every stack reference in
+		/// that tree counts from a stack that has these on it. A program that runs the tree has to start with them;
+		/// LocalCursor is the one place that does.
+		/// </remarks>
+		internal DataParams Params { get { return _params; } }
 		protected IRemoteServerExpressionPlan _plan;
 		public IRemoteServerExpressionPlan RemotePlan { get { return _plan; } }
 

@@ -68,13 +68,16 @@ Two things to expect the first time:
 ```
 C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "RegisterLibrary('Frontend'); RegisterLibrary('TestFramework.Controls');"
 C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleComponents');"
+C:\DataphorRun\bin\D4Runner.exe /Instance:SampleRun "Frontend.ExecuteScript('TestFramework.Controls', 'SetupSampleApplications');"
 ```
 
 The first command has to come first, and `Frontend` has to be in it. A catalog built from nothing has no `Applications` table variable, because that table variable and every operator the second command uses belong to the `Frontend` library; a client pointed at a server without it fails at `Unknown identifier "Applications"`.
 
 The second command runs [`SetupSampleComponents.d4`](../../tests/libraries/TestFramework.Controls/Documents/SetupSampleComponents.d4), which registers `Sample.Components`, creates the generators three of its forms need, runs the library's own `Sample02CreateApplication` script and adds one application per top-level form. The script lives in a test library rather than in the sample because `Sample.Components` ships no `Register` document, and a sample library is not edited to grow one.
 
-Both commands are once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
+The third command runs [`SetupSampleApplications.d4`](../../tests/libraries/TestFramework.Controls/Documents/SetupSampleApplications.d4), which does the same job for the three samples that have real data in them — `Sample.Rental`, `Sample.DetailAdd` and `Sample.Forms`. It is in the same test library for the same reason, and *What the data-shaped samples need* below says what it has to do that the first script did not. Leave it out if only `Sample.Components` is wanted; nothing in the first script depends on it.
+
+All three commands are once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
 
 ### 6. Create the alias
 
@@ -103,7 +106,20 @@ This is the one step that needs a person at the keyboard, and it is the step an 
 C:\DataphorRun\bin\WindowsClient.exe -alias SampleRun -application Sample03
 ```
 
-With both arguments the client goes straight to the application's start form, skipping the connect form and the application list. With `-alias` alone it asks which application. The application IDs the setup script creates are `Samples` (an index of every sample) and `Sample01`, `Sample02`, `Sample03`, `Sample04`, `Sample05`, `Sample06`, `Sample07`, `Sample08`, `Sample09`, `Sample10`, `Sample11STH` and `Sample11MTH`.
+With both arguments the client goes straight to the application's start form, skipping the connect form and the application list. With `-alias` alone it asks which application.
+
+The application IDs the first setup script creates are `Samples` (an index of every sample) and `Sample01`, `Sample02`, `Sample03`, `Sample04`, `Sample05`, `Sample06`, `Sample07`, `Sample08`, `Sample09`, `Sample10`, `Sample11STH` and `Sample11MTH`. The second adds thirteen more:
+
+| Application | What it opens |
+|---|---|
+| `Rental` | The rental application's main form, which opens six others |
+| `RentalMovieActor` | A customization of a derived browse, with a filter built by a script |
+| `RentalAddSale` | A sale, with its sale items as an embedded detail form |
+| `RentalReturnVideo` | The rented-video browse with its Return Video action |
+| `RentalMovie`, `RentalAccount`, `RentalAvailable` | Plain derived browses over a table, a table and a view |
+| `DetailAdd` | A master browse with the customized detail form embedded in it |
+| `DetailAddDetail` | That customized detail browse on its own |
+| `Forms`, `FormsAdd`, `FormsEdit`, `FormsRow` | A derived browse over Customer, the add and edit customizations that each merge two ancestors, and the row form they share |
 
 ## What each sample needs
 
@@ -112,10 +128,22 @@ With both arguments the client goes straight to the application's start form, sk
 | Library | Needs | In scope |
 |---|---|---|
 | `Sample.Components` | Nothing beyond the two commands above | Yes — this page's subject |
-| `Sample.Rental` | Its own `SimpleDevice`, created by its scripts, and registration in a particular order | `35.1-ui-samples-run-applications` |
-| `Sample.DetailAdd`, `Sample.Forms` | Ordinary tables on the default memory device | `35.1-ui-samples-run-applications` |
+| `Sample.Rental` | Its own `SimpleDevice`, created by its scripts, and registration in a particular order | Yes — the second setup command |
+| `Sample.DetailAdd`, `Sample.Forms` | Ordinary tables on the default memory device | Yes — the second setup command |
 | `Sample.Forum`, `Sample.Pubs`, `Sample.Shipping` | A live SQL Server; each names a server of its own | No — out of scope for a by-hand run |
 | `Sample.Common`, `Sample.Demo`, `Sample.IssueTracker`, `Sample.ScriptAction`, `Sample.SendEmail` | Not surveyed | No |
+
+## What the data-shaped samples need
+
+`Sample.Components` builds a session table in each form's own `beginscript`, so it needs no device and no data. The three samples the second setup command prepares are the other half: persistent tables, derived forms, customizations of derived forms, lookups and detail forms. Four things about them are worth knowing before changing that script or debugging a run.
+
+**`Sample.Rental` has to be registered in a particular order, and the library is why.** Its shipped documents are the …Completed ones — `MainFormCompleted.dfd` opens `Form('Sample.Rental','BrowseMovieActor')`, and what the library holds is `BrowseMovieActorCompleted.dfdx`. The library carries its own reconciliation of that, `CopyCompleted.d4`, which copies all six …Completed documents onto their plain names and refreshes the document list. One of the six copies `RegisterCompleted` onto `Register`, and the shipped `Register` document is **empty**, so registering the library creates nothing at all. The order is therefore: register the library, run `CopyCompleted`, then run the copied `Register`, which runs the fifteen scripts that create the device, the generators and every table. The setup script also sets the current library around those two calls, because `Frontend.ExecuteScript` does not change it and both scripts name operators unqualified and create their table variables in whatever library is current — which is what Dataphoria's current-library selector does for a person working in the IDE.
+
+**That copy writes into the library directory.** `CopyDocument` creates a document file, so after a run `C:\DataphorRun\Libraries\Sample.Rental\Documents` holds six files the repository does not: `AddSale.dfdx`, `BrowseMovieActor.dfdx`, `MainForm.dfd`, `Register.d4`, `ReturnVideo.dfdx` and `SaleItemFrame.dfdx`. That is expected, and it is one more reason the whole run happens against the copy of the layout rather than against the build's own output.
+
+**`Sample.Rental`'s data is on disk and survives a restart; the other two samples' data does not.** `CreateDevice.d4` creates `RentalDevice` as a `SimpleDevice` (the memory-device and SQL Server alternatives in that file are commented out), which writes one file per table variable into the instance's own `Data` folder — `C:\DataphorRun\Instances\SampleRun\Data\Sample.Rental.<Table>.dat` — as transactions commit. Stopping the server and starting it again leaves every row where it was. `Sample.DetailAdd` and `Sample.Forms` create ordinary tables on the default memory device, so their rows are gone after a restart and the two table-literal assignments in the setup script have to be run again; the rest of that script must not be, because registering a library twice fails.
+
+**`Sample.Rental` needs the `SimpleDevice` library registered first.** Its own descriptor does not name it as a requisite — the commented-out SQL Server variant in `CreateDevice.d4` is the only place the library inserts a requisite of its own — so the setup script registers `SimpleDevice` before it registers the sample.
 
 ## When something goes wrong
 
