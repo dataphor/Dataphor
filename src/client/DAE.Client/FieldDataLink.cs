@@ -8,7 +8,6 @@ using System;
 using System.ComponentModel;
 using System.Collections;
 using System.Collections.Specialized;
-using System.Drawing;
 
 namespace Alphora.Dataphor.DAE.Client
 {

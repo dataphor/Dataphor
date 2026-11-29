@@ -6,19 +6,14 @@
 using System;
 using System.Data;
 using System.Data.Common;
-using System.Drawing;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 
 using Alphora.Dataphor.DAE;
-using Alphora.Dataphor.DAE.Client.Design;
 
 namespace Alphora.Dataphor.DAE.Client.Provider
 {
 	/// <summary> Dataphor DAE Connection class. </summary>
 	[ToolboxItem(true)]
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Provider.DAEConnection),"Icons.DAEConnection.bmp")]
-	[DesignerSerializer(typeof(Alphora.Dataphor.DAE.Client.Design.ActiveLastSerializer), typeof(CodeDomSerializer))]
 	public class DAEConnection : DbConnection, ICloneable
 	{
 		public DAEConnection() { }

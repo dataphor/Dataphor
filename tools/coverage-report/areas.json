@@ -11,6 +11,8 @@
     "reported": [
       "AlphoraDataphorCommon",
       "AlphoraDataphorClient",
+      "Alphora.Dataphor.DAE.Client",
+      "Alphora.Dataphor.DAE.Client.Provider",
       "Alphora.Dataphor.DAE.NativeCLI",
       "Alphora.Dataphor.DAE.Host",
       "Alphora.Dataphor.Frontend.Server",
@@ -26,6 +28,7 @@
       "System.Integration",
       "DAEServer",
       "DAEService",
+      "D4Runner",
       "Alphora.Shipping"
     ],
     "ignored": [

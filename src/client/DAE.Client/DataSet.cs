@@ -5,9 +5,7 @@
 */
 
 using System;
-using System.Drawing;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -3294,7 +3292,6 @@ namespace Alphora.Dataphor.DAE.Client
 	/// <remarks> Data aware controls are attached to a DataSet by linking them to a DataSource which is connected to a DataSet. </remarks>
 	[ToolboxItem(true)]
 	[DefaultEvent("OnDataSetChanged")]
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.DataSource),"Icons.DataSource.bmp")]
     public class DataSource : Component, IDisposableNotify
     {
 		public DataSource() : base()

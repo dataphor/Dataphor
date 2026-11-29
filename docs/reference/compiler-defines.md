@@ -27,14 +27,14 @@ The four states:
 
 The order is the inherited file's, so that this page can be read against it.
 
-**The measurement has a date.** *State* and *Where* were measured on 2026-11-26, by looking for `#define <name>` and `#if <name>` lines in every `.cs` file under `src/`, `libraries/`, `samples/`, `tests/` and `tools/`. The names are case-sensitive, as the C# preprocessor is, so a mixed-case one (`UseElaborable`, `UseFileStreamProvider`, `UseReferenceDerivation`) has to be searched as the source spells it and not as the inherited index does. Two kinds of pending work will move rows: `build-globbing-cleanup` deletes the source files no project compiles, `src/client/DAE.Client/View-263.cs` among them, and the port deletes a dead switch when it is otherwise editing the file that holds it. Re-measure rather than trust the columns once this date is old.
+**The measurement has a date.** *State* and *Where* were measured on 2026-11-26, by looking for `#define <name>` and `#if <name>` lines in every `.cs` file under `src/`, `libraries/`, `samples/`, `tests/` and `tools/`. The names are case-sensitive, as the C# preprocessor is, so a mixed-case one (`UseElaborable`, `UseFileStreamProvider`, `UseReferenceDerivation`) has to be searched as the source spells it and not as the inherited index does. Two kinds of pending work will move rows: `build-globbing-cleanup` deletes the source files no project compiles, and the port deletes a dead switch when it is otherwise editing the file that holds it. `ui-client-layering` did the second on 2026-11-28, deleting the uncompiled `View-263.cs` and the dead `USEASYNCSTOPPROCESS` branch in `DAEDataSet.cs`, so `DATAVIEWBOOKMARKS` and `USEASYNCSTOPPROCESS` are now *not in the tree* and `RELYONCURSORFLAGSAFTERUPDATE` is tested in one file rather than two. Re-measure rather than trust the columns once this date is old.
 
 | Define | State | Where | What it does |
 |---|---|---|---|
 | `ALTERNATIVEOPERATORPRECEDENCE` | on | `src/engine/DAE/Language.D4/Parser.cs` | Selects the newer operator precedence: `not` and `exists` bind after comparison, and `in`, `like`, `matches`, `between`, `is` and `as` before it. |
 | `ALLOWARBITRARYAGGREGATEEXPRESSIONS` | on | `src/engine/DAE/Language.D4` (`Parser.cs`, `Language.cs`) | Allows arbitrary expressions in the `by` and `compute` clauses of an aggregate expression. |
 | `CHECKCLASSDEPENDENCY` | off | `src/engine/DAE/Compiling/Plan.cs` | Checks class dependencies. Guards a `[Conditional]` method rather than an `#if` block. |
-| `DATAVIEWBOOKMARKS` | not defined | tested only in `src/client/DAE.Client/View-263.cs`, which `DAE.Client.csproj` does not compile | Would enable the bookmark capabilities of the `DataView`. |
+| `DATAVIEWBOOKMARKS` | not in the tree | — | Would have enabled the bookmark capabilities of the `DataView`. Its only sites were in `src/client/DAE.Client/View-263.cs`, an uncompiled copy of `View.cs` that `ui-client-layering` deleted. |
 | `DISALLOWAMBIGUOUSNAMES` | off | `src/engine/DAE/Compiling/Compiler.cs` | Stops the compiler allowing ambiguous names to be defined. |
 | `DISALLOWMANYTOMANYOUTERJOINS` | off | `src/engine/DAE/Runtime.Instructions/JoinNodes.cs` | Disables support for many-to-many outer joins. |
 | `ENFORCERESTRICTIONPREDICATE` | off | `src/engine/DAE/Runtime.Instructions/RestrictNode.cs` | Performs restriction predicate checking by default. |
@@ -45,7 +45,7 @@ The order is the inherited file's, so that this page can be read against it.
 | `LOGCACHEEVENTS` | off | `src/engine/DAE/Server/Engine.cs` | Logs catalog-cache events. No description in the inherited index. The code that tests it is in `src/engine/Server/Server` and `src/protocol/Client`, not in the file holding the commented-out line. |
 | `NILPROPOGATION` | on | `src/engine/DAE` (22 files), `src/engine/Server` (2 files), `libraries/System.Internet`; also an engine project constant | Enables nil propagation, so that `1 + nil` is `nil` rather than an error. |
 | `ORDERREFERENCESBYPRIORITYONLY` | on | `libraries/Frontend/Source/Elaboration/Elaboration.cs` | Orders references by priority in derived documents. |
-| `RELYONCURSORFLAGSAFTERUPDATE` | not defined | tested in `src/client/DAE.Client/DataSet.cs`, and in `View-263.cs`, which is not compiled | Would have the client trust the cursor's beginning- and end-of-file flags after an update instead of navigating to establish them. |
+| `RELYONCURSORFLAGSAFTERUPDATE` | not defined | tested in `src/client/DAE.Client/DataSet.cs` | Would have the client trust the cursor's beginning- and end-of-file flags after an update instead of navigating to establish them. |
 | `REMOVESUPERKEYS` | on | `src/engine/DAE/Runtime.Instructions/TableNode.cs` | Enables superkey removal in the compiler's key inference. |
 | `REPORTNARROWINGCONVERSIONWARNINGS` | not defined | tested in `src/engine/DAE/Compiling/Compiler.cs` | Would have the compiler warn when an implicit narrowing conversion is used. |
 | `REQUIRECASEMATCHONRESOLVE` | on | `src/engine/DAE/Device.Catalog/CatalogStore.cs` | Requires a case match when resolving identifiers. Introduced for an internal proposal, numbered 26889 in the inherited index. |
@@ -55,7 +55,7 @@ The order is the inherited file's, so that this page can be read against it.
 | `SQLSTORETIMING` | off | define line in `src/engine/DAE/Store` (`SQLStoreConnection.cs`, `SQLStoreCursor.cs`); also tested in `SQLStore.cs`, which has no line of its own | Tracks timings on the SQL catalog stores, readable through the `GetStoreCounters()` system operator. `SQLStore.cs` carries a commented-out `//#define STORETIMING` instead — the wrong name — so uncommenting the two real lines leaves that file's timing blocks dark. |
 | `TRACKCALLDEPTH` | off | `src/engine/DAE/Runtime.Instructions` (`PlanNode.cs`, `TableNode.cs`) | Enables call-depth tracking. |
 | `USEADOCONNECTION` | off | `libraries/MSSQLDevice` (4 files) | Makes `ADOConnection` the SQL Server device's default connectivity implementation. |
-| `USEASYNCSTOPPROCESS` | not defined | tested in `src/client/DAE.Client/DAEDataSet.cs`, and in `View-263.cs`, which is not compiled | Would issue the stop-process call asynchronously. |
+| `USEASYNCSTOPPROCESS` | not in the tree | — | Would have issued the stop-process call asynchronously, through `Delegate.BeginInvoke`, which modern .NET does not support (known defect K5). `ui-client-layering` deleted both sites: the branch in `src/client/DAE.Client/DAEDataSet.cs` and the uncompiled `View-263.cs`. |
 | `USECLEANUPNODES` | off | `src/engine/DAE/Runtime.Instructions/InstructionNode.cs` | Part of cleanup processing. Off because cleanup is done by `InstructionNodeBase.CleanupOperand` instead. |
 | `USECONNECTIONPOOLING` | on | `libraries/MSSQLDevice` (4 files) | Enables connection pooling in the SQL Server device. |
 | `USECONVERSIONPATHCACHE` | on | `src/engine/DAE/Compiling/Compiler.cs` | Enables the conversion path cache. |

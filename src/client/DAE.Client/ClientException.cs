@@ -119,7 +119,10 @@ namespace Alphora.Dataphor.DAE.Client
 			CouldNotDeterminePortNumber = 121135,
 
 			/// <summary>Error code 121136: "An error occurred attempting to communicate with the server."</summary>
-			CommunicationFailure = 121136
+			CommunicationFailure = 121136,
+
+			/// <summary>Error code 121137: "No service host builder has been installed, so an in-process alias that is not embedded cannot be started. ..."</summary>
+			ServiceHostFactoryNotInstalled = 121137
 		}
 
 		// Resource manager for this exception class

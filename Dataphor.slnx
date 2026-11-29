@@ -24,6 +24,11 @@
     <Project Path="src/hosts/Host/DAE.Host.csproj" />
     <Project Path="src/hosts/DAEServer/DAEServer.csproj" />
     <Project Path="src/hosts/DAEService/DAE.Service.csproj" />
+    <Project Path="src/hosts/D4Runner/D4Runner.csproj" />
+  </Folder>
+  <Folder Name="/client/">
+    <Project Path="src/client/DAE.Client/DAE.Client.csproj" />
+    <Project Path="src/client/DAE.Client.Provider/DAE.Client.Provider.csproj" />
   </Folder>
   <Folder Name="/libraries/">
     <Project Path="libraries/Connection/Source/DAE.Connection.csproj" />

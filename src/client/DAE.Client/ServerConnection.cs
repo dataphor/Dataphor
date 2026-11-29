@@ -33,6 +33,13 @@ namespace Alphora.Dataphor.DAE.Client
 			{
 				if (inProcessAlias != null)
 				{
+					// NOTE: the embedded branch below still reaches the server assembly directly (new Server.Server(),
+					// InstanceManager, ServerConfiguration), and that assembly carries CoreWCF.Primitives and the ASP.NET
+					// Core framework reference - so every user of this library, the ADO.NET provider included, needs the
+					// ASP.NET Core shared runtime at run time. Every .NET SDK and ASP.NET Core runtime install provides
+					// it, so this costs nothing today. If a client deployment ever cannot carry that runtime (WS9's
+					// ClickOnce item is where that would surface), the embedded branch needs a seam of its own, moving it
+					// out of this library the way the non-embedded branch has moved out.
 					if (inProcessAlias.IsEmbedded)
 					{
 						ServerConfiguration configuration = InstanceManager.GetInstance(inProcessAlias.InstanceName);
@@ -43,7 +50,10 @@ namespace Alphora.Dataphor.DAE.Client
 					}
 					else
 					{
-						_serviceHost = new DataphorServiceHost();
+						Func<IDataphorServiceHost> buildCall = DataphorServiceHostFactory.BuildCall;
+						if (buildCall == null)
+							throw new ClientException(ClientException.Codes.ServiceHostFactoryNotInstalled);
+						_serviceHost = buildCall();
 						_serviceHost.InstanceName = inProcessAlias.InstanceName;
 						if (autoStart)
 							_serviceHost.Start();
@@ -117,7 +127,7 @@ namespace Alphora.Dataphor.DAE.Client
 		/// <summary>The alias used to establish this connection.</summary>
 		public ServerAlias Alias { get { return _serverAlias; } }
 		
-		private DataphorServiceHost _serviceHost; // Used for non-embedded in-process server
+		private IDataphorServiceHost _serviceHost; // Used for non-embedded in-process server
 		private Server.Server _hostedServer; // Used for embedded in-process server
 		private ClientServer _clientServer; // Used for out-of-process server
 		private LocalServer _localServer; // Used for out-of-process server

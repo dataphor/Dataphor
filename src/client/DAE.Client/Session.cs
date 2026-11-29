@@ -9,8 +9,6 @@ namespace Alphora.Dataphor.DAE.Client
 	using System.Collections;
 	using System.Collections.Generic;
 	using System.ComponentModel;
-	using System.ComponentModel.Design.Serialization;
-	using System.Drawing;
 	using Alphora.Dataphor.DAE;
 	using Alphora.Dataphor.DAE.Server;
     
@@ -96,8 +94,6 @@ namespace Alphora.Dataphor.DAE.Client
 	}
 
 	/// <summary> Wraps the connection to, and session retrieval from a Server </summary>
-	[DesignerSerializer("Alphora.Dataphor.DAE.Client.Design.ActiveLastSerializer,Alphora.Dataphor.DAE.Client", "System.ComponentModel.Design.Serialization.CodeDomSerializer,System.Design")]
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.DataSession), "Icons.DataSession.bmp")]
 	public class DataSession : Component, IDisposableNotify, ISupportInitialize
 	{
 		public DataSession() : base()

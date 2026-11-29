@@ -13,7 +13,7 @@ The Data Access Components are the .NET components a Windows application uses to
 | Type | What it is |
 |---|---|
 | `DataSession` | The connection. Holds the server URI or an alias and the login, and when activated gives the components under it a session on the server. Everything else needs one. |
-| `DataView` | A table expression, buffered on the client. Opens a cursor through the session, keeps a window of rows, exposes the current row's columns as fields, and carries the insert, edit and delete state. The one component an application spends its time with. Declared in `View.cs`, over `TableDataSet` and `DAEDataSet`; the folder also holds an older copy of the same class in `View-263.cs`, which the project does not compile. |
+| `DataView` | A table expression, buffered on the client. Opens a cursor through the session, keeps a window of rows, exposes the current row's columns as fields, and carries the insert, edit and delete state. The one component an application spends its time with. Declared in `View.cs`, over `TableDataSet` and `DAEDataSet`. |
 | `DataSource` | The indirection the controls bind to, between a `DataView` and the controls. Several controls share one `DataSource`; swapping what it points at re-points all of them. |
 | `DataField` | One column of the current row, with conversions to and from the .NET types. |
 | `DataLink` | How a control or a component subscribes to a data set's changes - row moved, state changed, data changed. A data-aware control holds one and answers its events. |

@@ -197,6 +197,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Design\AdornExpressionDesigner.cs" />
+    <Compile Include="Design\ColumnNameEditor.cs" />
     <Compile Include="Design\DesignException.cs">
       <SubType>Code</SubType>
     </Compile>

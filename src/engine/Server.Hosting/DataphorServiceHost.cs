@@ -36,8 +36,14 @@ namespace Alphora.Dataphor.DAE.Service
 	/// owns routing this server's log and the Windows event log through Microsoft.Extensions.Logging, which both
 	/// hosts here discard.
 	/// </para>
+	/// <para>
+	/// DAE.Client no longer references this assembly: it holds its host as <see cref="IDataphorServiceHost"/> (declared
+	/// in the server assembly) and builds it through <see cref="DataphorServiceHostFactory"/>, which a host application
+	/// installs with one line. The four members of that interface are implemented here already, so it costs this class
+	/// nothing but the declaration; see the remarks on the factory for why the seam exists.
+	/// </para>
 	/// </remarks>
-	public class DataphorServiceHost
+	public class DataphorServiceHost : IDataphorServiceHost
 	{
 		private Server _server;
 		/// <summary>

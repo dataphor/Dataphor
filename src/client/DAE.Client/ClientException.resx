@@ -225,4 +225,7 @@
   <data name="121136" xml:space="preserve">
     <value>An error occurred attempting to communicate with the server.</value>
   </data>
+  <data name="121137" xml:space="preserve">
+    <value>This in-process alias is not marked embedded, so connecting to it starts a server with network endpoints in this process, and nothing in this application can build one. Either reference Alphora.Dataphor.DAE.Server.Hosting and install a builder at start-up (DataphorServiceHostFactory.BuildCall = () =&gt; new DataphorServiceHost();), or mark the alias embedded, which starts a server for this application alone.</value>
+  </data>
 </root>

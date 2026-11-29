@@ -5,10 +5,8 @@
 */
 using System;
 using System.Data;
-using System.Drawing;
 using System.Data.Common;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 
 namespace Alphora.Dataphor.DAE.Client.Provider
 {
@@ -57,7 +55,6 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 	/// Select the xml tab in the designer, replace the existing xml with the clipboards(the tables schema.)
 	/// Now you can drop a DataSet component on your form and relate it to the typed dataset.
 	/// </remarks>
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Provider.DAEDataAdapter),"Icons.DAEDataAdapter.bmp")]
 	public class DAEDataAdapter : DbDataAdapter, IDbDataAdapter
 	{
 		public const string DefaultTableName = "Table";

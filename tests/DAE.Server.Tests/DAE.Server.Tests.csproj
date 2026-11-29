@@ -91,6 +91,7 @@
     <Compile Include="RemoteValidateTest.cs" />
     <Compile Include="SamplesCorpusTest.cs" />
     <Compile Include="SchemaCacheInvalidationTest.cs" />
+    <Compile Include="ServerConnectionHostSeamTest.cs" />
     <Compile Include="ServerLinkConnectionTest.cs" />
     <Compile Include="ServerLinkUserRollbackTest.cs" />
     <Compile Include="ServerStreamManagerTest.cs" />
@@ -99,6 +100,7 @@
     <Compile Include="StoreRebuildWorkflowTest.cs" />
     <Compile Include="StreamBackedRepresentationWriteTest.cs" />
     <Compile Include="TableAssignmentEvaluationTest.cs" />
+    <Compile Include="TerminalServiceUtilityTest.cs" />
     <Compile Include="TestEnvironment.cs" />
     <Compile Include="TestServerInstance.cs" />
     <Compile Include="TransactionBeginTest.cs" />
@@ -134,6 +136,8 @@
     <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
     <!-- ServiceUtility, whose catch-and-return-a-default behaviour ServiceUtilityTest pins. -->
     <ProjectReference Include="..\..\src\hosts\Host\DAE.Host.csproj" />
+    <!-- The data-access client, a plain net10.0 library since ui-client-layering, which is what lets this project reach it: ServerConnectionHostSeamTest and TerminalServiceUtilityTest. -->
+    <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- The client's copies of the three service contracts, which ContractParityTest compares with the server's. Both are named explicitly, although the server reference already brings the NativeCLI one in, because this project compiles against them. -->
     <ProjectReference Include="..\..\src\protocol\Client\Client.csproj" />
     <ProjectReference Include="..\..\src\protocol\NativeCLI\DAE.NativeCLI.csproj" />

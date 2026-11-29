@@ -5,9 +5,7 @@
 */
 
 using System;
-using System.Drawing;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 using System.Collections;
 using System.Collections.Specialized;
 using System.Text;	   
@@ -125,7 +123,6 @@ namespace Alphora.Dataphor.DAE.Client
 		[Category("Data")]
 		[Description("Connection to a Server.")]
 		[RefreshProperties(RefreshProperties.Repaint)]
-		[Editor("Alphora.Dataphor.DAE.Client.Design.SessionEditor,Alphora.Dataphor.DAE.Client", "System.Drawing.Design.UITypeEditor,System.Drawing")]
 		public string SessionName
 		{
 			get { return _session != null ? _session.SessionName : string.Empty; }
@@ -251,8 +248,6 @@ namespace Alphora.Dataphor.DAE.Client
 			_cursor.OnErrors += new CursorErrorsOccurredHandler(CursorOnErrors);
 		}
 		
-		internal delegate void StopProcessHandler(IServerProcess AProcess);
-		
 		private void StopProcess()
 		{
 			if (_process != null)
@@ -273,11 +268,7 @@ namespace Alphora.Dataphor.DAE.Client
 						}
 					}
 
-					#if USEASYNCSTOPPROCESS
-					new StopProcessHandler(FSession.ServerSession.StopProcess).BeginInvoke(FProcess, null, null);
-					#else
 					_session.ServerSession.StopProcess(_process);
-					#endif
 				}
 				finally
 				{

@@ -54,6 +54,9 @@
     <ProjectReference Include="..\..\src\hosts\Host\DAE.Host.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\hosts\DAEServer\DAEServer.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\hosts\DAEService\DAE.Service.csproj" DataphorLayoutRole="Bin" />
+    <ProjectReference Include="..\..\src\hosts\D4Runner\D4Runner.csproj" DataphorLayoutRole="Bin" />
+    <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" DataphorLayoutRole="Bin" />
+    <ProjectReference Include="..\..\src\client\DAE.Client.Provider\DAE.Client.Provider.csproj" DataphorLayoutRole="Bin" />
   </ItemGroup>
 
   <!-- Library: every converted library project (in <Name>\Source\, next to <Name>.d4l). The .d4l check below fails the build when one is missing here. -->

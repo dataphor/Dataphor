@@ -5,9 +5,7 @@
 */
 
 using System;
-using System.Drawing;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 using System.Collections;
 using System.Collections.Specialized;
 using System.Text;	   

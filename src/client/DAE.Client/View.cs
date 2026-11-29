@@ -5,9 +5,7 @@
 */
 
 using System;
-using System.Drawing;
 using System.ComponentModel;
-using System.ComponentModel.Design.Serialization;
 using System.Collections;
 using System.Collections.Specialized;
 using System.Text;	   
@@ -34,8 +32,6 @@ namespace Alphora.Dataphor.DAE.Client
 	/// Edit (Edit Form)	|	Edit		|	False				|	False
 	/// </remarks>
 	[ToolboxItem(true)]
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.DataView),"Icons.DataView.bmp")]
-	[DesignerSerializer("Alphora.Dataphor.DAE.Client.Design.ActiveLastSerializer,Alphora.Dataphor.DAE.Client", "System.ComponentModel.Design.Serialization.CodeDomSerializer,System.Design")]
 	public class DataView : TableDataSet
 	{
 		public DataView()

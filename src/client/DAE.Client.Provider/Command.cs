@@ -7,12 +7,12 @@ using System;
 using System.IO;
 using System.Data;
 using System.Data.Common;
-using System.Drawing;
 using System.Reflection;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.ComponentModel;
+// InstanceDescriptor, which GetInstanceDescriptor returns; the namespace is in the framework (System.ComponentModel.TypeConverter), not in the design-time assembly the rest of this file no longer uses.
 using System.ComponentModel.Design.Serialization;
 
 using Alphora.Dataphor.DAE;
@@ -22,7 +22,6 @@ using Alphora.Dataphor.DAE.Runtime.Data;
 namespace Alphora.Dataphor.DAE.Client.Provider
 {
 	/// <summary> Dataphor DAE Command class. </summary>
-	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Provider.DAECommand),"Icons.DAECommand.bmp")]
 	public class DAECommand : DbCommand, ICloneable
 	{
 		public DAECommand()
@@ -167,7 +166,6 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 
 		[Category("Command")]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Content)]
-		[Editor(typeof(Alphora.Dataphor.DAE.Client.Design.DAEParameterCollectionEditor), typeof(System.Drawing.Design.UITypeEditor))]
 		public DAEParameterCollection DAEParameters
 		{
 			get { return _parameters; }

@@ -1381,15 +1381,17 @@ namespace CommandLine
 
                             builder.Append(":{");
                             bool first = true;
-                            foreach (FieldInfo field in valueType.GetFields())
+                            // Not "field": in C# 14 that name binds to a property's synthesized backing
+                            // field inside an accessor, and this loop is inside one.
+                            foreach (FieldInfo enumField in valueType.GetFields())
                             {
-                                if (field.IsStatic)
+                                if (enumField.IsStatic)
                                 {
                                     if (first)
                                         first = false;
                                     else
                                         builder.Append('|');
-                                    builder.Append(field.Name);
+                                    builder.Append(enumField.Name);
                                 }
                             }
                             builder.Append('}');
@@ -1422,7 +1424,9 @@ namespace CommandLine
             
             public Type Type
             {
-                get { return field.FieldType; }
+                // this.field, as the accessors around it qualify their own fields: a bare "field" in a C# 14
+                // accessor is the property's synthesized backing field, not this class's FieldInfo.
+                get { return this.field.FieldType; }
             }
             
             public bool IsCollection
