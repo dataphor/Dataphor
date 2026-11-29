@@ -289,8 +289,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		/// <summary> Decodes a clipboard payload written by <see cref="SerializableParamDataToBytes"/>. </summary>
 		/// <remarks>
 		/// Throws a client exception for a block that is not one of ours, carries a version this client does not know, or
-		/// ends part way through - one clear error rather than a half-decoded row. The two length guards are what keeps a
-		/// corrupt or forged block from asking for an allocation the block itself could not possibly describe.
+		/// ends part way through - one clear error rather than a half-decoded row. The length guards are what keeps a
+		/// corrupt or forged block from asking for an allocation the block itself could not possibly describe, and from
+		/// describing params the inverse conversion could not build.
 		/// </remarks>
 		public static SerializableParamData BytesToSerializableParamData(byte[] payload)
 		{
@@ -326,16 +327,21 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						result.Params[index].Modifier = modifier;
 					}
 
+					// -1 says the row carries no physical bytes, which only a payload carrying no params can mean: the inverse
+					// conversion sets Row.AsPhysical from these bytes, and does so for any param count above zero.
 					int dataLength = reader.ReadInt32();
-					if ((dataLength < -1) || (dataLength > (payload.Length - stream.Position)))
+					if ((dataLength < -1) || (dataLength > (payload.Length - stream.Position)) || ((dataLength < 0) && (paramCount > 0)))
 						throw new ClientException(ClientException.Codes.InvalidClipboardPayload);
 					if (dataLength >= 0)
 						result.Data.Data = reader.ReadBytes(dataLength);
 				}
 			}
-			catch (EndOfStreamException)
+			// IOException is the block that ends part way through, EndOfStreamException being one; FormatException is what
+			// BinaryReader raises for a malformed string length prefix. Both say the same thing about these bytes - they are
+			// not a payload this client wrote - so both arrive as the one error rather than as the reader's own.
+			catch (Exception exception) when ((exception is IOException) || (exception is FormatException))
 			{
-				throw new ClientException(ClientException.Codes.InvalidClipboardPayload);
+				throw new ClientException(ClientException.Codes.InvalidClipboardPayload, exception);
 			}
 			return result;
 		}

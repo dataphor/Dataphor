@@ -4,6 +4,8 @@
 */
 
 using System;
+using System.IO;
+using System.Text;
 using System.Threading;
 
 using NUnit.Framework;
@@ -38,6 +40,15 @@ namespace Alphora.Dataphor.UI.Tests
 	/// this machine's real clipboard - there is no clipboard to stand in for it, and the fault being reproduced is about
 	/// the real one - so they do replace whatever a person had on it. What they do not do is write under the format name a
 	/// running client uses: <see cref="TestClipboardFormatName"/> is this fixture's own.
+	/// </para>
+	/// <para>
+	/// NOTE: these are the first cases in the repository to use the clipboard, and they need a window station that can
+	/// open it. That holds on a desktop and is expected to hold on the continuous-integration runner, which already
+	/// creates and shows real windows in this assembly - but it was not measured there, the run for the commit that added
+	/// these cases having been queued behind another. If they ever fail in continuous integration with
+	/// <c>CLIPBRD_E_CANT_OPEN</c> or an <see cref="System.Runtime.InteropServices.ExternalException"/> out of
+	/// <c>SetData</c>, the clipboard is what is missing rather than the payload: report those two cases Inconclusive
+	/// there, and keep <see cref="ABlockThatIsNotOursIsRejected"/>, which touches no clipboard.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -207,26 +218,88 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// A block of bytes that is not one of ours is rejected with the error a user can act on, rather than decoded into
-		/// a row that was never written.
+		/// A block of bytes that is not a payload this client wrote is rejected with the error a user can act on, rather
+		/// than decoded into a row that was never written or surfacing as the reader's own exception.
 		/// </summary>
 		/// <remarks>
-		/// This is the path a 4.0 client takes when it is asked to paste what a 3.1 client left on the clipboard: that
-		/// payload cannot be read on .NET 10 whatever it is named, and the default format name stays <c>DataphorData</c>,
-		/// so the recognition has to happen here. It also reads the message back out of ClientException.resx, which is the
-		/// only thing that proves the new code's entry is there.
+		/// <para>
+		/// The first block is the path a 4.0 client takes when it is asked to paste what a 3.1 client left on the clipboard:
+		/// that payload cannot be read on .NET 10 whatever it is named, and the default format name stays
+		/// <c>DataphorData</c>, so the recognition has to happen here. It also reads the message back out of
+		/// ClientException.resx, which is the only thing that proves the new code's entry is there.
+		/// </para>
+		/// <para>
+		/// The rest are the other ways a block can fail to be one of ours, each of which the decode promises to answer with
+		/// that same one error: it ends part way through, it carries a layout version this client does not know, a param's
+		/// length prefix is malformed, or it claims params with no row bytes for the inverse conversion to build them from.
+		/// The four marker bytes are spelled out here rather than read from the product, so that a change to the layout has
+		/// to be made twice to go unnoticed.
+		/// </para>
 		/// </remarks>
 		[Test]
 		public void ABlockThatIsNotOursIsRejected()
 		{
+			AssertRejected(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, "somebody else's first four bytes");
+			AssertRejected(Payload(null), "nothing after the marker");
+			AssertRejected(Payload(writer => writer.Write(2)), "a layout version this client does not know");
+			AssertRejected
+			(
+				Payload
+				(
+					writer =>
+					{
+						writer.Write(1);
+						writer.Write(1);
+						writer.Write(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
+					}
+				),
+				"a param whose name length prefix is malformed"
+			);
+			AssertRejected
+			(
+				Payload
+				(
+					writer =>
+					{
+						writer.Write(1);
+						writer.Write(1);
+						writer.Write("AValue");
+						writer.Write("System.String");
+						writer.Write((byte)SerializableParamModifier.In);
+						writer.Write(-1);
+					}
+				),
+				"a param with no row bytes to build it from"
+			);
+		}
+
+		/// <summary>The decode answers this block with the one error, carrying the message ClientException.resx holds for it.</summary>
+		private static void AssertRejected(byte[] payload, string because)
+		{
 			FrontendClientException exception =
 				Assert.Throws<FrontendClientException>
 				(
-					() => DataParamSerializer.BytesToSerializableParamData(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 })
+					() => DataParamSerializer.BytesToSerializableParamData(payload),
+					because
 				);
 
-			Assert.That(exception.Code, Is.EqualTo((int)FrontendClientException.Codes.InvalidClipboardPayload));
-			Assert.That(exception.Message, Is.EqualTo("The clipboard does not hold Dataphor data from this version of the client."));
+			Assert.That(exception.Code, Is.EqualTo((int)FrontendClientException.Codes.InvalidClipboardPayload), because);
+			Assert.That(exception.Message, Is.EqualTo("The clipboard does not hold Dataphor data from this version of the client."), because);
+		}
+
+		/// <summary>The four marker bytes every payload begins with, followed by whatever the caller writes after them.</summary>
+		private static byte[] Payload(Action<BinaryWriter> rest)
+		{
+			using (MemoryStream stream = new MemoryStream())
+			{
+				using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+				{
+					writer.Write(new byte[] { (byte)'D', (byte)'P', (byte)'H', (byte)'4' });
+					if (rest != null)
+						rest(writer);
+				}
+				return stream.ToArray();
+			}
 		}
 
 		/// <summary>What came off the clipboard, for a failure message - the type as well as the text, because the fault this fixture reproduces showed up as an unexpected type.</summary>
