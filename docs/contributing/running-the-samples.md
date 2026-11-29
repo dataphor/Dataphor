@@ -74,6 +74,8 @@ The first command has to come first, and `Frontend` has to be in it. A catalog b
 
 The second command runs [`SetupSampleComponents.d4`](../../tests/libraries/TestFramework.Controls/Documents/SetupSampleComponents.d4), which registers `Sample.Components`, creates the generators three of its forms need, runs the library's own `Sample02CreateApplication` script and adds one application per top-level form. The script lives in a test library rather than in the sample because `Sample.Components` ships no `Register` document, and a sample library is not edited to grow one.
 
+Both commands are once per instance: each registers libraries and inserts rows, so a second run fails on what the first one already did (`RegisterLibrary` first of all). If a run stops part way, start over from an empty instance rather than repeating a command — stop the server, delete `C:\DataphorRun\Instances\SampleRun`, and start again at step 4.
+
 ### 6. Create the alias
 
 The client reaches a server through a named alias, and the alias list is per-machine and per-user state that lives outside the repository. There is no command-line way to add one yet (`test-ui-smoke` adds an override for the automated smoke test). Start the client with no arguments and it shows the connect form:
