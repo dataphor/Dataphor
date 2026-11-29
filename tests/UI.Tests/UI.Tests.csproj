@@ -9,8 +9,9 @@
     anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
     would run in no part at all.
 
-    No case here reaches a server. The one recovered case that needs one - a DBGrid over a live DataView - is
-    test-ui-attached-data-view.
+    One case here reaches a server: AttachedDataViewTest, the DBGrid over a live DataView that test-ui-attached-data-view
+    recovered. It hosts the server in this process (HostedServerInstance), which is why this project references the engine,
+    the host and the SQLite catalog store; the other fixtures touch nothing but the control library.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -27,20 +28,41 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="AttachedDataViewTest.cs" />
     <Compile Include="ContextMenuTest.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="HostedServerInstance.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 
+  <!--
+    CoreWCF.NetTcp and the framework reference: AttachedDataViewTest hosts a server, so this project references
+    Server.Hosting, which carries both - and a project that gets CoreWCF.NetTcp only through a project reference reports
+    the package-audit warning NU1902 for its Microsoft.AspNetCore.* 2.3.10 dependencies. Declaring the package here as
+    well lets NuGet's package-override mechanism substitute the in-box ASP.NET Core 10 assemblies. DAE.Server.Tests
+    carries the same two lines for the same reason and Server.Hosting.csproj records the measurement; running this suite
+    therefore needs the ASP.NET Core shared runtime as well as the .NET one, which every .NET SDK install provides.
+  -->
   <ItemGroup>
+    <PackageReference Include="CoreWCF.NetTcp" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\windows\DAE.Client.Controls\DAE.Client.Controls.csproj" />
+    <!-- The data-access client the controls bind to: DataSession, DataView and DataSource (AttachedDataViewTest). -->
+    <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
+    <!-- ServerConfiguration and the catalog store class name the hosted instance is configured with. -->
+    <ProjectReference Include="..\..\src\engine\Server\Server.csproj" />
+    <!-- The CoreWCF host HostedServerInstance starts; it also brings CoreWCF.NetTcp in. -->
+    <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
+    <!-- The SQLite catalog store, which the hosted server loads by name: nothing compiles against it, and without the
+         reference its assembly is not beside this one at run time. -->
+    <ProjectReference Include="..\..\src\engine\Store.SQLite\DAE.SQLite.csproj" />
   </ItemGroup>
 
 </Project>
