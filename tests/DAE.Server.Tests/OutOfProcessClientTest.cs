@@ -13,6 +13,8 @@ using NUnit.Framework;
 using Alphora.Dataphor.DAE.Client;
 using Alphora.Dataphor.DAE.Client.Provider;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>

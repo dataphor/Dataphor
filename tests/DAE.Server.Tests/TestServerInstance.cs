@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 
 using NUnit.Framework;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
@@ -26,12 +28,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	// fixtures run in parallel.
 	public sealed class TestServerInstance : IDisposable
 	{
-		public const string LibrariesFolderName = "Libraries";
-		public const string InstanceFolderName = "Instance";
-		public const string CatalogStoreClassName = Server.DefaultCatalogStoreClassName;
-		// No connection options: the SQLite store applies write-ahead logging and its busy timeout itself, so the suite runs on
-		// the options a fresh instance gets.
-		public const string CatalogStoreConnectionString = @"Data Source=%CatalogPath%\DAECatalog";
+		// TestInstanceLayout's (tests/TestFixtures) since test-ui-smoke, which needed the same four for the fixtures it
+		// shares with tests/UI.Tests; forwarded here so that a fixture naming them through this class still compiles.
+		public const string LibrariesFolderName = TestInstanceLayout.LibrariesFolderName;
+		public const string InstanceFolderName = TestInstanceLayout.InstanceFolderName;
+		public const string CatalogStoreClassName = TestInstanceLayout.CatalogStoreClassName;
+		public const string CatalogStoreConnectionString = TestInstanceLayout.CatalogStoreConnectionString;
 
 		/// <summary>Copies the named libraries from the runtime layout. None is valid: System is built in, and the server creates General.</summary>
 		public TestServerInstance(string name, params string[] libraryNames)

@@ -12,6 +12,8 @@ using NUnit.Framework;
 using Alphora.Dataphor.DAE.Contracts;
 using Alphora.Dataphor.DAE.NativeCLI;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>

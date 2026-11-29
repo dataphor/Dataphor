@@ -9,14 +9,23 @@
     anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
     would run in no part at all.
 
-    One case here reaches a server: AttachedDataViewTest, the DBGrid over a live DataView that test-ui-attached-data-view
-    recovered. It hosts the server in this process (HostedServerInstance), which is why this project references the engine,
-    the host and the SQLite catalog store. The rest reach no server: they ask the two Frontend client assemblies and the
-    control library what they ship, construct it, and read the repository's own form documents and node-type table.
+    Two of its fixtures reach a server, and both host it in this process through Dataphor.TestFixtures' HostedInstance,
+    which is why this project references the engine, the host and the SQLite catalog store: AttachedDataViewTest, the
+    DBGrid over a live DataView that test-ui-attached-data-view recovered, and WindowsClientSmokeTest, which starts the
+    shipped client against it as a child process (test-ui-smoke). The rest reach no server: they ask the two Frontend
+    client assemblies and the control library what they ship, construct it, and read the repository's own form documents
+    and node-type table.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!--
+      Not for WPF: System.Windows.Automation - the in-box UI Automation client WindowsClientSmokeTest drives the shipped
+      client with - is in the Windows Desktop framework's WPF profile (its FrameworkList.xml marks UIAutomationClient
+      Profile="WPF"), so this is how a project reaches it without a package. The WPF runtime is loaded here either way:
+      Frontend.Client.Windows, which this project references, hosts the WPF scheduling controls.
+    -->
+    <UseWPF>true</UseWPF>
     <AssemblyName>UI.Tests</AssemblyName>
     <RootNamespace>Alphora.Dataphor.UI.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
@@ -40,7 +49,6 @@
     <Compile Include="FrontendClientEditorAttributeTest.cs" />
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />
-    <Compile Include="HostedServerInstance.cs" />
     <Compile Include="ImageCaptureFormTest.cs" />
     <Compile Include="NodeTypeChecklistTest.cs" />
     <Compile Include="NodeTypes.cs" />
@@ -49,6 +57,8 @@
     <Compile Include="ScalingBaselineTest.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
     <Compile Include="WindowsClientResourceTest.cs" />
+    <Compile Include="WindowsClientProcess.cs" />
+    <Compile Include="WindowsClientSmokeTest.cs" />
     <Compile Include="WindowsFormConstructionTest.cs" />
     <Compile Include="WindowsFormsSetUp.cs" />
   </ItemGroup>
@@ -80,8 +90,14 @@
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- ServerConfiguration and the catalog store class name the hosted instance is configured with. -->
     <ProjectReference Include="..\..\src\engine\Server\Server.csproj" />
-    <!-- The CoreWCF host HostedServerInstance starts; it also brings CoreWCF.NetTcp in. -->
+    <!-- The CoreWCF host HostedInstance starts; it also brings CoreWCF.NetTcp in. -->
     <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
+    <!--
+      The hosted-server fixture this project shares with tests/DAE.Server.Tests, and the temporary folders, the
+      runtime-layout lookups and the free loopback ports it needs. It also builds the runtime layout before this
+      project, which the smoke test's library copies come from.
+    -->
+    <ProjectReference Include="..\TestFixtures\Dataphor.TestFixtures.csproj" />
     <!-- The SQLite catalog store, which the hosted server loads by name: nothing compiles against it, and without the
          reference its assembly is not beside this one at run time. -->
     <ProjectReference Include="..\..\src\engine\Store.SQLite\DAE.SQLite.csproj" />

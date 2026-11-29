@@ -12,6 +12,8 @@ using Alphora.Dataphor.DAE.Runtime.Data;
 
 using Schema = Alphora.Dataphor.DAE.Schema;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>

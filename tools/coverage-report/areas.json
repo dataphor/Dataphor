@@ -43,6 +43,7 @@
       "UI.Tests",
       "Frontend.Client.WPF.Tests",
       "DAE.Test.Harness",
+  "Dataphor.TestFixtures",
       "Alphora.Dataphor.Diagnostics.LibraryLoadingProbe",
       "Alphora.Dataphor.DAE.Diagnostics",
       "Alphora.Dataphor.DAE.SQLRecorder",

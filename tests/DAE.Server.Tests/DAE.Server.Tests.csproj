@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="AbandonedClientProcessTest.cs" />
     <Compile Include="AbandonedSessionCleanupTest.cs" />
+    <Compile Include="AliasManagerTest.cs" />
     <Compile Include="ApplicationTransactionTest.cs" />
     <Compile Include="AssignmentValueOwnershipTest.cs" />
     <Compile Include="BufferedOperatorColumnOwnershipTest.cs" />
@@ -52,7 +53,6 @@
     <Compile Include="HostBindingHookTest.cs" />
     <Compile Include="HostCommandLineTest.cs" />
     <Compile Include="HostProgramTest.cs" />
-    <Compile Include="HostedInstance.cs" />
     <Compile Include="InProcessTestFixture.cs" />
     <Compile Include="InstanceConfigurationTest.cs" />
     <Compile Include="InstanceManagerTest.cs" />
@@ -75,7 +75,6 @@
     <Compile Include="ObjectIDPerEngineTest.cs" />
     <Compile Include="OperandOwnershipShapeTest.cs" />
     <Compile Include="OutOfProcessClientTest.cs" />
-    <Compile Include="OutOfProcessInstance.cs" />
     <Compile Include="OutOfProcessProtocolTest.cs" />
     <Compile Include="PGSQLDeviceTranslationGoldenTests.cs" />
     <Compile Include="PGSQLStoreEnsureDatabaseTest.cs" />
@@ -152,17 +151,14 @@
     <ProjectReference Include="..\..\src\engine\Store.SQLite\DAE.SQLite.csproj" />
     <!-- Builds the runtime layout before this project, so that dotnet test and Visual Studio never run the tests against a stale or missing layout. Nothing is compiled against it or copied from it. -->
     <ProjectReference Include="..\..\tools\layout\Layout.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <!-- The test server program the out-of-process fixtures start as a child process; built before this project, not compiled against and not copied here (the target below records its path instead). -->
-    <ProjectReference Include="..\TestHarness\DAE.Test.Harness.csproj" ReferenceOutputAssembly="false" Private="false" />
-  </ItemGroup>
-
-  <!--
-    The runtime layout of the configuration being built, which TestEnvironment reads at run time; never spell the path in code.
-    An item sees DataphorLayoutDir, which Directory.Build.targets defines, because MSBuild evaluates every property before any item.
-    The assembly embeds an absolute build-machine path, so it is not identical across machines; it is a test assembly and never ships.
-  -->
-  <ItemGroup>
-    <AssemblyMetadata Include="DataphorLayoutDir" Value="$(DataphorLayoutDir)" />
+    <!--
+      The hosted and out-of-process server fixtures this suite shares with tests/UI.Tests, and the temporary folders,
+      runtime-layout lookups and free loopback ports they need (TestEnvironment forwards the last three). That project
+      also references the test server program and records its path, and the layout path, as assembly metadata of its
+      own - so neither is recorded here any more. The layout reference above is kept all the same: this project would
+      still have to build the layout if that one stopped needing it.
+    -->
+    <ProjectReference Include="..\TestFixtures\Dataphor.TestFixtures.csproj" />
   </ItemGroup>
 
   <!--
@@ -183,21 +179,5 @@
   <ItemGroup>
     <AssemblyMetadata Include="DataphorGoldensDir" Value="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'goldens'))" />
   </ItemGroup>
-
-  <!--
-    The test server program, which OutOfProcessInstance starts as a child process and whose path code must never spell.
-    Asked of that project rather than composed from $(ArtifactsPath), so that a change to the output layout cannot
-    leave this pointing at nothing; GetTargetPath returns the assembly, and the program is the application host beside
-    it (TestEnvironment.FindTestHarnessPath changes the extension). Before GetAssemblyAttributes, which is where the
-    SDK turns AssemblyMetadata items into attributes.
-  -->
-  <Target Name="_DataphorRecordTestHarnessPath" BeforeTargets="GetAssemblyAttributes">
-    <MSBuild Projects="..\TestHarness\DAE.Test.Harness.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
-      <Output TaskParameter="TargetOutputs" ItemName="_DataphorTestHarnessTargetPath" />
-    </MSBuild>
-    <ItemGroup>
-      <AssemblyMetadata Include="DataphorTestHarnessPath" Value="@(_DataphorTestHarnessTargetPath)" />
-    </ItemGroup>
-  </Target>
 
 </Project>

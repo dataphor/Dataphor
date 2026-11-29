@@ -62,6 +62,8 @@
     <Project Path="tests/DAE.Server.Tests/DAE.Server.Tests.csproj" />
     <Project Path="tests/Dataphor.Benchmarks/DAE.Benchmarks.csproj" />
     <Project Path="tests/TestHarness/DAE.Test.Harness.csproj" />
+    <!-- The server fixtures DAE.Server.Tests and UI.Tests share. A library, not a test project: it declares no test framework, so dotnet test ignores it. -->
+    <Project Path="tests/TestFixtures/Dataphor.TestFixtures.csproj" />
     <Project Path="tests/libraries/TestFramework.Coverage.Base/Source/DAE.Diagnostics.csproj" />
     <Project Path="tests/libraries/LibraryLoadingProbe/Source/LibraryLoadingProbe.csproj" />
     <Project Path="tests/libraries/TestFramework.SQLRecorder/Source/DAE.SQLRecorder.csproj" />

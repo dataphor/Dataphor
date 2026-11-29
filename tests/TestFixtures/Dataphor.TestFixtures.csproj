@@ -1,0 +1,90 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The test fixtures two test projects share: a server hosted in the test process (HostedInstance) and one running as a
+    separate program (OutOfProcessInstance), with the temporary directories, runtime-layout lookups and free loopback
+    ports both need. Extracted by test-ui-smoke, which needs a real server from tests/UI.Tests and could reach neither
+    the originals (internal to tests/DAE.Server.Tests) nor the copy test-ui-attached-data-view had made of one.
+
+    A library, not a test project: it declares no test framework, so dotnet test passes it by. It is a test tool - not in
+    tools/layout/Layout.csproj and nothing ships it - and plain net10.0, so that a net10.0-windows test project can
+    reference it as easily as a net10.0 one.
+  -->
+  <PropertyGroup>
+    <AssemblyName>Dataphor.TestFixtures</AssemblyName>
+    <RootNamespace>Alphora.Dataphor.TestFixtures</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Constants: as the test projects that reference this one have them. Set outright; see Directory.Build.props. -->
+  <PropertyGroup>
+    <DefineConstants>TRACE</DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="HostedInstance.cs" />
+    <Compile Include="OutOfProcessInstance.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="TestFixtureEnvironment.cs" />
+    <Compile Include="TestInstanceLayout.cs" />
+  </ItemGroup>
+
+  <!--
+    NUnit for TestContext.Progress, which is where a directory this code could not delete is reported: the message
+    belongs to the test that was running, not to the console. No test adapter and no Microsoft.NET.Test.Sdk - this
+    assembly holds no test.
+  -->
+  <ItemGroup>
+    <PackageReference Include="NUnit" />
+  </ItemGroup>
+
+  <!--
+    CoreWCF.NetTcp and the framework reference: this project references Server.Hosting, which carries both, and a
+    project that gets CoreWCF.NetTcp only through a project reference reports the package-audit warning NU1902 for its
+    Microsoft.AspNetCore.* 2.3.10 dependencies. Declaring the package here as well lets NuGet's package-override
+    mechanism substitute the in-box ASP.NET Core 10 assemblies; Server.Hosting.csproj records the measurement.
+  -->
+  <ItemGroup>
+    <PackageReference Include="CoreWCF.NetTcp" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ServerConfiguration, InstanceConfiguration and the default catalog store class name an instance is configured with. -->
+    <ProjectReference Include="..\..\src\engine\Server\Server.csproj" />
+    <!-- The CoreWCF host HostedInstance starts. -->
+    <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
+    <!-- Builds the runtime layout before this project, so that a test run never reads a stale or missing layout. Nothing is compiled against it or copied from it. -->
+    <ProjectReference Include="..\..\tools\layout\Layout.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- The test server program OutOfProcessInstance starts as a child process; built before this project, not compiled against and not copied here (the target below records its path instead). -->
+    <ProjectReference Include="..\TestHarness\DAE.Test.Harness.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!--
+    The runtime layout of the configuration being built, which TestFixtureEnvironment reads at run time; never spell the
+    path in code. An item sees DataphorLayoutDir, which Directory.Build.targets defines, because MSBuild evaluates every
+    property before any item. The assembly embeds an absolute build-machine path, so it is not identical across
+    machines; it is a test assembly and never ships.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DataphorLayoutDir" Value="$(DataphorLayoutDir)" />
+  </ItemGroup>
+
+  <!--
+    The test server program, which OutOfProcessInstance starts as a child process and whose path code must never spell.
+    Asked of that project rather than composed from $(ArtifactsPath), so that a change to the output layout cannot leave
+    this pointing at nothing; GetTargetPath returns the assembly, and the program is the application host beside it
+    (TestFixtureEnvironment.FindTestHarnessPath changes the extension). Before GetAssemblyAttributes, which is where the
+    SDK turns AssemblyMetadata items into attributes.
+  -->
+  <Target Name="_DataphorRecordTestHarnessPath" BeforeTargets="GetAssemblyAttributes">
+    <MSBuild Projects="..\TestHarness\DAE.Test.Harness.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DataphorTestHarnessTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <AssemblyMetadata Include="DataphorTestHarnessPath" Value="@(_DataphorTestHarnessTargetPath)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

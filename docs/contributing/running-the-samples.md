@@ -2,7 +2,7 @@
 
 How to put a Dataphor form on screen: build the tree, start a server out of process, register the sample libraries, and run the Windows client against them. Written for someone who has just cloned the repository and has never started this system.
 
-Everything here is by hand. There is no automated test that opens a window and clicks it, and this page is what a person follows instead; `tests/UI.Tests` covers the pieces that can be asserted without a server and a screen. The companion record of what each pass saw is the [node type checklist](node-type-checklist.md).
+Everything here is by hand, and this page is what a person follows; the companion record of what each pass saw is the [node type checklist](node-type-checklist.md). The only automated test that opens a window of the shipped client is the two-case smoke test `WindowsClientSmokeTest` in `tests/UI.Tests`, which is an alarm rather than a substitute for this page: it starts the client on one application, opens a derived browse form and saves a row through a derived edit form, and it asserts nothing about how anything looks. The rest of `tests/UI.Tests` covers the pieces that can be asserted without a server and a screen.
 
 ## Before you start
 
@@ -92,7 +92,7 @@ Every command in this step is once per instance: each registers libraries and in
 
 ### 6. Create the alias
 
-The client reaches a server through a named alias, and the alias list is per-machine and per-user state that lives outside the repository. There is no command-line way to add one yet (`test-ui-smoke` adds an override for the automated smoke test). Start the client with no arguments and it shows the connect form:
+The client reaches a server through a named alias, and by default the alias list is per-machine and per-user state that lives outside the repository. There is no command-line way to *add* an alias; start the client with no arguments and it shows the connect form:
 
 ```
 C:\DataphorRun\bin\WindowsClient.exe
@@ -109,7 +109,15 @@ This writes two files, both outside the repository and both safe to delete after
 
 The `4` in each path is the major version, so a 3.1 installation on the same machine is untouched.
 
-This is the one step that needs a person at the keyboard, and it is the step an unattended run trips on. Until `test-ui-smoke` adds the override, the way to create the alias without the form is to call the same API the form's Accept button calls — `AliasManager.LoadConfiguration`, add a `ConnectionAlias` with its `Name`, `InstanceName` and `HostName`, then `AliasManager.SaveConfiguration` — from a throwaway `net10.0` program that references `Alphora.Dataphor.DAE.Client.dll` out of the copy's `bin\`. It writes the same two files. Once the alias exists it is reusable, so this is a once-per-machine cost.
+This is the one step that needs a person at the keyboard. Once the alias exists it is reusable, so it is a once-per-machine cost.
+
+**To keep the alias out of those two files, or to create it without the form**, set `DATAPHOR_ALIAS_DIRECTORY` to a folder of your own in every shell that starts the client. The client then reads and writes a single `Aliases.config` in that folder and neither of the paths above, exactly as `DATAPHOR_INSTANCE_DIRECTORY` does for the instance list — so the whole run, aliases included, can live in the scratch folder from step 2:
+
+```
+set DATAPHOR_ALIAS_DIRECTORY=C:\DataphorRun\Aliases
+```
+
+The alias still has to be created once, on the connect form as above or by a program: call the same API the form's Accept button calls — `AliasManager.LoadConfiguration`, add a `ConnectionAlias` with its `Name`, `InstanceName` and `HostName`, then `AliasManager.SaveConfiguration` — from a throwaway `net10.0` program that references `Alphora.Dataphor.DAE.Client.dll` out of the copy's `bin\`. This is the route the automated smoke test takes (`WindowsClientSmokeTest` in `tests/UI.Tests`), which is why the override exists.
 
 ### 7. Start a sample
 
@@ -233,5 +241,5 @@ Nothing of this run is inside the repository, and `git status` should be clean w
 - Stop the server with Ctrl+C.
 - Delete the scratch folder (`C:\DataphorRun`), which takes the instance list, every instance's catalog and logs, the written-to library folders, the downloaded help file and the `bin\LocalBin` download cache with it.
 - Delete `%TEMP%\Dataphor\WindowsClientCache`, which holds one folder of cached documents per application.
-- Delete `%APPDATA%\Alphora\Dataphor\4\Aliases.config` and `%ProgramData%\Alphora\Dataphor\4\Aliases.config` if you do not want the alias to persist.
+- Delete `%APPDATA%\Alphora\Dataphor\4\Aliases.config` and `%ProgramData%\Alphora\Dataphor\4\Aliases.config` if you do not want the alias to persist — or run with `DATAPHOR_ALIAS_DIRECTORY` set, in which case the scratch folder took them with it.
 - If you allowed `DAEServer.exe` through the firewall, remove the rule.

@@ -15,6 +15,7 @@ using Alphora.Dataphor.DAE.Client;
 using Alphora.Dataphor.DAE.Language;
 using Alphora.Dataphor.DAE.Runtime;
 using Alphora.Dataphor.Frontend.Client.Windows;
+using Alphora.Dataphor.TestFixtures;
 // Aliased rather than imported: Alphora.Dataphor.DAE.Client, which this fixture also uses, has a ClientException of its
 // own and the two names are otherwise ambiguous here.
 using FrontendClientException = Alphora.Dataphor.Frontend.Client.ClientException;
@@ -63,7 +64,7 @@ namespace Alphora.Dataphor.UI.Tests
 
 		private const string InstanceName = "UIClipboardAction";
 
-		private HostedServerInstance _instance;
+		private HostedInstance _instance;
 		private DataSession _session;
 
 		/// <summary>
@@ -79,7 +80,8 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				if (_session == null)
 				{
-					_instance = new HostedServerInstance(InstanceName);
+					// No listener: the alias below is handed the port outright. AttachedDataViewTest records why.
+					_instance = new HostedInstance(InstanceName, false, 0);
 					try
 					{
 						_session = new DataSession();
@@ -120,14 +122,14 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
 		/// <remarks>
 		/// A name would resolve through this machine's and this user's Aliases.config, and resolving those paths creates
-		/// both folders; see the remarks on <see cref="HostedServerInstance"/> and <c>AttachedDataViewTest.NewAlias</c>.
+		/// both folders; see the remarks on <c>AttachedDataViewTest.NewAlias</c>.
 		/// </remarks>
 		private ConnectionAlias NewAlias()
 		{
 			ConnectionAlias alias = new ConnectionAlias();
 			alias.Name = "ClipboardActionCase";
 			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = _instance.HostName;
+			alias.HostName = HostedInstance.LoopbackAddress;
 			alias.OverridePortNumber = _instance.PortNumber;
 			return alias;
 		}

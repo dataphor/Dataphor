@@ -14,6 +14,7 @@ using NUnit.Framework;
 using Alphora.Dataphor.DAE.Client;
 using Alphora.Dataphor.DAE.Client.Controls;
 using Alphora.Dataphor.DAE.Runtime.Data;
+using Alphora.Dataphor.TestFixtures;
 
 namespace Alphora.Dataphor.UI.Tests
 {
@@ -50,7 +51,7 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string InstanceName = "UIAttachedDataView";
 
 		/// <summary>One server for the fixture: a start is a server start plus a catalog store creation.</summary>
-		private HostedServerInstance _instance;
+		private HostedInstance _instance;
 
 		/// <summary>The session the case creates its table through and opens its view on.</summary>
 		private DataSession _session;
@@ -60,7 +61,9 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			// What keeps an exception thrown inside this case's paint path a failure rather than a thread-exception dialog
 			// is WindowsFormsSetUp, which runs before every fixture of this assembly; it cannot be done here, see there.
-			_instance = new HostedServerInstance(InstanceName);
+			// No listener: the alias below is handed the port outright, and a listener would take the machine-wide
+			// listener port, which belongs to this machine's real instances.
+			_instance = new HostedInstance(InstanceName, false, 0);
 			try
 			{
 				_session = new DataSession();
@@ -99,17 +102,18 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
 		/// <remarks>
-		/// A name would resolve through this machine's and this user's Aliases.config, and resolving those paths creates
-		/// both folders; see the remarks on <see cref="HostedServerInstance"/>. OutOfProcessClientTest.NewAlias is the
-		/// same code for the same reason, and src/windows/WindowsClient/Start.cs hands DataSession.Alias an alias object
-		/// too.
+		/// A name would resolve through this machine's and this user's Aliases.config, and resolving those two paths
+		/// creates both folders - the machine state that made the deleted client test project unrunnable (known defect
+		/// K18). OutOfProcessClientTest.NewAlias is the same code for the same reason. The one fixture here that does
+		/// start the client from a named alias, WindowsClientSmokeTest, writes a private alias file instead and points
+		/// the client at it with AliasManager's alias-directory override.
 		/// </remarks>
 		private ConnectionAlias NewAlias()
 		{
 			ConnectionAlias alias = new ConnectionAlias();
 			alias.Name = "AttachedDataViewCase";
 			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = _instance.HostName;
+			alias.HostName = HostedInstance.LoopbackAddress;
 			// Given, so that the client builds the service URI from it rather than asking a listener where the instance
 			// is; this instance serves no listener.
 			alias.OverridePortNumber = _instance.PortNumber;

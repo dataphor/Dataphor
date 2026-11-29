@@ -22,6 +22,8 @@ using Alphora.Dataphor.DAE.Runtime.Data;
 using Alphora.Dataphor.DAE.Service;
 using Alphora.Dataphor.DAE.Streams;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>

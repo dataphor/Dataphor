@@ -10,20 +10,23 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
+using Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.DAE.Service;
 
-namespace Alphora.Dataphor.DAE.Server.Tests
+namespace Alphora.Dataphor.TestFixtures
 {
 	/// <summary>
 	/// A temporary instance directory, free loopback ports, and a <see cref="DataphorServiceHost"/> started over a
 	/// configuration of its own: what a test needs to reach a hosted server without touching this machine's state.
 	/// </summary>
 	/// <remarks>
-	/// Here rather than in CoreWcfProtocolTest, which is where it was and whose own size note asked for the move, so that
-	/// a second fixture can host a server without a copy of the plumbing. The static members are the same pieces one step
-	/// apart, for a case that has to drive the start itself - one that expects it to fail, for instance.
+	/// In a project of its own rather than in a test project, so that both test projects that need a server can reach it:
+	/// it began inside CoreWcfProtocolTest, moved out of it when a second fixture of tests/DAE.Server.Tests wanted it,
+	/// and moved here when tests/UI.Tests did (test-ui-smoke, which also deleted the copy of this class that
+	/// test-ui-attached-data-view had had to make). The static members are the same pieces one step apart, for a case
+	/// that has to drive the start itself - one that expects it to fail, for instance.
 	/// </remarks>
-	internal sealed class HostedInstance : IDisposable
+	public sealed class HostedInstance : IDisposable
 	{
 		/// <param name="listenerPortNumber">0 to reserve a free port; otherwise the port the listener must use, so that a test can hold it first.</param>
 		public HostedInstance(string instanceName, bool shouldListen, int listenerPortNumber)
@@ -34,9 +37,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <param name="listenerPortNumber">0 to reserve a free port; otherwise the port the listener must use, so that a test can hold it first.</param>
 		/// <param name="nativeSessionIdleTimeInSeconds">The threshold the hosted server reclaims uncalled native CLI sessions at; the product's five minutes unless a case cannot wait that long.</param>
 		public HostedInstance(string instanceName, bool shouldListen, int listenerPortNumber, int nativeSessionIdleTimeInSeconds)
+			: this(instanceName, shouldListen, listenerPortNumber, nativeSessionIdleTimeInSeconds, new string[0])
+		{
+		}
+
+		/// <param name="listenerPortNumber">0 to reserve a free port; otherwise the port the listener must use, so that a test can hold it first.</param>
+		/// <param name="nativeSessionIdleTimeInSeconds">The threshold the hosted server reclaims uncalled native CLI sessions at; the product's five minutes unless a case cannot wait that long.</param>
+		/// <param name="libraryNames">
+		/// The runtime layout's libraries to copy into this instance's own library folder, which is the only place it
+		/// reads them from. None for a case that needs no library - System is built in and the server creates General -
+		/// which is what every case had until a client had to find an application on this server.
+		/// </param>
+		public HostedInstance(string instanceName, bool shouldListen, int listenerPortNumber, int nativeSessionIdleTimeInSeconds, string[] libraryNames)
 		{
 			_instanceName = instanceName;
-			_directory = TestEnvironment.NewDirectory(instanceName);
+			_directory = TestFixtureEnvironment.NewDirectory(instanceName);
 			try
 			{
 				if (listenerPortNumber == 0)
@@ -51,9 +66,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					_listenerPortNumber = listenerPortNumber;
 				}
 
-				// No libraries: System is built in, and the server creates General. This is also what makes the
-				// library directory, which the server requires.
-				TestEnvironment.CopyLibraries(Path.Combine(_directory, TestServerInstance.LibrariesFolderName), new string[0]);
+				// Copied, never read in place: a running server writes into its library directory, so it must never be
+				// pointed at the runtime layout or the repository. With no library named this only creates the folder,
+				// which the server requires either way - System is built in and the server creates General.
+				TestFixtureEnvironment.CopyLibraries(Path.Combine(_directory, TestInstanceLayout.LibrariesFolderName), libraryNames);
 
 				_host = NewHost(nativeSessionIdleTimeInSeconds);
 				_host.Start(Configuration(instanceName, _directory, _portNumber, shouldListen, _listenerPortNumber));
@@ -95,7 +111,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 			finally
 			{
-				TestEnvironment.TryDeleteDirectory(_directory);
+				TestFixtureEnvironment.TryDeleteDirectory(_directory);
 			}
 		}
 
@@ -107,10 +123,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// Environment.MachineName, which is what makes CoreWCF bind both address families; that is established by
 		/// measurement and recorded under "CoreWCF hosting" in docs/modernization-plan.md, not re-measured here.
 		/// </remarks>
-		internal const string LoopbackAddress = "127.0.0.1";
+		public const string LoopbackAddress = "127.0.0.1";
 
 		/// <summary>A configuration for a server of this suite's own, with its catalog, libraries and instance directory under <paramref name="directory"/>.</summary>
-		internal static ServerConfiguration Configuration(string instanceName, string directory, int portNumber, bool shouldListen, int listenerPortNumber)
+		public static ServerConfiguration Configuration(string instanceName, string directory, int portNumber, bool shouldListen, int listenerPortNumber)
 		{
 			return
 				new ServerConfiguration
@@ -119,10 +135,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					PortNumber = portNumber,
 					ShouldListen = shouldListen,
 					OverrideListenerPortNumber = listenerPortNumber,
-					LibraryDirectories = Path.Combine(directory, TestServerInstance.LibrariesFolderName),
-					InstanceDirectory = Path.Combine(directory, TestServerInstance.InstanceFolderName),
-					CatalogStoreClassName = TestServerInstance.CatalogStoreClassName,
-					CatalogStoreConnectionString = TestServerInstance.CatalogStoreConnectionString
+					LibraryDirectories = Path.Combine(directory, TestInstanceLayout.LibrariesFolderName),
+					InstanceDirectory = Path.Combine(directory, TestInstanceLayout.InstanceFolderName),
+					CatalogStoreClassName = TestInstanceLayout.CatalogStoreClassName,
+					CatalogStoreConnectionString = TestInstanceLayout.CatalogStoreConnectionString
 				};
 		}
 
@@ -131,11 +147,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// Logging is off as everywhere in this suite: a logging server in an elevated process also creates and writes the
 		/// Windows event-log source.
 		/// </remarks>
-		internal static DataphorServiceHost NewHost()
+		public static DataphorServiceHost NewHost()
 		{
 			DataphorServiceHost host = new DataphorServiceHost();
 			host.HostName = LoopbackAddress;
-			host.LoggingEnabled = TestEnvironment.LoggingEnabled;
+			host.LoggingEnabled = TestFixtureEnvironment.LoggingEnabled;
 			return host;
 		}
 
@@ -144,7 +160,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// Set here rather than by the caller because the property, like the other two above, refuses to change once the
 		/// host is active, and <see cref="HostedInstance"/>'s constructor starts it.
 		/// </remarks>
-		internal static DataphorServiceHost NewHost(int nativeSessionIdleTimeInSeconds)
+		public static DataphorServiceHost NewHost(int nativeSessionIdleTimeInSeconds)
 		{
 			DataphorServiceHost host = NewHost();
 			host.NativeSessionIdleTimeInSeconds = nativeSessionIdleTimeInSeconds;
@@ -160,7 +176,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// NOTE: another process could take one of these ports between the release here and CoreWCF's bind. Nothing on a
 		// test machine hands out ephemeral ports in that window, and the alternative - a fixed port - would collide with a
 		// real instance on the build machine.
-		internal static int[] ReserveLoopbackPorts(int count)
+		public static int[] ReserveLoopbackPorts(int count)
 		{
 			TcpListener[] probes = new TcpListener[count];
 			int[] result = new int[count];
@@ -183,7 +199,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>Every port this machine has a listening TCP socket on, one entry per socket.</summary>
-		internal static List<int> ListeningPorts()
+		public static List<int> ListeningPorts()
 		{
 			List<int> result = new List<int>();
 			foreach (IPEndPoint endPoint in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
@@ -191,7 +207,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return result;
 		}
 
-		internal static bool IsListeningOn(int portNumber)
+		public static bool IsListeningOn(int portNumber)
 		{
 			return ListeningPorts().Contains(portNumber);
 		}

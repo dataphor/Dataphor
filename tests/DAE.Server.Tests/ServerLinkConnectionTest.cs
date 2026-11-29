@@ -7,6 +7,8 @@ using System;
 
 using NUnit.Framework;
 
+using Alphora.Dataphor.TestFixtures;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>

@@ -166,9 +166,10 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		/// <remarks>
 		/// The same walk as <c>FormDocumentCorpusTest.EnumerateFormDocuments</c> in <c>DAE.Server.Tests</c>, duplicated
-		/// rather than shared because a test assembly must not reference another one. <c>test-ui-smoke</c> is chartered to
-		/// extract that project's <c>HostedServerInstance</c> into a shared project under <c>tests/</c>; if that project
-		/// exists by the time a third consumer wants this walk, it is where the walk goes.
+		/// rather than shared because a test assembly must not reference another one. <c>tests/TestFixtures</c>
+		/// (<c>Dataphor.TestFixtures</c>) now exists and is where the walk goes if a third consumer wants it; it holds
+		/// the server fixtures the two test projects share and nothing that reads the repository, so moving the walk
+		/// there would be the first of its kind rather than a tidy-up.
 		/// </remarks>
 		private static List<string> EnumerateFormDocuments()
 		{

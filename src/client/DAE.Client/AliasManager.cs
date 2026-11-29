@@ -24,11 +24,76 @@ namespace Alphora.Dataphor.DAE.Client
 	/// The default alias manager uses multiple alias configuration files:
 	///	Machine specific: <&lt;>common application data path<&gt;>\Alphora\Dataphor\Aliases.config
 	/// User specific: <&lt;>user application data path<&gt;>\Alphora\Dataphor\Aliases.config
+	/// <para>
+	/// <see cref="AliasDirectory"/> replaces that pair with a single file in a folder of the process's own choosing,
+	/// which is what a portable configuration, a side-by-side one and an automated test need.
+	/// </para>
 	/// </remarks>
 	public class AliasManager
 	{
 		// Do not localize
 		public const string AliasConfigurationFileName = "Aliases.config";
+
+		/// <summary>The environment variable that redirects the alias directory for a process that sets it.</summary>
+		public const string AliasDirectoryVariableName = "DATAPHOR_ALIAS_DIRECTORY";
+
+		private static string _aliasDirectory;
+		/// <summary>
+		/// The folder holding this process's single alias list (Aliases.config), or null where the default machine-and-user
+		/// pair of files described on this class is in force.
+		/// </summary>
+		/// <remarks>
+		/// Resolved, in order: a value set here; the environment variable DATAPHOR_ALIAS_DIRECTORY; neither, which is the
+		/// default behaviour and has no single folder to name - hence the null. Reading it does not create the folder;
+		/// only saving does. Setting it discards the loaded list, so Load must be called again.
+		/// <para>
+		/// The variable is read on each resolution rather than cached, so a process that changes it changes where the next
+		/// resolution looks; the list already loaded is not reloaded by itself. Setting the property to null or empty
+		/// returns to resolving the variable and then the default, which is how a test restores what it changed. All of
+		/// this mirrors InstanceManager.InstanceDirectory, whose remarks carry the same reasoning for the instance list.
+		/// </para>
+		/// <para>
+		/// With an override in force there is <em>one</em> alias file in the folder rather than the machine-and-user pair:
+		/// a private configuration is private, so there is no machine level to merge over or to write - and the machine
+		/// level's deliberate swallowing of UnauthorizedAccessException, which exists because %ProgramData% may not be
+		/// writable, has nothing to do in a folder the process chose for itself.
+		/// </para>
+		/// </remarks>
+		public static string AliasDirectory
+		{
+			get { return ResolveAliasDirectory(); }
+			set
+			{
+				_aliasDirectory = value;
+
+				// The loaded list came from the files that were in force when it was loaded; serving it from here after the
+				// folder has changed would hand out aliases that are not in the new folder's file. Discarding it makes the
+				// next Aliases access throw AliasConfigurationNotLoaded rather than answer from the old folder, and GetAlias
+				// reloads as it already does for a list that was never loaded.
+				_aliases = null;
+			}
+		}
+
+		/// <summary>Resolves <see cref="AliasDirectory"/> to an absolute path, or null where no override is in force.</summary>
+		private static string ResolveAliasDirectory()
+		{
+			string result = _aliasDirectory;
+			if (String.IsNullOrEmpty(result))
+				result = Environment.GetEnvironmentVariable(AliasDirectoryVariableName);
+			if (String.IsNullOrEmpty(result))
+				return null;
+
+			// A relative override is relative to the process's current directory. An unusable one is left to the file
+			// operation to report, which names the path in its message - the diagnosis an operator needs.
+			return Path.GetFullPath(result);
+		}
+
+		/// <summary>The single alias file an override names, or null where none is in force.</summary>
+		private static string GetOverriddenAliasConfigurationFileName()
+		{
+			string directory = ResolveAliasDirectory();
+			return directory == null ? null : Path.Combine(directory, AliasConfigurationFileName);
+		}
 
 		private static string _defaultAliasName;		
 		public static string DefaultAliasName
@@ -112,6 +177,17 @@ namespace Alphora.Dataphor.DAE.Client
 		{
 			Reset();
 
+			// One private file instead of the pair; see the remarks on AliasDirectory.
+			string overriddenFileName = GetOverriddenAliasConfigurationFileName();
+			if (overriddenFileName != null)
+			{
+				AliasConfiguration configuration = AliasConfiguration.Load(overriddenFileName);
+				foreach (ServerAlias alias in configuration.Aliases.Values)
+					_aliases.Add(alias);
+				_defaultAliasName = configuration.DefaultAliasName;
+				return;
+			}
+
 			// Load Machine Aliases
 			AliasConfiguration machineConfiguration = LoadMachineAliasConfiguration();
 			foreach (ServerAlias alias in machineConfiguration.Aliases.Values)
@@ -144,6 +220,21 @@ namespace Alphora.Dataphor.DAE.Client
 		{
 			CheckLoaded();
 			
+			// One private file instead of the pair; see the remarks on AliasDirectory. Every alias goes in it whatever its
+			// IsUserAlias says, because there is no second file for the rest of them to go to.
+			string overriddenFileName = GetOverriddenAliasConfigurationFileName();
+			if (overriddenFileName != null)
+			{
+				AliasConfiguration configuration = new AliasConfiguration();
+				configuration.DefaultAliasName = _defaultAliasName;
+				foreach (ServerAlias alias in _aliases.Values)
+					configuration.Aliases.Add(alias);
+
+				Directory.CreateDirectory(Path.GetDirectoryName(overriddenFileName));
+				configuration.Save(overriddenFileName);
+				return;
+			}
+
 			AliasConfiguration userConfiguration = new AliasConfiguration();
 			AliasConfiguration machineConfiguration = new AliasConfiguration();
 			

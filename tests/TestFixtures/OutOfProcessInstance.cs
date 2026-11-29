@@ -9,7 +9,9 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace Alphora.Dataphor.DAE.Server.Tests
+using Alphora.Dataphor.DAE.Server;
+
+namespace Alphora.Dataphor.TestFixtures
 {
 	/// <summary>
 	/// One Dataphor server running as a separate program, for the life of a fixture: a temporary root with an instance
@@ -32,12 +34,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <para>
 	/// A child may also serve a listener - the service that answers "where is instance X" - on a second reserved port,
 	/// which is what a case needs when the client cannot be given a port and has to discover one. The only such client
-	/// is a Dataphor server following a server link, and the only such case is the ServerLink coverage script; see
-	/// <see cref="CoverageScripts"/>. A listening child's host name is the machine's, not the loopback literal, for the
-	/// reason given on <see cref="HostName"/>.
+	/// is a Dataphor server following a server link, and the only such case is the ServerLink coverage script (the
+	/// CoverageScripts fixture in tests/DAE.Server.Tests). A listening child's host name is the machine's, not the
+	/// loopback literal, for the reason given on <see cref="HostName"/>.
 	/// </para>
 	/// </remarks>
-	internal sealed class OutOfProcessInstance : IDisposable
+	public sealed class OutOfProcessInstance : IDisposable
 	{
 		/// <summary>The folder under the root holding the child's instance list, which is what DATAPHOR_INSTANCE_DIRECTORY names.</summary>
 		private const string InstancesFolderName = "Instances";
@@ -100,7 +102,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			_connectionIdleTimeInSeconds = connectionIdleTimeInSeconds;
 			_instanceName = instanceName;
 			_shouldListen = shouldListen;
-			_directory = TestEnvironment.NewDirectory(instanceName);
+			_directory = TestFixtureEnvironment.NewDirectory(instanceName);
 			try
 			{
 				// One listener per machine serves every instance on it, so a test instance normally has no business
@@ -116,7 +118,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				// No libraries named: System is built in, and the server creates General - in this copy, never in the
 				// runtime layout or the repository. This is also what makes the library directory the server requires.
-				TestEnvironment.CopyLibraries(Path.Combine(_directory, TestServerInstance.LibrariesFolderName), new string[0]);
+				TestFixtureEnvironment.CopyLibraries(Path.Combine(_directory, TestInstanceLayout.LibrariesFolderName), new string[0]);
 
 				_instanceDirectory = Path.Combine(_directory, InstancesFolderName);
 				Directory.CreateDirectory(_instanceDirectory);
@@ -195,7 +197,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		private void Start()
 		{
-			ProcessStartInfo startInfo = new ProcessStartInfo(TestEnvironment.TestHarnessPath);
+			ProcessStartInfo startInfo = new ProcessStartInfo(TestFixtureEnvironment.TestHarnessPath);
 			startInfo.ArgumentList.Add(ServeMode);
 			startInfo.ArgumentList.Add(InstanceOption);
 			startInfo.ArgumentList.Add(_instanceName);
@@ -207,7 +209,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				startInfo.ArgumentList.Add(_connectionIdleTimeInSeconds.ToString());
 			}
 			// The suite's own diagnosis switch reaches the child too, so its instance log is in the folder that is kept.
-			if (TestEnvironment.LoggingEnabled)
+			if (TestFixtureEnvironment.LoggingEnabled)
 				startInfo.ArgumentList.Add(LoggingOption);
 
 			// The child's whole view of where instances live. Its environment is otherwise this process's, so a
@@ -399,7 +401,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				// Only after the exit wait: a folder the child still has files open in cannot be removed, and
 				// TryDeleteDirectory reports and leaves one it cannot remove for the next run's sweep.
-				TestEnvironment.TryDeleteDirectory(_directory);
+				TestFixtureEnvironment.TryDeleteDirectory(_directory);
 			}
 		}
 
@@ -430,7 +432,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// temporary folder and no graceful stop. It is started, waited for, and killed.
 		/// </para>
 		/// </remarks>
-		internal sealed class HeldTransactionClient : IDisposable
+		public sealed class HeldTransactionClient : IDisposable
 		{
 			/// <summary>How long the client is given to connect and report its transaction open.</summary>
 			/// <remarks>
@@ -489,7 +491,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			private void Start(OutOfProcessInstance instance, int keepAliveIntervalSeconds)
 			{
-				ProcessStartInfo startInfo = new ProcessStartInfo(TestEnvironment.TestHarnessPath);
+				ProcessStartInfo startInfo = new ProcessStartInfo(TestFixtureEnvironment.TestHarnessPath);
 				startInfo.ArgumentList.Add(ClientMode);
 				startInfo.ArgumentList.Add(HostOption);
 				startInfo.ArgumentList.Add(instance.HostName);
@@ -704,7 +706,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						problem,
 						Environment.NewLine,
 						what,
-						TestEnvironment.TestHarnessPath,
+						TestFixtureEnvironment.TestHarnessPath,
 						state,
 						_output,
 						_error
