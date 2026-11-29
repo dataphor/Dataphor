@@ -1,5 +1,5 @@
 description: Add a small set of automated checks that actually start the desktop client and the development environment, drive them like a person, and fail the build if either stops working — the last layer of the test plan, and the only one that watches the user interface.
-prereq: ui-windows-client-runs
+prereq: ui-windows-client-runs, feat-windows-client-dpi-awareness
 architecture: docs/modernization-plan.md#ws3-test-suite
 files: tests/UI.Tests/, tests/UI.Tests/HostedServerInstance.cs, tests/DAE.Server.Tests/OutOfProcessInstance.cs, tests/DAE.Server.Tests/HostedInstance.cs, tests/TestHarness/Program.cs, src/client/DAE.Client/AliasManager.cs, src/windows/WindowsClient/Start.cs, Dataphor.slnx, docs/migration-notes.md, docs/modernization-plan.md
 difficulty: medium
