@@ -97,6 +97,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.DBGrid),"Icons.DBGrid.bmp")]
 	public class DBGrid : BorderedControl, DAEClient.IReadOnly, IDataSourceReference
 	{
+		// Design dots: how near the left or right edge a drag has to come before the grid scrolls itself, as drawn for a
+		// 96 dots-per-inch display. UpdateDragTimer converts it.
 		public const int AutoScrollWidth = 30;
 		public const byte DefaultHighlightAlpha = 60;	// Default transparency of highlight bar
 		public const byte DefaultDragImageAlpha = 60;
@@ -122,10 +124,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			_link.OnRowChanged += new DAEClient.DataLinkFieldHandler(RowChanged);
 			_link.OnDataChanged += new DAEClient.DataLinkHandler(DataChanged);
 			_readOnly = true;
-			Size = new Size(185, 89);
-			_defaultColumnWidth = 100;
+			// Design dots, as drawn for a 96 dots-per-inch display: the control's size before anything lays it out, the
+			// width a column gets when nothing else decides one, and the width of the axis lines.
+			Size = DisplayScale.Dots(new Size(185, 89));
+			_defaultColumnWidth = DisplayScale.Dots(100);
 			_cellPadding = DefaultCellPadding;
-			_lineWidth = 1;
+			_lineWidth = DisplayScale.Dots(1);
 			_minRowHeight = DefaultRowHeight;
 			_noValueBackColor = ControlColor.NoValueBackColor;
 			_fixedColor = DBGrid.DefaultBackColor;
@@ -539,7 +543,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		}
 
 		private int _lineWidth;
-		/// <summary> Line width of the axis in pixels. </summary>
+		/// <summary> Line width of the axis, in dots; it starts at one design dot converted to the display. </summary>
+		// NOTE: this [DefaultValue] and the three others like it in this library (DefaultColumnWidth below,
+		// ImageAspect.FocusedBorderWidth, IncrementalSearchColumn.ControlWidth) stay at the design dot number, which is
+		// what the value starts at in a resolution-unaware process. Dataphoria is one, so its form designer still omits an
+		// untouched property from what it writes. If ui-dataphoria-dpi-awareness makes that process resolution-aware, the
+		// attribute stops matching the starting value and the designer serializes these four properties on every control
+		// that has one; a DefaultValue cannot be computed, so the fix would be a ShouldSerialize method for each.
 		[DefaultValue(1)]
 		[Category("Appearance")]
 		[Description("Grid lines width")]
@@ -557,10 +567,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		}
 
 		private int _defaultColumnWidth;
-		/// <summary> Default width for columns (in characters). </summary>
+		/// <summary> Default width for columns, in dots. </summary>
+		/// <remarks> The value this starts at is design dots converted to the display; a value set here is taken as it is.
+		/// It is compared with a column's measured title width and assigned to a column's pixel width, so it was never a
+		/// count of characters, whatever the description used to say. </remarks>
 		[DefaultValue(100)]
 		[Category("Appearance")]
-		[Description("Default width for columns (in characters).")]
+		[Description("Default width for columns, in dots.")]
 		public int DefaultColumnWidth
 		{
 			get { return _defaultColumnWidth; }
@@ -610,7 +623,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			}
 		}
 
-		public static int DefaultRowHeight { get { return 19; } }
+		/// <summary> The height of a row with nothing to measure it from: 19 design dots, as drawn for a 96 dots-per-inch
+		/// display. Converted here for the same reason as DefaultCellPadding further down - ShouldSerializeMinRowHeight and
+		/// ShouldSerializeHeaderHeight both compare a stored value against it. </summary>
+		public static int DefaultRowHeight { get { return DisplayScale.Dots(19); } }
 		private bool ShouldSerializeMinRowHeight() { return _minRowHeight != DefaultRowHeight; }
 		private int _minRowHeight;
 		/// <summary> Minimum pixel height of an individual row in the grid. </summary>
@@ -1150,7 +1166,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				UpdateRows();
 		}
 
-		public static Size DefaultCellPadding { get { return new Size(2, 3); } }
+		/// <summary> The padding around a cell: 2 by 3 design dots, as drawn for a 96 dots-per-inch display. </summary>
+		/// <remarks> Converted here rather than at each of the dozen reads of CellPadding so that ShouldSerializeCellPadding
+		/// keeps comparing the stored value with a default on the same scale. </remarks>
+		public static Size DefaultCellPadding { get { return DisplayScale.Dots(new Size(2, 3)); } }
 		private bool ShouldSerializeCellPadding() { return !_cellPadding.Equals(DefaultCellPadding); }
 		private Size _cellPadding;
 		/// <summary> Amount to pad a cells. </summary>
@@ -2513,9 +2532,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private void UpdateDragTimer(Point point)
 		{
-			if (ClientRectangle.Width < (2 * AutoScrollWidth + 1))
+			int autoScrollWidth = DisplayScale.Dots(AutoScrollWidth);
+			if (ClientRectangle.Width < (2 * autoScrollWidth + 1))
 				return;
-			if (point.X >= (ClientRectangle.Width - AutoScrollWidth))
+			if (point.X >= (ClientRectangle.Width - autoScrollWidth))
 			{
 				if (_dragScrollTimer == null)
 				{
@@ -2537,7 +2557,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 					}
 				}
 			}
-			else if (point.X <= AutoScrollWidth)
+			else if (point.X <= autoScrollWidth)
 			{
 				if (_dragScrollTimer == null)
 				{
@@ -2722,6 +2742,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 	internal class HeaderColumn
 	{
+		// Design dots: how close to a column edge the pointer has to be to resize, as drawn for a 96 dots-per-inch display.
 		public const int ResizePixelWidth = 4;
 
 		internal HeaderColumn(GridColumn column, int offset, int width)
@@ -2741,7 +2762,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		public bool InResizeArea(int xPos)
 		{
 			int offsetX = Offset + Width;
-			return ((xPos >= offsetX - ResizePixelWidth) && (xPos <= offsetX + ResizePixelWidth));
+			int resizeWidth = DisplayScale.Dots(ResizePixelWidth);
+			return ((xPos >= offsetX - resizeWidth) && (xPos <= offsetX + resizeWidth));
 		}
 		
 		/// <summary> Paints the header of a column. </summary>
@@ -5147,6 +5169,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[TypeConverter(typeof(Alphora.Dataphor.DAE.Client.Controls.SequenceColumnTypeConverter))]
 	public class SequenceColumn : GridColumn
 	{
+		// AutoScrollHeight is design dots - how near the top or bottom edge a drag has to come before the grid scrolls
+		// itself, as drawn for a 96 dots-per-inch display. StartScrollInterval is milliseconds and is not a size.
 		public const int AutoScrollHeight = 24;
 		public const int StartScrollInterval = 400;
 		private Size _beforeDragSize = WinForms.SystemInformation.DragSize;
@@ -5659,13 +5683,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private int GetUpperAutoScrollHeight()
 		{
-			int UpperScrollHeight = AutoScrollHeight;
+			int UpperScrollHeight = DisplayScale.Dots(AutoScrollHeight);
 			if (Grid.HeaderHeight > 0)
-				UpperScrollHeight = Math.Min(AutoScrollHeight, Grid.HeaderHeight);
+				UpperScrollHeight = Math.Min(UpperScrollHeight, Grid.HeaderHeight);
 			else
 			{
 				if (Grid.Rows.Count > 0)
-					UpperScrollHeight = Math.Min(AutoScrollHeight, (RowRectangleAt(0).Height / 2));
+					UpperScrollHeight = Math.Min(UpperScrollHeight, (RowRectangleAt(0).Height / 2));
 			}
 			return UpperScrollHeight;
 		}
@@ -5689,10 +5713,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		private void UpdateDragTimer(Point point)
 		{
 			Rectangle columnRectangle = ClientRectangle;
-			if (columnRectangle.Height < (2 * AutoScrollHeight + 1))
+			int autoScrollHeight = DisplayScale.Dots(AutoScrollHeight);
+			if (columnRectangle.Height < (2 * autoScrollHeight + 1))
 				return;
 
-			if (point.Y >= (Grid.Height - AutoScrollHeight))
+			if (point.Y >= (Grid.Height - autoScrollHeight))
 			{
 				if (_scrollTimer == null)
 					CreateDragDropTimer(ScrollDirection.Down, true);
@@ -5721,7 +5746,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[TypeConverter(typeof(Alphora.Dataphor.DAE.Client.Controls.DataColumnTypeConverter))]
 	public abstract class DataColumn : GridColumn, IColumnNameReference
 	{
-		public const int OrderIndicatorSpacing = 2; //Pixels.
+		// Design dots: the gap before the sort arrow and the arrow's own width, as drawn for a 96 dots-per-inch display.
+		public const int OrderIndicatorSpacing = 2;
 		public const int OrderIndicatorPixelWidth = 10;
 
 		public DataColumn()
@@ -5928,7 +5954,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		{
 			get
 			{
-				return !InOrder ? base.TitlePixelWidth : base.TitlePixelWidth + OrderIndicatorPixelWidth;
+				return !InOrder ? base.TitlePixelWidth : base.TitlePixelWidth + DisplayScale.Dots(OrderIndicatorPixelWidth);
 			}
 		}
 
@@ -5964,21 +5990,23 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 					Rectangle indicatorRect;
 					Rectangle cellWorkArea = Rectangle.Inflate(cellRect, -Grid.CellPadding.Width, -Grid.CellPadding.Height);
 					Size textSize = Size.Round(graphics.MeasureString(Title, Grid.Font));
+					int indicatorSpacing = DisplayScale.Dots(OrderIndicatorSpacing);
+					int indicatorWidth = DisplayScale.Dots(OrderIndicatorPixelWidth);
 					if ((format.Alignment == StringAlignment.Near) || (format.Alignment == StringAlignment.Center))
 					{
-						if ((textSize.Width + OrderIndicatorSpacing) > (cellWorkArea.Width - OrderIndicatorPixelWidth))
-							indicatorRect = new Rectangle(cellWorkArea.Right - OrderIndicatorPixelWidth, cellWorkArea.Top, OrderIndicatorPixelWidth, cellWorkArea.Height);
+						if ((textSize.Width + indicatorSpacing) > (cellWorkArea.Width - indicatorWidth))
+							indicatorRect = new Rectangle(cellWorkArea.Right - indicatorWidth, cellWorkArea.Top, indicatorWidth, cellWorkArea.Height);
 						else
-							indicatorRect = new Rectangle(cellWorkArea.Left + (textSize.Width + OrderIndicatorSpacing), cellWorkArea.Top, OrderIndicatorPixelWidth, cellWorkArea.Height);
+							indicatorRect = new Rectangle(cellWorkArea.Left + (textSize.Width + indicatorSpacing), cellWorkArea.Top, indicatorWidth, cellWorkArea.Height);
 					}
 					else
 					{
-						if ((textSize.Width + OrderIndicatorSpacing) > (cellWorkArea.Width - OrderIndicatorPixelWidth))
-							indicatorRect = new Rectangle(cellWorkArea.Left, cellWorkArea.Top, OrderIndicatorPixelWidth, cellWorkArea.Height);
+						if ((textSize.Width + indicatorSpacing) > (cellWorkArea.Width - indicatorWidth))
+							indicatorRect = new Rectangle(cellWorkArea.Left, cellWorkArea.Top, indicatorWidth, cellWorkArea.Height);
 						else
 						{
-							int proposedLeft = cellWorkArea.Right - (textSize.Width + OrderIndicatorSpacing) - OrderIndicatorPixelWidth;
-							indicatorRect = new Rectangle(proposedLeft >= cellWorkArea.Left ? proposedLeft : cellWorkArea.Left, cellWorkArea.Top, OrderIndicatorPixelWidth, cellWorkArea.Height);
+							int proposedLeft = cellWorkArea.Right - (textSize.Width + indicatorSpacing) - indicatorWidth;
+							indicatorRect = new Rectangle(proposedLeft >= cellWorkArea.Left ? proposedLeft : cellWorkArea.Left, cellWorkArea.Top, indicatorWidth, cellWorkArea.Height);
 						}	
 					}
 					indicatorRect.Height = Grid.Font.Height <= indicatorRect.Height ? Grid.Font.Height : indicatorRect.Height;
@@ -6519,6 +6547,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[TypeConverter(typeof(Alphora.Dataphor.DAE.Client.Controls.CheckBoxColumnTypeConverter))]
 	public class CheckBoxColumn : DataColumn
 	{
+		// Declared and never read, so nothing scales it; the glyph is drawn from the row height instead.
 		public const int StandardCheckSize = 13;
 
 		public CheckBoxColumn() : base()

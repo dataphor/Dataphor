@@ -16,6 +16,7 @@ using Alphora.Dataphor;
 using Alphora.Dataphor.BOP;
 using DAE = Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.Frontend.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -83,6 +84,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class CheckBox : ColumnElement, ICheckBox
 	{
+		// Both are declared and never read - Width has no effect on a check box - so neither is a size the display scales.
 		public const int DefaultWidth = 10;
 		public const int MinCheckBoxWidth = 20;
 		
@@ -222,6 +224,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class Choice : ColumnElement, IChoice
 	{
+		// Both are declared and never read - Width has no effect on a choice - so neither is a size the display scales.
 		public const int DefaultWidth = 10;
 		public const int MinWidth = 16;
 
@@ -403,6 +406,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class Image : TitledElement, IImage
 	{
+		// Design dots: the size a picture is given when the form document does not say one, as drawn for a
+		// 96 dots-per-inch display. MinImageWidth is declared but never read; nothing scales it.
 		public const int MinImageWidth = 20;
 		public const int DefaultImageHeight = 90;
 		public const int DefaultImageWidth = 90;
@@ -418,7 +423,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _imageWidth = -1;
 		[DefaultValue(-1)]
-		[Description("The width, in pixels, that the image will be show as.  If set to -1 then the image's width will be used.")]
+		[Description("The width, in dots on a 96 dots-per-inch display, that the image will be show as; scaled to the display the client is drawn on.  If set to -1 then the image's width will be used.")]
 		public int ImageWidth
 		{
 			get { return _imageWidth; }
@@ -436,7 +441,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _imageHeight = -1;
 		[DefaultValue(-1)]
-		[Description("The height, in pixels, that the image will be show as.  If set to -1 then the image's height will be used.")]
+		[Description("The height, in dots on a 96 dots-per-inch display, that the image will be show as; scaled to the display the client is drawn on.  If set to -1 then the image's height will be used.")]
 		public int ImageHeight
 		{
 			get { return _imageHeight; }
@@ -562,8 +567,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		{
 			ImageControl.BackColor = ((Session)HostNode.Session).Theme.ContainerColor;
 			ImageControl.NoValueBackColor = ((Session)HostNode.Session).Theme.NoValueBackColor;
-			ImageControl.Height = DefaultImageHeight;
-			ImageControl.Width = DefaultImageWidth;
+			ImageControl.Height = DisplayScale.Dots(DefaultImageHeight);
+			ImageControl.Width = DisplayScale.Dots(DefaultImageWidth);
 			InternalUpdateStretchStyle();
 			InternalUpdateCenter();
 			ImageControl.OnImageRequested += LoadImage;
@@ -577,9 +582,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			if ((_stretchStyle == StretchStyles.NoStretch) && (ImageControl.Image != null))
 				return ImageControl.Image.Height;
 			if (_imageHeight > 0)
-				return _imageHeight;
+				return DisplayScale.Dots(_imageHeight);
 			else
-				return DefaultImageHeight;
+				return DisplayScale.Dots(DefaultImageHeight);
 		}
 
 		protected override int GetControlNaturalWidth()
@@ -587,9 +592,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			if ((_stretchStyle == StretchStyles.NoStretch) && (ImageControl.Image != null))
 				return ImageControl.Image.Width;
 			if (_imageWidth > 0)
-				return _imageWidth;
+				return DisplayScale.Dots(_imageWidth);
 			else
-				return DefaultImageWidth;
+				return DisplayScale.Dots(DefaultImageWidth);
 		}
 
 		protected override void Dispose(bool disposing)

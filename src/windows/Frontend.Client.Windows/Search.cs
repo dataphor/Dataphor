@@ -19,6 +19,7 @@ using Alphora.Dataphor.BOP;
 using Alphora.Dataphor.DAE.Language.D4;
 using Alphora.Dataphor.Frontend.Client;
 using Schema = Alphora.Dataphor.DAE.Schema;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -26,6 +27,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class SearchColumn : Node, IWindowsSearchColumn
 	{
+		// DefaultWidth is a count of characters; BorderWidth is design dots - the border and button the search box
+		// spends on either side of its text, as drawn for a 96 dots-per-inch display.
 		public const int DefaultWidth = 15;
 		public const int BorderWidth = 12;
 
@@ -44,7 +47,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		[Browsable(false)]
 		public int PixelWidth
 		{
-			get { return BorderWidth + (_width * ((IWindowsSearch)Parent).AverageCharPixelWidth); }
+			get { return DisplayScale.Dots(BorderWidth) + (_width * ((IWindowsSearch)Parent).AverageCharPixelWidth); }
 		}
 		
 		// Hint
@@ -213,6 +216,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class Search : ControlElement, IWindowsSearch
 	{
+		// Design dots, as drawn for a 96 dots-per-inch display.
 		public const int NaturalWidth = 40;
 		public const int MinWidth = 20;
 
@@ -295,7 +299,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		protected override Size InternalMinSize
 		{
-			get { return new Size(MinWidth, SearchControl.NaturalHeight()); }
+			get { return new Size(DisplayScale.Dots(MinWidth), SearchControl.NaturalHeight()); }
 		}
 		
 		protected override Size InternalMaxSize
@@ -309,7 +313,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				// In order for this to be based on the actual widths of the displayed search controls, it
 				// would be necessary re-layout when the search criteria changes (probably not a good thing).
-				return new Size(NaturalWidth, SearchControl.NaturalHeight());
+				return new Size(DisplayScale.Dots(NaturalWidth), SearchControl.NaturalHeight());
 			}
 		}
 	}

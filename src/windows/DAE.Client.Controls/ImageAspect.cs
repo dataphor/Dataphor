@@ -34,7 +34,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			SetStyle(ControlStyles.DoubleBuffer, true);
 			CausesValidation = false;
 			_center = true;
-			_focusedBorderWidth = 2;
+			// 2 design dots, converted here where the default is stored: FocusedBorderWidth itself is in device dots, so a
+			// caller that sets it is taken at its word.
+			_focusedBorderWidth = DisplayScale.Dots(2);
 			_focusedBorderColor = SystemColors.WindowFrame;
 			BorderStyle = BorderStyle.None;
 		}

@@ -14,6 +14,7 @@ using WinForms = System.Windows.Forms;
 
 using Alphora.Dataphor.BOP;
 using DAE = Alphora.Dataphor.DAE.Server;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -25,9 +26,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	public class FormInterface : Interface, IWindowsFormInterface, IWindowsMenuHost, IAccelerates, IWindowsExposedHost, IWindowsContainerElement, IUpdateHandler, IErrorSource
 	{
 		// Min and max height are in terms root element size
+		// Design dots, as drawn for a 96 dots-per-inch display; InternalMinSize converts them.
 		public const int MinWidth = 310;
 		public const int MinHeight = 4;
 
+		// Design dots too, but these four are the *defaults* behind the form's own MarginLeft..MarginBottom properties,
+		// so they stay design dots all the way through: Element.GetOverhead and Element.Layout are what convert them.
+		// Converting here instead would make a document that omits a margin mean something different from one that sets
+		// it to 4, and would move the difference a customised form carries against its ancestor.
 		public const int MarginLeft = 4;
 		public const int MarginRight = 4;
 		public const int MarginTop = 6;
@@ -1264,7 +1270,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				Size result = base.InternalMinSize;
 				// constrain to the minimum required of the form.
-				ConstrainMin(ref result, new Size(MinWidth, MinHeight));
+				ConstrainMin(ref result, DisplayScale.Dots(new Size(MinWidth, MinHeight)));
 				return result;
 			}
 		}

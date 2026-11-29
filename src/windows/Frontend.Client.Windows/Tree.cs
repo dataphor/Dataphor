@@ -11,6 +11,7 @@ using WinForms = System.Windows.Forms;
 
 using DAE = Alphora.Dataphor.DAE;
 using Alphora.Dataphor.BOP;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -18,6 +19,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class Tree : ControlElement, ITree
 	{
+		// Design dots, as drawn for a 96 dots-per-inch display; InternalMinSize converts the first two. NaturalWidth and
+		// NaturalHeight are declared and never read - InternalNaturalSize measures the font and the item height instead.
 		public const int MinWidth = 50;
 		public const int MinHeight = 100;
 		public const int NaturalWidth = 120;
@@ -189,7 +192,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		protected override Size InternalMinSize
 		{
-			get { return new Size(MinWidth, MinHeight); }
+			get { return DisplayScale.Dots(new Size(MinWidth, MinHeight)); }
 		}
 		
 		protected override Size InternalMaxSize

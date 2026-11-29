@@ -16,6 +16,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.NumericScrollBox),"Icons.DBNumericScrollBox.bmp")]
 	public class NumericScrollBox : Control
 	{
+		// Design dots: the gap between the up and down buttons, as drawn for a 96 dots-per-inch display. The button image
+		// heights beside it are the loaded bitmaps' own, which nothing here scales.
 		public const int SpacerHeight = 4;
 
 		/// <summary> Initializes a new instance of a DBNumericScrollBox. </summary>
@@ -303,7 +305,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		{
 			base.OnLayout(args);
 			Size extent = _textBox.Size;
-			int minHeight = _upButton.Image.Height + _downButton.Image.Height + 4 + SpacerHeight;
+			int minHeight = _upButton.Image.Height + _downButton.Image.Height + DisplayScale.Dots(4) + DisplayScale.Dots(SpacerHeight);
 			if (extent.Height < minHeight)
 				extent.Height = minHeight;
 			_scrollBox.Bounds =
@@ -316,7 +318,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				);
 			extent.Width += _scrollBox.Width;
 			ClientSize = extent;
-			int upDownButtonHeight = (extent.Height - SpacerHeight) / 2;
+			int upDownButtonHeight = (extent.Height - DisplayScale.Dots(SpacerHeight)) / 2;
 			_upButton.Bounds =
 				new Rectangle
 				(

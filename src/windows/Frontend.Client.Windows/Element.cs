@@ -11,6 +11,7 @@ using System.Drawing;
 using WinForms = System.Windows.Forms;
 
 using Alphora.Dataphor.BOP;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -272,7 +273,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// MarginLeft
 		
 		private int _marginLeft;
-		[Description("The left margin for the control")]
+		[Description("The left margin for the control, in dots on a 96 dots-per-inch display; scaled to the display the client is drawn on.")]
 		[DefaultValueMember("GetDefaultMarginLeft")]
 		public int MarginLeft
 		{
@@ -295,7 +296,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// MarginRight
 		
 		private int _marginRight;
-		[Description("The right margin for the control")]
+		[Description("The right margin for the control, in dots on a 96 dots-per-inch display; scaled to the display the client is drawn on.")]
 		[DefaultValueMember("GetDefaultMarginRight")]
 		public int MarginRight
 		{
@@ -318,7 +319,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// MarginTop
 		
 		private int _marginTop;
-		[Description("The top margin for the control")]
+		[Description("The top margin for the control, in dots on a 96 dots-per-inch display; scaled to the display the client is drawn on.")]
 		[DefaultValueMember("GetDefaultMarginTop")]
 		public int MarginTop
 		{
@@ -341,7 +342,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// MarginBottom
 		
 		private int _marginBottom;
-		[Description("The bottom margin for the control")]
+		[Description("The bottom margin for the control, in dots on a 96 dots-per-inch display; scaled to the display the client is drawn on.")]
 		[DefaultValueMember("GetDefaultMarginBottom")]
 		public int MarginBottom
 		{
@@ -411,12 +412,27 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		// GetOverhead()
 
+		/// <summary> The four margins converted to device dots; the stored values are design dots. </summary>
+		/// <remarks> The conversion is here and in <see cref="Layout"/> rather than in the properties so that the stored
+		/// value, the default behind it and what a form document reads back all stay the design dot count the document
+		/// wrote. A document that omits a margin and one that sets it to the default must still mean the same thing, and
+		/// differencing a customised form against its ancestor must still come out empty. </remarks>
+		private Size GetDeviceMargins()
+		{
+			return
+				new Size
+				(
+					DisplayScale.Dots(_marginLeft) + DisplayScale.Dots(_marginRight),
+					DisplayScale.Dots(_marginTop) + DisplayScale.Dots(_marginBottom)
+				);
+		}
+
 		public virtual Size GetOverhead()
 		{
 			if (_suppressMargins)
 				return Size.Empty;
 			else
-				return new Size(_marginLeft + _marginRight, _marginTop + _marginBottom);
+				return GetDeviceMargins();
 		}
 
 		// InternalLayout
@@ -425,10 +441,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		{
 			if (!_suppressMargins)
 			{
-				bounds.X += _marginLeft;
-				bounds.Y += _marginTop;
-				bounds.Width -= (_marginLeft + _marginRight);
-				bounds.Height -= (_marginTop + _marginBottom);
+				Size margins = GetDeviceMargins();
+				bounds.X += DisplayScale.Dots(_marginLeft);
+				bounds.Y += DisplayScale.Dots(_marginTop);
+				bounds.Width -= margins.Width;
+				bounds.Height -= margins.Height;
 			}
 			InternalLayout(bounds);
 		}

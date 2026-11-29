@@ -11,6 +11,7 @@ using WinForms = System.Windows.Forms;
 
 using DAE = Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.BOP;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -342,6 +343,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 	public abstract class TitledElement : ColumnElement, ITitledElement
 	{
+		// Design dots: the gap between a title and its control, as drawn for a 96 dots-per-inch display.
 		public const int LabelVSpacing = 4;
 		public const int LabelHSpacing = 2;
 
@@ -521,13 +523,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				_label.Location = bounds.Location;
 				if (TitleAlignment == TitleAlignment.Top)
 				{
-					int offset = _labelPixelSize.Height + LabelVSpacing;
+					int offset = _labelPixelSize.Height + DisplayScale.Dots(LabelVSpacing);
 					bounds.Y += offset;
 					bounds.Height -= offset;
 				}
 				else
 				{
-					int offset = _labelPixelSize.Width + LabelHSpacing;
+					int offset = _labelPixelSize.Width + DisplayScale.Dots(LabelHSpacing);
 					bounds.X += offset;
 					bounds.Width -= offset;
 				}
@@ -551,10 +553,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				case TitleAlignment.Top :
 					if (size.Width < _labelPixelSize.Width)
 						size.Width = _labelPixelSize.Width;
-					size.Height += _labelPixelSize.Height + LabelVSpacing;
+					size.Height += _labelPixelSize.Height + DisplayScale.Dots(LabelVSpacing);
 					break;
 				case TitleAlignment.Left :
-					size.Width += _labelPixelSize.Width + LabelHSpacing;
+					size.Width += _labelPixelSize.Width + DisplayScale.Dots(LabelHSpacing);
 					break;
 			}
 			return size;
@@ -622,6 +624,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 	public abstract class AlignedElement : TitledElement, IAlignedElement
 	{
+		// DefaultWidth is a count of characters, not of dots: Width is multiplied by the font's average character width.
+		// MinWidth is declared and never read - GetControlMinWidth answers the average character width instead.
 		public const int DefaultWidth = 10;
 		public const int MinWidth = 16;
 

@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using System.IO;
 
 using DAE = Alphora.Dataphor.DAE;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -96,6 +97,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			set { _imageAlignment = value; }
 		}
 		
+		// The four margins are design dots - the gap between the background image and the form's edge, as drawn for a
+		// 96 dots-per-inch display. An application's theme sets them; PaintBackground converts them.
 		private int _topMargin = 10;
 		public int TopMargin
 		{
@@ -132,14 +135,19 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				using (Brush brush = new SolidBrush(BackgroundColor))
 					args.Graphics.FillRectangle(brush, args.ClipRectangle);
 
+				int topMargin = DisplayScale.Dots(_topMargin);
+				int leftMargin = DisplayScale.Dots(_leftMargin);
+				int bottomMargin = DisplayScale.Dots(_bottomMargin);
+				int rightMargin = DisplayScale.Dots(_rightMargin);
+
 				switch (_imageAlignment)
 				{
 					case ContentAlignment.TopLeft:
 						args.Graphics.DrawImageUnscaled
 						(
 							_image,
-							form.ClientRectangle.Left + _leftMargin,
-							form.ClientRectangle.Top + _topMargin
+							form.ClientRectangle.Left + leftMargin,
+							form.ClientRectangle.Top + topMargin
 						);
 					break;
 
@@ -148,7 +156,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						(
 							_image,
 							form.ClientRectangle.Left + (form.ClientRectangle.Width / 2) - (_image.Size.Width / 2),
-							form.ClientRectangle.Top + _topMargin
+							form.ClientRectangle.Top + topMargin
 						);
 					break;
 
@@ -156,8 +164,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						args.Graphics.DrawImageUnscaled
 						(
 							_image,
-							form.ClientRectangle.Right - _image.Size.Width - _rightMargin,
-							form.ClientRectangle.Top + _topMargin
+							form.ClientRectangle.Right - _image.Size.Width - rightMargin,
+							form.ClientRectangle.Top + topMargin
 						);
 					break;
 
@@ -165,7 +173,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						args.Graphics.DrawImageUnscaled
 						(
 							_image,
-							form.ClientRectangle.Left + _leftMargin,
+							form.ClientRectangle.Left + leftMargin,
 							form.ClientRectangle.Top + (form.ClientRectangle.Height / 2) - (_image.Size.Height / 2)
 						);
 					break;
@@ -183,7 +191,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						args.Graphics.DrawImageUnscaled
 						(
 							_image,
-							form.ClientRectangle.Right - _image.Size.Width - _rightMargin,
+							form.ClientRectangle.Right - _image.Size.Width - rightMargin,
 							form.ClientRectangle.Top + (form.ClientRectangle.Height / 2) - (_image.Size.Height / 2)
 						);
 					break;
@@ -192,8 +200,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						args.Graphics.DrawImageUnscaled
 						(
 							_image,
-							form.ClientRectangle.Left + _leftMargin,
-							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - _bottomMargin
+							form.ClientRectangle.Left + leftMargin,
+							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - bottomMargin
 						);
 					break;
 					
@@ -202,7 +210,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						(
 							_image,
 							form.ClientRectangle.Left + (form.ClientRectangle.Width / 2) - (_image.Size.Width / 2),
-							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - _bottomMargin
+							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - bottomMargin
 						);
 					break;
 					
@@ -210,8 +218,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						args.Graphics.DrawImageUnscaled
 						(
 							_image, 
-							form.ClientRectangle.Right - _image.Size.Width - _rightMargin, 
-							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - _bottomMargin
+							form.ClientRectangle.Right - _image.Size.Width - rightMargin, 
+							form.ClientRectangle.Bottom - _image.Size.Height - (form.ClientSize.Height - form.ContentPanel.Bottom) - bottomMargin
 						);
 					break;
 				}

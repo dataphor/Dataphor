@@ -15,6 +15,7 @@ using Alphora.Dataphor;
 using Alphora.Dataphor.BOP;
 using DAE = Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.Frontend.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -327,6 +328,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class QuickLookup : LookupBase, IQuickLookup
 	{
+		// Design dots: the gap between a title and its lookup, as drawn for a 96 dots-per-inch display.
 		public const int LabelVSpacing = 4;
 		public const int LabelHSpacing = 2;
 
@@ -579,9 +581,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				_label.Location = bounds.Location;
 				if (TitleAlignment == TitleAlignment.Top)
-					bounds.Y += _labelPixelSize.Height + LabelVSpacing;
+					bounds.Y += _labelPixelSize.Height + DisplayScale.Dots(LabelVSpacing);
 				else
-					bounds.X += _labelPixelSize.Width + LabelHSpacing;
+					bounds.X += _labelPixelSize.Width + DisplayScale.Dots(LabelHSpacing);
 			}
 			Control.Location = bounds.Location;	// Only locate... don't size the LookupBox (it sizes itself)
 		}
@@ -592,8 +594,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				switch (TitleAlignment)
 				{
-					case TitleAlignment.Top : bounds.Height -= _labelPixelSize.Height + LabelVSpacing; break;
-					case TitleAlignment.Left : bounds.Width -= _labelPixelSize.Width + LabelHSpacing; break;
+					case TitleAlignment.Top : bounds.Height -= _labelPixelSize.Height + DisplayScale.Dots(LabelVSpacing); break;
+					case TitleAlignment.Left : bounds.Width -= _labelPixelSize.Width + DisplayScale.Dots(LabelHSpacing); break;
 				}
 				child.Layout(new Rectangle(Control.DisplayRectangle.Location, bounds.Size - (Control.Size - Control.DisplayRectangle.Size)));
 			}
@@ -610,10 +612,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				case TitleAlignment.Top :
 					if (size.Width < _labelPixelSize.Width)
 						size.Width = _labelPixelSize.Width;
-					size.Height += _labelPixelSize.Height + LabelVSpacing;
+					size.Height += _labelPixelSize.Height + DisplayScale.Dots(LabelVSpacing);
 					break;
 				case TitleAlignment.Left :
-					size.Width += _labelPixelSize.Width + LabelHSpacing;
+					size.Width += _labelPixelSize.Width + DisplayScale.Dots(LabelHSpacing);
 					break;
 			}
 			return size;

@@ -68,6 +68,7 @@
     <Compile Include="DBText.cs" />
     <Compile Include="DBTextBox.cs" />
     <Compile Include="DBTreeView.cs" />
+    <Compile Include="DisplayScale.cs" />
     <Compile Include="Design\AdornExpressionDesigner.cs" />
     <Compile Include="Design\ColumnNameEditor.cs" />
     <Compile Include="Design\DesignException.cs" />

@@ -16,10 +16,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.RadioButtonGroup),"Icons.RadioButtonGroup.bmp")]
 	public class RadioButtonGroup : GroupBox, IDisposable
 	{
+		// Design dots, as drawn for a 96 dots-per-inch display: the radio glyph ControlPaint draws, the gap between a
+		// glyph and its caption, and the two together. Font.Height beside them already carries the display's resolution.
 		private const int RadioButtonSize = 12;
 		private const int ButtonSpacing = 4;
         private const int MinimumWidth = RadioButtonSize + ButtonSpacing;
         // Right Buffer is needed to adjust for differing behavior between Windows themes
+        // Design dots too: the slack the natural width leaves beyond the measured title.
         private const int TitleBuffer = 10;
 		
 		public RadioButtonGroup() : base()
@@ -30,6 +33,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			base.TabStop = true;
 		}
 
+		// The four below are design dots as well - margins and spacing an application may override - converted where they
+		// are read in layout rather than here, so what a caller sets and reads back is the number it wrote.
 		private int _marginWidth = 2;
 		[DefaultValue(2)]
 		[Category("Appearance")]
@@ -101,6 +106,17 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				}
 			}
 		}
+
+		// The design dot sizes above converted to the display this process draws on. Layout and painting read these; the
+		// fields and constants stay design dots so that what a caller sets and reads back is the number it wrote.
+		private static int RadioButtonSizeDots { get { return DisplayScale.Dots(RadioButtonSize); } }
+		private static int ButtonSpacingDots { get { return DisplayScale.Dots(ButtonSpacing); } }
+		private static int MinimumWidthDots { get { return DisplayScale.Dots(MinimumWidth); } }
+		private static int TitleBufferDots { get { return DisplayScale.Dots(TitleBuffer); } }
+		private int MarginWidthDots { get { return DisplayScale.Dots(_marginWidth); } }
+		private int MarginHeightDots { get { return DisplayScale.Dots(_marginHeight); } }
+		private int SpacingWidthDots { get { return DisplayScale.Dots(_spacingWidth); } }
+		private int SpacingHeightDots { get { return DisplayScale.Dots(_spacingHeight); } }
 
 		[DefaultValue(true)]
 		[Category("Behavior")]
@@ -283,7 +299,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if (_items.Length > 0)
 			{
 				Rectangle bounds = DisplayRectangle;
-				bounds.Inflate(-(1 + _marginWidth), -(1 + _marginHeight));
+				bounds.Inflate(-(1 + MarginWidthDots), -(1 + MarginHeightDots));
 
 				// Calculate the number of buttons per column
 				int buttonsPerColumn = (_items.Length / _columns) + ((_items.Length % _columns) == 0 ? 0 : 1);
@@ -297,7 +313,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				int totalWidth = Sum(columnWidths, 0, columnWidths.Length - 1);             
 
 				// Calculate the total width available to the columns
-				int usableWidth = bounds.Width - ((columns - 1) * _spacingWidth);
+				int usableWidth = bounds.Width - ((columns - 1) * SpacingWidthDots);
 
                 // Calculate the excess 
                 int excess = usableWidth - totalWidth;
@@ -314,7 +330,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
                     int maxWidth = 0;
                     for (int i = 0; i < columns; i++)
                         maxWidth = Math.Max(maxWidth, columnWidths[i]);
-                    while ((maxWidth >= MinimumWidth) && (excess < 0))
+                    while ((maxWidth >= MinimumWidthDots) && (excess < 0))
                     {
                         for (int i = 0; i < columns; i++)
                         {
@@ -333,7 +349,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				// Layout each button
 				int row;
                 int column;
-				int rowHeight = Math.Max(Font.Height, RadioButtonSize);
+				int rowHeight = Math.Max(Font.Height, RadioButtonSizeDots);
                 _buttonBounds = new Rectangle[_items.Length];
 				for (int i = 0; i < _items.Length; i++)
 				{
@@ -342,8 +358,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 					_buttonBounds[i] = 
 						new Rectangle
 						(
-							bounds.Left + Sum(columnWidths, 0, column - 1) + (column * _spacingWidth), 
-							bounds.Top + (row * rowHeight) + (row * _spacingHeight), 
+							bounds.Left + Sum(columnWidths, 0, column - 1) + (column * SpacingWidthDots), 
+							bounds.Top + (row * rowHeight) + (row * SpacingHeightDots), 
 							columnWidths[column], 
 							rowHeight
 						);
@@ -393,12 +409,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 									args.Graphics, 
 									bounds.Left, 
 									bounds.Top, 
-									RadioButtonSize, 
-									RadioButtonSize, 
+									RadioButtonSizeDots, 
+									RadioButtonSizeDots, 
 									baseState | (i == _selectedIndex ? ButtonState.Checked : 0)
 								);
-								bounds.X += RadioButtonSize + ButtonSpacing;
-								bounds.Width -= RadioButtonSize + ButtonSpacing;
+								bounds.X += RadioButtonSizeDots + ButtonSpacingDots;
+								bounds.Width -= RadioButtonSizeDots + ButtonSpacingDots;
 								args.Graphics.DrawString
 								(
 									_items[i], 
@@ -417,7 +433,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		private void InvalidateButtons()
 		{
 			Rectangle bounds = DisplayRectangle;
-			bounds.Inflate(-(1 + _marginWidth), -(1 + _marginHeight));
+			bounds.Inflate(-(1 + MarginWidthDots), -(1 + MarginHeightDots));
 			if (_buttonBounds != null)
 			{
 				int buttonsPerColumn = (_items.Length / _columns) + ((_items.Length % _columns) == 0 ? 0 : 1);
@@ -429,7 +445,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 						(
 							_buttonBounds[i * buttonsPerColumn].Left, 
 							bounds.Top, 
-							RadioButtonSize, 
+							RadioButtonSizeDots, 
 							bounds.Height
 						)
 					);
@@ -472,7 +488,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
                 for (int i = 0; i < _items.Length; i++)
                 {
                     column = i / buttonsPerColumn;
-                    width = MinimumWidth + Size.Ceiling(graphics.MeasureString(_items[i], Font)).Width;                    
+                    width = MinimumWidthDots + Size.Ceiling(graphics.MeasureString(_items[i], Font)).Width;                    
                     if (columnWidths[column] < width)
                         columnWidths[column] = width;
                 }
@@ -493,16 +509,16 @@ namespace Alphora.Dataphor.DAE.Client.Controls
                 {
                     int buttonsPerColumn = (_items.Length / _columns) + ((_items.Length % _columns) == 0 ? 0 : 1);
                     int columns = Math.Min(_columns, _items.Length);
-                    int totalWidth = columns * MinimumWidth;
-                    int rowHeight = Math.Max(Font.Height, RadioButtonSize);
+                    int totalWidth = columns * MinimumWidthDots;
+                    int rowHeight = Math.Max(Font.Height, RadioButtonSizeDots);
                     result =
                         new Size
                         (
-                            totalWidth + ((columns - 1) * _spacingWidth),
-                            (buttonsPerColumn * rowHeight) + ((buttonsPerColumn - 1) * _spacingHeight)
+                            totalWidth + ((columns - 1) * SpacingWidthDots),
+                            (buttonsPerColumn * rowHeight) + ((buttonsPerColumn - 1) * SpacingHeightDots)
                         );
                 }
-                return result + (Size - DisplayRectangle.Size) + new Size(2 + (_marginWidth * 2), 2 + (_marginHeight * 2));               
+                return result + (Size - DisplayRectangle.Size) + new Size(2 + (MarginWidthDots * 2), 2 + (MarginHeightDots * 2));               
             }
             set
             {
@@ -522,15 +538,15 @@ namespace Alphora.Dataphor.DAE.Client.Controls
                 int[] columnWidths = GetColumnWidths(buttonsPerColumn);
 				
 				totalWidth = Sum(columnWidths, 0, columnWidths.Length - 1);
-                totalWidth += ((columns - 1) * _spacingWidth);
-				rowHeight = Math.Max(Font.Height, RadioButtonSize);
-                rowHeight = (buttonsPerColumn * rowHeight) + ((buttonsPerColumn - 1) * _spacingHeight);			    
+                totalWidth += ((columns - 1) * SpacingWidthDots);
+				rowHeight = Math.Max(Font.Height, RadioButtonSizeDots);
+                rowHeight = (buttonsPerColumn * rowHeight) + ((buttonsPerColumn - 1) * SpacingHeightDots);			    
 			}            
             using (Graphics graphics = CreateGraphics())
             {
-                result = new Size(Math.Max(totalWidth, (Size.Ceiling(graphics.MeasureString(Text, Font)).Width + TitleBuffer)), rowHeight);
+                result = new Size(Math.Max(totalWidth, (Size.Ceiling(graphics.MeasureString(Text, Font)).Width + TitleBufferDots)), rowHeight);
             }
-            return result + (Size - DisplayRectangle.Size) + new Size(2 + (_marginWidth * 2), 2 + (_marginHeight * 2));
+            return result + (Size - DisplayRectangle.Size) + new Size(2 + (MarginWidthDots * 2), 2 + (MarginHeightDots * 2));
 		}
 	}
 }

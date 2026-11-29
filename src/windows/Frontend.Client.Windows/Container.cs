@@ -13,6 +13,7 @@ using WinForms = System.Windows.Forms;
 using Alphora.Dataphor.BOP;
 using DAE = Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.DAE.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -607,6 +608,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Static Controls")]
 	public class Group : ControlContainer, IGroup
     {
+		// Design dots: the space a group box keeps below its child, as drawn for a 96 dots-per-inch display.
 		public const int BottomPadding = 2;
 
 		// ControlContainer
@@ -618,7 +620,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		public override Size GetOverhead()
 		{
-			return base.GetOverhead() + new Size(0, BottomPadding);
+			return base.GetOverhead() + new Size(0, DisplayScale.Dots(BottomPadding));
 		}
 
         protected override Size InternalMinSize

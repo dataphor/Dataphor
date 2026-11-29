@@ -10,6 +10,8 @@ using System.Drawing;
 using System.Data;
 using System.Windows.Forms;
 
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
+
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
 	/// <summary> Error / warning  list view control. </summary>
@@ -29,6 +31,19 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		public ErrorListView()
 		{
 			InitializeComponent();
+			ScaleToDisplay();
+		}
+
+		/// <summary> Grows the icon list and the list view's columns to the display's resolution. </summary>
+		/// <remarks> Neither follows the control's AutoScaleMode: measured, a self-scaling control whose own size doubles at
+		/// 192 dots per inch leaves its ListView column widths and its ImageList ImageSize exactly as they were written. So
+		/// both are converted by hand. This is here rather than in InitializeComponent so that opening this file in a
+		/// designer cannot drop it, and it runs after InitializeComponent so that the icon stream is loaded first. </remarks>
+		private void ScaleToDisplay()
+		{
+			DisplayScale.ScaleImageList(imageList);
+			foreach (ColumnHeader column in _errorListView.Columns)
+				column.Width = DisplayScale.Dots(column.Width);
 		}
 
 		protected override void Dispose( bool disposing )

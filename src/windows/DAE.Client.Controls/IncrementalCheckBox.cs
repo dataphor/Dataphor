@@ -21,7 +21,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			Text = String.Empty;
 			base.ThreeState = false;
 			base.CheckState = CheckState.Indeterminate;
-			Width = SystemInformation.SmallIconSize.Width + 7;
+			// SmallIconSize already carries the display's resolution; the 7 is design dots - the border this control keeps
+			// around the glyph, as drawn for a 96 dots-per-inch display - so only the 7 is converted.
+			Width = SystemInformation.SmallIconSize.Width + DisplayScale.Dots(7);
 			Height = Width;
 			this.CheckAlign = ContentAlignment.MiddleCenter;
 		}

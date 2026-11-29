@@ -90,7 +90,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		protected Size MinButtonSize()
 		{
-			return _button.Image.Size + new Size(5, 5);
+			// The image is its own size; the 5 dots of padding around it are design dots.
+			return _button.Image.Size + DisplayScale.Dots(new Size(5, 5));
 		}
 
 		#endregion

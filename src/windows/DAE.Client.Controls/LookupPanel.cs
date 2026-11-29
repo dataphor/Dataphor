@@ -19,6 +19,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.LookupPanel),"Icons.LookupPanel.bmp")]
 	public class LookupPanel : LookupBase
 	{
+		// Design dots: how far in from the left the title sits and the gap it leaves in the border line on either side,
+		// as drawn for a 96 dots-per-inch display.
 		public const int TextOffset = 8;
 		public const int TextMargin = 2;
 
@@ -31,7 +33,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			SetStyle(ControlStyles.StandardClick, true);
 
 			TabStop = true;
-			Size = new Size(120, 60);
+			// Design dots: the control's size before anything lays it out, as drawn for a 96 dots-per-inch display.
+			Size = DisplayScale.Dots(new Size(120, 60));
 
 			ResumeLayout(false);
 		}
@@ -195,7 +198,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			{
 				// Measure the title
 				StringFormat format = GetFormat();
-				textWidth = Size.Ceiling(args.Graphics.MeasureString(Text, Font, bounds.Width - (TextOffset * 2), GetFormat())).Width;
+				textWidth = Size.Ceiling(args.Graphics.MeasureString(Text, Font, bounds.Width - (DisplayScale.Dots(TextOffset) * 2), GetFormat())).Width;
 
 				// Paint the title
 				using (Brush brush = new SolidBrush(Enabled ? SystemColors.ControlText : SystemColors.GrayText))
@@ -207,7 +210,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 						brush,
 						new Rectangle
 						(
-							TextOffset,
+							DisplayScale.Dots(TextOffset),
 							0,
 							textWidth,
 							Font.Height
@@ -228,12 +231,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 						pen,
 						new Point[] 
 						{
-							new Point(TextOffset - TextMargin, topLineY),
+							new Point(DisplayScale.Dots(TextOffset) - DisplayScale.Dots(TextMargin), topLineY),
 							new Point(bounds.Left, topLineY),
 							new Point(bounds.Left, bounds.Bottom),
 							new Point(bounds.Right, bounds.Bottom),
 							new Point(bounds.Right, topLineY),
-							new Point(bounds.Left + TextOffset + textWidth + TextMargin, topLineY)
+							new Point(bounds.Left + DisplayScale.Dots(TextOffset) + textWidth + DisplayScale.Dots(TextMargin), topLineY)
 						}
 					);
 				}

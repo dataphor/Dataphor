@@ -32,8 +32,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			SetStyle(ControlStyles.StandardDoubleClick, true);
 
 			BackColor = Color.Transparent;
-			Width = 29;
-			Height = 34;
+			// Design dots: the control's own size, as drawn for a 96 dots-per-inch display.
+			Width = DisplayScale.Dots(29);
+			Height = DisplayScale.Dots(34);
 
 			InitializeLinks();
 			InitializeImages();

@@ -1,0 +1,116 @@
+/*
+	Alphora Dataphor
+	© Copyright 2000-2008 Alphora
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace Alphora.Dataphor.DAE.Client.Controls
+{
+	/// <summary> Converts a design dot count to the dots of the display this process draws on. </summary>
+	/// <remarks>
+	/// <para>A size written as a fixed number of dots - in this source, or in a form document's MarginLeft, ImageWidth or
+	/// PixelWidth - means "a dot on a 96 dots-per-inch display", because that is the display every such number in this
+	/// code base was chosen for. While the client was resolution-unaware Windows drew it into a 96 dots-per-inch buffer
+	/// and stretched the result, so those numbers came out at the display's own scale for free. The client is now
+	/// resolution-aware, so each one has to be converted here instead, which is what keeps a form looking the way its
+	/// author drew it.</para>
+	/// <para>Only a design dot count goes through this. A size measured from a font or read from a system metric
+	/// (SystemInformation.SmallIconSize, Control.Font.Height, a scroll bar width) already carries the display's
+	/// resolution, and scaling one of those again would double-count it.</para>
+	/// </remarks>
+	public static class DisplayScale
+	{
+		/// <summary> The resolution a design dot count is written for. </summary>
+		public const int DesignDotsPerInch = 96;
+
+		// NOTE: one scale for the process, resolved once. That is correct for the SystemAware mode the client declares,
+		// where every window gets the system resolution by definition, and wrong for a per-monitor-aware process, where
+		// two windows can be at different resolutions at the same time. The replacement is a scale taken from the form an
+		// element belongs to rather than from the process; feat-windows-client-per-monitor-dpi owns that change. There is
+		// deliberately no second code path for it here - nothing would keep it alive.
+		private static readonly double _factor = ResolveFactor();
+
+		private static double ResolveFactor()
+		{
+			// DeviceDpi answers without creating a window handle, and in a resolution-unaware process it answers 96, which
+			// is what makes this the identity there - the development environment still hosts these controls that way.
+			using (Control control = new Control())
+				return control.DeviceDpi / (double)DesignDotsPerInch;
+		}
+
+		/// <summary> The display's dots per inch over 96; exactly 1.0 in a resolution-unaware process. </summary>
+		public static double Factor
+		{
+			get { return _factor; }
+		}
+
+		/// <summary> Converts a design dot count to device dots. </summary>
+		public static int Dots(int designDots)
+		{
+			return Dots(designDots, _factor);
+		}
+
+		/// <summary> Converts a design dot count to device dots at a given scale. </summary>
+		/// <remarks> A value of zero or less is returned unchanged: in this code base a non-positive size is a sentinel
+		/// ("not set", or "-1 means use the image's own size") rather than a measure, and scaling one would change what it
+		/// means. Rounding is half away from zero, and a scale of 1.0 is exactly the identity. The scale is a parameter
+		/// here so that the rule can be exercised away from this process's own resolution, and because the per-monitor
+		/// work named above needs the same rule applied to a scale taken from a form rather than from the process. </remarks>
+		public static int Dots(int designDots, double factor)
+		{
+			if (designDots <= 0)
+				return designDots;
+			return (int)Math.Round(designDots * factor, MidpointRounding.AwayFromZero);
+		}
+
+		/// <summary> Converts a design dot size to device dots, component by component. </summary>
+		public static Size Dots(Size designDots)
+		{
+			return new Size(Dots(designDots.Width), Dots(designDots.Height));
+		}
+
+		/// <summary> Grows an icon list to the display's resolution, keeping the icons it holds. </summary>
+		/// <remarks>
+		/// <para>An ImageList does not scale itself - its ImageSize reads 16 by 16 whatever the display's resolution is -
+		/// so a list of 16-dot icons is drawn at a quarter of its area on a 200 % display. There are no larger assets to
+		/// load, so the icons are stretched, which is exactly as sharp as the client has always drawn them.</para>
+		/// <para>Measured on .NET 10: once the list's native handle exists, assigning a different ImageSize <em>empties</em>
+		/// the collection - two 16-dot images resized to 32 come back with a count of zero. The handle exists as soon as an
+		/// ImageStream is assigned or the list is attached to a control whose own handle has been created, which is both of
+		/// the lists this is called for, so the images have to be taken out first and put back afterwards. (A detached list
+		/// with no handle keeps them, and the condition has nothing to do with the display's resolution.) Each image comes
+		/// back out of the collection as a fresh bitmap, so this disposes of them once the list has copied them in.</para>
+		/// </remarks>
+		public static void ScaleImageList(ImageList list)
+		{
+			ResizeImageList(list, Dots(list.ImageSize));
+		}
+
+		/// <summary> Resizes an icon list to a given size, keeping the icons it holds; see <see cref="ScaleImageList"/>
+		/// for why the images have to be taken out and put back. </summary>
+		public static void ResizeImageList(ImageList list, Size size)
+		{
+			if (size == list.ImageSize)
+				return;
+
+			Image[] images = new Image[list.Images.Count];
+			try
+			{
+				for (int index = 0; index < images.Length; index++)
+					images[index] = list.Images[index];
+				list.ImageSize = size;
+				foreach (Image image in images)
+					list.Images.Add(image);
+			}
+			finally
+			{
+				foreach (Image image in images)
+					if (image != null)
+						image.Dispose();
+			}
+		}
+	}
+}

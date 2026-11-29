@@ -13,6 +13,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.ToolBarButton), "Icons.ToolBarButton.bmp")]
 	public class ToolBarButton : Button
 	{
+		// Design dots: the padding a button keeps around its text and icon, as drawn for a 96 dots-per-inch display.
 		public const int WidthPadding = 10;
 		public const int ImagePadding = 0;
 
@@ -43,7 +44,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if (IsHandleCreated)
 			{
 				using (Graphics graphics = this.CreateGraphics())
-					Width = WidthPadding + (Image == null ? 0 : Image.Width + ImagePadding) + Size.Ceiling(graphics.MeasureString(Text, Font)).Width;
+					Width = DisplayScale.Dots(WidthPadding) + (Image == null ? 0 : Image.Width + DisplayScale.Dots(ImagePadding)) + Size.Ceiling(graphics.MeasureString(Text, Font)).Width;
 			}
 		}
 
@@ -92,7 +93,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			SetStyle(ControlStyles.UserPaint, true);
 			SetStyle(ControlStyles.Selectable, false);
 			SetStyle(ControlStyles.ContainerControl, true);
-			Height = 24;
+			// Design dots: the bar's height, as drawn for a 96 dots-per-inch display.
+			Height = DisplayScale.Dots(24);
 			Dock = DockStyle.Top;
 		}
 

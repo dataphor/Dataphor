@@ -11,6 +11,8 @@ using System.ComponentModel;
 using System.Windows.Forms;
 using System.Text;
 
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
+
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
 	// Don't put any definitions above the ExceptionForm class
@@ -212,7 +214,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 					scrollBars |= ScrollBars.Horizontal;
 				}
 				_exceptionMessage.ScrollBars = scrollBars;
-				Element.ConstrainMin(ref size, new Size(220, 26));
+				// Design dots: the smallest the message box is allowed to be, as drawn for a 96 dots-per-inch display. Only a
+				// very short message reaches this floor; everything else is measured from the live font above.
+				Element.ConstrainMin(ref size, DisplayScale.Dots(new Size(220, 26)));
 				size += overhead;
 				this.Bounds = 
 					new Rectangle

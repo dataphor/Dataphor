@@ -12,6 +12,7 @@ using System.Windows.Forms;
 
 using Alphora.Dataphor.BOP;
 using Alphora.Dataphor.DAE.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -34,6 +35,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		public ServerConnectForm() 
 		{
 			InitializeComponent();
+			ScaleToDisplay();
 			SuspendLayout();
 			try
 			{
@@ -44,6 +46,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				ResumeLayout(false);
 			}
+		}
+
+		/// <summary> Grows the icon list and the server list's columns to the display's resolution. </summary>
+		/// <remarks> Neither follows the form's AutoScaleMode - see ErrorListView.ScaleToDisplay for the measurement. </remarks>
+		private void ScaleToDisplay()
+		{
+			DisplayScale.ScaleImageList(_imageList);
+			foreach (ColumnHeader column in _serverList.Columns)
+				column.Width = DisplayScale.Dots(column.Width);
 		}
 
 		/// <summary>

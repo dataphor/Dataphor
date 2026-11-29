@@ -23,6 +23,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxBitmap(typeof(Alphora.Dataphor.DAE.Client.Controls.IncrementalSearch),"Icons.IncrementalSearch.bmp")]
 	public class IncrementalSearch : Control, IDataSourceReference
 	{
+		// Design dots: the gap the lookup button leaves beside the search controls, as drawn for a 96 dots-per-inch display.
 		public const int ButtonMarginWidth = 2;
 
 		public IncrementalSearch() : base()
@@ -34,7 +35,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			SetStyle(ControlStyles.Selectable, true);	   // Must be selectable (will focus child if focused)
 			SetStyle(ControlStyles.SupportsTransparentBackColor, true);
 			SetStyle(ControlStyles.CacheText, false);
-			Size = new Size(200, 60);
+			// Design dots: the control's size before anything lays it out, as drawn for a 96 dots-per-inch display.
+			Size = DisplayScale.Dots(new Size(200, 60));
 			Text = String.Empty;
 
 			InitializeControlPanel();
@@ -736,7 +738,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 							_button.Width,
 							bounds.Height
 						);
-					bounds.Width -= _button.Width + ButtonMarginWidth;
+					bounds.Width -= _button.Width + DisplayScale.Dots(ButtonMarginWidth);
 				}
 
 				_leftClipLocation = new Point(0, (bounds.Height - _leftClipBitmap.Height) / 2);
@@ -751,12 +753,14 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private Size MinButtonSize()
 		{
-			return _button.Image.Size + new Size(8, 8);
+			// The image is its own size; the 8 dots of padding around it are design dots.
+			return _button.Image.Size + DisplayScale.Dots(new Size(8, 8));
 		}
 
 		public int NaturalHeight()
 		{
-			return Math.Max(MinButtonSize().Height, _controlPanel.NaturalHeight()) + 2;
+			// The 2 is design dots - the border this control keeps above and below its contents.
+			return Math.Max(MinButtonSize().Height, _controlPanel.NaturalHeight()) + DisplayScale.Dots(2);
 		}
 
 		#endregion
@@ -824,6 +828,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	internal class IncrementalControlPanel : Control
 	{
 		private const int WM_MOUSEMOVE	= 0x0200;
+		// Design dots: the gap below a column's title and the narrowest a column can be dragged, as drawn for a
+		// 96 dots-per-inch display. Font.Height beside them already carries the display's resolution.
 		private const int TitleVSpacing = 4;
 		private const int MinControlWidth = 8;
 
@@ -973,7 +979,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 					switch (_titleAlignment)
 					{
 						case TitleAlignment.Top :
-							control.Location = new Point(leftOffset, Font.Height + TitleVSpacing);
+							control.Location = new Point(leftOffset, Font.Height + DisplayScale.Dots(TitleVSpacing));
 							_titleBounds[i] = 
 								new Rectangle
 								(
@@ -982,7 +988,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 									Size.Ceiling(graphics.MeasureString(((IIncrementalControl)control).Title, Font)).Width, 
 									Font.Height
 								);
-							_gripperLocations[i] = new Point(leftOffset + control.Width, Font.Height + TitleVSpacing + ((control.Height - _gripperBitmap.Height) / 2));
+							_gripperLocations[i] = new Point(leftOffset + control.Width, Font.Height + DisplayScale.Dots(TitleVSpacing) + ((control.Height - _gripperBitmap.Height) / 2));
 							leftOffset += Math.Max(_titleBounds[i].Width, control.Width) + _gripperBitmap.Width;
 							break;
 						case TitleAlignment.Left :
@@ -1022,7 +1028,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			switch (_titleAlignment)
 			{
 				case TitleAlignment.Top :
-					return Font.Height + TitleVSpacing + maxControlHeight;
+					return Font.Height + DisplayScale.Dots(TitleVSpacing) + maxControlHeight;
 				case TitleAlignment.Left :
 					return Math.Max(maxControlHeight, Font.Height);
 				default :
@@ -1146,7 +1152,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if (_resizingControlIndex >= 0)
 			{
 				Control control = Controls[_resizingControlIndex];
-				control.Width = Math.Max(MinControlWidth, _originalWidth + (newLocation.X - _mouseLocation.X));
+				control.Width = Math.Max(DisplayScale.Dots(MinControlWidth), _originalWidth + (newLocation.X - _mouseLocation.X));
 			}
 			else
 			{
@@ -1211,6 +1217,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	[ToolboxItem(false)]
 	public class IncrementalSearchColumn : MarshalByRefObject
 	{
+		// Design dots: the width a search column gets when nothing sets one, as drawn for a 96 dots-per-inch display.
+		// ControlWidth itself is in device dots - what the Frontend's SearchColumn assigns is already converted - so the
+		// conversion happens where this default is stored, not where IncrementalTextBox reads it back.
 		public const int DefaultPixelWidth = 100;
 
 		private string _columnName = String.Empty;
@@ -1266,7 +1275,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			}
 		}
 
-		private int _controlWidth = DefaultPixelWidth;
+		private int _controlWidth = DisplayScale.Dots(DefaultPixelWidth);
 		[DefaultValue(DefaultPixelWidth)]
 		[Category("Appearance")]
 		[Description("Pixel width of the control.")]
@@ -1373,7 +1382,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 						owner.Width,
 						(Math.Min(CMaxItems, _listBox.Items.Count) * Font.Height) + (Height - DisplayRectangle.Height)
 					),
-					new Size(100, Font.Height + (Height - DisplayRectangle.Height)),
+					new Size(DisplayScale.Dots(100), Font.Height + (Height - DisplayRectangle.Height)),
 					owner
 				);
 		}

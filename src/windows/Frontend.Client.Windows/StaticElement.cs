@@ -14,6 +14,7 @@ using WinForms = System.Windows.Forms;
 
 using Alphora.Dataphor.BOP;
 using Alphora.Dataphor.Frontend.Client;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -22,6 +23,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Static Controls")]
 	public class Trigger : Element, ITrigger // note: a lot of code in this class is repeated in ActionNode.  If we had multiple inheritance this wouldn't be mess.
     {		
+		// Design dots: the padding a trigger keeps around its text and icon, as drawn for a 96 dots-per-inch display.
 		public const int OffsetWidth = 10;
 		public const int OffsetHeight = 12;
 		public const int ImageSpacing = 0;
@@ -163,14 +165,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected void UpdateImage()
 		{
 			InternalUpdateImage();
-			if (Active && (Button.Image != null) && (Button.Image.Size != new Size(_imageWidth, _imageHeight)))
+			if (Active && (Button.Image != null) && (Button.Image.Size != DisplayScale.Dots(new Size(_imageWidth, _imageHeight))))
 				UpdateLayout();
 		}
 
 		protected int _imageWidth = 0;
 		[Publish(PublishMethod.Value)]
 		[DefaultValue(0)]
-		[Description("The width in pixels that the actions icon will be show as.")]
+		[Description("The width, in dots on a 96 dots-per-inch display, that the actions icon will be show as; scaled to the display the client is drawn on.")]
 		public int ImageWidth
 		{
 			get { return _imageWidth; }
@@ -188,7 +190,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected int _imageHeight = 0;
 		[Publish(PublishMethod.Value)]
 		[DefaultValue(0)]
-		[Description("The height in pixels that the actions icon will be show as.")]
+		[Description("The height, in dots on a 96 dots-per-inch display, that the actions icon will be show as; scaled to the display the client is drawn on.")]
 		public int ImageHeight
 		{
 			get { return _imageHeight; }
@@ -448,16 +450,16 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				if (Button.Image != null)
 					result = Button.Image.Size;
 				else
-					result = new Size(ImageWidth, ImageHeight);
+					result = DisplayScale.Dots(new Size(ImageWidth, ImageHeight));
 
 				// Account for text size
 				if ((Button.Text != String.Empty) && (Button.Image != null))
-					result.Width += ImageSpacing;
-				result.Width += _textPixelSize.Width + OffsetWidth;
+					result.Width += DisplayScale.Dots(ImageSpacing);
+				result.Width += _textPixelSize.Width + DisplayScale.Dots(OffsetWidth);
 				ConstrainMinHeight(ref result, _textPixelSize.Height);
 
 				// Padding
-				result.Height += OffsetHeight;
+				result.Height += DisplayScale.Dots(OffsetHeight);
 
 				return result;
 			}
@@ -492,6 +494,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Static Controls")]
 	public class StaticText : Element, IStaticText
     {
+		// A count of characters, not of dots: SetLabelText multiplies it by the font's average character width.
 		public const int DefaultWidth = 40;
 				
 		// Text
@@ -697,7 +700,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _imageWidth = -1;
 		[DefaultValue(-1)]
-		[Description("The width in pixels that the image will be show as.  If set to -1 then the image's width will be used.")]
+		[Description("The width, in dots on a 96 dots-per-inch display, that the image will be show as; scaled to the display the client is drawn on.  If set to -1 then the image's width will be used.")]
 		public int ImageWidth
 		{
 			get { return _imageWidth; }
@@ -713,7 +716,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _imageHeight = -1;
 		[DefaultValue(-1)]
-		[Description("The height in pixels that the image will be show as.  If set to -1 then the image's height will be used.")]
+		[Description("The height, in dots on a 96 dots-per-inch display, that the image will be show as; scaled to the display the client is drawn on.  If set to -1 then the image's height will be used.")]
 		public int ImageHeight
 		{
 			get { return _imageHeight; }
@@ -937,7 +940,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			if (ImageAspect.Image != null)
 				imageSize = ImageAspect.Image.Size;
 			else
-				imageSize = new Size(_imageWidth, _imageHeight);
+				imageSize = DisplayScale.Dots(new Size(_imageWidth, _imageHeight));
 
 			// adjust for alignment
 			if ((imageSize.Width > -1) && (imageSize.Width < bounds.Width))
@@ -970,7 +973,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		{
 			get
 			{
-				Size size = new Size(_imageWidth, _imageHeight);
+				Size size = DisplayScale.Dots(new Size(_imageWidth, _imageHeight));
 				if ((_imageAspect != null) && (_imageAspect.Image != null))
 				{
 					Size borderSize = _imageAspect.Size - _imageAspect.ClientSize;
@@ -991,12 +994,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Static Controls")]
 	public class HtmlBox : Element, IHtmlBox
 	{
+		// Design dots: the defaults behind PixelWidth and PixelHeight, as drawn for a 96 dots-per-inch display.
 		public const int DefaultWidth = 100;
 		public const int DefaultHeight = 100;
 
 		private int _pixelWidth = DefaultWidth;
 		[DefaultValue(DefaultWidth)]
-		[Description("The width in pixels that the web page will be show as.")]
+		[Description("The width, in dots on a 96 dots-per-inch display, that the web page will be show as; scaled to the display the client is drawn on.")]
 		public int PixelWidth
 		{
 			get { return _pixelWidth; }
@@ -1012,7 +1016,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private int _pixelHeight = DefaultHeight;
 		[DefaultValue(DefaultHeight)]
-		[Description("The height in pixels that the web page will be show as.")]
+		[Description("The height, in dots on a 96 dots-per-inch display, that the web page will be show as; scaled to the display the client is drawn on.")]
 		public int PixelHeight
 		{
 			get { return _pixelHeight; }
@@ -1128,7 +1132,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		
 		protected override Size InternalNaturalSize
 		{
-			get { return new Size(_pixelWidth, _pixelHeight); }
+			get { return DisplayScale.Dots(new Size(_pixelWidth, _pixelHeight)); }
 		}
 	}
 }

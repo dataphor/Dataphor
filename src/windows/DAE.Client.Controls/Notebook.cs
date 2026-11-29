@@ -14,6 +14,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 	public class Notebook : Control
 	{
 		public const TabAlignment DefaultTabAlignment = TabAlignment.Top;
+		// Design dots, as drawn for a 96 dots-per-inch display: the padding around a tab's text (the default behind the
+		// TabPadding property, converted where it is stored) and the width the tab strip keeps for its scroll arrows.
 		public const int DefaultTabPadding = 4;
 		public const int ScrollerOffset = 8;
 		public const int InitialPagesCapacity = 16;
@@ -150,7 +152,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private int _tabAreaHeight;
 
-		private int _tabPadding = DefaultTabPadding;
+		private int _tabPadding = DisplayScale.Dots(DefaultTabPadding);
 		public int TabPadding
 		{
 			get { return _tabPadding; }
@@ -396,7 +398,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				args.Graphics.FillRectangle(brush, bodyBounds);
 			}
 
-			int xOffset = tabBounds.Left + ScrollerOffset;
+			int xOffset = tabBounds.Left + DisplayScale.Dots(ScrollerOffset);
 			int selectedOffset = -1;
 			int selectedWidth = 0;
 			int tabOverlap = GetTabOverlap();
@@ -418,10 +420,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if (args.Graphics.IsVisible(tabBounds))
 			{
 				GraphicsState state = args.Graphics.Save();
-				args.Graphics.SetClip(new Rectangle(tabBounds.Left + ScrollerOffset, tabBounds.Top, tabBounds.Width - (ScrollerOffset * 2), tabBounds.Height), CombineMode.Intersect);
+				args.Graphics.SetClip(new Rectangle(tabBounds.Left + DisplayScale.Dots(ScrollerOffset), tabBounds.Top, tabBounds.Width - (DisplayScale.Dots(ScrollerOffset) * 2), tabBounds.Height), CombineMode.Intersect);
 
 				// Paint the unselected tabs
-				xOffset = tabBounds.Left + ScrollerOffset;
+				xOffset = tabBounds.Left + DisplayScale.Dots(ScrollerOffset);
 				for (int i = _scrollOffset; (i < Pages.Count) && (xOffset < tabBounds.Right); i++)
 				{
 					int tabWidth = tabWidths[i];
@@ -443,8 +445,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				// Draw the left/right scrollers
 				if (_scrollOffset > 0)
 					args.Graphics.DrawImage(_leftScrollerBitmap, tabBounds.Left, tabBounds.Top + ((tabBounds.Height - _leftScrollerBitmap.Height) / 2), _leftScrollerBitmap.Width, _leftScrollerBitmap.Height);
-				if (xOffset > (tabBounds.Width - ScrollerOffset))
-					args.Graphics.DrawImage(_rightScrollerBitmap, tabBounds.Right - ScrollerOffset, tabBounds.Top + ((tabBounds.Height - _rightScrollerBitmap.Height) / 2), _rightScrollerBitmap.Width, _rightScrollerBitmap.Height);
+				if (xOffset > (tabBounds.Width - DisplayScale.Dots(ScrollerOffset)))
+					args.Graphics.DrawImage(_rightScrollerBitmap, tabBounds.Right - DisplayScale.Dots(ScrollerOffset), tabBounds.Top + ((tabBounds.Height - _rightScrollerBitmap.Height) / 2), _rightScrollerBitmap.Width, _rightScrollerBitmap.Height);
 			}
 			// Paint the border lines
 			using (Pen pen = new Pen(_lineColor))
@@ -513,7 +515,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			// Minimize scrolling
 			if (tabWidths.Length > 0)
 			{
-				int tabWidth = GetTabBounds().Width - (ScrollerOffset * 2);
+				int tabWidth = GetTabBounds().Width - (DisplayScale.Dots(ScrollerOffset) * 2);
 				int tabOverlap = GetTabOverlap();
 				int accumulated = tabWidths[tabWidths.Length - 1];
 
@@ -608,7 +610,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			int pageIndex = Pages.IndexOf(page);
 			if (pageIndex >= 0)
 			{
-				int tabWidth = GetTabBounds().Width - (ScrollerOffset * 2);
+				int tabWidth = GetTabBounds().Width - (DisplayScale.Dots(ScrollerOffset) * 2);
 				int tabOverlap = GetTabOverlap();
 				int accumulated = tabWidths[pageIndex];
 
@@ -634,9 +636,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			Rectangle tabBounds = GetTabBounds();
 			if (tabBounds.Contains(args.X, args.Y))
 			{
-				if (args.X < ScrollerOffset)
+				if (args.X < DisplayScale.Dots(ScrollerOffset))
 					ScrollLeft();
-				else if (args.X > (tabBounds.Right - ScrollerOffset))
+				else if (args.X > (tabBounds.Right - DisplayScale.Dots(ScrollerOffset)))
 					ScrollRight();
 				else
 				{
@@ -650,7 +652,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		protected virtual NotebookPage GetTabAt(Point location)
 		{
 			Rectangle tabBounds = GetTabBounds();
-			tabBounds.Inflate(-ScrollerOffset, 0);
+			tabBounds.Inflate(-DisplayScale.Dots(ScrollerOffset), 0);
 			if (tabBounds.Contains(location))
 			{
 				int xOffset = tabBounds.Left;

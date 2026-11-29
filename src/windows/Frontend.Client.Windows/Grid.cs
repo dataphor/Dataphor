@@ -816,6 +816,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Data Controls")]
 	public class Grid : ControlElement, IGrid
 	{
+		// Both are declared and never read: InternalMinSize below answers from the control's own border, header height
+		// and minimum row height, each of which already carries the display's resolution. So neither is scaled.
 		public const int MinWidth = 100;
 		public const int MinHeight = 50;
 
