@@ -1,6 +1,6 @@
 description: Copying a row to the clipboard and pasting it back no longer works, because the way the data was packed for the clipboard is a feature the current .NET runtime has switched off.
 architecture: docs/modernization-plan.md#ws6-windows-client-and-dataphoria
-files: src/windows/Frontend.Client.Windows/ClipboardAction.cs, tests/UI.Tests/ScriptCompilerTest.cs
+files: src/windows/Frontend.Client.Windows/ClipboardAction.cs, tests/UI.Tests/WindowsFormsSetUp.cs, tests/libraries/TestFramework.Controls/Documents/ProbeControls.dfd
 repro: verified
 ----
 # A form's copy and paste actions put an exception on the clipboard instead of a row
@@ -38,3 +38,7 @@ So the payload has to become something the runtime will carry. `SerializablePara
 ## Not in scope
 
 The image element's own copy and paste (`ImageAspect.WMCopy` / `WMPaste` in `src/windows/DAE.Client.Controls/ImageAspect.cs`) are a different path with a different fault - they work in some states and silently do nothing in others, which the node type checklist records. Do not fold them in without measuring them first.
+
+## Gardener note (2026-11-29)
+
+The owner was using the desktop and the clipboard while `35.2` drove the client, and believes this result may be an artifact of that. The screenshot argues against it (an interfering copy leaves `GetData` returning null or another type, not a `NotSupportedException` object), but do not rely on the desktop observation. **Write the automated reproduction first** - put a `SerializableParamData` on the clipboard under a test format name in an STA test and read it back, with no window and no desktop interaction - and run it before changing any product code. If it passes, the defect is not real: say so in the ticket, record what the test showed, keep the test, and complete without changing `ClipboardAction.cs`. If it fails with the `NotSupportedException` result, proceed as written. Treat `35.2`'s notes on the `image` element's copy and paste as unreliable for the same reason; they are out of scope here.
