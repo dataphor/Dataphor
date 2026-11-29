@@ -80,9 +80,21 @@
   <!--
     Warning baseline: warnings stay warnings and stay visible. Never suppress CS0618, SYSLIB*, WFDEV*,
     CA1416 or NU1900-NU1904: on .NET 10 several removed APIs compile and then throw at run time.
+
+    WFO1000 is the one suppression, and it is the only one. It is a Windows Forms SDK analyzer that ships at *error*
+    severity ("Property 'X' does not configure the code serialization for its property content") and fires on every
+    public settable property of a Component or Control that carries neither [DefaultValue] nor
+    [DesignerSerializationVisibility]; measured 2026-11-28, that is 35 errors in DAE.Client.Controls alone, and the
+    three UI projects after it need the same thing. The diagnostic exists so the Visual Studio form designer can decide
+    whether to emit a property into designer-generated code, and nothing in this repository is ever placed by that
+    designer: Dataphor builds its controls in code at run time from a form document, which is why ui-client-layering
+    deleted the designer integration. Annotating the properties would add attributes that change nothing but which a
+    later reader would have to read as meaningful. The analyzer only runs in UseWindowsForms projects, so this costs the
+    other projects nothing.
   -->
   <PropertyGroup>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>WFO1000</NoWarn>
   </PropertyGroup>
 
 </Project>

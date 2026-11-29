@@ -227,7 +227,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
             try
             {              
                 ProcessStartInfo info = new ProcessStartInfo(_fileName);
-                _process = Process.Start(info);               
+                // UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting a document
+                // file without it throws Win32Exception ("not a valid application for this OS platform"). Shell execution
+                // is what the code below already expects: it may return no process at all.
+                info.UseShellExecute = true;
+                _process = Process.Start(info);
                 // Process.Start may or may not return a process.  ShellExecute does not return a process if it uses 
                 //  DDE to an existing process (e.g. Word) to open the file.  As a result, we must use
                 //  other stategies such as waiting for file availablility and prompting the user to continue.

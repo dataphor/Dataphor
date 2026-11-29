@@ -44,6 +44,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			DeinitializeDBFileForm();
 			DeinitializeLinks();
 			DeinitializeImages();
+			DeinitializeContextMenu();
 			base.Dispose(disposing);
 		}
 
@@ -319,8 +320,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		protected virtual void InitializeImages()
 		{
-			InactiveImage = new Bitmap(GetType().Assembly.GetManifestResourceStream(@"Alphora.Dataphor.DAE.Client.Controls.Images.File.png"));
-			ActiveImage = new Bitmap(GetType().Assembly.GetManifestResourceStream(@"Alphora.Dataphor.DAE.Client.Controls.Images.FileActive.png"));			
+			// The assembly must be named by a type in it, not by the run-time type: in a subclass declared in another
+			// assembly GetType().Assembly is that assembly, GetManifestResourceStream returns null, and the Bitmap
+			// constructor then throws, so such a subclass could not be constructed at all.
+			InactiveImage = new Bitmap(typeof(DBFile).Assembly.GetManifestResourceStream(@"Alphora.Dataphor.DAE.Client.Controls.Images.File.png"));
+			ActiveImage = new Bitmap(typeof(DBFile).Assembly.GetManifestResourceStream(@"Alphora.Dataphor.DAE.Client.Controls.Images.FileActive.png"));
 		}
 
 		private void DeinitializeImages()
@@ -373,17 +377,36 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			base.WndProc(ref message);
 		}
 
-		private void BuildContextMenu()
+		/// <remarks>
+		///	The menu and its items are built once, lazily; UpdateMenuItems then re-computes each item's enabled state as
+		///	the data changes. Protected rather than private so that a test or an extension can build the menu without
+		///	a message loop.
+		/// </remarks>
+		protected void BuildContextMenu()
 		{
-			if (ContextMenu == null)
+			if (ContextMenuStrip == null)
 			{
-				ContextMenu = new ContextMenu();
+				// Assigning the inherited property is what makes the framework show the menu on a right-click.
+				_ownedContextMenuStrip = new ContextMenuStrip();
+				ContextMenuStrip = _ownedContextMenuStrip;
 
 				InternalBuildContextMenu();
 
 				UpdateMenuItems();
 			}
 		}
+
+		/// <remarks> Control.Dispose does not dispose a ContextMenuStrip, which is a component rather than a child control. </remarks>
+		private void DeinitializeContextMenu()
+		{
+			if (_ownedContextMenuStrip != null)
+			{
+				_ownedContextMenuStrip.Dispose();
+				_ownedContextMenuStrip = null;
+			}
+		}
+
+		private ContextMenuStrip _ownedContextMenuStrip;
 
 		public event EventHandler OnBuildContextMenu;
 
@@ -395,26 +418,28 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			item = new DBFileMenuItem(this, true, false);
 			item.Text = Strings.Get("DBFile.Menu.OpenText");
 			item.Click += new EventHandler(OpenClicked);
-			item.DefaultItem = true;
-			ContextMenu.MenuItems.Add(item);
+			// MenuItem.DefaultItem drew the caption bold and named the item a double-click invoked; ToolStripMenuItem has
+			// no equivalent, and only the caption needs reproducing - OnDoubleClick and the space key already call OpenClicked.
+			item.Font = new Font(item.Font, FontStyle.Bold);
+			ContextMenuStrip.Items.Add(item);
 
 			// -
-			ContextMenu.MenuItems.Add(new MenuItem("-"));
+			ContextMenuStrip.Items.Add(new ToolStripSeparator());
 
 			// Save As...
 			item = new DBFileMenuItem(this, true, false);
 			item.Text = Strings.Get("DBFile.Menu.SaveAsText");
 			item.Click += new EventHandler(SaveAsClicked);
-			ContextMenu.MenuItems.Add(item);
+			ContextMenuStrip.Items.Add(item);
 
 			// Load...
 			item = new DBFileMenuItem(this, false, true);
 			item.Text = Strings.Get("DBFile.Menu.LoadText");
 			item.Click += new EventHandler(LoadClicked);
-			ContextMenu.MenuItems.Add(item);
+			ContextMenuStrip.Items.Add(item);
 
 			// -
-			ContextMenu.MenuItems.Add(new MenuItem("-"));
+			ContextMenuStrip.Items.Add(new ToolStripSeparator());
 
 			// TODO: Copy and paste commands
 
@@ -422,21 +447,23 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			//LItem = new DBFileMenuItem(this, true, false);
 			//LItem.Text = Strings.Get("DBFile.Menu.CopyText");
 			//LItem.Click += new EventHandler(CopyClicked);
-			//LItem.Shortcut = Shortcut.CtrlC;
-			//ContextMenu.MenuItems.Add(LItem);
+			//LItem.ShortcutKeys = Keys.Control | Keys.C;
+			//LItem.ShowShortcutKeys = true;
+			//ContextMenuStrip.Items.Add(LItem);
 
 			//// Paste
 			//LItem = new DBFileMenuItem(this, false, true);
 			//LItem.Text = Strings.Get("DBFile.Menu.PasteText");
 			//LItem.Click += new EventHandler(PasteClicked);
-			//LItem.Shortcut = Shortcut.CtrlV;
-			//ContextMenu.MenuItems.Add(LItem);
+			//LItem.ShortcutKeys = Keys.Control | Keys.V;
+			//LItem.ShowShortcutKeys = true;
+			//ContextMenuStrip.Items.Add(LItem);
 
 			// Clear
 			item = new DBFileMenuItem(this, true, true);
 			item.Text = Strings.Get("DBFile.Menu.ClearText");
 			item.Click += new EventHandler(ClearClicked);
-			ContextMenu.MenuItems.Add(item);
+			ContextMenuStrip.Items.Add(item);
 
 			if (OnBuildContextMenu != null)
 				OnBuildContextMenu(this, EventArgs.Empty);
@@ -446,9 +473,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private void UpdateMenuItems()
 		{
-			if (ContextMenu != null)
+			if (ContextMenuStrip != null)
 			{
-				foreach (MenuItem item in ContextMenu.MenuItems)
+				foreach (ToolStripItem item in ContextMenuStrip.Items)
 				{
 					DBFileMenuItem fileItem = item as DBFileMenuItem;
 					if (fileItem != null)
@@ -483,7 +510,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			switch (args.KeyData)
 			{
 				case Keys.Insert:
-					ContextMenu.Show(this, new Point(Width / 2, Height / 2));
+					ContextMenuStrip.Show(this, new Point(Width / 2, Height / 2));
 					args.Handled = true;
 					break;
 				case Keys.L:
@@ -599,7 +626,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		#endregion
 	}
 
-	public class DBFileMenuItem : MenuItem
+	public class DBFileMenuItem : ToolStripMenuItem
 	{
 		public DBFileMenuItem(DBFile fileControl, bool readsData, bool writesData)
 		{

@@ -117,6 +117,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				_link.OnSaveRequested -= new DataLinkHandler(SaveRequested);
 				_link.Dispose();
 				_link = null;
+				DeinitializeContextMenu();
 			}
 			base.Dispose(disposing);
 		}
@@ -417,17 +418,36 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		#region Menu
 
-		private void BuildContextMenu()
+		/// <remarks>
+		///	The menu and its items are built once, lazily; UpdateMenuItems then re-computes each item's enabled state as
+		///	the data changes. Protected rather than private so that a test or an extension can build the menu without
+		///	a message loop.
+		/// </remarks>
+		protected void BuildContextMenu()
 		{
-			if (ContextMenu == null)
+			if (ContextMenuStrip == null)
 			{
-				ContextMenu = new ContextMenu();
+				// Assigning the inherited property is what makes the framework show the menu on a right-click.
+				_ownedContextMenuStrip = new ContextMenuStrip();
+				ContextMenuStrip = _ownedContextMenuStrip;
 
 				InternalBuildContextMenu();
 
 				UpdateMenuItems();
 			}
 		}
+
+		/// <remarks> Control.Dispose does not dispose a ContextMenuStrip, which is a component rather than a child control. </remarks>
+		private void DeinitializeContextMenu()
+		{
+			if (_ownedContextMenuStrip != null)
+			{
+				_ownedContextMenuStrip.Dispose();
+				_ownedContextMenuStrip = null;
+			}
+		}
+
+		private ContextMenuStrip _ownedContextMenuStrip;
 
 		public event EventHandler OnBuildContextMenu;
 
@@ -487,46 +507,50 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			item = new DBImageAspectMenuItem(this, false, true);
 			item.Text = Strings.Get("DBImageAspect.Menu.CaptureText");
 			item.Click += new EventHandler(CaptureClicked);
-			item.DefaultItem = true;
-			ContextMenu.MenuItems.Add(item);
+			// MenuItem.DefaultItem drew the caption bold and named the item a double-click invoked; ToolStripMenuItem has
+			// no equivalent, and only the caption needs reproducing - ImageAspect already handles its own double-click.
+			item.Font = new Font(item.Font, FontStyle.Bold);
+			ContextMenuStrip.Items.Add(item);
 
 			// -
-			ContextMenu.MenuItems.Add(new MenuItem("-"));
+			ContextMenuStrip.Items.Add(new ToolStripSeparator());
 
 			//  Load...
 			item = new DBImageAspectMenuItem(this, false, true);
 			item.Text = Strings.Get("DBImageAspect.Menu.LoadText");
-			item.Click += new EventHandler(LoadClicked);	 			
-			ContextMenu.MenuItems.Add(item); 
-		   
+			item.Click += new EventHandler(LoadClicked);
+			ContextMenuStrip.Items.Add(item);
+
 			// Save As...
 			item = new DBImageAspectMenuItem(this, true, false);
 			item.Text = Strings.Get("DBImageAspect.Menu.SaveAsText");
 			item.Click += new EventHandler(SaveAsClicked);
-			ContextMenu.MenuItems.Add(item);
+			ContextMenuStrip.Items.Add(item);
 
 			// -
-			ContextMenu.MenuItems.Add(new MenuItem("-"));   
-					
+			ContextMenuStrip.Items.Add(new ToolStripSeparator());
+
 			// Copy
 			item = new DBImageAspectMenuItem(this, true, false);
 			item.Text = Strings.Get("DBImageAspect.Menu.CopyText");
 			item.Click += new EventHandler(CopyClicked);
-			item.Shortcut = Shortcut.CtrlC;
-			ContextMenu.MenuItems.Add(item);
+			item.ShortcutKeys = Keys.Control | Keys.C;
+			item.ShowShortcutKeys = true;
+			ContextMenuStrip.Items.Add(item);
 
 			// Paste
 			item = new DBImageAspectMenuItem(this, false, true);
 			item.Text = Strings.Get("DBImageAspect.Menu.PasteText");
 			item.Click += new EventHandler(PasteClicked);
-			item.Shortcut = Shortcut.CtrlV;
-			ContextMenu.MenuItems.Add(item);
+			item.ShortcutKeys = Keys.Control | Keys.V;
+			item.ShowShortcutKeys = true;
+			ContextMenuStrip.Items.Add(item);
 
 			// Clear
 			item = new DBImageAspectMenuItem(this, true, false);
 			item.Text = Strings.Get("DBImageAspect.Menu.ClearText");
 			item.Click += new EventHandler(ClearClicked);
-			ContextMenu.MenuItems.Add(item);
+			ContextMenuStrip.Items.Add(item);
 
 			if (OnBuildContextMenu != null)
 				OnBuildContextMenu(this, EventArgs.Empty);
@@ -536,9 +560,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		private void UpdateMenuItems()
 		{
-			if (ContextMenu != null)
+			if (ContextMenuStrip != null)
 			{
-				foreach (MenuItem item in ContextMenu.MenuItems)
+				foreach (ToolStripItem item in ContextMenuStrip.Items)
 				{
 					DBImageAspectMenuItem fileItem = item as DBImageAspectMenuItem;
 					if (fileItem != null)
@@ -553,7 +577,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		#endregion           
 	}
 
-	public class DBImageAspectMenuItem : MenuItem
+	public class DBImageAspectMenuItem : ToolStripMenuItem
 	{
 		public DBImageAspectMenuItem(DBImageAspect fileControl, bool readsData, bool writesData)
 		{

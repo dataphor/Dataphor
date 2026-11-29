@@ -148,7 +148,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			}
 		}
 
-		[System.Security.Permissions.SecurityPermissionAttribute(System.Security.Permissions.SecurityAction.LinkDemand, Flags=System.Security.Permissions.SecurityPermissionFlag.UnmanagedCode)]
+		// The legacy code-access-security LinkDemand for unmanaged code is gone: code access security is not honoured by
+		// the runtime (SYSLIB0003). The type is internal, so nothing outside this assembly could have relied on it.
 		internal class Utilities
 		{
 			internal static int MakeLong(int low, int high) 

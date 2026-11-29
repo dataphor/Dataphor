@@ -13,6 +13,7 @@
       "AlphoraDataphorClient",
       "Alphora.Dataphor.DAE.Client",
       "Alphora.Dataphor.DAE.Client.Provider",
+      "Alphora.Dataphor.DAE.Client.Controls",
       "Alphora.Dataphor.DAE.NativeCLI",
       "Alphora.Dataphor.DAE.Host",
       "Alphora.Dataphor.Frontend.Server",
@@ -34,6 +35,7 @@
     "ignored": [
       "DAE.Server.Tests",
       "Common.Tests",
+      "UI.Tests",
       "DAE.Test.Harness",
       "Alphora.Dataphor.Diagnostics.LibraryLoadingProbe",
       "Alphora.Dataphor.DAE.Diagnostics",

@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The repository's Windows user-interface tests. net10.0-windows with Windows Forms, because every case here creates a
+    real control; the fixtures that do are [Apartment(ApartmentState.STA)], Windows Forms requiring a single-threaded
+    apartment that NUnit's default worker thread is not.
+
+    The namespace must stay outside Alphora.Dataphor.DAE.Server.Tests: AGENTS.md's five-part agent test split routes
+    anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
+    would run in no part at all.
+
+    No case here reaches a server. The one recovered case that needs one - a DBGrid over a live DataView - is
+    test-ui-attached-data-view.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>UI.Tests</AssemblyName>
+    <RootNamespace>Alphora.Dataphor.UI.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- Constants: as the other test projects have them. Set outright; see Directory.Build.props. -->
+  <PropertyGroup>
+    <DefineConstants>TRACE</DefineConstants>
+    <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ContextMenuTest.cs" />
+    <Compile Include="ControlConstructionTest.cs" />
+    <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\windows\DAE.Client.Controls\DAE.Client.Controls.csproj" />
+  </ItemGroup>
+
+</Project>

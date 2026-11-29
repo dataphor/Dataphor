@@ -744,12 +744,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			}
 		}
 
-		private WinForms.ContextMenu _headerContextMenu;
+		private WinForms.ContextMenuStrip _headerContextMenu;
 		/// <summary> Context menu of the header. </summary>
 		[DefaultValue(null)]
 		[Category("Behavior")]
 		[Description("Context menu of the header.")]
-		public WinForms.ContextMenu HeaderContextMenu
+		public WinForms.ContextMenuStrip HeaderContextMenu
 		{
 			get { return _headerContextMenu; }
 			set { _headerContextMenu = value; }
@@ -2086,14 +2086,14 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			{
 				DoBeforeHeaderContextPopup(popupPoint);
 				if (HeaderContextMenu != null)
-					HeaderContextMenu.Show(this, popupPoint); 
+					HeaderContextMenu.Show(this, popupPoint);
 				DoAfterHeaderContextPopup(popupPoint);
 			}
 			else
 			{
 				DoBeforeContextPopup(popupPoint);
-				if (ContextMenu != null)
-					ContextMenu.Show(this, popupPoint);
+				if (ContextMenuStrip != null)
+					ContextMenuStrip.Show(this, popupPoint);
 				DoAfterContextPopup(popupPoint);
 			}
 		}
@@ -2427,6 +2427,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			base.OnDragOver(args);
 		}
 
+		// NOTE: the DataObject.GetData calls here and in the row drag-and-drop below are obsolete (WFDEV005) because
+		// deserializing an untrusted clipboard or cross-process payload is unsafe. A grid drag is neither: the payload is
+		// this process's own managed ColumnDragObject/RowDragObject. Measured 2026-11-28 on .NET 10 - a managed object put
+		// into a DataObject, re-wrapped as new DataObject((IDataObject)original) the way this method does, comes back from
+		// both GetData(Type) and GetData(type.ToString()). Do not re-open this; grid drag-and-drop is on
+		// ui-windows-client-runs' manual checklist.
 		protected void UpdateDragObject(Point cursorPosition, WinForms.IDataObject dataObject)
 		{
 			WinForms.DataObject draggedData = new WinForms.DataObject(dataObject);

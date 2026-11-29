@@ -1731,7 +1731,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected System.Drawing.Bitmap LoadBitmap(string resourceName)
 		{
-			System.Drawing.Bitmap result = new System.Drawing.Bitmap(GetType().Assembly.GetManifestResourceStream(resourceName));
+			System.Drawing.Bitmap result = new System.Drawing.Bitmap(typeof(OrderDefinitionEdit).Assembly.GetManifestResourceStream(resourceName));
 			result.MakeTransparent();
 			return result;
 		}
@@ -2387,7 +2387,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected System.Drawing.Bitmap LoadBitmap(string resourceName)
 		{
-			System.Drawing.Bitmap result = new System.Drawing.Bitmap(GetType().Assembly.GetManifestResourceStream(resourceName));
+			System.Drawing.Bitmap result = new System.Drawing.Bitmap(typeof(KeyDefinitionEdit).Assembly.GetManifestResourceStream(resourceName));
 			result.MakeTransparent();
 			return result;
 		}
