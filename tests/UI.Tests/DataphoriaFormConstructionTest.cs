@@ -54,7 +54,8 @@ namespace Alphora.Dataphor.UI.Tests
 		};
 
 		/// <summary>
-		/// The types this pass must not construct, each for a reason of its own rather than because it fails.
+		/// The types neither pass in this fixture may construct, each for a reason of its own rather than because it
+		/// fails. Both cases below pass this array, so the two can never disagree about which types are held back.
 		/// </summary>
 		private static readonly string[] _typesNotConstructedHere =
 		{

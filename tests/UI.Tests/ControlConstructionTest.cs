@@ -20,11 +20,16 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <remarks>
 	/// It also calls <see cref="ControlConstruction.AssertEveryChildFitsWhereItIsDrawn"/>, which records the library's
 	/// geometry at 96 dots per inch so that the high-resolution work after it has something to be diffed against. What
-	/// that pass sees in a library of composite controls is not what it sees in a set of forms: nothing here is a dialog
-	/// laid out by absolute coordinates, so the captions list is empty and stays that way, and the children it reports
-	/// are the two controls that size themselves around an inner control at construction, before any parent has given
-	/// them a size. Controls built by the designer of a hosting form - every data-aware box in the library - are laid out
-	/// by that form rather than here, and the pass covers them only through what it constructs in isolation.
+	/// that pass sees in a library of composite controls is not what it sees in a set of forms. The library does hold
+	/// dialogs laid out by absolute coordinates - the designers' own, which <c>ui-dataphoria-dpi-mode</c> is to give
+	/// scaling baselines - but of the seventeen public forms here, fourteen take the object they edit and so are out of
+	/// this pass's reach, leaving three it constructs: <c>NameValueEdit</c>, <c>AbstractCollectionBrowse</c> and
+	/// <c>PasswordEdit</c>. Their captions fit in the font the library actually draws, which is why the captions list is
+	/// empty - not for want of anything to measure, and those three are exactly what would move if a baseline here were
+	/// wrong. The children it reports are the two composite controls that size themselves around an inner control at
+	/// construction, before any parent has given them a size. Controls built by the designer of a hosting form - every
+	/// data-aware box in the library - are laid out by that form rather than here, and the pass covers them only through
+	/// what it constructs in isolation.
 	/// </remarks>
 	[TestFixture]
 	[Apartment(ApartmentState.STA)]
@@ -76,8 +81,9 @@ namespace Alphora.Dataphor.UI.Tests
 		};
 
 		/// <summary>
-		/// The fixed-size captions too narrow for their own text. Empty, and the library has no dialog of its own laid
-		/// out by absolute coordinates for it to fill: recorded rather than left off so that one appearing is a diff.
+		/// The fixed-size captions too narrow for their own text. Empty because the three dialogs this pass can construct
+		/// (named in the remarks above) have captions that fit in the font the library draws, not because nothing here is
+		/// measured: recorded rather than left off so that one appearing is a diff.
 		/// </summary>
 		private static readonly string[] _captionsNarrowerThanTheirText = new string[0];
 
