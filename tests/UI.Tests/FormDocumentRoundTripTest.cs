@@ -38,8 +38,8 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// The comparison is over the tree, not the text: the writer orders attributes its own way, so two documents that
 	/// differ as text can be the same form. <see cref="FrontendClientSerializationTest"/> records that reasoning at its
-	/// own round trip. No document in the corpus carries element text - measured over all 54 - so the comparer looks at
-	/// element names, attributes and child order only.
+	/// own round trip. No document in the corpus carries element text - measured over all 54 - but the comparer still
+	/// looks for it, because BOP reads none and a document that grew some would lose it with nothing reported.
 	/// </para>
 	/// <para>
 	/// No server, no session and no designer window, for the same reason <see cref="FormDocumentNodeTreeTest"/> needs
@@ -421,11 +421,11 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// Two elements are compared for the same name, the same set of attributes with the same values, and the same
-		/// children in the same order, recursively. Deliberately not compared: attribute order, whitespace,
-		/// empty-element spelling and the XML declaration, all of which belong to the writer and say nothing about the
-		/// form. Every difference found is appended rather than thrown, so that one run reports everything a document
-		/// loses rather than its first loss.
+		/// Two elements are compared for the same name, the same set of attributes with the same values, the same text,
+		/// and the same children in the same order, recursively. Deliberately not compared: attribute order, the
+		/// whitespace between elements, empty-element spelling and the XML declaration, all of which belong to the
+		/// writer and say nothing about the form. Every difference found is appended rather than thrown, so that one run
+		/// reports everything a document loses rather than its first loss.
 		/// </summary>
 		private static void CompareElements(XElement original, XElement saved, string path, List<string> differences)
 		{
@@ -438,6 +438,7 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 
 			CompareAttributes(original, saved, path, differences);
+			CompareText(original, saved, path, differences);
 
 			List<XElement> originalChildren = original.Elements().ToList();
 			List<XElement> savedChildren = saved.Elements().ToList();
@@ -463,6 +464,29 @@ namespace Alphora.Dataphor.UI.Tests
 			foreach (XAttribute attribute in saved.Attributes())
 				if (original.Attribute(attribute.Name) == null)
 					differences.Add(String.Format("{0}: the attribute {1}=\"{2}\" is added", path, Describe(attribute.Name), attribute.Value));
+		}
+
+		/// <summary>
+		/// The text an element carries, which a save cannot preserve: BOP reads attributes and child elements only
+		/// (<c>Deserializer.ReadObject</c> looks at nothing else), so an element's text is dropped the moment the
+		/// document is loaded and there is nothing left to write. No document in the corpus carries any - measured over
+		/// all 54 - and this is what notices the first one that does, rather than passing it silently.
+		/// </summary>
+		private static void CompareText(XElement original, XElement saved, string path, List<string> differences)
+		{
+			string originalText = OwnText(original);
+			string savedText = OwnText(saved);
+			if (!String.Equals(originalText, savedText, StringComparison.Ordinal))
+				differences.Add(String.Format("{0}: the text \"{1}\" is written back as \"{2}\"", path, originalText, savedText));
+		}
+
+		/// <summary>
+		/// An element's own text, which is every text node directly under it joined, trimmed: the whitespace an indenting
+		/// writer puts between child elements is text to XML and is not text to a form.
+		/// </summary>
+		private static string OwnText(XElement element)
+		{
+			return String.Concat(element.Nodes().OfType<XText>().Select(text => text.Value)).Trim();
 		}
 
 		/// <summary>

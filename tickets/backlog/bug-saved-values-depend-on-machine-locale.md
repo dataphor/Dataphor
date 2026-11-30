@@ -46,7 +46,7 @@ So this is not a form-document problem with a form-document fix; it is one conve
 Writing in a single fixed, country-independent format is the only way a file written on one machine can be read on another, and it is what a file format should have done from the start. The two questions a maintainer has to settle:
 
 - **Reading.** A file already written on a machine set to another country holds text the fixed format does not accept. Reading can try the fixed format first and the machine's own culture second, which recovers those files, at the cost of a reader that is no longer strictly defined. Or reading can be strict, and such files report an error on the setting instead of silently misreading it.
-- **The file format itself.** The `.dfd`, `.dfdx` and `.dnt` formats are declared compatibility surfaces. Changing the text a date is written as changes what a tool reading those files sees, and anything outside this repository that parses them with a country-specific reader would be affected. Changing it is still almost certainly right, but it is a format change and needs saying out loud.
+- **The file format itself.** The `.dfd`, `.dfdx` and `.dnt` formats are declared compatibility surfaces. Changing the text a date is written as changes what a tool reading those files sees, and anything outside this repository that parses them with a country-specific reader would be affected. Changing it is still almost certainly right, but it is a format change and needs saying out loud — which means the owner answers it, not the ticket that implements the fix: whoever promotes this writes the format question up for a decision before any code changes, rather than deciding it along the way.
 
 ## What happens if we do nothing
 
