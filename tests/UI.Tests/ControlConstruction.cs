@@ -97,10 +97,33 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </remarks>
 		public static void AssertEveryChildFitsWhereItIsDrawn(Assembly assembly, string[] childrenOutsideTheirParent, string[] captionsNarrowerThanTheirText)
 		{
+			AssertEveryChildFitsWhereItIsDrawn(assembly, childrenOutsideTheirParent, captionsNarrowerThanTheirText, NoTypes);
+		}
+
+		/// <summary>
+		/// The same geometry pass over an assembly that holds a type back: <paramref name="notConstructedHere"/> are the
+		/// types this pass must not construct at all, spelled and asserted exactly as the construction pass above spells
+		/// and asserts them. A fixture that holds a type back from one pass has to hold it back from the other, because
+		/// the reason for holding it back is a property of the type rather than of what is being measured about it -
+		/// Dataphoria's shell is held back because constructing it writes to the user's profile, which is as true here.
+		/// </summary>
+		/// <remarks>
+		/// NOTE: there is no still-failing equivalent, because no assembly records one for this pass. A type recorded as
+		/// failing to construct would be reported here as a plain construction failure, which says the same thing twice
+		/// but hides nothing; give this pass the dictionary as well if an assembly ever records one.
+		/// </remarks>
+		public static void AssertEveryChildFitsWhereItIsDrawn
+		(
+			Assembly assembly,
+			string[] childrenOutsideTheirParent,
+			string[] captionsNarrowerThanTheirText,
+			string[] notConstructedHere
+		)
+		{
 			List<string> outside = new List<string>();
 			List<string> narrower = new List<string>();
 
-			ForEachConstructedControl(assembly, NoTypes, NoFailures, (type, control) => Collect(type.Name, control, outside, narrower));
+			ForEachConstructedControl(assembly, notConstructedHere, NoFailures, (type, control) => Collect(type.Name, control, outside, narrower));
 
 			Assert.Multiple
 			(

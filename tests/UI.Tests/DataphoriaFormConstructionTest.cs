@@ -23,9 +23,13 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </summary>
 	/// <remarks>
 	/// Most of this assembly's controls had never been constructed by anything before this pass; what it covers is
-	/// whether each can be put on screen in isolation, which is where the docking failure was. It deliberately does not
-	/// call <see cref="ControlConstruction.AssertEveryChildFitsWhereItIsDrawn"/>: that is geometry, these forms have
-	/// never been looked at on a modern font, and the list it would record would bury the one thing this pass is about.
+	/// whether each can be put on screen in isolation, which is where the docking failure was. It also calls
+	/// <see cref="ControlConstruction.AssertEveryChildFitsWhereItIsDrawn"/>, which records this assembly's geometry at
+	/// 96 dots per inch: four entries, three of them an artefact of constructing a form designer through the one
+	/// constructor this pass can reach and the fourth the About box's caption, cut off by the font change this
+	/// assembly's dialogs have never been redrawn for. The lists are what the high-resolution work after
+	/// <c>ui-dataphoria-dpi-mode</c> will be diffed against: with them, "nothing moved at the ordinary display scaling"
+	/// is a diff rather than an assertion nobody can check.
 	/// </remarks>
 	[TestFixture]
 	[Apartment(ApartmentState.STA)]
@@ -84,6 +88,41 @@ namespace Alphora.Dataphor.UI.Tests
 		private static readonly IDictionary<string, string> _typesWhoseConstructionStillFails =
 			new Dictionary<string, string>();
 
+		/// <summary>
+		/// The children that fall outside the parent drawing them, recorded rather than tolerated. Measured 2026-11-30
+		/// at 96 dots per inch; all three are the same artefact at one site rather than anything a user sees.
+		/// </summary>
+		/// <remarks>
+		/// <see cref="Alphora.Dataphor.Dataphoria.FormDesigner.CustomFormDesigner"/> has two constructors, and the
+		/// parameterless one - commented "dummy constructor for MDI menu merging?" since 2008, and the only one this
+		/// pass can reach - runs the base designer's generated layout, which sizes the window 818 by 637, and then its
+		/// own, four lines long, which sets Size back to 300 by 300. The menu strip, the tool strip and the form panel's
+		/// scroll bar are then outside the 284-by-261 client area that leaves. The constructor the program actually uses
+		/// is <c>CustomFormDesigner(IDataphoria, string)</c>, and nothing reachable from it is laid out this way.
+		/// </remarks>
+		private static readonly string[] _childrenOutsideTheirParent =
+		{
+			"CustomFormDesigner.FMenuStrip",
+			"CustomFormDesigner.FToolStrip",
+			"CustomFormDesigner.VScrollBar"
+		};
+
+		/// <summary>
+		/// The fixed-size captions too narrow for their own text, recorded rather than tolerated or widened. Measured
+		/// 2026-11-30 at 96 dots per inch.
+		/// </summary>
+		/// <remarks>
+		/// A cosmetic defect, and the same one the Windows client has in three places: coordinates drawn for 8-point MS
+		/// Sans Serif, drawn ever since in 9-point Segoe UI, so the caption wraps to one line more than it has room for.
+		/// Widening the label to shorten this list would hide the defect rather than fix it, and there is no ticket of
+		/// its own for this instance because <c>ui-dataphoria-dpi-mode</c> gives the About box a font-based scaling
+		/// baseline that is expected to resolve it - this entry is what will show whether it did.
+		/// </remarks>
+		private static readonly string[] _captionsNarrowerThanTheirText =
+		{
+			"AboutForm.FLabel1"
+		};
+
 		[Test]
 		public void EveryControlConstructsAndCreatesItsHandle()
 		{
@@ -93,6 +132,18 @@ namespace Alphora.Dataphor.UI.Tests
 				_controlsWithoutAParameterlessConstructor,
 				_typesNotConstructedHere,
 				_typesWhoseConstructionStillFails
+			);
+		}
+
+		[Test]
+		public void EveryChildFitsWhereItIsDrawn()
+		{
+			ControlConstruction.AssertEveryChildFitsWhereItIsDrawn
+			(
+				typeof(BaseTree).Assembly,
+				_childrenOutsideTheirParent,
+				_captionsNarrowerThanTheirText,
+				_typesNotConstructedHere
 			);
 		}
 	}
