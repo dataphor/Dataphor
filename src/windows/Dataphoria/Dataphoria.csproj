@@ -348,16 +348,20 @@
   </ItemGroup>
 
   <!--
-    The five syntax-highlighting definitions the script editor registers a provider over. They stay None here, as in
-    the legacy project, which also means they are not beside the executable yet: the legacy post-build event copied
-    them to the output folder and ui-dataphoria-layout is what gets them into the runtime layout instead.
+    The five syntax-highlighting definitions the script editor registers a provider over, as Content copied beside the
+    executable under their bare names - which is where FileSyntaxModeProvider looks for them: Dataphoria's constructor
+    hands it PathUtility.GetBinDirectory() (AppContext.BaseDirectory) and it scans that one folder for *.xshd. A
+    definition that is not there is an editor with no colouring and no error, so these are deployment files, not source
+    files that happen to sit in the tree. The Link is what flattens TextEditor\Modes\ away; the legacy project kept them
+    None and copied them with a post-build event, and the installer listed the five by hand into the installed Bin folder.
+    GetDataphorLayoutItems' Content branch (Directory.Build.targets) is what carries the same five into the runtime layout.
   -->
   <ItemGroup>
-    <None Include="TextEditor\Modes\CS-Mode.xshd" />
-    <None Include="TextEditor\Modes\D4-Mode.xshd" />
-    <None Include="TextEditor\Modes\Result-Mode.xshd" />
-    <None Include="TextEditor\Modes\SQL.xshd" />
-    <None Include="TextEditor\Modes\Text-Mode.xshd" />
+    <Content Include="TextEditor\Modes\CS-Mode.xshd" Link="CS-Mode.xshd" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TextEditor\Modes\D4-Mode.xshd" Link="D4-Mode.xshd" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TextEditor\Modes\Result-Mode.xshd" Link="Result-Mode.xshd" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TextEditor\Modes\SQL.xshd" Link="SQL.xshd" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TextEditor\Modes\Text-Mode.xshd" Link="Text-Mode.xshd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

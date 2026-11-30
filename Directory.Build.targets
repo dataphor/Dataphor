@@ -40,9 +40,10 @@
     GetDataphorLayoutItems returns, and copies nothing:
       DataphorLayoutKind=Output   the assembly, its .pdb and satellite assemblies, the copy-local files of the project's own
                                   loose assembly references (a <Reference> with a HintPath into external\, which is neither
-                                  a package nor a project), and for an executable project also its application host,
-                                  .deps.json and .runtimeconfig.json (never .runtimeconfig.dev.json: the development
-                                  runtime configuration names the building developer's NuGet cache);
+                                  a package nor a project), the Content files the build copies beside the assembly, and for
+                                  an executable project also its application host, .deps.json and .runtimeconfig.json
+                                  (never .runtimeconfig.dev.json: the development runtime configuration names the building
+                                  developer's NuGet cache);
       DataphorLayoutKind=Package  the package runtime files, keeping NuGetPackageId, AssetType, RuntimeIdentifier and
                                   DestinationSubPath, and DataphorPrivate=true when no project this one references has the package.
     DataphorLayoutPath is the file's path relative to the folder it goes to, in the SDK's copy-local shape. A project in a library's
@@ -59,7 +60,7 @@
     of evaluating them a second time.
   -->
   <Target Name="GetDataphorLayoutItems"
-          DependsOnTargets="_DataphorCollectPackageFiles;PrepareProjectReferences;_AddOutputPathToGlobalPropertiesToRemove;SatelliteDllsProjectOutputGroup"
+          DependsOnTargets="_DataphorCollectPackageFiles;PrepareProjectReferences;_AddOutputPathToGlobalPropertiesToRemove;SatelliteDllsProjectOutputGroup;AssignTargetPaths"
           Returns="@(_DataphorLayoutItem)">
 
     <MSBuild Projects="@(_MSBuildProjectReferenceExistent)"
@@ -110,6 +111,37 @@
       <_DataphorLayoutItem Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'" Include="$(TargetDir)$(AssemblyName).exe" DataphorLayoutKind="Output" DataphorLayoutPath="$(AssemblyName).exe" />
       <_DataphorLayoutItem Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'" Include="$(ProjectDepsFilePath)" DataphorLayoutKind="Output" DataphorLayoutPath="$(ProjectDepsFileName)" />
       <_DataphorLayoutItem Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'" Include="$(ProjectRuntimeConfigFilePath)" DataphorLayoutKind="Output" DataphorLayoutPath="$(ProjectRuntimeConfigFileName)" />
+      <!--
+        A content file the project copies beside its own assembly - a data file the program reads at run time rather than
+        an assembly - reaches the build output through the SDK's copy-to-output mechanism, which the layout does not go
+        through: without this line a program whose data file is in artifacts\bin\... has no data file in the layout, and
+        whatever reads it fails, or silently does nothing at all. ContentWithTargetPath is what AssignTargetPaths computes
+        from @(Content); %(TargetPath) is where the SDK would copy the file under the output folder, which is the shape the
+        layout wants as well (Link="<name>" on a Content item therefore puts the file at the root of bin\ or of a library
+        folder). Only the items with CopyToOutputDirectory set: a Content file the build does not put beside the assembly is
+        not a deployment file. Kind Output rather than Package for the reason the loose-reference branch above gives - to
+        the layout it is a file that must sit beside this project's assembly, and it has no NuGet package id to split on.
+        The ->'%(FullPath)' is load-bearing: a Content item's identity is relative to its own project, and the layout
+        project resolves what this target returns against *its* folder, so a relative identity would be copied from
+        tools\layout\. Every other line here returns an absolute path already.
+
+        Today that is Dataphoria's five syntax-highlighting definitions (TextEditor\Modes\*.xshd). Its script editor finds
+        them by scanning AppContext.BaseDirectory for *.xshd, so a definition the layout does not hold is an editor with no
+        colouring and no error - and before ui-dataphoria-layout the only thing that put them anywhere was a hand-written
+        list of the five in the installer. The rejected alternative was to embed them in the assembly and read them from
+        there: that would remove a class of deployment file and this silent failure mode, but it changes what an
+        installation contains, loses the ability to drop a mode file beside the program, and ui-editor-and-docking replaces
+        the text editor - a different editor reads a different definition format - so the five would likely be rewritten
+        there anyway. Porting the deployment shape as it stands costs less and keeps that choice open.
+
+        NOTE: only @(Content) is matched, not @(None). The SDK copies a None item with CopyToOutputDirectory set to the
+        output folder as well, so such an item would be beside the assembly in artifacts\bin\ and absent from the
+        layout - this gap, one bucket over. Nothing in the tree does that today (the three None items here carry no
+        CopyToOutputDirectory), and Content is the idiomatic marker for a deployed data file, which is why the rule is
+        the narrow one; if a project ever copies a None item, match @(_NoneWithTargetPath) here too.
+      -->
+      <_DataphorContentFile Include="@(ContentWithTargetPath)" Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' != ''" />
+      <_DataphorLayoutItem Include="@(_DataphorContentFile->'%(FullPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(_DataphorContentFile.TargetPath)" />
       <_DataphorLayoutItem Include="@(_DataphorPrivatePackageFile)" DataphorLayoutKind="Package" DataphorPrivate="true" />
       <_DataphorLayoutItem Include="@(_DataphorSharedPackageFile)" DataphorLayoutKind="Package" DataphorPrivate="false" />
       <_DataphorLayoutItem Condition="'%(_DataphorLayoutItem.DataphorLayoutKind)' == 'Package'">

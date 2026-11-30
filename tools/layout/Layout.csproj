@@ -5,9 +5,10 @@
     has built. This is the only project that writes there:
 
       bin\                core and server assemblies and their package runtime files, in the SDK's copy-local shape
-                          (generic files at the root, runtimes\<rid>\... subtrees as they are), and the two host
-                          executables with their .deps.json and .runtimeconfig.json. DAEServer.exe starts a server
-                          from here (AGENTS.md "Runtime layout" says what that means for the library directory).
+                          (generic files at the root, runtimes\<rid>\... subtrees as they are), every executable in the
+                          Bin list below with its .deps.json and .runtimeconfig.json, and the data files those programs
+                          read from their own folder. DAEServer.exe starts a server from here (AGENTS.md "Runtime
+                          layout" says what that means for the library directory).
       Libraries\<Name>\   the library's tracked files (.d4l, Documents\, Upgrades\, ...), its assembly and .pdb, and that
                           assembly's private package files flattened into the folder for the Windows runtime.
 
@@ -67,6 +68,7 @@
     <ProjectReference Include="..\..\src\windows\Frontend.Client.Windows\Frontend.Client.Windows.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\windows\WindowsClient\Frontend.Client.Windows.Executable.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\..\src\windows\ConfigurationUtility\DAE.Service.ConfigurationUtility.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\windows\Dataphoria\Dataphoria.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
   <!-- Library: every converted library project (in <Name>\Source\, next to <Name>.d4l). The .d4l check below fails the build when one is missing here. -->

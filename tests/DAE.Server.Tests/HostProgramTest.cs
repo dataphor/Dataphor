@@ -26,9 +26,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The host program (<see cref="DataphorHost"/>), which both host executables are one line over: that the .NET
 	/// Generic Host it builds brings a server up when it is started and takes it down when it is stopped, and that a
 	/// failure to start is not swallowed. Then the two halves of the same check over every program the runtime layout
-	/// ships - the two host executables and the Windows client, which hosts a server in its own process for an
-	/// in-process alias: that each one's dependency file names every assembly the server loads by simple name, and that
-	/// the layout holds every file those dependency files name.
+	/// ships - the two host executables, and the Windows client and Dataphoria, each of which hosts a server in its own
+	/// process for an in-process alias: that each one's dependency file names every assembly the server loads by simple
+	/// name, and that the layout holds every file those dependency files name.
 	/// </summary>
 	/// <remarks>
 	/// The server here is handed in already started from a configuration of this suite's own, which is what
@@ -125,16 +125,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		// Every program the runtime layout's bin\ holds, by dependency file. A program added to the Bin list of
 		// tools\layout\Layout.csproj belongs here: the second case below is what keeps its dependency file and the layout
-		// in step, and that failure mode is not visible at compile time. The Windows client is what makes that case cover a
-		// loose assembly reference (ICSharpCode.TextEditor.dll, which its dependency file names and only
+		// in step, and that failure mode is not visible at compile time. The Windows client and Dataphoria are what make
+		// that case cover loose assembly references (ICSharpCode.TextEditor.dll for the client; the docking library and the
+		// three Ascend assemblies as well for Dataphoria - files their dependency files name and only
 		// GetDataphorLayoutItems' loose-reference branch puts in bin\).
-		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json" };
+		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
 
 		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host
-		// executables and the Windows client, which does it for an in-process alias. The tray configuration utility
-		// (DAEConfigUtil) is deliberately not one of them - it registers and controls the Windows service and starts no
-		// server itself - so it references no store and its dependency file names none.
-		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json" };
+		// executables, the Windows client and Dataphoria, each of which does it for an in-process alias. The tray
+		// configuration utility (DAEConfigUtil) is the one program here that is deliberately not among them - it registers
+		// and controls the Windows service and starts no server itself - so it references no store and its dependency file
+		// names none.
+		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "Dataphoria.deps.json" };
 
 		[Test]
 		public void TheHostsDependencyFilesNameTheAssembliesTheServerLoadsByName()
