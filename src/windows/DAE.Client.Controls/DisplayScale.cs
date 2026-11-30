@@ -4,6 +4,7 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 using System;
+using System.Collections.Specialized;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -100,14 +101,30 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if (size == list.ImageSize)
 				return;
 
+			// The names a designer file records with SetKeyName come out and go back with the images, and the collection is
+			// cleared between the two: assigning the size empties the images but leaves one name entry per image behind, so
+			// putting the images back appends to those rather than replacing them, and a list of two comes out with two icons
+			// and four names - the second icon answering to the first's name and two entries belonging to no icon at all
+			// (DisplayScaleTest in tests/UI.Tests measures it). The only named icons in either program are the development
+			// environment's object tree, and nothing looks one up by name, which is why nothing noticed; a list handed to this
+			// has to come back the list it was.
 			Image[] images = new Image[list.Images.Count];
+			string[] keyNames = new string[images.Length];
 			try
 			{
+				StringCollection keys = list.Images.Keys;
 				for (int index = 0; index < images.Length; index++)
+				{
 					images[index] = list.Images[index];
+					keyNames[index] = index < keys.Count ? keys[index] : String.Empty;
+				}
+				list.Images.Clear();
 				list.ImageSize = size;
-				foreach (Image image in images)
-					list.Images.Add(image);
+				for (int index = 0; index < images.Length; index++)
+				{
+					list.Images.Add(images[index]);
+					list.Images.SetKeyName(index, keyNames[index]);
+				}
 			}
 			finally
 			{

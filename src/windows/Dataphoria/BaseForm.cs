@@ -168,11 +168,6 @@ namespace Alphora.Dataphor.Dataphoria
 
 		#region Docking
 
-		/// <summary> The docking library's own default size for a pane dragged out of a panel, in design dots. </summary>
-		/// <remarks> Never assigned by this program before now, so the number is the library's rather than ours;
-		/// measured 2026-11-30, it reads 300 by 300 at 192 dots per inch as well as at 96. </remarks>
-		private static readonly System.Drawing.Size DefaultFloatWindowSize = new System.Drawing.Size(300, 300);
-
 		/// <summary>
 		///	Converts a docked panel's pane portions and float-window size to the display's resolution.
 		/// </summary>
@@ -198,7 +193,10 @@ namespace Alphora.Dataphor.Dataphoria
 			panel.DockRightPortion = ScalePortion(panel.DockRightPortion);
 			panel.DockTopPortion = ScalePortion(panel.DockTopPortion);
 			panel.DockBottomPortion = ScalePortion(panel.DockBottomPortion);
-			panel.DefaultFloatWindowSize = DAE.Client.Controls.DisplayScale.Dots(DefaultFloatWindowSize);
+			// The size a pane dragged out of the panel opens at, read rather than restated: no window of this program has
+			// ever assigned it, so the 300 by 300 it holds is the docking library's own number, and reading it keeps that
+			// the one place it is written.  Measured 2026-11-30, it read 300 by 300 at 192 dots per inch as well as at 96.
+			panel.DefaultFloatWindowSize = DAE.Client.Controls.DisplayScale.Dots(panel.DefaultFloatWindowSize);
 		}
 
 		private static double ScalePortion(double portion)

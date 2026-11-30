@@ -16,7 +16,7 @@ namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
 	/// The two parts of the design-dot conversion that a resolution-unaware process cannot show: the arithmetic rule,
-	/// and that resizing an icon list keeps its icons.
+	/// and that resizing an icon list keeps the icons and the names it holds.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -36,9 +36,9 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// The handle is what the second case has to arrange, and it is the part that was nearly got wrong: a detached
 	/// <c>ImageList</c> with no handle keeps its images across the assignment, so a case that forgot to create one
-	/// would pass against an implementation that just assigns the size. The handle exists in the two places this is
-	/// called from - assigning an <c>ImageStream</c> creates it - so the case creates one too. None of this depends on
-	/// the display's resolution; only the arithmetic above does.
+	/// would pass against an implementation that just assigns the size. The handle exists in every place this is called
+	/// from - assigning an <c>ImageStream</c> creates it - so the case creates one too, and names its icons after it in
+	/// the order those files do. None of this depends on the display's resolution; only the arithmetic above does.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -74,7 +74,7 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		[Test]
-		public void ResizingAnIconListKeepsItsIcons()
+		public void ResizingAnIconListKeepsItsIconsAndTheirNames()
 		{
 			using (ImageList list = new ImageList())
 			{
@@ -91,10 +91,21 @@ namespace Alphora.Dataphor.UI.Tests
 				IntPtr handle = list.Handle;
 				Assert.That(handle, Is.Not.EqualTo(IntPtr.Zero));
 
+				// The names after the handle, which is the order a designer file writes them in - an ImageStream assignment
+				// creates the handle and the SetKeyName calls follow it. One named icon and one unnamed, as those files mix.
+				list.Images.SetKeyName(0, "Tables.png");
+				list.Images.SetKeyName(1, "");
+
 				DisplayScale.ResizeImageList(list, new Size(32, 32));
 
 				Assert.That(list.ImageSize, Is.EqualTo(new Size(32, 32)));
 				Assert.That(list.Images.Count, Is.EqualTo(2), "a straight assignment to ImageSize empties the collection");
+				// The names are part of what the list holds, and one entry per icon: putting the icons back without clearing
+				// the collection first left this list two icons and four names, the second icon answering to the first's.
+				Assert.That(list.Images.Keys.Count, Is.EqualTo(2), "one name per icon");
+				Assert.That(list.Images.Keys[0], Is.EqualTo("Tables.png"));
+				Assert.That(list.Images.Keys[1], Is.EqualTo(String.Empty));
+				Assert.That(list.Images.IndexOfKey("Tables.png"), Is.EqualTo(0));
 				using (Image stretched = list.Images[0])
 				using (Bitmap first = new Bitmap(stretched))
 				{

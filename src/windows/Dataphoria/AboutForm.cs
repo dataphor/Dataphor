@@ -30,7 +30,13 @@ namespace Alphora.Dataphor.Dataphoria
 			// 2026-11-30, both stay 230 and 89 at 192 dots per inch while the list grows from 392 to 726 wide and the
 			// font doubles, so the module names were cut off in half a column with 407 dots of the list left empty.
 			// Converted here rather than in the designer file, which a designer would rewrite; same hand conversion
-			// ErrorListView and the twelve design-time dialogs make, and the identity at 96.
+			// ErrorListView and the twelve design-time dialogs make, and the identity at 96.  NOTE: those are
+			// AutoScaleMode.Dpi windows, where the display's factor is exactly the factor their list grew by; this one
+			// scales by font, which measured 1.85 against the display's 2.0 at 192 - so the two columns take 88 % of the
+			// list's width there against 81 % at 96.  Left on the display's factor because the ratio of the two is what
+			// bounds that, not the scaling, so the columns cannot grow into the list however far the display is scaled;
+			// if they ever look crowded, the form's own CurrentAutoScaleDimensions is the factor to use, from
+			// OnHandleCreated rather than here, as BaseForm.ScaleStatusBarToDisplay does.
 			FColumnHeader1.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader1.Width);
 			FColumnHeader2.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader2.Width);
 
