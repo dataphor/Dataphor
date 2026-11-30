@@ -53,6 +53,7 @@
     <Compile Include="HostBindingHookTest.cs" />
     <Compile Include="HostCommandLineTest.cs" />
     <Compile Include="HostProgramTest.cs" />
+    <Compile Include="HostStopSynchronizationContextTest.cs" />
     <Compile Include="InProcessTestFixture.cs" />
     <Compile Include="InstanceConfigurationTest.cs" />
     <Compile Include="InstanceManagerTest.cs" />

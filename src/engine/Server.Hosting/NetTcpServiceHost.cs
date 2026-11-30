@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -87,16 +88,21 @@ namespace Alphora.Dataphor.DAE.Service
 		/// <remarks>
 		/// A host that never started stops without doing anything, and a host is disposed even if stopping it fails.
 		/// </remarks>
-		// NOTE: both hosts are started and stopped by blocking on the asynchronous call, which is what the synchronous
-		// Start and Stop surface of DataphorServiceHost requires. Microsoft's hosting and Kestrel code awaits with
-		// ConfigureAwait(false) throughout, so blocking does not deadlock on a thread that has a synchronization context -
-		// the Windows client and the IDE start a non-embedded in-process alias on the user-interface thread. If a hang
-		// ever turns up there, that assumption is the thing to check; an asynchronous surface is host-generic-host's.
+		// Both hosts are started and stopped by blocking on the asynchronous call, which is what the synchronous Start
+		// and Stop surface of DataphorServiceHost requires. This file used to assume Microsoft's hosting and Kestrel
+		// code awaits with ConfigureAwait(false) throughout, so that blocking could not deadlock on a thread that has a
+		// synchronization context, and said to check that assumption if a hang ever turned up. One did: stopping on the
+		// user-interface thread deadlocked outright (ui-dataphoria-port, 2026-11-29 - the IDE never exited, stuck at
+		// "Disconnecting...", with the user-interface thread blocked here under ListenerServiceHost.Dispose). Somewhere
+		// under StopAsync a continuation is posted back to the calling thread's context, and that thread is this one,
+		// blocked. Running the stop on the thread pool removes the dependency: the awaits there capture no context.
+		// Start is left as it was, on IHost.Start, which is Microsoft's own blocking wrapper and which does reach a
+		// started server from the user-interface thread. An asynchronous surface of our own is host-generic-host's.
 		internal static void Stop(IHost host)
 		{
 			try
 			{
-				host.StopAsync(StopTimeout).GetAwaiter().GetResult();
+				Task.Run(() => host.StopAsync(StopTimeout)).GetAwaiter().GetResult();
 			}
 			finally
 			{

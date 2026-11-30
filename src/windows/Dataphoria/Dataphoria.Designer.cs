@@ -280,6 +280,12 @@ namespace Alphora.Dataphor.Dataphoria
             // NOTE: not optional, and not cosmetic - a panel with the docking library's default theme throws from the
             // first Show. See DockingTheme.
             this.FDockPanel.Theme = Alphora.Dataphor.Dataphoria.DockingTheme.Shared;
+            // Documents must be MDI children: this form reaches them only through MdiChildren and ActiveMdiChild - the
+            // menu, toolbar and status bar an editor merges into the shell, SaveAll, and the close and dispose passes
+            // Disconnect depends on. The 2.2 docking library defaulted to DockingMdi and this line was not needed; the
+            // 3.1 packages default to DockingWindow, under which there are no MDI children and every one of those is
+            // silently dead. DockingSdi, which the two editors' own panels use, would be the same.
+            this.FDockPanel.DocumentStyle = WeifenLuo.WinFormsUI.Docking.DocumentStyle.DockingMdi;
             // 
             // FTopToolStripPanel
             // 
