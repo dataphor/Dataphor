@@ -117,6 +117,56 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		[Test]
+		public void AnExpressionNamingAnObjectWhoseNameBeginsWithSelectIsEvaluated()
+		{
+			// An underscore continues a D4 identifier, so Select_Items begins with the keyword's six letters without
+			// being the keyword, and eval has to supply the select for it as it does for any other expression. Without
+			// that the batch is a statement whose value is discarded: nothing printed, a warning, and an exit code of 0
+			// that says it worked. The kind the JSON format reports is the distinction itself.
+			Invocation created = Invoke(Remote("d4", "run", "--script", "create table Select_Items { ID : Integer, key { ID } }; insert row { 7 ID } into Select_Items;"));
+			Assert.That(created.ExitCode, Is.EqualTo(ExitCode.Success), created.Diagnosis);
+
+			Invocation read = Invoke(Remote("d4", "eval", "Select_Items", "--output", "json"));
+
+			Assert.That(read.ExitCode, Is.EqualTo(ExitCode.Success), read.Diagnosis);
+			using (JsonDocument document = Parse(read))
+			{
+				JsonElement batch = document.RootElement.GetProperty("batches")[0];
+				Assert.That(batch.GetProperty("kind").GetString(), Is.EqualTo("expression"), read.Diagnosis);
+				Assert.That(ColumnNames(batch), Is.EqualTo(new string[] { "ID" }));
+				Assert.That(batch.GetProperty("rowCount").GetInt32(), Is.EqualTo(1), read.Diagnosis);
+			}
+		}
+
+		[Test]
+		public void BothOutputFormatsStopAFailingScriptAtTheSameBatch()
+		{
+			// The two formats run the script through different code - the text one through ScriptExecutionUtility, the
+			// JSON one through a batch walk of its own - and the one contract that has to hold across both is where a
+			// failing script stops. The middle batch raises a run-time error, so the third must not run in either
+			// format; nothing else in the suite would notice the two drifting apart.
+			string[] script = new string[] { "d4", "run", "--script", "select 1; select 1 div 0; select 2;" };
+
+			Invocation asJson = Invoke(Remote(Append(script, "--output", "json")));
+			Assert.That(asJson.ExitCode, Is.EqualTo(ExitCode.Failure), asJson.Diagnosis);
+			using (JsonDocument document = Parse(asJson))
+			{
+				JsonElement batches = document.RootElement.GetProperty("batches");
+				Assert.That(batches.GetArrayLength(), Is.EqualTo(2), asJson.Diagnosis);
+				Assert.That(batches[0].GetProperty("value").GetString(), Is.EqualTo("1"), asJson.Diagnosis);
+
+				// The batch that failed is in the list with its index and nothing it produced.
+				Assert.That(batches[1].TryGetProperty("value", out _), Is.False, asJson.Diagnosis);
+				Assert.That(document.RootElement.GetProperty("errors")[0].GetProperty("batch").GetInt32(), Is.EqualTo(1), asJson.Diagnosis);
+			}
+
+			Invocation asText = Invoke(Remote(script));
+			Assert.That(asText.ExitCode, Is.EqualTo(ExitCode.Failure), asText.Diagnosis);
+			Assert.That(asText.Output, Does.Contain("1"), asText.Diagnosis);
+			Assert.That(asText.Output, Does.Not.Contain("2"), "the third batch ran in the text format and not in the JSON one");
+		}
+
+		[Test]
 		public void JsonOutputCarriesTheColumnsAndRowsOfATableResult()
 		{
 			Invocation created = Invoke(Remote("d4", "run", "--script", "create table CliJson { ID : Integer, Name : String { nil }, key { ID } }; insert row { 1 ID, 'John' Name } into CliJson; insert row { 2 ID } into CliJson;"));
@@ -339,6 +389,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			string result = TestEnvironment.NewDirectory(name);
 			TestEnvironment.CopyLibraries(Path.Combine(result, TestServerInstance.LibrariesFolderName), new string[0]);
 			return result;
+		}
+
+		/// <summary><paramref name="args"/> with <paramref name="more"/> after it.</summary>
+		private static string[] Append(string[] args, params string[] more)
+		{
+			List<string> result = new List<string>(args);
+			result.AddRange(more);
+			return result.ToArray();
 		}
 
 		/// <summary>The given command line with the switches that reach the hosted server appended.</summary>

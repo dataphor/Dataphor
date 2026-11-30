@@ -1,6 +1,6 @@
-description: The script-running tool keeps its name, its switches and its output exactly as they are, but the 1,461-line general-purpose argument parser copied into this repository years ago is replaced by a small one that handles only this tool's own switches.
+description: The script-running tool keeps its name, its switches and its output exactly as they are, but the 1,461-line general-purpose argument parser copied into this repository years ago is replaced by a small one that handles only this tool's own switches. It also fixes a second problem in the same program: pointing it at a saved connection that runs the database inside the tool itself no longer works, because the tool no longer ships one of the files it needs.
 architecture: docs/modernization-plan.md#ws10-utilities-and-developer-tooling
-files: src/hosts/D4Runner/CommandLineArguments.cs (deleted), src/hosts/D4Runner/D4RunnerCommandLine.cs (new), src/hosts/D4Runner/D4Runner.cs, src/hosts/D4Runner/D4Runner.csproj, tests/DAE.Server.Tests/D4RunnerCommandLineTest.cs (new), tests/DAE.Server.Tests/DAE.Server.Tests.csproj, docs/modernization-plan.md, docs/migration-notes.md
+files: src/hosts/D4Runner/CommandLineArguments.cs (deleted), src/hosts/D4Runner/D4RunnerCommandLine.cs (new), src/hosts/D4Runner/D4Runner.cs, src/hosts/D4Runner/D4Runner.csproj, tests/DAE.Server.Tests/D4RunnerCommandLineTest.cs (new), tests/DAE.Server.Tests/HostProgramTest.cs, tests/DAE.Server.Tests/DAE.Server.Tests.csproj, docs/modernization-plan.md, docs/migration-notes.md
 difficulty: medium
 ----
 # Retire the vendored argument parser behind `D4Runner.exe`
@@ -90,6 +90,20 @@ One fixture, `tests/DAE.Server.Tests/D4RunnerCommandLineTest.cs`. It needs a pro
 
 Run, and name in the handoff: `dotnet build Dataphor.slnx`, then `dotnet test tests/DAE.Server.Tests --no-build --filter "FullyQualifiedName~D4RunnerCommandLine"`, and one by-hand check that the built `D4Runner.exe` in the layout still runs a one-line script against a server, with `/Quiet-` and with `/Quiet+`, and prints what it printed before.
 
+## Second arm: `D4Runner.exe` cannot host an embedded alias on .NET 10
+
+Found by the `tool-cli-skeleton` review (2026-11-30), in the same project and the same `.csproj` this ticket edits, so it rides along rather than becoming a ticket of its own. It is a defect, not a refactor — but it is in a dormant path, which is why nothing has reported it.
+
+**What happens.** `/AliasName:<name>` is handed to the client's `DataSession.AliasName`. Where the saved alias is an in-process alias marked embedded, the client starts a Dataphor engine inside `D4Runner`'s own process; that engine resolves its catalog store from a class name, by simple name. On .NET 10 an assembly beside the executable that the executable's dependency file does not name cannot be loaded that way. Measured: the built `D4Runner.deps.json` names the server assembly and **no catalog store at all**, so that route fails with error 115107 — the same failure the other four server-hosting programs each have store project references to prevent. In 3.1 it worked, because .NET Framework probed the folder.
+
+**The fix, which is the same one every other program here has.** Give `src/hosts/D4Runner/D4Runner.csproj` project references to all three store projects (`Store.SQLite`, `Store.MSSQL`, `Store.PGSQL`), for the reason `DAEServer.csproj` and `src/hosts/Cli/Dataphor.Cli.csproj` both record at their own reference blocks, and copy that comment rather than writing a new one.
+
+**And close the class, not just this instance.** `tests/DAE.Server.Tests/HostProgramTest.cs` keeps two hand-written lists of dependency files, and this defect is exactly a program being in the first and missing from the second. The review added `D4Runner.deps.json` to the first (it passes) and left a comment at the second saying why it is not there yet. Replace the hand-written second list with the invariant behind it: **every program in the layout whose dependency file names the server assembly must also name every shipped catalog store.** Derive it by reading each dependency file in the first list, and the hole cannot come back for the next program someone adds. The comment the review left at that list says the same thing and comes out with it.
+
+**What to add to the migration entry.** `D4Runner.exe`'s shipped file list gains the three store assemblies — which the folder already holds, because the server ships them — and an in-process alias works through `D4Runner` again. No switch, no output and no exit code changes.
+
+**How to verify.** The derived invariant above is the regression guard. For the behaviour itself, a by-hand check is enough and a test is not worth a saved alias in a machine-wide list (known defect K18): create an embedded in-process alias, run a one-line script through `D4Runner.exe /AliasName:`, and say in the handoff what it printed before the fix and after.
+
 ## TODO
 
 - Add `D4RunnerSettings` and `D4RunnerCommandLine.TryParse`, delegating to the vendored parser; move the eleven fields off `D4Runner` and point `Run()` at the settings object.
@@ -100,3 +114,6 @@ Run, and name in the handoff: `dotnet build Dataphor.slnx`, then `dotnet test te
 - Add the `NOTE:` at the top of `D4RunnerCommandLine.cs` recording why this program does not forward to `dataphor d4 run`.
 - `docs/migration-notes.md`: one entry under *Platform and deployment* — the switches, defaults, output and exit codes are unchanged; the help text is now wrapped at a fixed 80 columns instead of the console's width; a response file naming itself is now an error instead of a hang.
 - `docs/modernization-plan.md`: the K23 row's status and ticket column — it currently names `tool-cli-skeleton` as the owner of the replacement; correct it to this slug and record that the vendored file is gone.
+- **Second arm:** give `D4Runner.csproj` the three catalog store project references, with the comment the other host projects carry.
+- **Second arm:** in `HostProgramTest`, replace the hand-written `_serverProgramDependencyFileNames` list with the derived invariant (every layout program whose dependency file names the server assembly names every shipped store), and delete the review's comment at that list.
+- **Second arm:** fold the `D4Runner` change into this ticket's migration entry, and record the by-hand check of an embedded in-process alias through `D4Runner.exe`.

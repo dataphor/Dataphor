@@ -704,7 +704,7 @@ One more thing the chain changed rather than gave up: **the AsciiDoc conversion 
 
 **Objective.** Administration and development do not require Dataphoria or hand-edited configuration files.
 
-**Current state.** `D4Runner` (run a script), `DAEServer` (console host), `DAEService` (service with its own install switches), `DAEConfigUtil` (WinForms tray tool that edits instances and starts services), each with its own argument parsing — two of them carry a vendored 500-line parser.
+**Current state.** `D4Runner` (run a script), `DAEServer` (console host), `DAEService` (service with its own install switches), `DAEConfigUtil` (WinForms tray tool that edits instances and starts services), each with its own argument parsing — two of them carried a vendored parser of 1,461 lines (`src/hosts/D4Runner/CommandLineArguments.cs`; `DAEServer`'s copy is gone, see K23).
 
 **Target.** One command-line tool, `dataphor`, built on `System.CommandLine`, covering:
 

@@ -59,6 +59,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// A legacy switch spelling, which an operator used to D4Runner would otherwise have run as D4.
 				new Refused(new string[] { "d4", "run", "/File:script.d4" }, "looks like an option"),
 
+				// One dash and a name: still an option rather than a file, which is the other side of the boundary the
+				// accepted "-1" below sits on.
+				new Refused(new string[] { "d4", "run", "-quiett" }, "looks like an option"),
+
 				// NOTE: "--" does not escape the validator above and cannot - the DoubleDash token is visible only on
 				// ParseResult.Tokens, not from an argument's own result (measured 2026-11-30). Pinned so that a later
 				// version of the library changing that is noticed rather than silently relied on.
@@ -81,6 +85,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// And the reverse: configuring an engine that is not going to be started here.
 				new Refused(new string[] { "d4", "run", "--script", "select 1", "--library-directory", "libraries" }, "--library-directory"),
 				new Refused(new string[] { "d4", "run", "--script", "select 1", "--instance-directory", "instance" }, "--instance-directory"),
+
+				// A port outside the range, which the code that builds the alias would otherwise ignore: only a positive
+				// number reaches it, so "--port 0" would silently mean "ask the listener", which is what no --port means.
+				new Refused(new string[] { "d4", "run", "--script", "select 1", "--port", "0" }, "1 to 65535"),
 
 				// An output format that does not exist, rather than falling back to one that does.
 				new Refused(new string[] { "d4", "run", "--script", "select 1", "--output", "xml" }, "text")
@@ -124,6 +132,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				// An expression, which is the whole of the eval command line.
 				new string[] { "d4", "eval", "1 + 1" },
+
+				// An expression that begins with a minus sign: an option's name begins with a letter, so this is not one
+				// and must reach the engine rather than being refused as a misspelled switch.
+				new string[] { "d4", "eval", "-1" },
 
 				// An alias beside the host options is not an error: the alias wins, as D4Runner's /AliasName does, and
 				// the help text for --alias says so.

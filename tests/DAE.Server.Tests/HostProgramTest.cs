@@ -133,13 +133,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// three Ascend assemblies deleted outright in 37-ui-toolbox-replace-ascend). The case compares by file name over
 		// whatever the dependency file names, so it covered every route without knowing which is which, and needed no
 		// change through any of those moves.
-		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
+		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "D4Runner.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
 
 		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host
 		// executables, the dataphor command-line tool (--in-process), and the Windows client and Dataphoria, each of which
 		// does it for an in-process alias. The tray configuration utility (DAEConfigUtil) is the one program here that is
 		// deliberately not among them - it registers and controls the Windows service and starts no server itself - so it
 		// references no store and its dependency file names none.
+		//
+		// D4Runner is the one entry of the list above that is missing here and should not be: its /AliasName switch reaches
+		// DataSession.AliasName, and an embedded in-process alias takes ServerConnection's embedded branch, which starts a
+		// server in D4Runner's own process. Its dependency file names the server assembly and no store (measured
+		// 2026-11-30), so that route fails with error 115107. Adding it here without giving that project the store
+		// references would fail this case, and D4Runner's shipped file list is a compatibility surface, so the fix and
+		// this entry belong together: they are an arm of the tool-d4runner-shim ticket.
 		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "Dataphoria.deps.json" };
 
 		[Test]

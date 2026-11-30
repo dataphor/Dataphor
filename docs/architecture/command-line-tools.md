@@ -43,6 +43,8 @@ Because `--in-process` starts a server, the program has the same constraint the 
 
 `--output json` writes one JSON object on standard output and nothing else on standard output. Its values are the **display text** D4 already produces for them - the same text the other format shows - and not typed JSON. A D4-to-JSON type mapping does exist in the tree, in the `System.Internet` library, but it lives in a library, so using it would mean the tool could only produce typed output against a server that has that library registered. The shape of the object is in the [user's guide](../users-guide/command-line-tools.md#machine-readable-output).
 
+The object describes what the *script* did, which puts one boundary on that promise: a failure before the script runs - a connection that could not be opened, an engine that would not start, a script file that is not there - is reported on standard error alone and leaves standard output empty. The exit code is the contract either way.
+
 The two formats sit behind one interface, and the seam is at *run the script and write what it produced* rather than at *format a result that has already been read*, because the two formats need different things from the engine. The text format needs the text that `ScriptExecutionUtility` builds; the machine-readable format needs the columns and the rows themselves, which that code does not hand out, so it walks the script's batches and reads the cursors itself - with the same prepare, the same give-up-after-a-compiler-error rule and the same single catch around the whole script, so that a run-time error ends a script the same way in both formats.
 
 ## Exit codes and streams

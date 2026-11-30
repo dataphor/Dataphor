@@ -110,7 +110,9 @@ namespace Alphora.Dataphor.Cli
 		// NOTE: "--" does not get a value past this validator, and cannot: the DoubleDash token is visible only on
 		// ParseResult.Tokens, not from an argument's own result (measured 2026-11-30), so a value after "--" reaches the
 		// validator looking exactly like one before it. A script file whose name really begins with "-" or "/" therefore
-		// cannot be named positionally; if that ever comes up, the escape to add is a --file option.
+		// cannot be named positionally; if that ever comes up, the escape to add is a --file option. On a platform whose
+		// absolute paths begin with "/" the same holds of every absolute path, which is one more reason the server's
+		// non-Windows hosting is a non-goal of the plan rather than something this refusal has to make room for.
 		private static void RejectSwitchShapedValues(Argument<string> argument, string whatItIs, string theRemedy)
 		{
 			argument.Validators.Add
@@ -122,10 +124,23 @@ namespace Alphora.Dataphor.Cli
 					string value = result.Tokens[0].Value;
 					if (String.IsNullOrEmpty(value) || (value == StandardInputName))
 						return;
-					if (value.StartsWith("-", StringComparison.Ordinal) || value.StartsWith("/", StringComparison.Ordinal))
+					if (IsSwitchShaped(value))
 						result.AddError(String.Format("\"{0}\" looks like an option rather than {1}. {2}", value, whatItIs, theRemedy));
 				}
 			);
+		}
+
+		/// <summary>Whether <paramref name="value"/> reads as an option rather than as a positional value.</summary>
+		/// <remarks>
+		/// An option's name begins with a letter - "--output", and D4Runner's "/AliasName:" - so a leading "-" or "/"
+		/// followed by anything else is not one. That distinction is what lets a D4 expression begin with a minus sign:
+		/// "dataphor d4 eval -1" is an expression and not a misspelled switch.
+		/// </remarks>
+		private static bool IsSwitchShaped(string value)
+		{
+			if (value.StartsWith("--", StringComparison.Ordinal))
+				return true;
+			return (value.Length > 1) && ((value[0] == '-') || (value[0] == '/')) && Char.IsLetter(value[1]);
 		}
 
 		/// <summary>Exactly one of the three ways of giving the script, so that none of them is silently ignored.</summary>
@@ -207,10 +222,21 @@ namespace Alphora.Dataphor.Cli
 			if
 			(
 				trimmed.StartsWith(SelectKeyword, StringComparison.OrdinalIgnoreCase)
-					&& ((trimmed.Length == SelectKeyword.Length) || !Char.IsLetterOrDigit(trimmed[SelectKeyword.Length]))
+					&& ((trimmed.Length == SelectKeyword.Length) || !IsIdentifierCharacter(trimmed[SelectKeyword.Length]))
 			)
 				return expression;
 			return SelectKeyword + " " + expression;
+		}
+
+		/// <summary>Whether <paramref name="character"/> continues a D4 identifier.</summary>
+		/// <remarks>
+		/// What D4's lexer takes as an identifier character (src/engine/DAE/Language/Lexer.cs): a letter, a digit or an
+		/// underscore. The underscore matters here: without it the name Select_Items reads as the keyword select
+		/// followed by punctuation, and the expression that names it loses the select that makes it one.
+		/// </remarks>
+		private static bool IsIdentifierCharacter(char character)
+		{
+			return Char.IsLetterOrDigit(character) || (character == '_');
 		}
 
 		/// <summary>Opens the connection the command line asked for, runs the script over it and writes the result.</summary>

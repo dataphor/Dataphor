@@ -155,6 +155,11 @@ namespace Alphora.Dataphor.Cli
 
 			if ((result.GetResult(Password) != null) && (result.GetResult(EncryptedPassword) != null))
 				result.AddError("--password and --encrypted-password are the plain and the encrypted form of the same thing; give one of them.");
+
+			// A port outside the range is refused rather than ignored: only a positive number reaches the alias, so
+			// "--port 0" would otherwise ask the listener where the instance is, which is what giving no port at all does.
+			if ((result.GetResult(Port) != null) && ((result.GetValue(Port) < 1) || (result.GetValue(Port) > 65535)))
+				result.AddError("--port takes a TCP port number from 1 to 65535. Leave it out to ask the machine's listener where the instance is.");
 		}
 
 		/// <summary>Opens a session over whichever of the two connection shapes the command line asked for.</summary>

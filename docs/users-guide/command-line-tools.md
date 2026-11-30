@@ -34,7 +34,7 @@ Evaluates one D4 expression and prints its value, with no status line around it:
 42
 ```
 
-Give the expression itself; a leading `select` is accepted and makes no difference, so an expression pasted out of Dataphoria's script editor works as it is. An expression that returns a table prints as a table, a list prints as a one-column table named `Elements`, and an expression with no value prints as nothing.
+Give the expression itself; a leading `select` is accepted and makes no difference, so an expression pasted out of Dataphoria's script editor works as it is. An expression that returns a table prints as a table, a list prints as a one-column table named `Elements`, and an expression with no value prints `<No Value>` — the same words Dataphoria's results pane shows (with `--output json` it is `null`).
 
 ## Connection options
 
@@ -71,8 +71,9 @@ dataphor d4 eval "Libraries over { Name }" --in-process --instance Scratch --lib
 
 With `--in-process` there is no server to connect to and no network: the tool builds the engine, starts it, runs the command and stops it again. It **opens no port and registers nothing on the machine.** It reads the machine's instance list to find `--instance` and never writes to it: where that instance is in the list, its settings are used, and where it is not, a default configuration is used with `--library-directory` and `--instance-directory` applied over it. `DATAPHOR_INSTANCE_DIRECTORY` redirects which list is read, as it does for every other Dataphor program.
 
-Two things to know before using it:
+Three things to know before using it:
 
+- **Give both directories as absolute paths.** A relative `--library-directory` is resolved against the installation's `bin` folder and a relative `--instance-directory` against the machine's instance folder, not against the current directory — the engine resolves them, and every Dataphor program that starts one behaves the same way.
 - **An engine writes into its library directory**: it creates a `General` folder there and may rewrite library descriptors. Point `--library-directory` at a copy, never at the installation's own `Libraries` folder.
 - **Only one engine at a time per instance directory.** A second `dataphor --in-process` against the same `--instance-directory` fails to start, because the first still has the catalog store file open. The message names the directories it was given.
 
@@ -98,6 +99,8 @@ Two things to know before using it:
 - A batch whose result is a **table, row or list** carries `columns`, `rows` and `rowCount`. `columns` can be empty, and so can `rows`. A column with no value is `null`.
 - A batch whose result is a **single value** carries `value` instead, which is `null` where the expression produced no value.
 - `errors` has one entry per error and warning, with the batch it came from (`null` where the script never reached a batch), its `severity` (`error` or `warning`), its `message`, and `cause` where there is an underlying error under it.
+
+**One object, unless the command never got as far as the script.** A failure before the script runs — a connection that could not be opened, an engine that would not start, a script file that is not there — is reported on standard error only, and standard output is then **empty**. So read the exit code first and parse standard output only for 0 and 1; do not treat an empty standard output as a parse failure.
 
 **The values are text, not typed JSON.** Every value is the display form D4 produces for it — the same text the `text` output shows — so an integer arrives as `"1"` and not as `1`. Decide types from the expression, not from the document. (A D4-to-JSON type mapping exists in the `System.Internet` library, but a tool cannot rely on a server having that library registered, so it is not used here.) String values are escaped conservatively, so read them with a JSON parser rather than by eye.
 

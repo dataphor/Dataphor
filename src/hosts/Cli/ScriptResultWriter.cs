@@ -143,6 +143,11 @@ namespace Alphora.Dataphor.Cli
 		/// prepare, the same give-up-after-a-compiler-error rule, and the same single catch around the whole script, so
 		/// that a run-time error ends the script here exactly as it does in the text format.
 		/// </summary>
+		// NOTE: this is the one place where the two output formats can drift apart: it restates ScriptExecutionUtility's
+		// control flow rather than sharing it, because that code hands out formatted text and not columns and rows. The
+		// flow it copies has not changed since 3.1; if it ever does, lift the batch walk into DAE.Client so that both
+		// formats call one copy of it, rather than editing this one to match.
+		// CliD4CommandTest.BothOutputFormatsStopAFailingScriptAtTheSameBatch is what notices the drift.
 		private void Read(IServerSession session, string script, DebugLocator locator, List<BatchResult> batches, ErrorList errors, List<ScriptError> errorDetails)
 		{
 			int? batchIndex = null;
