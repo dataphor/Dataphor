@@ -261,6 +261,41 @@ namespace Alphora.Dataphor.UI.Tests
 			Assert.That(debugger.IsWaitingForPause, Is.False, "Dispose left something watching for the debugger to pause");
 		}
 
+		/// <summary>A read that throws is reported and the wait goes on; the pause after it is still reported.</summary>
+		/// <remarks>
+		/// The wait used to end on the first throw out of a read. That is reachable without the connection having gone,
+		/// because reporting a pause runs inside the same call - DebuggerPaused reads the stopped processes, and the
+		/// Error column of that view is what bug-a-stopped-programs-error-cannot-be-read-by-a-client had throwing from
+		/// any client - so one such throw left the environment with nothing watching for a pause and only a line in the
+		/// Errors pane to say so - which is the defect this fixture exists for in miniature. So a failed read is
+		/// reported and tried again rather than retiring the wait; ending it is StopPauseWait's to do.
+		/// </remarks>
+		[Test]
+		public void AReadThatThrowsDoesNotEndTheWait()
+		{
+			Debugger debugger = NewDebugger();
+			try
+			{
+				debugger.Start();
+				_dataphoria.FailNextRead();
+				WaitUntil(() => _dataphoria.FailedReads() == 1, "the read never failed");
+				Assert.That(debugger.IsWaitingForPause, Is.True, "a read that threw ended the wait");
+
+				// Reported, once - a report per interval would be well past one by the time the pause below arrives.
+				Assert.That(_dataphoria.ReportedErrors(), Is.EqualTo(1), "the failed read was not reported exactly once");
+
+				int reads = _dataphoria.ReadingThreads().Length;
+				WaitForReads(reads + 2);
+				debugger.Pause();
+				WaitUntil(() => debugger.IsPaused, "the wait stopped reporting pauses after a read threw");
+				Assert.That(_dataphoria.ReportedErrors(), Is.EqualTo(1), "the failed read was reported more than once");
+			}
+			finally
+			{
+				DisposeDebugger(debugger);
+			}
+		}
+
 		private Debugger NewDebugger()
 		{
 			return new Debugger(_dataphoria);
@@ -317,6 +352,9 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				_process = process;
 				_warnings = new Frontend.Client.Windows.ErrorListView();
+				// A real errors pane, so that what a case counts is an error actually appended to one - the debugger reports
+				// with warning false, which is the event this control raises for an error rather than a warning.
+				_warnings.OnErrorsAdded += delegate { Interlocked.Increment(ref _reportedErrors); };
 			}
 
 			/// <summary>The query the debugger's wait reads the debugger's own row with.</summary>
@@ -326,6 +364,9 @@ namespace Alphora.Dataphor.UI.Tests
 			private readonly object _syncHandle = new object();
 			private readonly List<string> _requests = new List<string>();
 			private readonly List<int> _readingThreads = new List<int>();
+			private bool _failNextRead;
+			private int _failedReads;
+			private int _reportedErrors;
 			private Frontend.Client.Windows.ErrorListView _warnings;
 
 			/// <summary>Every script and query the debugger has issued, in order.</summary>
@@ -333,6 +374,26 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				lock (_syncHandle)
 					return _requests.ToArray();
+			}
+
+			/// <summary>Makes the next read of the debugger's own row throw, as a read inside a pause report can.</summary>
+			public void FailNextRead()
+			{
+				lock (_syncHandle)
+					_failNextRead = true;
+			}
+
+			/// <summary>How many reads have been failed on request.</summary>
+			public int FailedReads()
+			{
+				lock (_syncHandle)
+					return _failedReads;
+			}
+
+			/// <summary>How many errors the debugger has appended to the errors pane.</summary>
+			public int ReportedErrors()
+			{
+				return Volatile.Read(ref _reportedErrors);
 			}
 
 			/// <summary>The thread that issued each read of the debugger's own row, in order.</summary>
@@ -346,7 +407,15 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				_requests.Add(request);
 				if (request == DebuggerStateQuery)
+				{
 					_readingThreads.Add(Environment.CurrentManagedThreadId);
+					if (_failNextRead)
+					{
+						_failNextRead = false;
+						_failedReads++;
+						throw new InvalidOperationException("a read of the debugger's own row that the case asked to fail");
+					}
+				}
 			}
 
 			public void Dispose()

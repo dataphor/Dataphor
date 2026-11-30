@@ -213,9 +213,12 @@ namespace Alphora.Dataphor.Dataphoria
 		// The pause wait
 
 		/// <summary> How often the pause wait asks the server whether the debugger has paused. </summary>
-		/// <remarks> The granularity the engine's own wait already has - Debugger.WaitForPause in
-		///  src/engine/DAE/Debug/Debugger.cs re-tests IsPaused every 500 ms - so polling at this interval gives up no
-		///  latency against waiting on that operator. </remarks>
+		/// <remarks> This does give up latency against the operator it replaces, and 500 ms is the judgement of how much:
+		///  Debugger.WaitForPause in src/engine/DAE/Debug/Debugger.cs waits on a handle that is signalled as each attached
+		///  process parks, so it sees a pause within instants of the last one parking, where this notices it up to one
+		///  interval later. What that delays is the Debug tool strip switching to its paused set, which is not a delay a
+		///  person distinguishes from the gesture that caused it; and the same 500 ms is what that operator's own re-test
+		///  period is when no signal arrives. </remarks>
 		public const int PauseWaitIntervalMilliseconds = 500;
 
 		/// <summary> This session's own debugger, as a row; no row at all when this session has no debugger. </summary>
@@ -229,7 +232,9 @@ namespace Alphora.Dataphor.Dataphoria
 		private volatile Thread _pauseWaitThread;
 
 		/// <summary> Whether a thread is currently watching for the debugger to pause. </summary>
-		/// <remarks> One is enough, and two would read the debugger's row twice as often; see <see cref="PauseWaitLoop"/>. </remarks>
+		/// <remarks> One is enough, and two would read the debugger's row twice as often; see <see cref="PauseWaitLoop"/>.
+		///  Public because that is the invariant and nothing else makes it observable - DebuggerPauseWaitTest asserts on it -
+		///  and the repository has no InternalsVisibleTo convention to use instead. </remarks>
 		public bool IsWaitingForPause
 		{
 			get { return _pauseWaitThread != null; }
@@ -277,23 +282,41 @@ namespace Alphora.Dataphor.Dataphoria
 		private void PauseWaitLoop()
 		{
 			var self = Thread.CurrentThread;
+			var errorReported = false;
 			try
 			{
 				while (ReferenceEquals(_pauseWaitThread, self))
 				{
 					Thread.Sleep(PauseWaitIntervalMilliseconds);
-					var dataphoria = _dataphoria;
-					if (!ReferenceEquals(_pauseWaitThread, self) || (dataphoria == null) || !dataphoria.IsConnected)
+					if (!ReferenceEquals(_pauseWaitThread, self))
 						break;
-					dataphoria.Invoke(new ThreadStart(CheckForPause));
+					var dataphoria = _dataphoria;
+					// The only condition other than being replaced that ends this thread: a null environment is a disposed
+					// one, which never comes back. Everything else below skips the interval and tries the next.
+					if (dataphoria == null)
+						break;
+					if (!dataphoria.IsConnected)
+						continue;
+					try
+					{
+						dataphoria.Invoke(new ThreadStart(CheckForPause));
+					}
+					catch (Exception exception)
+					{
+						// NOTE: reported once and then tried again, never reported per interval - a read that keeps failing
+						// would otherwise bury the first error under one copy of it every 500 ms. Reported and then *kept*
+						// rather than ended, because a read can fail for a reason the next one will not see: anything
+						// DebuggerPaused goes on to do runs inside this call too, so one throw out of the views that read a
+						// stopped program would otherwise leave the environment with nothing watching for a pause until the
+						// next Run - the silent half of the defect this whole thread exists to remove. Ending the wait is
+						// StopPauseWait's to do, and the disconnect handler, Stop and Dispose all go through it.
+						if (!errorReported)
+						{
+							errorReported = true;
+							ReportPauseWaitError(exception);
+						}
+					}
 				}
-			}
-			catch (Exception exception)
-			{
-				// NOTE: reported once, and then this thread ends rather than polling on. A poll that failed will fail
-				// again - the connection has gone, or the window it marshals through is disposed - and a loop that
-				// reported every attempt would bury the first error under one copy of it per interval.
-				ReportPauseWaitError(exception);
 			}
 			finally
 			{
@@ -324,6 +347,11 @@ namespace Alphora.Dataphor.Dataphoria
 		{
 			if (!_isStarted || _isPaused || !_dataphoria.IsConnected)
 				return;
+			// NOTE: this read goes through the member the environment answers user-initiated queries on, which shows the
+			// wait cursor for the duration of the call (Dataphoria.EvaluateQuery). So while the debugger is started and
+			// running, the cursor is the wait cursor for however long a prepare, an evaluate and an unprepare take, twice
+			// a second - unmeasured, and no flicker was reported in the by-hand pass of 2026-11-30. If one is ever seen,
+			// read through IDataphoria.UtilityProcess here instead, which is the same process without the cursor.
 			using (var state = _dataphoria.EvaluateQuery(DebuggerStateQuery))
 			{
 				var debugger = state as IRow;
