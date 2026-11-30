@@ -445,20 +445,24 @@ namespace Alphora.Dataphor.Dataphoria
 							}
 							finally
 							{
-								if (_dataSession != null)
+								try
 								{
-									DataSession dataSession = _dataSession;
-									_dataSession = null;
-									dataSession.Dispose(); // Set the DataSession null before the close to ensure the Dataphoria appears disconnected and cleanup executes properly.
+									if (_dataSession != null)
+									{
+										DataSession dataSession = _dataSession;
+										_dataSession = null;
+										dataSession.Dispose(); // Set the DataSession null before the close to ensure the Dataphoria appears disconnected and cleanup executes properly.
+									}
 								}
-
-								// The debug items the debugger's own state drives were brought up to date by the clear-state above,
-								// but that runs while the session is still open, so the four gated on IsConnected alone were left
-								// enabled on a disconnected shell (measured). Here the session is gone, so this is the first point at
-								// which asking again gives the right answer.
-								UpdateDebuggerState();
-								UpdateBreakOnException();
-								UpdateBreakOnStart();
+								finally
+								{
+									// The debug items the debugger's own state drives were brought up to date by the clear-state the
+									// Disconnected event ran, but that runs while the session is still open, so the four gated on
+									// IsConnected alone were left enabled on a disconnected shell (measured). Here the session is gone,
+									// so this is the first point at which asking again gives the right answer - and it is a finally of its
+									// own because a shell whose connection failed to close is still a shell with no connection.
+									UpdateDebugItems();
+								}
 							}							
 						}
 					}
@@ -1723,9 +1727,7 @@ namespace Alphora.Dataphor.Dataphoria
 		{
 			if (Array.Exists<string>(propertyNames, (string AItem) => { return AItem == "IsStarted" || AItem == "IsPaused"; }))
  			{
- 				UpdateDebuggerState();
- 				UpdateBreakOnException();
- 				UpdateBreakOnStart();
+ 				UpdateDebugItems();
  			}
 			else 
 			{
@@ -1881,6 +1883,14 @@ namespace Alphora.Dataphor.Dataphoria
 		{
 			content.Show(FDockPanel);
 			content.Activate();
+		}
+
+		/// <summary> Re-reads every Debug menu item and tool-strip button from the shell's and the debugger's state. </summary>
+		private void UpdateDebugItems()
+		{
+			UpdateDebuggerState();
+			UpdateBreakOnException();
+			UpdateBreakOnStart();
 		}
 
 		private void UpdateDebuggerState()
