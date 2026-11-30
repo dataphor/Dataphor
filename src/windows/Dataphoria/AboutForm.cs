@@ -65,19 +65,31 @@ namespace Alphora.Dataphor.Dataphoria
 		}
 		
 
+		/// <summary> Opens a link with whatever application the machine associates with it. </summary>
+		/// <remarks> UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting a URL
+		/// without it throws Win32Exception ("not a valid application for this OS platform"). Shell execution is what
+		/// opening a link means: the browser, or the news reader, the machine is configured with. Same fix as
+		/// ShowLinkAction's in Frontend.Client.Windows; the three link labels below share it rather than repeat it. </remarks>
+		private static void OpenLink(string url)
+		{
+			var info = new System.Diagnostics.ProcessStartInfo(url);
+			info.UseShellExecute = true;
+			System.Diagnostics.Process.Start(info);
+		}
+
 		private void linkLabel1_LinkClicked(object sender, System.Windows.Forms.LinkLabelLinkClickedEventArgs e)
 		{
-			System.Diagnostics.Process.Start("http://www.alphora.com");
+			OpenLink("http://www.alphora.com");
 		}
 
 		private void linkLabel2_LinkClicked(object sender, System.Windows.Forms.LinkLabelLinkClickedEventArgs e)
 		{
-			System.Diagnostics.Process.Start("http://www.icsharpcode.net");
+			OpenLink("http://www.icsharpcode.net");
 		}
 
 		private void linkLabel3_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
 		{
-			System.Diagnostics.Process.Start("news://news.alphora.com");
+			OpenLink("news://news.alphora.com");
 		}
 		
 		protected override bool ProcessDialogKey(Keys keyData)

@@ -1540,12 +1540,28 @@ namespace Alphora.Dataphor.Dataphoria
 			}
 		}
 
+		/// <summary> Opens a document or a link with whatever application the machine associates with it. </summary>
+		/// <remarks> UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting anything
+		/// that is not an executable throws Win32Exception ("not a valid application for this OS platform"). Shell
+		/// execution is what both callers mean - the help file's reader, and the browser or news reader for a link. Same
+		/// fix as ShowLinkAction's in Frontend.Client.Windows and DBFileForm.OpenFile's in DAE.Client.Controls. </remarks>
+		private static void OpenWithShell(string target)
+		{
+			var info = new System.Diagnostics.ProcessStartInfo(target);
+			info.UseShellExecute = true;
+			System.Diagnostics.Process.Start(info);
+		}
+
 		private void Documentation()
 		{
+			// NOTE: the file this opens does not ship. GetHelpFileName resolves the HelpFileName setting, whose default is
+			// ..\Documentation\Dataphor.chm, and the installer has never installed a Dataphor.chm - so this menu item has only
+			// ever been able to report UnableToOpenHelp through the catch below. The documentation this product has is the
+			// Markdown under docs/; pointing the Help menu at it is a product decision, noted against feat-ws8-documentation-later.
 			string fileName = GetHelpFileName();
 			try 
 			{
-				System.Diagnostics.Process.Start(fileName);
+				OpenWithShell(fileName);
 			}
 			catch (Exception exception)
 			{
@@ -1593,17 +1609,17 @@ namespace Alphora.Dataphor.Dataphoria
 
 		public void LaunchAlphoraWebsite()
 		{
-			System.Diagnostics.Process.Start(@"http://www.alphora.com/");
+			OpenWithShell(@"http://www.alphora.com/");
 		}
 
 		public void LaunchWebDocumentation()
 		{
-			System.Diagnostics.Process.Start(@"http://docs.alphora.com/");
+			OpenWithShell(@"http://docs.alphora.com/");
 		}
 
 		public void LaunchAlphoraGroups()
 		{
-			System.Diagnostics.Process.Start(@"http://news.alphora.com/");
+			OpenWithShell(@"http://news.alphora.com/");
 		}
 
 		private void FToolStrip_ItemClicked(object sender, ToolStripItemClickedEventArgs args)

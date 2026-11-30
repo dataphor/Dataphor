@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
+using Alphora.Dataphor.DAE.Service;
 using Alphora.Dataphor.Frontend.Client.Windows;
 
 namespace Alphora.Dataphor.Dataphoria
@@ -42,6 +43,14 @@ namespace Alphora.Dataphor.Dataphoria
             Application.ThreadException += ThreadException;
             try
             {
+                // A non-embedded in-process alias - the shape of alias EnsureServerConnection creates on a machine with no
+                // alias configuration - starts a full server with network endpoints inside this process, and raises
+                // ClientException 121137 unless a host application has installed the call that builds that host.
+                // src/windows/WindowsClient/Start.cs carries the same line in the same place and its comment says why this
+                // belongs to a host program rather than to a client library. Inside the try so that a failure to install it is
+                // reported like any other, and before anything that could open an alias.
+                DataphorServiceHostFactory.BuildCall = () => new DataphorServiceHost();
+
                 try
                 {
                     SDataphoriaInstance = new Dataphoria();
@@ -74,8 +83,6 @@ namespace Alphora.Dataphor.Dataphoria
 
         public static void HandleException(Exception exception)
         {
-            if (exception is ThreadAbortException)
-                Thread.ResetAbort();
             Session.HandleException(exception);            
         }
     }

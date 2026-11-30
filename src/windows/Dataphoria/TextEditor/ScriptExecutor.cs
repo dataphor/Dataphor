@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 using Alphora.Dataphor.DAE;
 using Alphora.Dataphor.DAE.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
@@ -87,8 +88,16 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			{
 				_isRunning = false;
 
-				// Asyncronously request that the server process be stopped
-				new AsyncStopHandler(AsyncStop).BeginInvoke(_processID, _session, null, null);
+				// Asyncronously request that the server process be stopped. This runs on the user-interface thread while the
+				// editor's execution thread is still inside ExecuteScript, so the request must neither run here nor be waited for.
+				// NOTE: this was Delegate.BeginInvoke, which throws on .NET 10 (known defect K5). The failure is swallowed inside
+				// AsyncStop rather than by a continuation that reads Task.Exception, because a faulting task nobody observes is
+				// the failure mode to avoid and a catch at the work is the plainest way to say so; BeginInvoke with no EndInvoke
+				// discarded the exception just as completely, and for the same reason CleanupProcess above gives - by the time a
+				// stop is requested the session may already have been stopped.
+				int processID = _processID;
+				IServerSession session = _session;
+				Task.Run(() => AsyncStop(processID, session));
 				_process = null;
 				_processID = 0;
 			}
@@ -96,14 +105,21 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 
 		private void AsyncStop(int processID, IServerSession session)
 		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(_session.SessionInfo));
 			try
 			{
-				process.Execute("StopProcess(" + processID + ")", null);
+				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+				try
+				{
+					process.Execute("StopProcess(" + processID + ")", null);
+				}
+				finally
+				{
+					session.StopProcess(process);
+				}
 			}
-			finally
+			catch
 			{
-				session.StopProcess(process);
+				// Don't rethrow; see the note in Stop
 			}
 		}
 
@@ -155,12 +171,6 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			if (_isRunning)
 				_executeFinished(errors, elapsedTime);
 		}
-
-		#region Nested type: AsyncStopHandler
-
-		private delegate void AsyncStopHandler(int AProcessID, IServerSession ASession);
-
-		#endregion
 	}
 
 	[Flags]
