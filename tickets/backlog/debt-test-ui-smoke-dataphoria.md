@@ -32,6 +32,8 @@ So the work is likely to be a second fixture beside `WindowsClientSmokeTest` ove
 
 One case, or two at the most. The breadth of the development environment belongs to `ui-dataphoria-designers` and to the by-hand record in `docs/contributing/node-type-checklist.md`; this is an alarm, and an alarm that grows into a suite of brittle cases about where the panes are is worse than none. In particular: nothing that pins a window's layout, a pane's position or a docking arrangement.
 
+**Execute the script the way a user does.** Noted by `ui-dataphoria-port`'s review: the defect that pass found was that the shell had stopped hosting its documents as MDI children, and the only symptom was that the editor's *Script* menu, its Execute button and its Ctrl+E shortcut were all absent — the editor itself opened and worked. So reaching Execute through the merged menu or tool strip is not an incidental way to drive this case, it is the half of it that has already caught a real regression once; calling an execute method on the editor directly would have passed throughout.
+
 ## Interactions
 
 - **The first test part's wall clock.** `AGENTS.md` partitions the suite by test-class name and anything outside the `Alphora.Dataphor.DAE.Server.Tests` namespace lands in the first part, so this case's cost is added there. `test-ui-smoke` measured its own two cases at about 14 s together; measure this one and say what the part costs afterwards.

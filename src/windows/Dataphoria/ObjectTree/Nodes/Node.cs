@@ -44,6 +44,15 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 		
 		protected abstract BaseNode CreateChildNode(DAE.Runtime.Data.IRow row);
 
+        // NOTE: quadratic in the number of children, and the tree redraws on every one of them - there is no
+        // BeginUpdate/EndUpdate pair anywhere in this path. Each row scans the existing nodes (FindByKey), removes
+        // from an ArrayList by identity, and inserts by a backwards insertion sort, and each stale node is removed
+        // from the tree one at a time at the end. Measured by hand 2026-11-29 (ui-dataphoria-port) on the System
+        // library's operator list: about 10 s to show its 1,078 operators and about 35 s to drop back to 843. That is
+        // the original behaviour, unchanged by the modernization, it only happens when a human asks for a list this
+        // large, and the window stays responsive while it runs - so it is left alone. If a list this size stops being
+        // the worst case, or someone has to wait on it, the cheap half is a BeginUpdate/EndUpdate pair around the
+        // whole reconcile and a dictionary keyed the way FindByKey compares.
         protected override void InternalReconcileChildren()
         {
             ArrayList items = new ArrayList(Nodes.Count);

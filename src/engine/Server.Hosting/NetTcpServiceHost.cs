@@ -96,8 +96,12 @@ namespace Alphora.Dataphor.DAE.Service
 		// "Disconnecting...", with the user-interface thread blocked here under ListenerServiceHost.Dispose). Somewhere
 		// under StopAsync a continuation is posted back to the calling thread's context, and that thread is this one,
 		// blocked. Running the stop on the thread pool removes the dependency: the awaits there capture no context.
-		// Start is left as it was, on IHost.Start, which is Microsoft's own blocking wrapper and which does reach a
-		// started server from the user-interface thread. An asynchronous surface of our own is host-generic-host's.
+		// Start is left as it was, on IHost.Start, which is Microsoft's own blocking wrapper, and the asymmetry is
+		// deliberate rather than an oversight: starting posts nothing back at all. Measured during this ticket's review
+		// (2026-11-29) with the counting context HostStopSynchronizationContextTest installs - 0 posts across a start,
+		// against the 2 a stop posted before this fix - so the thread-pool hop would buy Start nothing today. If a
+		// start ever hangs on a thread with a synchronization context, that count is what has changed, and the same
+		// hop is the fix. An asynchronous surface of our own is host-generic-host's.
 		internal static void Stop(IHost host)
 		{
 			try
