@@ -479,9 +479,10 @@ namespace Alphora.Dataphor.DAE.Streams
 		{
 			// NOTE: the deserializer collects what it could not read in Deserializer.Errors and this discards the list, so a
 			// half-read value comes back with members missing and no complaint. Dormant: the three D4 types left on this
-			// conveyor (Schema.LibraryReference, Schema.FileReference, Schema.Library) each round trip with that list empty.
-			// If a fourth type is declared with it, or one of these three gains a read-only or nested-immutable member,
-			// raise what the list holds rather than returning the partial value.
+			// conveyor - System.LibraryReference, System.FileReference and System.LibraryDescriptor, declared in
+			// SystemCatalog.d4 over the host classes Schema.LibraryReference, Schema.FileReference and Schema.Library -
+			// each round trip with that list empty. If a fourth type is declared with it, or one of these three gains a
+			// read-only or nested-immutable member, raise what the list holds rather than returning the partial value.
 			return _deserializer.Deserialize(stream, null);
 		}
 		
@@ -525,9 +526,12 @@ namespace Alphora.Dataphor.DAE.Streams
 		
 		public override object Read(Stream stream)
 		{
-			// ReadFromPhysical hands a streaming conveyor a stream spanning the rest of the row's buffer, so this read may
-			// see the following columns' bytes after the fault; an XML reader stops at the root element's end and never
-			// looks at them.
+			// NOTE: this requires the stream to end with the value, and is one of the conveyors the note on
+			// ScalarValue.ReadFromPhysical warns about. DataContractSerializer reads one node past the root element's end
+			// (ClassDataContract.ReadXmlValue calls ReadEndElement, which calls Read), so bytes after the fault are parsed
+			// and fail with "The data at the root level is invalid." - measured 2026-11-30 against a padded buffer. Every
+			// caller today ends the buffer here: RowValue and ListValue bound their stream to the value's own length, and
+			// the scalar callers write one value and nothing else. Bound the stream if a caller appears that does not.
 			return DataphorFaultUtility.FaultToException((DataphorFault)_serializer.ReadObject(stream));
 		}
 		

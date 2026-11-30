@@ -124,13 +124,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[TestCaseSource(nameof(StreamingConveyorCases))]
 		public void AStreamingConveyorRoundTripsItsValueThroughAStream(Conveyor conveyor, object value)
 		{
-			using (MemoryStream stream = new MemoryStream())
-			{
-				conveyor.Write(value, stream);
-				stream.Position = 0;
-
-				Assert.That(conveyor.Read(stream), Is.EqualTo(value), "the value did not survive a round trip through a stream");
-			}
+			Assert.That(RoundTrip(conveyor, value), Is.EqualTo(value), "the value did not survive a round trip through a stream");
 		}
 
 		/// <summary>

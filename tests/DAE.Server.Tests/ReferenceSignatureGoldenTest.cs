@@ -23,7 +23,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The difference was already there in 3.1, before this port: the page records the catalog the 2007 help file was
 		/// published from, and the product moved on before the modernization branch started. The page is left as the
-		/// published record. This is the verdict that says the port changed nothing.
+		/// published record, which is what this verdict decides - it is about the disposition of the page, not a claim
+		/// that the port touched nothing in the block. Where the port did change something as well, a second family on
+		/// the entry names it (<see cref="ReferenceDifferenceFamily.ConveyorClassChangedByThePort"/> is the one case),
+		/// and the verdict stays PreThreeOne because the page is still not being updated to the generated text - which
+		/// is what <see cref="Changed"/> would promise.
 		/// </summary>
 		PreThreeOne,
 
