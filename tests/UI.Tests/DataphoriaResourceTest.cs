@@ -77,12 +77,42 @@ namespace Alphora.Dataphor.UI.Tests
 		};
 
 		/// <summary>
-		/// Entries across all 21 resource sets, and how many of them are the image lists the toolbars and trees draw
-		/// from. Both measured on the converted assembly: an ImageList.ImageStream is binary-serialized content the
-		/// modern resource reader has to accept, and the count is what notices a resource set quietly emptied.
+		/// Entries per resource set, measured on the converted assembly, as ControlResourceTest and
+		/// WindowsClientResourceTest carry them: a per-set count is what notices one set quietly emptied, which a total
+		/// over all 21 would miss whenever another set gained the same number of entries. The eleven zeroes are the
+		/// windows whose resx holds nothing but the standard header; Strings and MenuImages are the two big ones, the
+		/// message table the environment reads at run time and the toolbar bitmaps its designer files ask for.
 		/// </summary>
-		private const int ExpectedResourceSetEntryCount = 202;
+		private static readonly Dictionary<string, int> _expectedResourceSetEntryCounts =
+			new Dictionary<string, int>(StringComparer.Ordinal)
+			{
+				{ Prefix + "AboutForm", 3 },
+				{ Prefix + "Analyzer.Analyzer", 1 },
+				{ Prefix + "BaseForm", 0 },
+				{ Prefix + "CallStackView", 0 },
+				{ Prefix + "Dataphoria", 2 },
+				{ Prefix + "DataphoriaException", 12 },
+				{ Prefix + "DebugProcessesView", 0 },
+				{ Prefix + "FormDesigner.CustomFormDesigner", 0 },
+				{ Prefix + "FormDesigner.DesignerTree.DesignerTree", 0 },
+				{ Prefix + "FormDesigner.FormDesigner", 4 },
+				{ Prefix + "FormDesigner.ToolBox.ToolBox", 2 },
+				{ Prefix + "General", 4 },
+				{ Prefix + "MenuImages", 51 },
+				{ Prefix + "ProcessesView", 1 },
+				{ Prefix + "SessionsView", 0 },
+				{ Prefix + "StackView", 0 },
+				{ Prefix + "Strings", 119 },
+				{ Prefix + "TextEditor.D4CompletionDataProvider", 1 },
+				{ Prefix + "TextEditor.D4Editor", 0 },
+				{ Prefix + "TextEditor.ResultPanel", 0 },
+				{ Prefix + "TextEditor.TextEditor", 2 }
+			};
 
+		/// <summary>
+		/// The image lists the toolbars and trees draw from, across all the sets: an ImageList.ImageStream is
+		/// binary-serialized content the modern resource reader has to accept, so the count is worth holding on its own.
+		/// </summary>
 		private const int ExpectedImageListStreamCount = 8;
 
 		private static Assembly DataphoriaAssembly
@@ -110,11 +140,13 @@ namespace Alphora.Dataphor.UI.Tests
 					.Select(name => name.Substring(0, name.Length - ".resources".Length))
 					.ToList();
 
-			int entries = 0;
+			Assert.That(baseNames, Is.EquivalentTo(_expectedResourceSetEntryCounts.Keys));
+
 			int imageListStreams = 0;
 			foreach (string baseName in baseNames)
 			{
 				ResourceManager manager = new ResourceManager(baseName, DataphoriaAssembly);
+				int entries = 0;
 				using (ResourceSet set = manager.GetResourceSet(CultureInfo.InvariantCulture, true, true))
 				{
 					Assert.That(set, Is.Not.Null, baseName);
@@ -133,10 +165,9 @@ namespace Alphora.Dataphor.UI.Tests
 						entries++;
 					}
 				}
+				Assert.That(entries, Is.EqualTo(_expectedResourceSetEntryCounts[baseName]), baseName);
 			}
 
-			Assert.That(baseNames.Count, Is.EqualTo(21));
-			Assert.That(entries, Is.EqualTo(ExpectedResourceSetEntryCount));
 			Assert.That(imageListStreams, Is.EqualTo(ExpectedImageListStreamCount));
 		}
 

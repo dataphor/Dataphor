@@ -282,17 +282,24 @@ namespace Alphora.Dataphor.UI.Tests
 		/// BrowseNode built are still in the collection and reported unavailable, which is what Available means and
 		/// Visible would not have shown.
 		/// </summary>
+		/// <remarks>
+		/// The Add item is also disabled, which is the half that takes its Insert shortcut away: an item taken out of a
+		/// menu with Available keeps the shortcut it registered on the strip and still runs its handler for it, so
+		/// hiding alone would leave Insert opening the Add Document form this menu does not offer.
+		/// </remarks>
 		[Test]
 		public void TheDocumentListNodeMenuDoesNotOfferAdd()
 		{
+			DocumentListNode node = new DocumentListNode("Sample");
 			AssertMenu
 			(
-				new DocumentListNode("Sample"),
+				node,
 				null,
 				Row.Unavailable(Add, Keys.Insert),
 				Row.UnavailableSeparator(),
 				Row.Item(Refresh, Keys.F5)
 			);
+			Assert.That(node.NodeMenu.Items[0].Enabled, Is.False, "the hidden Add item must not answer to Insert");
 		}
 
 		[Test]

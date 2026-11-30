@@ -51,6 +51,10 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 		private ApplicationListNode _applicationNode;
 		public ApplicationListNode ApplicationNode { get { return _applicationNode; } }
 
+		// NOTE: these six fields are assigned when the menu is built and never read again, as they were in 3.1 - this
+		// node has no UpdateNodeMenu, so none of its items ever changes caption or enabled state. They are kept because
+		// they are where a refresher would reach: if the server node ever needs Disconnect greyed out while
+		// disconnected, or Upgrade Libraries greyed out with none registered, override UpdateNodeMenu and read them.
 		private ToolStripMenuItem _disconnectMenuItem;
 		private ToolStripMenuItem _newDesignerMenuItem;
 		private ToolStripMenuItem _openFileMenuItem;

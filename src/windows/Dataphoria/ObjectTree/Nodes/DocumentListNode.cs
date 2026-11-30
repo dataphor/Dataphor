@@ -56,10 +56,20 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
         }
 		
         /// <remarks>
+        /// <para>
         /// Hides the Add item and its separator that BrowseNode put at the top: a document is added by dropping a file
         /// or another document on this node, not through a form. Available rather than Visible - on a ToolStripItem,
         /// Visible also reports whether the parent is showing, so it reads back false either way, and Available is the
         /// property that means "not in this menu".
+        /// </para>
+        /// <para>
+        /// NOTE: taking an item out of a menu this way is not enough to take its shortcut key away, and the Add item
+        /// carries Insert. Measured 2026-11-29: a ToolStripMenuItem's shortcut is registered on the strip when the item
+        /// is added and stays registered when Available goes false, and the item still runs its Click handler for the
+        /// shortcut; only Enabled false suppresses it. So Insert on a Documents node would open the Add Document form
+        /// this menu deliberately does not offer. Disabled as well as hidden - invisible to the user either way.
+        /// Any other node that hides an item with a shortcut has to do both.
+        /// </para>
         /// </remarks>
         protected override ContextMenuStrip GetNodeMenu()
         {
@@ -67,6 +77,7 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 
             _addSeparator.Available = false;
             _addMenuItem.Available = false;
+            _addMenuItem.Enabled = false;
 
             return menu;
         }

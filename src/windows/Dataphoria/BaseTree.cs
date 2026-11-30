@@ -139,8 +139,10 @@ namespace Alphora.Dataphor.Dataphoria
 		/// NOTE: nothing disposes a node's strip, as nothing disposed its menu in 3.1 - TreeNode is not IDisposable and
 		/// TreeNode.Remove is not virtual, so there is no hook. A ListNode refresh that removes and re-creates children
 		/// drops their strips for the garbage collector, and ToolStripManager holds tool strips weakly, so they are
-		/// collectable. If the object tree is ever refreshed often enough for this to show up as handles or memory, give
-		/// BaseNode an explicit teardown and call it from wherever children are removed.
+		/// collectable. The bold font the DefaultMenuItem setter below makes is on the same account - one per node that
+		/// has a default item, and a ToolStripItem does not dispose a font set on it either. If the object tree is ever
+		/// refreshed often enough for this to show up as handles or memory, give BaseNode an explicit teardown and call
+		/// it from wherever children are removed.
 		/// </para>
 		/// </remarks>
 		public ContextMenuStrip NodeMenu
