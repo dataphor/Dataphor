@@ -208,7 +208,7 @@ Project-specific ticket rules (testing policy, compatibility, source hygiene) ar
 
 **What's indexed:** git-tracked project source, minus `node_modules/`, `dist/`, `build/`, `.git/`, `tickets/`, `team/`, `docs/`, few cache dirs. If query about prose-heavy material (long-form architecture docs, design notes, nested READMEs) returns nothing, file may be outside indexed set — fall back to `Read`/`Glob` for those paths. Projects can override filter via `tickets/index-config.json` (see tess README § Customize what gets indexed).
 
-This project's `tickets/index-config.json` adds D4 sources (`.d4`, `.d4l`) and WiX/MSBuild files (`.wxs`, `.props`, `.targets`), and drops dead, vendored or bulky trees (`legacy/`, `Utilities/`, `external/`, `tests/libraries/TestFramework.Coverage.Devices/Documents/`). Use `Read`/`Glob` for those.
+This project's `tickets/index-config.json` adds D4 sources (`.d4`, `.d4l`) and WiX/MSBuild files (`.wxs`, `.props`, `.targets`), and drops dead, vendored or bulky trees (`legacy/`, `Utilities/`, `tests/libraries/TestFramework.Coverage.Devices/Documents/`, and `external/`, which no longer exists - `37.5-ui-editor-and-docking` emptied it; the entry is kept deliberately, harmless now and right again if a vendored binary ever arrives). Use `Read`/`Glob` for those.
 
 ## Mannered prose
 

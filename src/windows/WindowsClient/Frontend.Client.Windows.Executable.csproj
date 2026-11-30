@@ -29,10 +29,12 @@
     The client draws at the screen's real resolution rather than being drawn at 96 dots per inch and stretched.
     SystemAware is the resolution the machine was signed in at: sharp everywhere at that scaling, and stretched -
     correctly sized, never clipped - if the user later changes the scaling or drags the window to a monitor at
-    another one. feat-windows-client-per-monitor-dpi holds per-monitor sharpness until ui-editor-and-docking has
-    replaced the ICSharpCode.TextEditor binary, which paints its own content and whose behaviour under a resolution
-    change nobody has measured; ui-dataphoria-dpi-awareness does the same for the development environment, which
-    stays unaware and hosts this library's forms in-process until then.
+    another one. feat-windows-client-per-monitor-dpi holds per-monitor sharpness: the code editor paints its own
+    content and nobody has measured what it does when the display's resolution changes underneath it. That used to
+    wait on ui-editor-and-docking replacing the editor binary - 37.5-ui-editor-and-docking has, with a package build
+    of the *same* control (ICSharpCode.TextEditorEx), so the painting code is unchanged and what is still owed is the
+    measurement rather than a different component. ui-dataphoria-dpi-awareness does the same for the development
+    environment, which stays unaware and hosts this library's forms in-process until then.
 
     This property is half the switch. Measured 2026-11-29 - a net10.0-windows Windows Forms program with the
     property and no ApplicationConfiguration.Initialize() call reports Application.HighDpiMode DpiUnaware, process
