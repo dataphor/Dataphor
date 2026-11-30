@@ -199,46 +199,6 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 		private void InitializeDocking()
 		{
 			// 
-			// FPaletteGroupBar
-			// 
-			/*FPaletteGroupBar = new GroupBar();
-			FPaletteGroupBar.AllowDrop = true;
-			FPaletteGroupBar.BackColor = SystemColors.Control;
-			FPaletteGroupBar.BorderStyle = BorderStyle.FixedSingle;
-			FPaletteGroupBar.Dock = DockStyle.Fill;
-			FPaletteGroupBar.Location = new Point(0, 24);
-			FPaletteGroupBar.Name = "FPaletteGroupBar";
-			FPaletteGroupBar.SelectedItem = 0;
-			FPaletteGroupBar.Size = new Size(163, 163);
-			FPaletteGroupBar.TabIndex = 1;*/
-			// 
-			// FPointerGroupView
-			// 
-			/*FPointerGroupView = new GroupView
-									{
-										BorderStyle = BorderStyle.None,
-										ButtonView = true,
-										Dock = DockStyle.Top
-									};
-			FPointerGroupView.GroupViewItems.AddRange(new[]
-														  {
-															  new GroupViewItem("Pointer", 0)
-														  });
-			FPointerGroupView.IntegratedScrolling = true;
-			FPointerGroupView.ItemYSpacing = 2;
-			FPointerGroupView.LargeImageList = null;
-			FPointerGroupView.Location = new Point(0, 0);
-			FPointerGroupView.Name = "FPointerGroupView";
-			FPointerGroupView.SelectedItem = 0;
-			FPointerGroupView.Size = new Size(163, 24);
-			FPointerGroupView.SmallImageList = FPointerImageList;
-			FPointerGroupView.SmallImageView = true;
-			FPointerGroupView.TabIndex = 0;
-			FPointerGroupView.Text = "groupView2";
-			FPointerGroupView.GroupViewItemSelected += FPointerGroupView_GroupViewItemSelected;
-			*/
-
-			// 
 			// FNodesTree
 			// 
 			FNodesTree = new DesignerTree.DesignerTree();
@@ -1034,6 +994,30 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 		public void PaletteItemDropped()
 		{
 			_palettePanel.PaletteItemDropped();
+		}
+
+		/// <summary>
+		/// Escape disarms the palette, whatever has focus inside the designer.
+		/// </summary>
+		/// <remarks>
+		/// It has to be handled here and not only in the tool box, because picking an element ends by focusing the node
+		/// tree - the pick-here-then-click-there gesture the palette exists for - so the moment there is something to
+		/// disarm, the tool box no longer has focus and <c>ToolBox.ProcessDialogKey</c> is not on the key's route. That
+		/// override stays: the palette can be floated out of this window, and then this form is not on its route either.
+		/// </remarks>
+		protected override bool ProcessDialogKey(Keys keyData)
+		{
+			if
+			(
+				((keyData & Keys.Modifiers) == Keys.None) &&
+				((keyData & Keys.KeyCode) == Keys.Escape) &&
+				(_palettePanel.SelectedPaletteItem != null)
+			)
+			{
+				_palettePanel.SelectPaletteItem(null, false);
+				return true;
+			}
+			return base.ProcessDialogKey(keyData);
 		}
 	}
 }

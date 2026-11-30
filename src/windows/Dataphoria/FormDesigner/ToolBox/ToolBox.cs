@@ -17,12 +17,18 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
         /// <summary> The palette: every category in one list, each category a <see cref="ListViewGroup"/>. </summary>
         private ListView _paletteList;
         /// <summary> The fixed "no element armed" row above the palette, on an image list of its own. </summary>
-        private ListView _pointerGroupView;
+        private ListView _pointerList;
         /// <summary>
         /// Drawn on the armed item while multi-drop is on. A font and not a colour: the armed item is also the list's
         /// selected one, and the selection highlight paints over <see cref="ListViewItem.ForeColor"/> whether the list
         /// is focused or not - measured on screen, which is the only place it shows.
         /// </summary>
+        /// <remarks>
+        /// NOTE: derived once, from the ambient font the list is about to inherit - the same font today, nothing here
+        /// or above it setting one of its own. If a bold palette entry is ever seen at the wrong size, this is why:
+        /// moving the window to a display of a different resolution replaces the list's font and not this one. The fix
+        /// then is to rebuild it from <c>OnFontChanged</c>, not to chase it at the call sites.
+        /// </remarks>
         private Font _multiDropFont;
 
 
@@ -95,34 +101,33 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
             _paletteList.ItemSelectionChanged += PaletteList_ItemSelectionChanged;
             _multiDropFont = new Font(_paletteList.Font, FontStyle.Bold);
             //
-            // FPointerGroupView
+            // FPointerList
             //
-            _pointerGroupView = new ListView
-                                    {
-                                        BorderStyle = BorderStyle.None,
-                                        View = View.List,
-                                        Dock = DockStyle.Top,
-                                        MultiSelect = false,
-                                        LargeImageList = null,
-                                        SmallImageList = FPointerImageList,
-                                        // Drawn as the armed row whenever no palette item is, and it never holds focus,
-                                        // so its highlight has to survive losing it.
-                                        HideSelection = false,
-                                        Location = new Point(0, 0),
-                                        Name = "FPointerGroupView",
-                                        Size = new Size(163, 24),
-                                        TabIndex = 0,
-                                        Text = "groupView2"
-                                    };
-            _pointerGroupView.Items.Add(new ListViewItem("Pointer", 0));
-            _pointerGroupView.Items[0].Selected = true;
+            _pointerList = new ListView
+                               {
+                                   BorderStyle = BorderStyle.None,
+                                   View = View.List,
+                                   Dock = DockStyle.Top,
+                                   MultiSelect = false,
+                                   LargeImageList = null,
+                                   SmallImageList = FPointerImageList,
+                                   // Drawn as the armed row whenever no palette item is, and it never holds focus,
+                                   // so its highlight has to survive losing it.
+                                   HideSelection = false,
+                                   Location = new Point(0, 0),
+                                   Name = "FPointerList",
+                                   Size = new Size(163, 24),
+                                   TabIndex = 0
+                               };
+            _pointerList.Items.Add(new ListViewItem("Pointer", 0));
+            _pointerList.Items[0].Selected = true;
             // Click rather than ItemSelectionChanged: this row stays selected the whole time nothing is armed, so a
             // selection change is exactly what clicking it does not raise - and SelectPaletteItem deselects it when an
             // element is armed, which through that event would re-enter here and disarm what was just picked.
-            _pointerGroupView.Click += FPointerGroupView_Click;
+            _pointerList.Click += PointerList_Click;
 
             Controls.Add(_paletteList);
-            Controls.Add(_pointerGroupView);
+            Controls.Add(_pointerList);
         }
 
 
@@ -235,7 +240,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
         /// <summary> Keeps the Pointer row drawn as armed exactly when no palette item is. </summary>
         private void SetPointerArmed(bool armed)
         {
-            _pointerGroupView.Items[0].Selected = armed;
+            _pointerList.Items[0].Selected = armed;
         }
 
 
@@ -245,6 +250,11 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
                 SelectPaletteItem(null, false);
         }
 
+        /// <summary>
+        /// Escape disarms the palette while the focus is inside the tool box, which is the case only before the first
+        /// pick (picking moves focus to the designer tree) and while the palette is floated out of the designer
+        /// window. <c>FormDesigner.ProcessDialogKey</c> is the one that catches it the rest of the time.
+        /// </summary>
         protected override bool ProcessDialogKey(Keys key)
         {
             if
@@ -260,7 +270,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
             return base.ProcessDialogKey(key);
         }
 
-        private void FPointerGroupView_Click(object sender, EventArgs args)
+        private void PointerList_Click(object sender, EventArgs args)
         {
             SelectPaletteItem(null, false);
         }
