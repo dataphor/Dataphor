@@ -199,6 +199,9 @@ namespace Alphora.Dataphor.UI.Tests
 		/// They stay because an application's own node class may name a library document, which is the whole point of
 		/// naming pictures as documents rather than as resources.
 		/// </summary>
+		// NOTE: this list is compared against every library that names a picture, because only the Frontend library
+		// ships any today. A second library shipping its own Nodes.* documents will fail the check below even with
+		// every one of its pictures claimed; give each exception a library name then.
 		private static readonly string[] _unclaimedNodeImages = new[] { "Nodes.FramePage", "Nodes.Table" };
 
 		/// <summary>Every type in the assembly that names a designer picture, and the expression it names it with.</summary>

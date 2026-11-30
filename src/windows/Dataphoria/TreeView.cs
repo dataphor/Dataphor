@@ -41,12 +41,10 @@ namespace Alphora.Dataphor.Dataphoria
 			}
 		}
 
-		private bool NotifyTreeCustomDraw(ref Message message)
+		private void NotifyTreeCustomDraw(ref Message message)
 		{
 			message.Result = (IntPtr)CustomDrawReturnFlags.CDRF_DODEFAULT;
 			NMTVCUSTOMDRAW customDrawInfo = (NMTVCUSTOMDRAW)message.GetLParam(typeof(NMTVCUSTOMDRAW));
-			IntPtr thisHandle = Handle;
-			
 			if (customDrawInfo.nmcd.hdr.hwndFrom == Handle)
 			{
 				switch (customDrawInfo.nmcd.dwDrawStage)
@@ -100,7 +98,6 @@ namespace Alphora.Dataphor.Dataphoria
 						break;
 				}
 			}
-			return false;
 		}
 
 		static private uint RGB(int r, int g, int b)

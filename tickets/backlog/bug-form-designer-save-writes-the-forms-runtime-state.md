@@ -4,7 +4,7 @@ files: src/windows/Dataphoria/FormDesigner/FormDesigner.cs, src/client/Frontend.
 difficulty: medium
 repro: verified
 severity: corruption
-likelihood: unusual
+likelihood: normal-use
 tradeoffs: Both arms are states a form really is in, and a designer that writes what the tree says is the simplest rule there is; the fix has to decide, member by member, which of a node's settings are part of the document and which are only true while it is running, and getting that list wrong loses a setting someone relies on.
 ----
 # A designer save writes run-time state into the form document
@@ -32,6 +32,8 @@ Measured on `samples/Sample.Components/Documents/Sample01.dfd`, opened in a sess
 ```
 
 Reopening that document is worse than it sounds. The element names no node type, so the load drops it — and the only thing the user is told is a bare **"Object reference not set to an instance of an object."** in the Errors/Warnings pane, with no file, no element and no line. (The same pane reports a genuinely unknown element clearly — *"Class (notarealnode) not found."* — so this is a different path failing, not the normal one.)
+
+**Reviewed 2026-11-30.** The review of `ui-dataphoria-form-designer` raised the likelihood from `unusual` to `normal-use`. Any failure to open the source reproduces arm one, and a source that does not open is an ordinary state for a form in a designer: the designer is the development tool, and a developer edits forms on machines where that application data is not set up, or before the data exists, or against a catalog that differs from production. Saving is then the whole point of having opened the designer. The severity is unchanged.
 
 ## What a fix has to decide
 

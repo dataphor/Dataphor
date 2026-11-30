@@ -5,7 +5,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using NUnit.Framework;
 
@@ -24,7 +26,12 @@ namespace Alphora.Dataphor.UI.Tests
 	/// Written as a layout calculation rather than a table of numbers so that it says what it means - each field is
 	/// listed with the width of the native field it stands for - and so that it holds on either architecture. It is the
 	/// reproduction of the defect that left the node tree with no insertion feedback on .NET 10, and it covers the
-	/// whole set rather than the three fields that were wrong, because the next one of these will be a different field.
+	/// whole set rather than the four fields that were wrong, because the next one of these will be a different field.
+	///
+	/// Every field's offset and width is compared, not just the structure's total size. Total size alone is not enough:
+	/// padding can absorb a narrowed field and leave the size unchanged, which is what happens to the last field of a
+	/// structure that already aligns to a pointer - narrow <c>TVITEM.lParam</c> back to <c>int</c> and the structure is
+	/// still 56 bytes on a 64-bit machine, so a size check passes while the field is wrong.
 	/// </remarks>
 	[TestFixture]
 	public class DataphoriaNativeStructTest
@@ -148,28 +155,79 @@ namespace Alphora.Dataphor.UI.Tests
 			return remainder == 0 ? offset : offset + width - remainder;
 		}
 
+		/// <summary>Every field, where it sits and how wide it is, and then the whole structure's size - one readable line.</summary>
+		private static string Describe(IEnumerable<string> fields, int size)
+		{
+			var text = new StringBuilder();
+			foreach (string field in fields)
+				text.Append(field).Append(' ');
+			return text.Append("size=").Append(size).ToString();
+		}
+
+		/// <summary>Where a C compiler would put each field of the native structure, and how wide each one is.</summary>
+		private static string NativeLayout(List<NativeField> fields)
+		{
+			var described = new List<string>();
+			int offset = 0;
+			foreach (NativeField field in fields)
+			{
+				offset = Align(offset, field.Alignment);
+				described.Add(field.Name + "@" + offset + ":" + field.Width);
+				offset += field.Width;
+			}
+			return Describe(described, NativeSize(fields));
+		}
+
+		/// <summary>
+		/// Where the marshaller puts each field of the declaration, and how wide each declared field is. A field the
+		/// declaration does not have says so rather than throwing, so a renamed field reads as a layout difference
+		/// instead of as a broken test case source.
+		/// </summary>
+		private static string DeclaredLayout(Type declared, List<NativeField> fields)
+		{
+			var described = new List<string>();
+			foreach (NativeField field in fields)
+			{
+				FieldInfo declaration = declared.GetField(field.Name);
+				described.Add
+				(
+					declaration == null
+						? field.Name + "@absent"
+						: field.Name + "@" + (int)Marshal.OffsetOf(declared, field.Name) + ":" + Marshal.SizeOf(declaration.FieldType)
+				);
+			}
+			return Describe(described, Marshal.SizeOf(declared));
+		}
+
 		/// <remarks>
-		/// The native width is computed here rather than passed as a field list, so that the case takes no type this
+		/// Both layouts are rendered to text here rather than passed as field lists, so that the case takes no type this
 		/// fixture keeps to itself - a test method whose parameter is a private type is not discovered at all.
 		/// </remarks>
 		public static IEnumerable<TestCaseData> Structures()
 		{
-			yield return new TestCaseData(typeof(NMHDR), NativeSize(Nmhdr())).SetArgDisplayNames("NMHDR");
-			yield return new TestCaseData(typeof(RECT), NativeSize(Rect())).SetArgDisplayNames("RECT");
-			yield return new TestCaseData(typeof(NMCUSTOMDRAW), NativeSize(Nmcustomdraw())).SetArgDisplayNames("NMCUSTOMDRAW");
-			yield return new TestCaseData(typeof(NMTVCUSTOMDRAW), NativeSize(Nmtvcustomdraw())).SetArgDisplayNames("NMTVCUSTOMDRAW");
-			yield return new TestCaseData(typeof(TVITEM), NativeSize(Tvitem())).SetArgDisplayNames("TVITEM");
+			yield return Case(typeof(NMHDR), Nmhdr());
+			yield return Case(typeof(RECT), Rect());
+			yield return Case(typeof(NMCUSTOMDRAW), Nmcustomdraw());
+			yield return Case(typeof(NMTVCUSTOMDRAW), Nmtvcustomdraw());
+			yield return Case(typeof(TVITEM), Tvitem());
+		}
+
+		private static TestCaseData Case(Type declared, List<NativeField> fields)
+		{
+			return
+				new TestCaseData(NativeLayout(fields), DeclaredLayout(declared, fields))
+					.SetArgDisplayNames(declared.Name);
 		}
 
 		/// <summary>
-		/// Each declaration is the size the native structure is on this machine. A field declared too narrow shows up
-		/// here as a structure several words short, which is the whole of the defect: the fields after it are read
-		/// from the wrong offsets.
+		/// Each declaration lays out exactly as the native structure does on this machine. A field declared too narrow
+		/// shows up as its own width being wrong, and as every field after it sitting at the wrong offset - which is the
+		/// whole of the defect: those fields are read from the wrong place.
 		/// </summary>
 		[TestCaseSource(nameof(Structures))]
-		public void TheDeclarationIsTheSizeOfTheNativeStructure(Type declared, int nativeSize)
+		public void TheDeclarationMatchesTheNativeLayout(string native, string declared)
 		{
-			Assert.That(Marshal.SizeOf(declared), Is.EqualTo(nativeSize), declared.Name);
+			Assert.That(declared, Is.EqualTo(native));
 		}
 	}
 }
