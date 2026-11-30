@@ -14,7 +14,6 @@ using Alphora.Dataphor.BOP;
 using Alphora.Dataphor.DAE;
 using Alphora.Dataphor.DAE.Client;
 
-using CommandLine;
 using Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.DAE.Debug;
 
@@ -22,113 +21,77 @@ namespace D4Runner
 {
 	class D4Runner
 	{
-		[Argument(ArgumentType.AtMostOnce, HelpText="The name of the alias to use to connect. If specified, this is used before the Host, Instance, and/or Port options.", DefaultValue="")]
-		public string AliasName = String.Empty;
-		
-		[Argument(ArgumentType.AtMostOnce, HelpText="Host address (name or IP) of Dataphor Server.", DefaultValue="localhost")]
-		public string Host = "localhost";
-		
-		[Argument(ArgumentType.AtMostOnce, HelpText="The name of the instance to use to connect.", DefaultValue="Dataphor")]
-		public string Instance = Engine.DefaultServerName;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="Port of Dataphor Server (override to bypass the listener).", DefaultValue=0)]
-		public int Port = 0;
-
-		[DefaultArgument(ArgumentType.AtMostOnce, HelpText="D4 Script to be executed.")]
-		public string Script;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="File to be run instead of script on command line.")]
-		public string File = null;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="User to login with.", DefaultValue="Admin")]
-		public string User = null;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="Password to login with.", DefaultValue="")]
-		public string Password = null;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText = "When set to true the Password argument has been encrypted.", DefaultValue = true)]
-		public bool PasswordEncrypted = true;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="When set to true do not print extras or prompt.", DefaultValue=false)]
-		public bool Quiet = false;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="Output options for statement-level execution.", DefaultValue=ScriptExecuteOption.ShowSuccessStatus)]
-		public ScriptExecuteOption Options = ScriptExecuteOption.ShowSuccessStatus;
-
-		[Argument(ArgumentType.AtMostOnce, HelpText="Wait for keystroke at end of execution. Warning: if Quiet is on, no prompt will be displayed that a key is required.", DefaultValue=false)]
-		public bool Prompt = false;
-
-		public int Run()
+		public static int Run(D4RunnerSettings settings)
 		{
 			bool hasErrors = true;
 			try
 			{
 				using (DataSession dataphorConnection = new DataSession())
 				{
-					if (File != null)
-						using (StreamReader file = new StreamReader(File))
+					if (settings.File != null)
+						using (StreamReader file = new StreamReader(settings.File))
 						{
-							Script = file.ReadToEnd();
+							settings.Script = file.ReadToEnd();
 						}
-					if (Script == null)  // Script was not in the commandline or specified in a file
+					if (settings.Script == null)  // Script was not in the commandline or specified in a file
 					{
 						Console.WriteLine("\r\nMissing D4 script; include on command line or use /File: switch.\r\n");
-                        Console.WriteLine(CommandLine.Parser.ArgumentsUsage(this.GetType()));
+						Console.WriteLine(D4RunnerCommandLine.Usage);
 						return 1;
 					}
-					if (AliasName == String.Empty)
+					if (settings.AliasName == String.Empty)
 					{
 						ConnectionAlias alias = new ConnectionAlias();
-						alias.HostName = Host;
-						alias.InstanceName = Instance;
-						if (Port > 0)
-							alias.OverridePortNumber = Port;
+						alias.HostName = settings.Host;
+						alias.InstanceName = settings.Instance;
+						if (settings.Port > 0)
+							alias.OverridePortNumber = settings.Port;
 						dataphorConnection.Alias = alias;
 					}
 					else
-						dataphorConnection.AliasName = AliasName;
+						dataphorConnection.AliasName = settings.AliasName;
 
-					if (User != null)
-						dataphorConnection.SessionInfo.UserID = User;
+					if (settings.User != null)
+						dataphorConnection.SessionInfo.UserID = settings.User;
 
-					if (Password != null) 
+					if (settings.Password != null) 
 					{
-						if (PasswordEncrypted == true)
-							dataphorConnection.SessionInfo.UnstructuredData = Password;
+						if (settings.PasswordEncrypted == true)
+							dataphorConnection.SessionInfo.UnstructuredData = settings.Password;
 						else 
-							dataphorConnection.SessionInfo.Password = Password;
+							dataphorConnection.SessionInfo.Password = settings.Password;
 					}
 					
 					dataphorConnection.Open();
 
-					if (!Quiet)
-						Console.WriteLine("Executing D4 Script:\r\n{0}\r\n", Script);
+					if (!settings.Quiet)
+						Console.WriteLine("Executing D4 Script:\r\n{0}\r\n", settings.Script);
 
 					ErrorList errors;
 					TimeSpan timeSpan;
 					ScriptExecutionUtility.ExecuteScript
 					(
 						dataphorConnection.ServerSession, 
-						Script, 
-						Options, 
+						settings.Script, 
+						settings.Options, 
 						out errors, 
 						out timeSpan,
 						delegate(PlanStatistics AStatistics, string AResults)
 						{
 							Console.WriteLine(AResults);
 						},
-						File == null ? null : new DebugLocator("file:" + Path.GetFullPath(File), 1, 1)
+						settings.File == null ? null : new DebugLocator("file:" + Path.GetFullPath(settings.File), 1, 1)
 					);
 					foreach(Exception exception in errors)
 						Console.WriteLine(exception.Message);
 				
 					hasErrors = ScriptExecutionUtility.ContainsError(errors);
-					if (!Quiet)
+					if (!settings.Quiet)
 						Console.WriteLine("Status: {0}  Total Time: {1}", (hasErrors ? "Failed" : "Succeeded"), timeSpan);
 				}
-				if (Prompt)
+				if (settings.Prompt)
 				{
-					if (!Quiet)
+					if (!settings.Quiet)
 						Console.Write("Press any key to continue.");
 					Console.Read();
 				}
@@ -142,12 +105,17 @@ namespace D4Runner
 			return 0;
 		}
 
+		// Kept although a console program does not need it: removing it would change how this program's thread is
+		// initialized, which nothing asked for.
 		[STAThread]
 		static int Main(string[] args)
 		{
-			D4Runner app = new D4Runner();
-			if (CommandLine.Parser.ParseArgumentsWithUsage(args, app))
-                return app.Run();
+			D4RunnerSettings settings = new D4RunnerSettings();
+			// Errors go to standard error and the usage text to standard output, in that order, as this program has
+			// always printed them; /? takes the same route with nothing written to standard error.
+			if (D4RunnerCommandLine.TryParse(args, settings, Console.Error))
+				return Run(settings);
+			Console.Write(D4RunnerCommandLine.Usage);
 			return 1;
 		}
 	}

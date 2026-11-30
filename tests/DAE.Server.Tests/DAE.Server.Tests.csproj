@@ -40,6 +40,7 @@
     <Compile Include="CreateStatementTagRerunTest.cs" />
     <Compile Include="CursorTest.cs" />
     <Compile Include="D4EmitterRoundTripTest.cs" />
+    <Compile Include="D4RunnerCommandLineTest.cs" />
     <Compile Include="DebuggerSessionTest.cs" />
     <Compile Include="DeferredDeviceStopTest.cs" />
     <Compile Include="DeviceClassAttributeFixture.cs" />
@@ -148,6 +149,8 @@
     <ProjectReference Include="..\..\src\client\DAE.Client.Provider\DAE.Client.Provider.csproj" />
     <!-- The dataphor command-line program, whose two fixtures drive its entry point in process. An Exe project referenced by a test project is ordinary: the referenced program's entry point is not an entry point for the test host. -->
     <ProjectReference Include="..\..\src\hosts\Cli\Dataphor.Cli.csproj" />
+    <!-- The script runner, reached the same way: D4RunnerCommandLineTest parses its command line without running a script. -->
+    <ProjectReference Include="..\..\src\hosts\D4Runner\D4Runner.csproj" />
     <!-- The client's copies of the three service contracts, which ContractParityTest compares with the server's. Both are named explicitly, although the server reference already brings the NativeCLI one in, because this project compiles against them. -->
     <ProjectReference Include="..\..\src\protocol\Client\Client.csproj" />
     <ProjectReference Include="..\..\src\protocol\NativeCLI\DAE.NativeCLI.csproj" />

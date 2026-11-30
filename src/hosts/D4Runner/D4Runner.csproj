@@ -16,21 +16,28 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
-  <!-- CS0649 (a field never assigned to): the command-line argument fields of CommandLineArguments.cs are assigned by that parser's reflection. The legacy project silenced it in Debug only; it is the same in both configurations here. -->
-  <PropertyGroup>
-    <NoWarn>649</NoWarn>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\..\engine\Base\Base.csproj" />
     <ProjectReference Include="..\..\client\DAE.Client\DAE.Client.csproj" />
     <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
+    <!--
+      Not compiled against, and not optional: the server resolves its catalog store from a class name with Type.GetType
+      (Server.DefaultCatalogStoreClassName, or the instance's catalogstoreclassname setting), and on .NET 10 an assembly
+      that sits next to the executable but is not named in the executable's .deps.json cannot be loaded by simple name -
+      there is no app-local probing to fall back on. So every store the runtime layout ships is referenced here, not only
+      the default: without the reference the server fails to start on that store with error 115107, and the assembly
+      being in the folder does not help. This program starts a server in its own process whenever /AliasName names a
+      saved in-process alias marked embedded. HostProgramTest keeps the two lists together.
+    -->
+    <ProjectReference Include="..\..\engine\Store.MSSQL\DAE.MSSQL.csproj" />
+    <ProjectReference Include="..\..\engine\Store.PGSQL\DAE.PGSQL.csproj" />
+    <ProjectReference Include="..\..\engine\Store.SQLite\DAE.SQLite.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="CommandLineArguments.cs" />
     <Compile Include="D4Runner.cs" />
+    <Compile Include="D4RunnerCommandLine.cs" />
   </ItemGroup>
 
 </Project>

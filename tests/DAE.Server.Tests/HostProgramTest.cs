@@ -26,9 +26,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The host program (<see cref="DataphorHost"/>), which both host executables are one line over: that the .NET
 	/// Generic Host it builds brings a server up when it is started and takes it down when it is stopped, and that a
 	/// failure to start is not swallowed. Then the two halves of the same check over every program the runtime layout
-	/// ships - the two host executables, the dataphor command-line tool, and the Windows client and Dataphoria, each of
-	/// which hosts a server in its own process: that each one's dependency file names every assembly the server loads by simple
-	/// name, and that the layout holds every file those dependency files name.
+	/// ships: that each program able to start a server in its own process names every assembly the server loads by
+	/// simple name, and that the layout holds every file those dependency files name. Which programs those are is
+	/// derived from the dependency files themselves rather than listed, so a program added to the layout is checked
+	/// without anyone remembering to add it.
 	/// </summary>
 	/// <remarks>
 	/// The server here is handed in already started from a configuration of this suite's own, which is what
@@ -135,19 +136,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// change through any of those moves.
 		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "D4Runner.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
 
-		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host
-		// executables, the dataphor command-line tool (--in-process), and the Windows client and Dataphoria, each of which
-		// does it for an in-process alias. The tray configuration utility (DAEConfigUtil) is the one program here that is
-		// deliberately not among them - it registers and controls the Windows service and starts no server itself - so it
-		// references no store and its dependency file names none.
-		//
-		// D4Runner is the one entry of the list above that is missing here and should not be: its /AliasName switch reaches
-		// DataSession.AliasName, and an embedded in-process alias takes ServerConnection's embedded branch, which starts a
-		// server in D4Runner's own process. Its dependency file names the server assembly and no store (measured
-		// 2026-11-30), so that route fails with error 115107. Adding it here without giving that project the store
-		// references would fail this case, and D4Runner's shipped file list is a compatibility surface, so the fix and
-		// this entry belong together: they are an arm of the tool-d4runner-shim ticket.
-		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "Dataphoria.deps.json" };
+		// The server assembly, whose name a program's dependency file carries exactly when that program can reach the
+		// code that starts a server. The case below derives the programs that need every catalog store from this rather
+		// than from a second hand-written list: being in the layout list above and absent from that list is exactly how
+		// D4Runner came to ship with a dependency file naming no catalog store at all, so that /AliasName against an
+		// embedded in-process alias failed with error 115107 before running anything (measured by hand both ways,
+		// 2026-11-30, tool-d4runner-shim). A program added to the layout must land inside this check by default.
+		private static readonly string _serverAssemblyFileName = typeof(Server).Assembly.GetName().Name + ".dll";
+
+		// The one layout program whose dependency file names the server assembly although the program never starts a
+		// server: the tray configuration utility compiles against ServerConfiguration and InstanceManager, which live in
+		// that assembly, so that it can edit the machine's instance list, and it registers and controls the Windows
+		// service that runs the server rather than running one itself. So it references no catalog store and its
+		// dependency file names none. An entry here is asserted against the layout list above and against its own
+		// dependency file, so it can neither go stale nor be written for a program that is not shipped.
+		private static readonly string[] _programsThatNameTheServerAndStartNone = new string[] { "DAEConfigUtil.deps.json" };
 
 		[Test]
 		public void TheHostsDependencyFilesNameTheAssembliesTheServerLoadsByName()
@@ -169,20 +172,41 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"the default catalog store's assembly is not among the shipped stores this case checks"
 			);
 
+			foreach (string dependencyFileName in _programsThatNameTheServerAndStartNone)
+				Assert.That(_layoutProgramDependencyFileNames, Does.Contain(dependencyFileName), String.Format("{0} is recorded as a program that starts no server, and the runtime layout does not ship it; remove the entry", dependencyFileName));
+
 			string binDirectory = TestEnvironment.BinDirectory;
-			foreach (string dependencyFileName in _serverProgramDependencyFileNames)
+			int programsChecked = 0;
+			foreach (string dependencyFileName in _layoutProgramDependencyFileNames)
 			{
 				string dependencyFilePath = Path.Combine(binDirectory, dependencyFileName);
 				Assert.That(File.Exists(dependencyFilePath), Is.True, String.Format("the runtime layout has no {0}; that program is not in it", dependencyFileName));
-				string dependencies = File.ReadAllText(dependencyFilePath);
+				HashSet<string> named = new HashSet<string>(NamedFiles(dependencyFilePath), StringComparer.OrdinalIgnoreCase);
+				bool namesTheServer = named.Contains(_serverAssemblyFileName);
+
+				if (Array.IndexOf(_programsThatNameTheServerAndStartNone, dependencyFileName) >= 0)
+				{
+					Assert.That(namesTheServer, Is.True, String.Format("{0} is recorded as naming the server assembly without starting a server, and it does not name {1} at all; remove the entry", dependencyFileName, _serverAssemblyFileName));
+					continue;
+				}
+
+				if (!namesTheServer)
+					continue;
+
+				programsChecked++;
 				foreach (Type storeType in _shippedCatalogStoreTypes)
+				{
+					string storeAssemblyFileName = storeType.Assembly.GetName().Name + ".dll";
 					Assert.That
 					(
-						dependencies,
-						Does.Contain(storeType.Assembly.GetName().Name + ".dll"),
-						String.Format("{0} does not name {1}, so a server whose catalogstoreclassname names {2} cannot load it; give the executable's project a reference to the store project", dependencyFileName, storeType.Assembly.GetName().Name + ".dll", storeType.FullName)
+						named.Contains(storeAssemblyFileName),
+						Is.True,
+						String.Format("{0} names {1} and so can start a server, but does not name {2}, so a server whose catalogstoreclassname names {3} cannot load it; give the executable's project a reference to the store project, or record the program in _programsThatNameTheServerAndStartNone with the reason it starts none", dependencyFileName, _serverAssemblyFileName, storeAssemblyFileName, storeType.FullName)
 					);
+				}
 			}
+
+			Assert.That(programsChecked, Is.GreaterThan(0), String.Format("no program in the layout names {0}; this case is checking nothing", _serverAssemblyFileName));
 		}
 
 		/// <summary>The sections of a dependency file's target that name a file the host expects beside its executable.</summary>
