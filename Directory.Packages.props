@@ -13,6 +13,25 @@
     <PackageVersion Include="CoreWCF.NetTcp" Version="1.9.1" />
     <PackageVersion Include="CoreWCF.Primitives" Version="1.9.1" />
     <!--
+      DockPanel Suite, the docking window library Dataphoria's shell, script editor and form designer are built on. It
+      replaced the checked-in WeifenLuo.WinFormsUI.Docking.dll 2.2.2864.18696, whose 23 button images are BinaryFormatter
+      payloads that .NET 9 and later refuse to deserialize, so the pane caption threw as soon as a docked window was
+      shown and the program never put a window on screen (plan K48). NuGet selects lib/netcoreapp3.1/ of both packages
+      for net10.0-windows; every entry of every resource set of both reads on .NET 10 (measured 2026-11-29 by loading
+      each assembly and reading every entry through the reader its resource format requires).
+
+      Both are declared although the theme package depends on the main one: this repository declares what it uses, and
+      central package management needs a version for each package a project references. The theme is not cosmetic - the
+      3.x line moved the pane captions and skins out of the main assembly, DockPanel.Theme defaults to a DefaultTheme
+      that is not usable, and the first DockContent.Show throws ArgumentException, "DockPanel.Theme must be set to a
+      valid theme" - so the main package alone cannot show a pane at all. ThemeVS2005 is the theme the 2.2 assembly drew
+      with (the failing stack went through VS2005DockPaneCaption), which makes it the choice that changes the IDE's
+      appearance least. 3.1.1 is the newest release of each and both are MIT-licensed (`dotnet package search` with the
+      exact-match switch, 2026-11-29).
+    -->
+    <PackageVersion Include="DockPanelSuite" Version="3.1.1" />
+    <PackageVersion Include="DockPanelSuite.ThemeVS2005" Version="3.1.1" />
+    <!--
       Roslyn, the compiler ScriptAction compiles a form's script actions with (ui-scriptaction-roslyn); CodeDom, which it
       used, throws PlatformNotSupportedException on .NET 10. 5.12.0 is the newest stable release of both packages as of
       2026-11-29 (`dotnet package search Microsoft.CodeAnalysis.CSharp` with the exact-match switch; the only prerelease

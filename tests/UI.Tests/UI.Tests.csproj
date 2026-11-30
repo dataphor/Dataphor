@@ -44,6 +44,7 @@
     <Compile Include="ControlConstruction.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="DataphoriaFormConstructionTest.cs" />
     <Compile Include="DataphoriaResourceTest.cs" />
     <Compile Include="DataphoriaSyntaxModeTest.cs" />
     <Compile Include="DesignerRegistrationTest.cs" />

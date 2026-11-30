@@ -98,17 +98,26 @@
   </ItemGroup>
 
   <!--
-    The five loose references, as the legacy project had them, each with a HintPath into external\ and no version.
-    ui-editor-and-docking replaces all three products (the text editor, the docking library and the Ascend controls);
-    this project is built against them as they are, and Dataphoria's 3.2.1.6466 was the last declared assembly
-    version left in the tree.
+    The docking window library the shell, the script editor and the form designer are built on, as packages since
+    ui-docking-replace: the checked-in WeifenLuo.WinFormsUI.Docking.dll 2.2 could not show a pane on .NET 10 at all
+    (its button images are BinaryFormatter payloads; plan K48), and both assemblies here are measured clean. The theme
+    package is required rather than cosmetic - a DockPanel with the 3.x default theme throws on its first Show - and
+    DockingTheme.cs is where the one instance this program uses lives. Directory.Packages.props records the rest.
+  -->
+  <ItemGroup>
+    <PackageReference Include="DockPanelSuite" />
+    <PackageReference Include="DockPanelSuite.ThemeVS2005" />
+  </ItemGroup>
+
+  <!--
+    The four remaining loose references, as the legacy project had them, each with a HintPath into external\ and no
+    version. ui-editor-and-docking replaces both remaining products (the text editor and the Ascend controls); this
+    project is built against them as they are, and Dataphoria's 3.2.1.6466 was the last declared assembly version left
+    in the tree.
   -->
   <ItemGroup>
     <Reference Include="ICSharpCode.TextEditor">
       <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>
-    </Reference>
-    <Reference Include="WeifenLuo.WinFormsUI.Docking">
-      <HintPath>..\..\..\external\WeifenLuo.WinFormsUI.Docking.dll</HintPath>
     </Reference>
     <Reference Include="Ascend">
       <HintPath>..\..\..\external\Ascend.dll</HintPath>
@@ -147,6 +156,8 @@
     <Compile Include="DataphoriaException.Designer.cs">
       <DependentUpon>DataphoriaException.cs</DependentUpon>
     </Compile>
+    <!-- Not in the legacy list: ui-docking-replace added it with the package build of the docking library. -->
+    <Compile Include="DockingTheme.cs" />
     <Compile Include="Debug\BreakpointBookmark.cs" />
     <Compile Include="Debug\StackView.cs" />
     <Compile Include="Debug\StackView.Designer.cs">

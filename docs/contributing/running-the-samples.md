@@ -230,7 +230,7 @@ Look for a caption cut off, controls overlapping, a dialog taller than the scree
 
 Dataphoria is the IDE: the catalog browser, the D4 script editor and its result pane, the form designer and the debugger views, in one docked shell. It reuses the whole set-up above — the same build, the same copy of the layout, the same redirected instance list — and differs in two ways that matter. It needs no server started by hand, because its own first-run alias is an **in-process** one and the IDE *is* the server. And it keeps settings of its own in a folder no environment variable redirects.
 
-**This procedure does not currently get past start-up.** What stops it is recorded at the end of this section; the steps are written out so that the pass is repeatable the moment it does.
+**The shell opens; how far past it a run gets is recorded at the end of this section.**
 
 ### Set up
 
@@ -248,10 +248,10 @@ C:\DataphorRun\bin\Dataphoria.exe
 
 | Path | What the IDE puts there |
 |---|---|
-| `%APPDATA%\Alphora\Dataphor\4\Dataphoria.config` | Window bounds, the docked-window arrangement, and the settings on the Options dialog |
-| `%APPDATA%\Alphora\Dataphor\4\ScratchPad.d4` | The scratch pad document, auto-saved while the IDE is open |
+| `%APPDATA%\Alphora\Dataphor\4.0\Dataphoria.config` | Six settings: the window bounds and state, the last save and open directories, whether the analyzer expands on demand, and the help file name. **Not** the docked-window arrangement, which nothing saves |
+| `%APPDATA%\Alphora\Dataphor\4.0\ScratchPad.d4` | The scratch pad document, auto-saved while the IDE is open |
 
-The `4` is the major version, so a 3.1 installation's own pair in `…\Dataphor\3.1\` is untouched.
+The folder is `4.0` — major and minor — where the alias list two bullets down is in `…\Dataphor\4\`, major only; both are version-specific, so a 3.1 installation's own files in `…\Dataphor\3.1\` are untouched. (Measured 2026-11-29 by running the IDE: `PathUtility.UserAppDataPath()`, which the IDE's settings and scratch pad go through, is version-specific, while `AliasManager`'s paths are major-specific. This page said `…\Dataphor\4\` for the IDE's pair until then.)
 
 ### What to walk through, and in this order
 
@@ -261,17 +261,19 @@ Each step depends on the one before it.
 2. **The object tree.** Expand the server node, Libraries, a library's schema lists, Documents and Security. Read each level's right-click menu — captions, separators, accelerators, the bold default item — and then use them: Refresh on a list, F5, double-click a table (Browse), Enter on a library (Set as current), Show generated and Show system objects toggled and refreshed, Emit create script. These run catalog statements, so this step also checks *when* they run.
 3. **The script editor.** The scratch pad opens on connect; its failures land in the Errors/Warnings pane rather than stopping start-up, so look there. Check that D4 syntax colouring is on — that is what the five `.xshd` definitions beside the executable are for, and a missing one leaves every document plain with no error anywhere. Then type a statement with a known result and execute it; read the result pane; execute one selected line; make an error and check it reaches the Errors/Warnings pane and the editor's status line; save the document; and execute a long-running script and press Cancel. Cancel is the honest check that the **server process** stopped, not that the editor's buttons re-enabled — they re-enable either way — so confirm it through `System.Processes` in a second editor.
 4. **Two engines in one process.** An in-process alias puts a client-side and a server-side engine in the IDE's own process, which is the situation `bug-object-id-counter-is-process-wide` was found in. Create and drop objects from the object tree and from a script in the same session and say whether anything looked wrong.
-5. **Everything else, briefly.** The About box, the Documentation menu item (whose target does not ship — see `docs/migration-notes.md`), Connect and Disconnect and reconnect, and the docked windows: show and hide the Explorer and the Errors/Warnings panes and check the arrangement survives a restart, which is what `Dataphoria.config` is for.
+5. **Everything else, briefly.** The About box, the Documentation menu item (whose target does not ship — see `docs/migration-notes.md`), Connect and Disconnect and reconnect, and the docked windows: show, hide, auto-hide, float and re-dock the Explorer and the Errors/Warnings panes. **The arrangement is not saved**, by this version of the docking library or by the one before it — nothing in the IDE calls the library's layout persistence and `Dataphoria.config` holds no layout — so a restart comes up in the start-up arrangement whatever you leave it in.
 
 Then try each of the four other tools once — form designer, schema designer, debugger, query analyzer — and write down what each did. Changing them is `ui-dataphoria-designers`.
 
 ### What a run does today
 
-Measured 2026-11-29, Debug layout, this procedure exactly. **The IDE reports an error and exits before its window appears.** Its own exception dialog opens, titled `System.NotSupportedException`, reading *BinaryFormatter serialization and deserialization are disabled within this application*, with a stack through `WeifenLuo.WinFormsUI.Docking.Resources.get_DockPane_Close()` from `Dataphoria..ctor` — the line that shows the first docked window. Closing the dialog ends the process.
+Measured 2026-11-29 by `ui-docking-replace`, Debug layout, this procedure exactly, and **only as far as the shell and its two panes** — that ticket replaced the docking library and deliberately stopped there, leaving the five steps above to `ui-dataphoria-port`.
 
-The cause is the vendored docking binary, not this program: every one of the 23 image resources in `external/WeifenLuo.WinFormsUI.Docking.dll` is a BinaryFormatter payload, which .NET 10 refuses to read, and the docked-window caption loads one as soon as a pane is shown. `docs/architecture/third-party-code.md` records the measurement and `ui-docking-replace` owns replacing the binary; until it lands, none of the five steps above is reachable. Three Ascend image resources fail the same way, which is what the form designer's tool box hits; those stay with `ui-editor-and-docking`.
+**The shell opens.** A maximized window titled *Dataphoria* with its menu bar (File, View, Configure, Debug, Help) and its two tool strips; the Dataphor Explorer pane docked on the left with a Visual Studio 2005 pane caption carrying the auto-hide pin and the close button; the Errors/Warnings pane as a collapsed auto-hide tab at the bottom left. The connect form then opens over it, which is where step 1 starts. Every pane operation works and none throws: hovering the bottom tab slides the error list out and moving away collapses it; the close button hides a pane and its View-menu entry brings it back; the pin turns the Explorer into a left-hand auto-hide tab and pins it back; and dragging a pane caption off floats it in a window of its own, which docks again when dropped on a dock guide. The theme drew everything — captions, buttons, tabs, the auto-hide strips and the float window's caption.
 
-Nothing is written anywhere by such a run: neither redirected folder gains a file, and `%APPDATA%\Alphora\Dataphor\4\` stays as it was, because the failure happens before the IDE reads or writes any configuration.
+**The form designer still does not open**, for the other half of the same defect: its tool box builds an Ascend `NavigationPane`, and three of that library's image resources are BinaryFormatter payloads .NET 10 refuses to read, exactly as the docking library's 23 were. `ui-editor-and-docking` owns it, `docs/architecture/third-party-code.md` records the measurement, and `DataphoriaFormConstructionTest` in `tests/UI.Tests` holds `FormDesigner`, `CustomFormDesigner` and `ToolBox` to failing with that text until it is fixed.
+
+Such a run writes three files and nothing else: `ServerConfigurations.config` and `Aliases.config` in the two redirected folders, and `%APPDATA%\Alphora\Dataphor\4.0\Dataphoria.config`, which the IDE saves on exit and which held two settings — the window state and bounds. No `ScratchPad.d4`, that being written once the script editor is reached. `%ProgramData%` and the layout the copy was made from were both untouched, checked file by file before and after.
 
 ## When something goes wrong
 
@@ -289,5 +291,5 @@ Nothing of this run is inside the repository, and `git status` should be clean w
 - Delete the scratch folder (`C:\DataphorRun`), which takes the instance list, every instance's catalog and logs, the written-to library folders, the downloaded help file and the `bin\LocalBin` download cache with it.
 - Delete `%TEMP%\Dataphor\WindowsClientCache`, which holds one folder of cached documents per application.
 - Delete `%APPDATA%\Alphora\Dataphor\4\Aliases.config` and `%ProgramData%\Alphora\Dataphor\4\Aliases.config` if you do not want the alias to persist — or run with `DATAPHOR_ALIAS_DIRECTORY` set, in which case the scratch folder took them with it.
-- Delete `%APPDATA%\Alphora\Dataphor\4\Dataphoria.config` and `%APPDATA%\Alphora\Dataphor\4\ScratchPad.d4` if the development environment was run; no variable redirects those two, so a run writes them whatever else is redirected.
+- Delete `%APPDATA%\Alphora\Dataphor\4.0\Dataphoria.config` and `%APPDATA%\Alphora\Dataphor\4.0\ScratchPad.d4` if the development environment was run; no variable redirects those two, so a run writes them whatever else is redirected.
 - If you allowed `DAEServer.exe` through the firewall, remove the rule.

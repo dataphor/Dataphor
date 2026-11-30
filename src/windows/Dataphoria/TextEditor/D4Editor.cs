@@ -768,6 +768,14 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 		
 		private void DeinitializeDebugger()
 		{
+			// Dispose always runs this, but only the constructor that is given a Dataphoria runs InitializeDebugger: the
+			// parameterless one attaches nothing, has no design service and so no Dataphoria to ask for the debugger, and
+			// detaching from it threw NullReferenceException out of Dispose. Symmetric with the condition that made the
+			// attach happen at all. Found by DataphoriaFormConstructionTest, which constructs and disposes every one of
+			// this assembly's controls.
+			if (Dataphoria == null)
+				return;
+
 			Dataphoria.Debugger.PropertyChanged -= Debugger_PropertyChanged;
 			Dataphoria.Debugger.Breakpoints.Changed -= Debugger_BreakpointsChanged;
 		}

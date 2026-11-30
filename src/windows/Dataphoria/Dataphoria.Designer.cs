@@ -277,6 +277,9 @@ namespace Alphora.Dataphor.Dataphoria
             this.FDockPanel.Name = "FDockPanel";
             this.FDockPanel.Size = new System.Drawing.Size(664, 436);
             this.FDockPanel.TabIndex = 8;
+            // NOTE: not optional, and not cosmetic - a panel with the docking library's default theme throws from the
+            // first Show. See DockingTheme.
+            this.FDockPanel.Theme = Alphora.Dataphor.Dataphoria.DockingTheme.Shared;
             // 
             // FTopToolStripPanel
             // 

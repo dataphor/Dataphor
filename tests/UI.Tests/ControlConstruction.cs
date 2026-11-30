@@ -20,11 +20,11 @@ namespace Alphora.Dataphor.UI.Tests
 	/// asks whether an assembly's controls are usable at all rather than only whether they build.
 	/// </summary>
 	/// <remarks>
-	/// Shared by <see cref="ControlConstructionTest"/> and <see cref="WindowsFormConstructionTest"/>, which bring their
-	/// own assembly and their own recorded list and nothing else. Both passes here go through the one
-	/// <see cref="ForEachConstructedControl"/> below, because the handle dance it holds must not be copied: its
-	/// correctness is not obvious from reading it, and a copy that lost the <c>Handle</c> read would still pass while
-	/// testing almost nothing.
+	/// Shared by <see cref="ControlConstructionTest"/>, <see cref="WindowsFormConstructionTest"/> and
+	/// <see cref="DataphoriaFormConstructionTest"/>, which bring their own assembly and their own recorded lists and
+	/// nothing else. Both passes here go through the one <see cref="ForEachConstructedControl"/> below, because the
+	/// handle dance it holds must not be copied: its correctness is not obvious from reading it, and a copy that lost
+	/// the <c>Handle</c> read would still pass while testing almost nothing.
 	/// </remarks>
 	internal static class ControlConstruction
 	{
@@ -36,14 +36,42 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		public static void AssertEveryControlConstructsAndCreatesItsHandle(Assembly assembly, string[] withoutAParameterlessConstructor)
 		{
+			AssertEveryControlConstructsAndCreatesItsHandle(assembly, withoutAParameterlessConstructor, NoTypes, NoFailures);
+		}
+
+		/// <summary>
+		/// The same pass over an assembly that has exceptions to record: <paramref name="notConstructedHere"/> are the
+		/// types this pass must not construct at all, and <paramref name="stillFailing"/> the types whose construction
+		/// is known to fail, each against a substring its failure must carry.
+		/// </summary>
+		/// <remarks>
+		/// Both lists are asserted in both directions, which is the point of recording them rather than skipping the
+		/// types: an entry naming a type the assembly no longer has fails the run, a recorded failure that starts
+		/// constructing fails the run as loudly as a new failure does, and the error *text* is matched rather than only
+		/// the name, so a type that fails for a different reason than the one recorded is a diff. The shape is the one
+		/// <c>FormCustomizationTest</c>'s exclusions and the coverage manifest's known-failure entries already use here.
+		/// </remarks>
+		public static void AssertEveryControlConstructsAndCreatesItsHandle
+		(
+			Assembly assembly,
+			string[] withoutAParameterlessConstructor,
+			string[] notConstructedHere,
+			IDictionary<string, string> stillFailing
+		)
+		{
 			Assert.That
 			(
 				ConcreteControls(assembly).Where(type => type.GetConstructor(Type.EmptyTypes) == null).Select(Signature),
 				Is.EquivalentTo(withoutAParameterlessConstructor)
 			);
 
-			ForEachConstructedControl(assembly, (type, control) => Assert.That(control.IsHandleCreated, Is.True, type.FullName));
+			ForEachConstructedControl(assembly, notConstructedHere, stillFailing, (type, control) => Assert.That(control.IsHandleCreated, Is.True, type.FullName));
 		}
+
+		/// <summary>No type is held back and no failure is expected: what an assembly with nothing to record passes.</summary>
+		private static readonly string[] NoTypes = new string[0];
+
+		private static readonly IDictionary<string, string> NoFailures = new Dictionary<string, string>();
 
 		/// <summary>
 		/// The two ways a form laid out by absolute coordinates comes out wrong, over the same controls
@@ -72,7 +100,7 @@ namespace Alphora.Dataphor.UI.Tests
 			List<string> outside = new List<string>();
 			List<string> narrower = new List<string>();
 
-			ForEachConstructedControl(assembly, (type, control) => Collect(type.Name, control, outside, narrower));
+			ForEachConstructedControl(assembly, NoTypes, NoFailures, (type, control) => Collect(type.Name, control, outside, narrower));
 
 			Assert.Multiple
 			(
@@ -156,43 +184,153 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>
 		/// Constructs each control of <paramref name="assembly"/> that can be constructed, gives it a window handle and
-		/// so runs its layout, hands it to <paramref name="examine"/> and disposes it.
+		/// so runs its layout, hands it to <paramref name="examine"/> and disposes it. The types named in
+		/// <paramref name="notConstructedHere"/> are left alone; those named in <paramref name="stillFailing"/> must
+		/// fail, carrying the text recorded against them.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// Forcing the handle first is what makes <see cref="Control.CreateControl"/> do its work: CreateControl is a
 		/// no-op while the control's visible chain is false, which it is under a host form that is never shown, and it
 		/// ignores that only once the handle exists. Together they run the handle, layout and paint setup - so without
 		/// both, a geometry pass would read every child at the coordinates it was constructed with.
+		/// </para>
+		/// <para>
+		/// The loop is inside a multiple-assertion block so that one run names every control that fails rather than
+		/// stopping at the first: these assemblies hold dozens of controls that nothing had ever constructed, and a pass
+		/// that reports them one run at a time costs a build each. That is why the construction result is read back
+		/// (<c>control == null</c>) rather than relied upon - inside such a block a failed assertion records itself and
+		/// carries on.
+		/// </para>
 		/// </remarks>
-		private static void ForEachConstructedControl(Assembly assembly, Action<Type, Control> examine)
+		private static void ForEachConstructedControl(Assembly assembly, string[] notConstructedHere, IDictionary<string, string> stillFailing, Action<Type, Control> examine)
 		{
+			List<Type> constructible = Constructible(ConcreteControls(assembly)).ToList();
+			IEnumerable<string> names = constructible.Select(type => type.FullName);
+
 			using (Form host = NewOffscreenForm())
-				foreach (Type type in Constructible(ConcreteControls(assembly)))
-				{
-					Control control = null;
-					try
+				Assert.Multiple
+				(
+					() =>
 					{
-						Assert.DoesNotThrow(() => { control = (Control)Activator.CreateInstance(type); }, type.FullName);
-						if (!(control is Form))
-							host.Controls.Add(control);
-						else
-							MoveOffscreen((Form)control);
+						// The stale-entry direction of both recorded lists: a name that no longer belongs to a
+						// constructible control of this assembly is a list the calling fixture has to be told about
+						// rather than one that quietly covers nothing. The other direction is in the loop below.
+						Assert.That(names, Is.SupersetOf(notConstructedHere), "recorded as not constructed here, but no longer a constructible control of this assembly");
+						Assert.That(names, Is.SupersetOf(stillFailing.Keys), "recorded as still failing, but no longer a constructible control of this assembly");
 
-						Assert.DoesNotThrow(() => { IntPtr unused = control.Handle; }, type.FullName);
-						Assert.DoesNotThrow(() => control.CreateControl(), type.FullName);
-
-						examine(type, control);
-					}
-					finally
-					{
-						if (control != null)
+						foreach (Type type in constructible)
 						{
-							if (!(control is Form))
-								host.Controls.Remove(control);
-							control.Dispose();
+							if (Array.IndexOf(notConstructedHere, type.FullName) >= 0)
+								continue;
+
+							string expectedFailure;
+							if (stillFailing.TryGetValue(type.FullName, out expectedFailure))
+							{
+								AssertStillFails(host, type, expectedFailure);
+								continue;
+							}
+
+							Control control = null;
+							try
+							{
+								Assert.DoesNotThrow(() => { control = (Control)Activator.CreateInstance(type); }, type.FullName);
+								if (control == null)
+									continue;
+
+								if (!(control is Form))
+									host.Controls.Add(control);
+								else
+									MoveOffscreen((Form)control);
+
+								Assert.DoesNotThrow(() => { IntPtr unused = control.Handle; }, type.FullName);
+								Assert.DoesNotThrow(() => control.CreateControl(), type.FullName);
+
+								examine(type, control);
+							}
+							finally
+							{
+								if (control != null)
+								{
+									if (!(control is Form))
+										host.Controls.Remove(control);
+
+									// Deliberately not guarded: a control that cannot be disposed is as unusable as one
+									// that cannot be constructed, and D4Editor threw out of Dispose here until
+									// ui-docking-replace fixed it.
+									control.Dispose();
+								}
+							}
 						}
 					}
+				);
+		}
+
+		/// <summary>
+		/// A type recorded as still failing, run through the same three steps as any other and held to failing in one of
+		/// them with the recorded text. <paramref name="expectedFailure"/> is matched against the whole exception chain's
+		/// messages, because the cause is typically a resource or a nested control two frames below the constructor.
+		/// </summary>
+		private static void AssertStillFails(Form host, Type type, string expectedFailure)
+		{
+			Control control = null;
+			try
+			{
+				Exception failure =
+					Assert.Catch
+					(
+						() =>
+						{
+							control = (Control)Activator.CreateInstance(type);
+							if (!(control is Form))
+								host.Controls.Add(control);
+							else
+								MoveOffscreen((Form)control);
+
+							IntPtr unused = control.Handle;
+							control.CreateControl();
+						},
+						"{0} is recorded as still failing but now constructs; drop its entry",
+						type.FullName
+					);
+				if (failure != null)
+					Assert.That(Messages(failure), Does.Contain(expectedFailure), type.FullName + " fails for a reason other than the one recorded against it");
+			}
+			finally
+			{
+				if (control != null)
+				{
+					if (!(control is Form))
+						host.Controls.Remove(control);
+					DisposeWhatIsLeftOf(control);
 				}
+			}
+		}
+
+		/// <summary>
+		/// A control left half-built by a construction sequence that threw part-way may not survive its own
+		/// <see cref="Control.Dispose()"/>, and the failure such a case is about would be replaced by one raised while
+		/// cleaning up after it - so only the recorded-failure path goes through this, and it reports what it swallowed
+		/// rather than hiding it. The ordinary path disposes outright, which is what holds a control to being disposable.
+		/// </summary>
+		private static void DisposeWhatIsLeftOf(Control control)
+		{
+			try
+			{
+				control.Dispose();
+			}
+			catch (Exception exception)
+			{
+				TestContext.Out.WriteLine("disposing the remains of " + control.GetType().FullName + " threw: " + exception.Message);
+			}
+		}
+
+		private static string Messages(Exception exception)
+		{
+			string messages = String.Empty;
+			for (Exception current = exception; current != null; current = current.InnerException)
+				messages += current.Message + Environment.NewLine;
+			return messages;
 		}
 
 		/// <summary>The type and the parameters of each of its public constructors, as a recorded list spells them.</summary>
