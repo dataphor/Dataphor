@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -95,6 +96,73 @@ namespace Alphora.Dataphor.UI.Tests
 			NodeTypeTable table = new NodeTypeTable();
 			table.LoadFromString(ReadWrappedDocument());
 			return table;
+		}
+	}
+
+	/// <summary>
+	/// The form documents the repository ships, as repository-relative paths. Two fixtures walk them and this is the
+	/// walk: <see cref="FormDocumentNodeTreeTest"/> turns each document into a node tree, and
+	/// <see cref="FormDocumentRoundTripTest"/> puts each tree back through the serializer the form designer saves with.
+	/// The counts stay in the node-tree fixture, so that there is still exactly one place which notices a document
+	/// arriving or leaving.
+	/// </summary>
+	/// <remarks>
+	/// The same walk as <c>FormDocumentCorpusTest.EnumerateFormDocuments</c> in <c>DAE.Server.Tests</c>, duplicated
+	/// rather than shared because a test assembly must not reference another one. <c>tests/TestFixtures</c>
+	/// (<c>Dataphor.TestFixtures</c>) is where it goes if a third consumer wants it; it holds the server fixtures the two
+	/// test projects share and nothing that reads the repository, so moving the walk there would be the first of its kind
+	/// rather than a tidy-up.
+	/// </remarks>
+	internal static class FormDocumentCorpus
+	{
+		public const string FormExtension = ".dfd";
+
+		public const string CustomizationExtension = ".dfdx";
+
+		public static bool IsCustomization(string path)
+		{
+			return path.EndsWith(CustomizationExtension, StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>
+		/// The form documents and customizations of every library folder directly under <c>libraries</c>,
+		/// <c>samples</c> and <c>tests/libraries</c>, as repository-relative paths with forward slashes.
+		/// </summary>
+		public static List<string> Enumerate()
+		{
+			string repository = TestRepository.Directory;
+			List<string> result = new List<string>();
+			foreach (string root in new[] { "libraries", "samples", Path.Combine("tests", "libraries") })
+			{
+				string rootDirectory = Path.Combine(repository, root);
+				if (!Directory.Exists(rootDirectory))
+					continue;
+				foreach (string libraryDirectory in Directory.EnumerateDirectories(rootDirectory))
+				{
+					string documentsDirectory = Path.Combine(libraryDirectory, "Documents");
+					if (!Directory.Exists(documentsDirectory))
+						continue;
+					foreach (string file in Directory.EnumerateFiles(documentsDirectory, "*", SearchOption.AllDirectories))
+					{
+						string extension = Path.GetExtension(file);
+						if (String.Equals(extension, FormExtension, StringComparison.OrdinalIgnoreCase) || String.Equals(extension, CustomizationExtension, StringComparison.OrdinalIgnoreCase))
+							result.Add(Path.GetRelativePath(repository, file).Replace('\\', '/'));
+					}
+				}
+			}
+			result.Sort(StringComparer.OrdinalIgnoreCase);
+			return result;
+		}
+
+		/// <summary>
+		/// The form documents alone. A customization is a different format - a <c>&lt;dilx&gt;</c> wrapper over an
+		/// ancestor expression and a difference document - and merging one needs a server to resolve the expression, so
+		/// neither fixture here opens one. <c>FormCustomizationTest</c> in <c>DAE.Server.Tests</c> merges all of them
+		/// against a real server.
+		/// </summary>
+		public static List<string> EnumerateForms()
+		{
+			return Enumerate().Where(path => !IsCustomization(path)).ToList();
 		}
 	}
 }

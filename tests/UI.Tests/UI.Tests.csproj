@@ -50,6 +50,7 @@
     <Compile Include="DesignerRegistrationTest.cs" />
     <Compile Include="DisplayScaleTest.cs" />
     <Compile Include="FormDocumentNodeTreeTest.cs" />
+    <Compile Include="FormDocumentRoundTripTest.cs" />
     <Compile Include="FrontendClientEditorAttributeTest.cs" />
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />

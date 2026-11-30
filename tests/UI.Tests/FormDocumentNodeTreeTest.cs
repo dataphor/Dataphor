@@ -41,9 +41,6 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>The class the table has for a form document's root, which the deserializer is handed rather than finding.</summary>
 		private const string RootClassName = "FormInterface";
 
-		private const string FormExtension = ".dfd";
-		private const string CustomizationExtension = ".dfdx";
-
 		/// <summary>The counts the corpus has today, asserted so that a document which stops being discovered fails the run rather than shrinking it.</summary>
 		private const int ExpectedFormCount = 54;
 
@@ -87,7 +84,7 @@ namespace Alphora.Dataphor.UI.Tests
 
 		public static IEnumerable<TestCaseData> FormDocuments()
 		{
-			foreach (string path in EnumerateFormDocuments().Where(path => !IsCustomization(path)))
+			foreach (string path in FormDocumentCorpus.EnumerateForms())
 				yield return new TestCaseData(path).SetName(path);
 		}
 
@@ -146,55 +143,13 @@ namespace Alphora.Dataphor.UI.Tests
 		[Test]
 		public void TheCorpusIsTheSizeItWas()
 		{
-			List<string> documents = EnumerateFormDocuments();
-			Assert.That(documents.Count(path => !IsCustomization(path)), Is.EqualTo(ExpectedFormCount), FormExtension);
+			List<string> documents = FormDocumentCorpus.Enumerate();
+			Assert.That(documents.Count(path => !FormDocumentCorpus.IsCustomization(path)), Is.EqualTo(ExpectedFormCount), FormDocumentCorpus.FormExtension);
 			// The customizations are deliberately out of scope: merging a .dfdx needs the document pipe to resolve its
 			// ancestor expressions, which are D4 and need a server. FormCustomizationTest in DAE.Server.Tests merges all
 			// of them against a real one, and FormDocumentCorpusTest proves they parse. Counted here so a new one is noticed.
-			Assert.That(documents.Count(IsCustomization), Is.EqualTo(ExpectedCustomizationCount), CustomizationExtension);
+			Assert.That(documents.Count(FormDocumentCorpus.IsCustomization), Is.EqualTo(ExpectedCustomizationCount), FormDocumentCorpus.CustomizationExtension);
 			Assert.That(_exclusions.Keys, Is.SubsetOf(documents));
-		}
-
-		private static bool IsCustomization(string path)
-		{
-			return path.EndsWith(CustomizationExtension, StringComparison.OrdinalIgnoreCase);
-		}
-
-		/// <summary>
-		/// The form documents of every library folder directly under <c>libraries</c>, <c>samples</c> and
-		/// <c>tests/libraries</c>, as repository-relative paths with forward slashes.
-		/// </summary>
-		/// <remarks>
-		/// The same walk as <c>FormDocumentCorpusTest.EnumerateFormDocuments</c> in <c>DAE.Server.Tests</c>, duplicated
-		/// rather than shared because a test assembly must not reference another one. <c>tests/TestFixtures</c>
-		/// (<c>Dataphor.TestFixtures</c>) now exists and is where the walk goes if a third consumer wants it; it holds
-		/// the server fixtures the two test projects share and nothing that reads the repository, so moving the walk
-		/// there would be the first of its kind rather than a tidy-up.
-		/// </remarks>
-		private static List<string> EnumerateFormDocuments()
-		{
-			string repository = TestRepository.Directory;
-			List<string> result = new List<string>();
-			foreach (string root in new[] { "libraries", "samples", Path.Combine("tests", "libraries") })
-			{
-				string rootDirectory = Path.Combine(repository, root);
-				if (!Directory.Exists(rootDirectory))
-					continue;
-				foreach (string libraryDirectory in Directory.EnumerateDirectories(rootDirectory))
-				{
-					string documentsDirectory = Path.Combine(libraryDirectory, "Documents");
-					if (!Directory.Exists(documentsDirectory))
-						continue;
-					foreach (string file in Directory.EnumerateFiles(documentsDirectory, "*", SearchOption.AllDirectories))
-					{
-						string extension = Path.GetExtension(file);
-						if (String.Equals(extension, FormExtension, StringComparison.OrdinalIgnoreCase) || String.Equals(extension, CustomizationExtension, StringComparison.OrdinalIgnoreCase))
-							result.Add(Path.GetRelativePath(repository, file).Replace('\\', '/'));
-					}
-				}
-			}
-			result.Sort(StringComparer.OrdinalIgnoreCase);
-			return result;
 		}
 
 		private static int CountNodes(INode node)
