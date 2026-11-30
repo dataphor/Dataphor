@@ -85,13 +85,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// representation - where the 2007 tool emitted one "create type" with its representations inline. The split is
 		/// deliberate and is not about any particular type: Catalog.EmitChildren moves a representation out of the create
 		/// statement when it has external dependencies, which every System type's representations have, because their
-		/// properties are other System types. So no shipped surface emits the published shape. DataTypes.d4 is
-		/// byte-identical to 418a5d45, so the types themselves have not changed.
+		/// properties are other System types. So no shipped surface emits the published shape. DataTypes.d4 differs from
+		/// 418a5d45 in one line - the conveyor class named on System.Error, which the port changed and
+		/// docs/migration-notes.md records - so no type's representations or properties have changed.
 		/// </summary>
 		CopyScriptShape,
 
 		/// <summary>The page carries a different operator's declarations altogether - a conversion error, not a catalog difference.</summary>
-		WrongOperatorOnThePage
+		WrongOperatorOnThePage,
+
+		/// <summary>
+		/// The conveyor class named on a scalar type's create statement is one the port chose, not the one 3.1 named.
+		/// One type today: System.Error moved from System.BOPObjectConveyor to System.ErrorConveyor, because BOP cannot
+		/// represent an exception and so no client program could read an error value. The published page names neither
+		/// (it says System.ObjectConveyor), so the page disagreed before the change as well.
+		/// </summary>
+		ConveyorClassChangedByThePort
 	}
 
 	/// <summary>One recorded disagreement between a published page's declaration block and the running catalog.</summary>
@@ -541,7 +550,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			new ReferenceDifference("types/System.Date.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.DateTime.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.Decimal.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
-			new ReferenceDifference("types/System.Error.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
+			// The one type whose create statement the port changed: the conveyor class. The published page names
+			// System.ObjectConveyor, which no catalog has ever had - 3.1 named System.BOPObjectConveyor and 4.0 names
+			// System.ErrorConveyor - so the page disagreed before the port and still does, for the same reason plus this
+			// one. The change itself is in docs/migration-notes.md.
+			new ReferenceDifference("types/System.Error.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape, ReferenceDifferenceFamily.ConveyorClassChangedByThePort),
 			new ReferenceDifference("types/System.Graphic.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.Guid.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.Integer.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),

@@ -1,4 +1,4 @@
-create type .System.Error class "System.BOPObjectConveyor" static tags { Catalog.Comment = "System Error", DAE.AsDisplayString = "AsDisplayString" };
+create type .System.Error class "System.ErrorConveyor" static tags { Catalog.Comment = "System Error", DAE.AsDisplayString = "AsDisplayString" };
 alter type System.Error
 {
 	create representation Error

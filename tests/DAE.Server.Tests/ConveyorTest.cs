@@ -32,8 +32,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// builds it as well. Driving them directly is the lowest layer that shows the behaviour.
 	///
 	/// Conveyor offers two sets of methods - a byte-buffer trio and a stream pair - and IsStreaming says which set a
-	/// given conveyor implements, so the two cases below split along that line. That a conveyor's flag agrees with
-	/// the methods it actually overrides is asserted elsewhere, by
+	/// given conveyor implements, so the first two cases below split along that line. ErrorConveyor is streaming too but
+	/// has cases of its own, because its values are exceptions and two exceptions are never equal to each other. That a
+	/// conveyor's flag agrees with the methods it actually overrides is asserted elsewhere, by
 	/// JSONObjectConveyorTest.EveryConveyorImplementsTheHalfItsFlagClaims; this fixture covers what the conveyors do.
 	///
 	/// Two conveyors are deliberately not here. JSONObjectConveyor has its own fixture. VersionNumberConveyor lives
@@ -129,6 +130,80 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				stream.Position = 0;
 
 				Assert.That(conveyor.Read(stream), Is.EqualTo(value), "the value did not survive a round trip through a stream");
+			}
+		}
+
+		/// <summary>
+		/// An error value is a .NET exception, and what its D4 representation exposes - severity, code, message and the
+		/// inner error - survives the round trip at every level of the chain.
+		/// </summary>
+		/// <remarks>
+		/// This is the reproduction of the defect that moved System.Error off BOPObjectConveyor. Through BOP the write
+		/// side lost the message and the inner error outright - both are read-only properties, which BOP publishes as
+		/// PublishMethod.None - and the read side threw "Unable to construct for type
+		/// (Alphora.Dataphor.DataphorException)." because DataphorException has no parameterless constructor for
+		/// Deserializer.ReadObject to call. So no client program could read an error value at all.
+		/// </remarks>
+		[Test]
+		public void AnErrorConveyorRoundTripsAnErrorAndItsInnerError()
+		{
+			// The shape the D4 selector Error('boom') builds, with an inner error carrying a code and a severity of its
+			// own so that the round trip has to carry more than the message down the chain.
+			DataphorException original =
+				new DataphorException
+				(
+					ErrorSeverity.User,
+					DataphorException.ApplicationError,
+					"boom",
+					new DataphorException(ErrorSeverity.System, 12345, "inner boom")
+				);
+
+			Exception result = (Exception)RoundTrip(new ErrorConveyor(), original);
+
+			Assert.That(result, Is.InstanceOf<DataphorException>(), "An error value's native representation is the exception itself.");
+			Assert.That(result.Message, Is.EqualTo("boom"), "the message did not survive");
+			Assert.That(((DataphorException)result).Code, Is.EqualTo(DataphorException.ApplicationError), "the code did not survive");
+			Assert.That(((DataphorException)result).Severity, Is.EqualTo(ErrorSeverity.User), "the severity did not survive");
+
+			Assert.That(result.InnerException, Is.InstanceOf<DataphorException>(), "the inner error did not survive");
+			Assert.That(result.InnerException.Message, Is.EqualTo("inner boom"), "the inner error's message did not survive");
+			Assert.That(((DataphorException)result.InnerException).Code, Is.EqualTo(12345), "the inner error's code did not survive");
+			Assert.That(((DataphorException)result.InnerException).Severity, Is.EqualTo(ErrorSeverity.System), "the inner error's severity did not survive");
+			Assert.That(result.InnerException.InnerException, Is.Null, "the chain gained a level it did not have");
+		}
+
+		/// <summary>
+		/// An exception that is not a DataphorException keeps its real message. It comes back as a DataphorException
+		/// reporting severity Application and code 500000, which is what the D4 accessors report for such a value anyway
+		/// and what a client already sees when such an exception is raised across the wire.
+		/// </summary>
+		/// <remarks>
+		/// An error value can hold an exception of any type: TryExceptNode assigns whatever it caught to the error
+		/// variable, so "try var LX := 1 div 0; except on LE : Error do ..." leaves a DataphorException there whose inner
+		/// exception is a System.DivideByZeroException. This is the half of the defect that failed silently rather than
+		/// loudly - a type that does have a parameterless constructor round-tripped through BOP with no error at all and
+		/// the message that constructor fabricates ("Operation is not valid due to the state of the object." here)
+		/// instead of the one the value was built with.
+		/// </remarks>
+		[Test]
+		public void AnErrorConveyorKeepsTheMessageOfAnExceptionThatIsNotADataphorException()
+		{
+			Exception result = (Exception)RoundTrip(new ErrorConveyor(), new InvalidOperationException("nope"));
+
+			Assert.That(result, Is.InstanceOf<DataphorException>(), "An error value's native representation is the exception itself.");
+			Assert.That(result.Message, Is.EqualTo("nope"), "the message did not survive");
+			Assert.That(((DataphorException)result).Code, Is.EqualTo(DataphorException.ApplicationError), "a foreign exception type must report the application error code");
+			Assert.That(((DataphorException)result).Severity, Is.EqualTo(ErrorSeverity.Application), "a foreign exception type must report severity Application");
+		}
+
+		/// <summary>Writes the value and reads it back, giving the read side the stream at the beginning as the engine does.</summary>
+		private static object RoundTrip(Conveyor conveyor, object value)
+		{
+			using (MemoryStream stream = new MemoryStream())
+			{
+				conveyor.Write(value, stream);
+				stream.Position = 0;
+				return conveyor.Read(stream);
 			}
 		}
 

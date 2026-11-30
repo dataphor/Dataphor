@@ -361,8 +361,8 @@ The following table lists the conveyors for the system data types.
 | [System.Time](../reference/system-library/types/System.Time.md) | System.DateTimeConveyor |
 | [System.Money](../reference/system-library/types/System.Money.md) | System.DecimalConveyor |
 | [System.Guid](../reference/system-library/types/System.Guid.md) | System.GuidConveyor |
-| [System.Binary](../reference/system-library/types/System.Binary.md) | System.ObjectConveyor |
-| [System.Error](../reference/system-library/types/System.Error.md) | System.ObjectConveyor |
+| [System.Binary](../reference/system-library/types/System.Binary.md) | System.BinaryConveyor |
+| [System.Error](../reference/system-library/types/System.Error.md) | System.ErrorConveyor |
 
 These conveyors are all registered in the System library.
 

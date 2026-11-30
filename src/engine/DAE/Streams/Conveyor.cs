@@ -14,6 +14,7 @@ namespace Alphora.Dataphor.DAE.Streams
 	using Alphora.Dataphor.BOP;
 	using Alphora.Dataphor.DAE.Runtime.Data;
 	using System.Runtime.Serialization;
+	using Alphora.Dataphor.DAE.Contracts;
 	
 	/// <remarks>    
     /// A Conveyor provides host language access to the physical representation of Dataphor values stored in streams
@@ -476,12 +477,66 @@ namespace Alphora.Dataphor.DAE.Streams
 		
 		public override object Read(Stream stream)
 		{
+			// NOTE: the deserializer collects what it could not read in Deserializer.Errors and this discards the list, so a
+			// half-read value comes back with members missing and no complaint. Dormant: the three D4 types left on this
+			// conveyor (Schema.LibraryReference, Schema.FileReference, Schema.Library) each round trip with that list empty.
+			// If a fourth type is declared with it, or one of these three gains a read-only or nested-immutable member,
+			// raise what the list holds rather than returning the partial value.
 			return _deserializer.Deserialize(stream, null);
 		}
 		
 		public override void Write(object tempValue, Stream stream)
 		{
 			_serializer.Serialize(stream, tempValue);
+		}
+	}
+
+	/// <summary>Conveys a System.Error value - a .NET exception - as the DataphorFault the network layer already uses for one.</summary>
+	/// <remarks>
+	/// BOP, which this type was declared with until 4.0, cannot represent an exception: Exception.Message and
+	/// Exception.InnerException are read-only, so BOP publishes neither, and DataphorException has no parameterless
+	/// constructor for the deserializer to call - so every client that read a System.Error value got a BOPException
+	/// instead of the value, and an exception type that does have one came back with a fabricated message.
+	/// 
+	/// DataphorFault carries what an error value's D4 representation exposes - severity, code, message and the inner
+	/// error, recursively - plus the details, server context and located-exception extras, which is exactly the
+	/// information a raised error already crosses the wire as. So a client's view of an error value and of a raised
+	/// error are now the same thing. A fault is larger than BOP's XML (measured 946 bytes for a two-level error against
+	/// BOP's ~200), and like the wire path it carries the server-side stack trace in ServerContext.
+	/// 
+	/// A foreign exception type does not survive as itself: ExceptionToFault wraps anything that is not a
+	/// DataphorException in one, keeping its message and taking code 500000 (ApplicationError) and severity
+	/// Application - which is what the D4 accessors report for such a value anyway, and what the wire path has always
+	/// done with a raised one. One thing that wrap loses: the constructor it uses does not carry the inner exception, so
+	/// a value whose *outermost* exception is foreign arrives with no cause below its message. That is the fault
+	/// utility's behaviour on the raised-error path as well and is filed separately
+	/// (bug-an-errors-underlying-cause-is-lost-reaching-a-client); a foreign exception one level down, which is the
+	/// ordinary caught-host-error shape, is described correctly.
+	/// </remarks>
+	public class ErrorConveyor : Conveyor
+	{
+		public ErrorConveyor() : base() {}
+		
+		public override bool IsStreaming { get { return true; } }
+		
+		// One per conveyor instance, as BOPObjectConveyor's serializers are: a ValueManager builds one conveyor per
+		// scalar type and caches it for the life of its process, so a conveyor's fields are that process's own.
+		private DataContractSerializer _serializer = new DataContractSerializer(typeof(DataphorFault));
+		
+		public override object Read(Stream stream)
+		{
+			// ReadFromPhysical hands a streaming conveyor a stream spanning the rest of the row's buffer, so this read may
+			// see the following columns' bytes after the fault; an XML reader stops at the root element's end and never
+			// looks at them.
+			return DataphorFaultUtility.FaultToException((DataphorFault)_serializer.ReadObject(stream));
+		}
+		
+		public override void Write(object tempValue, Stream stream)
+		{
+			// The cast is the whole guard: a System.Error value is an Exception by construction - every node in SystemNodes
+			// that builds or alters one builds an Exception - so a value that is not fails here, naming both types, rather
+			// than as a serializer complaint about an unexpected object.
+			_serializer.WriteObject(stream, DataphorFaultUtility.ExceptionToFault((Exception)tempValue));
 		}
 	}
 

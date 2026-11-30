@@ -526,7 +526,7 @@ create type Error
 			write class "System.ErrorAsDisplayStringWriteAccessorNode"
 	} class "System.ErrorAsDisplayStringSelectorNode"
 }
-	class "System.BOPObjectConveyor"
+	class "System.ErrorConveyor"
 	static tags 
 	{ 
 		Catalog.Comment = "System Error",
