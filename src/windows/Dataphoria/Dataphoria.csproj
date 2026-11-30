@@ -110,23 +110,15 @@
   </ItemGroup>
 
   <!--
-    The four remaining loose references, as the legacy project had them, each with a HintPath into external\ and no
-    version. ui-editor-and-docking replaces both remaining products (the text editor and the Ascend controls); this
-    project is built against them as they are, and Dataphoria's 3.2.1.6466 was the last declared assembly version left
-    in the tree.
+    The one remaining loose reference, as the legacy project had it, with a HintPath into external\ and no version. The
+    three Ascend assemblies were here until 37-ui-toolbox-replace-ascend: the form designer's palette was their only
+    use, it is a grouped ListView now, and the binaries are deleted. 37.5-ui-editor-and-docking replaces the text
+    editor, which is the last of the five the legacy project had; this project is built against it as it is, and
+    Dataphoria's 3.2.1.6466 was the last declared assembly version left in the tree.
   -->
   <ItemGroup>
     <Reference Include="ICSharpCode.TextEditor">
       <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>
-    </Reference>
-    <Reference Include="Ascend">
-      <HintPath>..\..\..\external\Ascend.dll</HintPath>
-    </Reference>
-    <Reference Include="Ascend.Resources">
-      <HintPath>..\..\..\external\Ascend.Resources.dll</HintPath>
-    </Reference>
-    <Reference Include="Ascend.Windows.Forms">
-      <HintPath>..\..\..\external\Ascend.Windows.Forms.dll</HintPath>
     </Reference>
   </ItemGroup>
 

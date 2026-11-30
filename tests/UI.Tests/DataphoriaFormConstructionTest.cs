@@ -14,9 +14,11 @@ namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
 	/// Constructs every control and form the development environment ships and creates its window handle.
-	/// <see cref="WindowsFormConstructionTest"/>'s subject, one assembly over, and the reproduction of plan defect K48:
-	/// the shell, the script editor and the form designer each own a docked window panel, and every one of them threw
-	/// through the docking library on .NET 10 until <c>ui-docking-replace</c> replaced it. The mechanics are in
+	/// <see cref="WindowsFormConstructionTest"/>'s subject, one assembly over, and the reproduction of both halves of
+	/// plan defect K48: the shell, the script editor and the form designer each own a docked window panel, and every one
+	/// of them threw through the docking library on .NET 10 until <c>ui-docking-replace</c> replaced it; the two form
+	/// designers and the tool box they build then threw through the palette's own control suite until
+	/// <c>37-ui-toolbox-replace-ascend</c> rebuilt the palette out of a framework list. The mechanics are in
 	/// <see cref="ControlConstruction"/>, shared with the other two assemblies' passes.
 	/// </summary>
 	/// <remarks>
@@ -68,25 +70,19 @@ namespace Alphora.Dataphor.UI.Tests
 		/// matching the text means a type failing for a different reason is a diff rather than a pass.
 		/// </summary>
 		/// <remarks>
-		/// All three are the same defect at one site, the other half of plan defect K48, which
-		/// <c>ui-editor-and-docking</c> owns: the form designer's tool box builds an Ascend <c>NavigationPane</c>, whose
-		/// renderer reads an image resource of its own, and three of that library's image resources are BinaryFormatter
-		/// payloads .NET 10 refuses to read. Nothing in the Dataphor source can fix it - the resources are inside a
-		/// binary this tree does not build - and <c>FormDesigner</c>'s constructor builds the tool box, so the two
-		/// designers fail with it. Measured 2026-11-29 by <c>ui-docking-replace</c>, which moved them from failing
-		/// through the docking library to failing here.
+		/// Empty since <c>37-ui-toolbox-replace-ascend</c>, which closed plan defect K48: every public concrete control
+		/// of this assembly now constructs and creates its window handle. It held three entries until then - the form
+		/// designer, the custom form designer that derives from it, and the tool box the designer's constructor builds -
+		/// all three the same defect at one site, where the tool box built its palette out of a third-party
+		/// <c>NavigationPane</c> whose renderer read one of that library's own images, stored as a BinaryFormatter
+		/// payload .NET 9 and later refuse to read. The palette is a grouped
+		/// <see cref="System.Windows.Forms.ListView"/> of this assembly's own now and the three binaries are out of the
+		/// tree. The dictionary stays because it is how this pass records a type
+		/// that cannot be put on screen: held to failing with the text its failure carries, so that it beginning to
+		/// construct again is a diff here rather than a silent pass.
 		/// </remarks>
 		private static readonly IDictionary<string, string> _typesWhoseConstructionStillFails =
-			new Dictionary<string, string>
-			{
-				// FormDesigner.InitializeDocking builds the tool box, so the designer goes down with it...
-				{ "Alphora.Dataphor.Dataphoria.FormDesigner.FormDesigner", AscendImageResource },
-				// ...and CustomFormDesigner derives from FormDesigner.
-				{ "Alphora.Dataphor.Dataphoria.FormDesigner.CustomFormDesigner", AscendImageResource },
-				{ "Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox.ToolBox", AscendImageResource }
-			};
-
-		private const string AscendImageResource = "BinaryFormatter serialization and deserialization are disabled";
+			new Dictionary<string, string>();
 
 		[Test]
 		public void EveryControlConstructsAndCreatesItsHandle()

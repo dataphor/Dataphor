@@ -7,7 +7,6 @@ using System.Windows.Forms;
 using Alphora.Dataphor.DAE.Runtime.Data;
 using Alphora.Dataphor.Frontend.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
-using Ascend.Windows.Forms;
 using Image=System.Drawing.Image;
 using Session=Alphora.Dataphor.Frontend.Client.Windows.Session;
 
@@ -15,11 +14,17 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
 {
     public partial class ToolBox : UserControl, IErrorSource
     {
-        //GroupBar.GroupBarItems->GroupBarItem
-        private NavigationPane _paletteGroupBar;
-        //GroupView.GroupViewItem->GroupViewItem
+        /// <summary> The palette: every category in one list, each category a <see cref="ListViewGroup"/>. </summary>
+        private ListView _paletteList;
+        /// <summary> The fixed "no element armed" row above the palette, on an image list of its own. </summary>
         private ListView _pointerGroupView;
-        
+        /// <summary>
+        /// Drawn on the armed item while multi-drop is on. A font and not a colour: the armed item is also the list's
+        /// selected one, and the selection highlight paints over <see cref="ListViewItem.ForeColor"/> whether the list
+        /// is focused or not - measured on screen, which is the only place it shows.
+        /// </summary>
+        private Font _multiDropFont;
+
 
 
         public ToolBox()
@@ -58,95 +63,100 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
 
         private void InitializeGroupView()
         {
-            // 
-            // FPaletteGroupBar
-            // 
-            _paletteGroupBar = new NavigationPane();
-            _paletteGroupBar.AllowDrop = true;
-            _paletteGroupBar.BackColor = SystemColors.Control;
-            //FPaletteGroupBar.BorderStyle = BorderStyle.FixedSingle;
-            _paletteGroupBar.Dock = DockStyle.Fill;
-            _paletteGroupBar.Location = new Point(0, 24);
-            _paletteGroupBar.Name = "FPaletteGroupBar";
-            //FPaletteGroupBar.SelectedItem = 0;
-            _paletteGroupBar.Size = new Size(163, 163);
-            _paletteGroupBar.TabIndex = 1;
-            // 
+            //
+            // FPaletteList
+            //
+            _paletteList = new ListView
+                               {
+                                   BorderStyle = BorderStyle.None,
+                                   BackColor = SystemColors.Window,
+                                   Dock = DockStyle.Fill,
+                                   // Details with one column and no header is the only view Windows draws groups in:
+                                   // View.List, which this file used while it was half-migrated, ignores ShowGroups.
+                                   View = View.Details,
+                                   HeaderStyle = ColumnHeaderStyle.None,
+                                   ShowGroups = true,
+                                   FullRowSelect = true,
+                                   MultiSelect = false,
+                                   // SelectPaletteItem ends by focusing the designer tree, and the armed item's
+                                   // highlight is the only sign that the next click in the tree will insert something -
+                                   // the palette is not a drag source. FormDesigner sets this on the tree for the same
+                                   // reason.
+                                   HideSelection = false,
+                                   SmallImageList = FNodesImageList,
+                                   Location = new Point(0, 24),
+                                   Name = "FPaletteList",
+                                   Size = new Size(163, 163),
+                                   TabIndex = 1
+                               };
+            // The one column the Details view needs; LoadPalette sizes it to the longest class name, which is wider
+            // than the pane the palette docks into.
+            _paletteList.Columns.Add(new ColumnHeader());
+            _paletteList.ItemSelectionChanged += PaletteList_ItemSelectionChanged;
+            _multiDropFont = new Font(_paletteList.Font, FontStyle.Bold);
+            //
             // FPointerGroupView
-            // 
+            //
             _pointerGroupView = new ListView
                                     {
                                         BorderStyle = BorderStyle.None,
-                                        //ButtonView = true,
-                                        View=View.List,                                        
-                                        Dock = DockStyle.Top
+                                        View = View.List,
+                                        Dock = DockStyle.Top,
+                                        MultiSelect = false,
+                                        LargeImageList = null,
+                                        SmallImageList = FPointerImageList,
+                                        // Drawn as the armed row whenever no palette item is, and it never holds focus,
+                                        // so its highlight has to survive losing it.
+                                        HideSelection = false,
+                                        Location = new Point(0, 0),
+                                        Name = "FPointerGroupView",
+                                        Size = new Size(163, 24),
+                                        TabIndex = 0,
+                                        Text = "groupView2"
                                     };
-            
-            _pointerGroupView.Items.AddRange(new[]
-                                                          {
-                                                              new ListViewItem("Pointer", 0)
-                                                          });
-            
-            //FPointerGroupView.IntegratedScrolling = true;
-            //FPointerGroupView.ItemYSpacing = 2;
-            _pointerGroupView.LargeImageList = null;
-            _pointerGroupView.Location = new Point(0, 0);
-            _pointerGroupView.Name = "FPointerGroupView";
-            //FPointerGroupView.SelectedItem = 0;
+            _pointerGroupView.Items.Add(new ListViewItem("Pointer", 0));
             _pointerGroupView.Items[0].Selected = true;
-            _pointerGroupView.MultiSelect = false;
-            
-            _pointerGroupView.Size = new Size(163, 24);
-            _pointerGroupView.SmallImageList = FPointerImageList;
-            //FPointerGroupView.SmallImageView = true;
-            _pointerGroupView.TabIndex = 0;
-            _pointerGroupView.Text = "groupView2";
-            //FPointerGroupView.GroupViewItemSelected += FPointerGroupView_GroupViewItemSelected;
-            _pointerGroupView.ItemSelectionChanged+=FPointerGroupView_ItemSelectionChanged;
+            // Click rather than ItemSelectionChanged: this row stays selected the whole time nothing is armed, so a
+            // selection change is exactly what clicking it does not raise - and SelectPaletteItem deselects it when an
+            // element is armed, which through that event would re-enter here and disarm what was just picked.
+            _pointerGroupView.Click += FPointerGroupView_Click;
 
-            Controls.Add(_paletteGroupBar);
+            Controls.Add(_paletteList);
             Controls.Add(_pointerGroupView);
         }
 
-        
+
 
         internal void ClearPalette()
         {
-            _paletteGroupBar.NavigationPages.Clear();
+            // Disarm first: the armed item is about to leave the list and the designer tree holds a reference to it.
+            // A no-op when nothing is armed, which is the case on the disposal path.
+            SelectPaletteItem(null, false);
+            // Both collections: clearing items alone leaves the old categories behind as empty headers, and clearing
+            // groups alone leaves items in no group, which Windows shows under a synthesized default header.
+            _paletteList.Items.Clear();
+            _paletteList.Groups.Clear();
         }
 
-        private ListView EnsureCategory(string categoryName)
+        /// <summary>
+        /// The group for a category, created on first use, so that a category no node type belongs to never appears -
+        /// and so that a node type registered after the first load still gets one.
+        /// </summary>
+        private ListViewGroup EnsureCategory(string categoryName)
         {
-            NavigationPanePage item = FindPaletteBarItem(categoryName);
-            if (item == null)
+            foreach (ListViewGroup existing in _paletteList.Groups)
             {
-                var view = new ListView
-                                {
-                                    BorderStyle = BorderStyle.None,
-                                    View = View.List,                                    
-                                   // IntegratedScrolling = false,
-                                    //ItemYSpacing = 2,
-                                    SmallImageList = FNodesImageList,
-                                    Dock = DockStyle.Fill,
-                                  //  SmallImageView = true,
-                                  //  SelectedTextColor = Color.Navy
-                                };
-                //LView.GroupViewItemSelected += new EventHandler(CategoryGroupViewItemSelected);
-                //LView.Columns.Add(new ColumnHeader());
-                view.ItemSelectionChanged += LView_ItemSelectionChanged;
-
-                item = new NavigationPanePage();
-                //LItem.Client = LView;
-                item.Controls.Add(view);
-                item.Text = categoryName;
-                //HACK: It is very important to set the Name of the NavigationPanePage or the NavigationPane will get confused
-                item.Name = "NavigationPanePage" + _paletteGroupBar.NavigationPages.Count;
-                _paletteGroupBar.NavigationPages.Add(item);
+                if (String.Compare(existing.Header, categoryName, true) == 0)
+                    return existing;
             }
-            return (ListView)item.Controls[0];
+
+            // Expanded rather than the default: CollapsedState.Default means a header the user cannot collapse.
+            var group = new ListViewGroup(categoryName) { CollapsedState = ListViewGroupCollapsedState.Expanded };
+            _paletteList.Groups.Add(group);
+            return group;
         }
 
-       
+
 
         internal void LoadPalette()
         {
@@ -166,10 +176,19 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
                                     Description = GetDescription(type),
                                     ImageIndex = GetDesignerImage(type)
                                 };
-                    ListView category = EnsureCategory(GetDesignerCategory(type));
-                    category.Items.Add(item);
+                    item.Group = EnsureCategory(GetDesignerCategory(type));
+                    _paletteList.Items.Add(item);
                 }
             }
+
+            // To the content rather than to the pane: the longest shipped class name is half as wide again as the
+            // palette's docked width, so a column sized to the pane would clip it with nowhere to scroll, and one
+            // sized to a guess would clip it or scroll past the end of every other row.
+            // NOTE: this measures every row, once per palette load - 67 rows for the shipped node types, which is
+            // nothing. If an application assembly ever registers node types by the hundred and opening a designer
+            // starts to feel slow, this line is where to look first.
+            if (_paletteList.Items.Count > 0)
+                _paletteList.AutoResizeColumn(0, ColumnHeaderAutoResizeStyle.ColumnContent);
         }
 
         public void SelectPaletteItem(PaletteItem item, bool isMultiDrop)
@@ -180,53 +199,50 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
 
                 if (_selectedPaletteItem != null)
                 {
-                    //FSelectedPaletteItem.ListView.ButtonView = false;
-                   // FSelectedPaletteItem.ListView.SelectedTextColor = Color.Navy;                    
+                    _selectedPaletteItem.Font = _paletteList.Font;
+                    // Clear the list's own selection when disarming, or the item stays selected and clicking it again
+                    // raises no selection change - so the same element could not be picked twice in a row after a drop.
+                    if (item == null)
+                        _selectedPaletteItem.Selected = false;
                 }
 
                 _selectedPaletteItem = item;
 
                 if (_selectedPaletteItem != null)
                 {
-                    //FSelectedPaletteItem.ListView.ButtonView = true;
-                    //FSelectedPaletteItem.ListView.SelectedItem =
-                    //    FSelectedPaletteItem.ListView.GroupViewItems.IndexOf(FSelectedPaletteItem);
-
                     _selectedPaletteItem.Selected = true;
 
-                   // if (FIsMultiDrop)
-                   //     FSelectedPaletteItem.ListView.SelectedTextColor = Color.Blue;*/
+                    // Multi-drop keeps the element armed across drops, so it has to look different from a plain pick.
+                    // The control suite this replaced drew that with the whole view's selected-text colour.
+                    if (_isMultiDrop)
+                        _selectedPaletteItem.Font = _multiDropFont;
 
                     NodesTree.PaletteItem = _selectedPaletteItem;
                     SetStatus(_selectedPaletteItem.Description);
-                    //FPointerGroupView.ButtonView = false;
+                    SetPointerArmed(false);
                 }
                 else
                 {
                     NodesTree.PaletteItem = null;
                     SetStatus(String.Empty);
-                    //FPointerGroupView.ButtonView = true;
+                    SetPointerArmed(true);
                 }
 
                 NodesTree.Select();
             }
         }
-       
+
+        /// <summary> Keeps the Pointer row drawn as armed exactly when no palette item is. </summary>
+        private void SetPointerArmed(bool armed)
+        {
+            _pointerGroupView.Items[0].Selected = armed;
+        }
+
 
         public void PaletteItemDropped()
         {
             if (!IsMultiDrop)
                 SelectPaletteItem(null, false);
-        }
-
-        private NavigationPanePage FindPaletteBarItem(string text)
-        {
-            foreach (NavigationPanePage item in _paletteGroupBar.NavigationPages)
-            {
-                if (String.Compare(item.Text, text, true) == 0)
-                    return item;
-            }
-            return null;
         }
 
         protected override bool ProcessDialogKey(Keys key)
@@ -244,35 +260,17 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
             return base.ProcessDialogKey(key);
         }
 
-        /*private void FPointerGroupView_GroupViewItemSelected(object ASender, EventArgs AArgs)
+        private void FPointerGroupView_Click(object sender, EventArgs args)
         {
-            SelectPaletteItem(null, false);
-        }*/
-
-        private void FPointerGroupView_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs e)
-        {
-            
             SelectPaletteItem(null, false);
         }
 
-        /*private void CategoryGroupViewItemSelected(object ASender, EventArgs AArgs)
+        private void PaletteList_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs args)
         {
-            var LView = (GroupView) ASender;
-            SelectPaletteItem
-                (
-                (PaletteItem) LView.GroupViewItems[LView.SelectedItem],
-                ModifierKeys == Keys.Shift
-                );
-        }*/
-
-        void LView_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs args)
-        {
-            var view = (ListView)sender;
-            /*SelectPaletteItem((PaletteItem)LView.GroupViewItems[LView.SelectedItem],
-                ModifierKeys == Keys.Shift);*/
-
-            var selectedItem = (PaletteItem) args.Item;
-            SelectPaletteItem(selectedItem,ModifierKeys == Keys.Shift);
+            // Only the arriving selection: a single-select list reports the outgoing item first, and arming that one
+            // again would undo the pick.
+            if (args.IsSelected)
+                SelectPaletteItem((PaletteItem)args.Item, ModifierKeys == Keys.Shift);
         }
 
         #region Palette

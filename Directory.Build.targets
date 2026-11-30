@@ -95,10 +95,11 @@
         through that project's own answer to this target), and what is left is resolved by RAR from a HintPath. Treated as
         Output rather than Package because that is what it is to the layout - a file that must sit beside this project's
         assembly - and because the private/shared split the package files get is about NuGet package ids, which these have
-        none of. Today that is external\ICSharpCode.TextEditor.dll in both Frontend.Client.Windows and Dataphoria, and the
-        three Ascend assemblies in Dataphoria; ui-editor-and-docking replaces both products, and is therefore the ticket
-        that can delete this line, once no project has a loose reference left. The docking library used to be here too and
-        is a package file from now on (ui-docking-replace).
+        none of. Today that is external\ICSharpCode.TextEditor.dll and nothing else, in both Frontend.Client.Windows and
+        Dataphoria; 37.5-ui-editor-and-docking replaces the text editor, and is therefore the ticket that can delete this
+        line, once no project has a loose reference left. Two products used to be here and are not: the docking library,
+        a package file since ui-docking-replace, and the three Ascend assemblies in Dataphoria, deleted outright with the
+        form designer's palette rewrite (37-ui-toolbox-replace-ascend).
       -->
       <_DataphorLayoutItem Include="@(ReferenceCopyLocalPaths)"
                            Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)' == '' and '%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ResolveAssemblyReference'"

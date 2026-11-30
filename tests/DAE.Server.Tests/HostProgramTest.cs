@@ -126,11 +126,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// Every program the runtime layout's bin\ holds, by dependency file. A program added to the Bin list of
 		// tools\layout\Layout.csproj belongs here: the second case below is what keeps its dependency file and the layout
 		// in step, and that failure mode is not visible at compile time. The Windows client and Dataphoria are what make
-		// that case cover loose assembly references (ICSharpCode.TextEditor.dll for both; the three Ascend assemblies as
-		// well for Dataphoria - files their dependency files name and only GetDataphorLayoutItems' loose-reference branch
-		// puts in bin\). Dataphoria's docking library is a package file since ui-docking-replace, and reaches bin\ the way
-		// Npgsql and the SQLite interop do; the case compares by file name over whatever the dependency file names, so it
-		// covers both routes without knowing which is which.
+		// that case cover loose assembly references (ICSharpCode.TextEditor.dll for both - a file their dependency files
+		// name and only GetDataphorLayoutItems' loose-reference branch puts in bin\). Dataphoria's docking library is a
+		// package file since ui-docking-replace, and reaches bin\ the way Npgsql and the SQLite interop do; its three
+		// Ascend assemblies were loose references too until 37-ui-toolbox-replace-ascend deleted them. The case compares
+		// by file name over whatever the dependency file names, so it covers every route without knowing which is which,
+		// and needed no change when the two products moved.
 		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
 
 		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host

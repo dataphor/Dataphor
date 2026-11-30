@@ -13,9 +13,18 @@
         /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
+            if (disposing)
             {
-                components.Dispose();
+                if (components != null)
+                {
+                    components.Dispose();
+                }
+                // Built in InitializeGroupView rather than by the designer, so the container does not own it.
+                if (_multiDropFont != null)
+                {
+                    _multiDropFont.Dispose();
+                    _multiDropFont = null;
+                }
             }
             base.Dispose(disposing);
         }
