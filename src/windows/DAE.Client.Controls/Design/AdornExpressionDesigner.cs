@@ -198,8 +198,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			AutoScaleMode = AutoScaleMode.Dpi;
 			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			// NOTE: an outer Size, with the same consequence NameValueEdit's own NOTE above measures and names a ticket
-			// for; this dialog cannot be constructed without a MetaData, so its own numbers at 192 are unmeasured.
+			// NOTE: an outer Size, with the same consequence NameValueEdit's own NOTE above explains, and measurably
+			// worse here.  Measured 2026-11-30 against a new MetaData(): 307 by 261 of client area at 96 dots per inch
+			// with nothing outside it and nothing cut off, and 594 by 458 at 192 where 614 by 522 was wanted - which
+			// leaves the group box 20 dots past the right edge and the OK and Cancel buttons below the bottom of the
+			// client area altogether, so a user has to drag the dialog bigger before either can be clicked.  Two of its
+			// captions are cut off as well, for the separate reason recorded at _labelComment below.
+			// bug-design-dialog-sized-by-its-outer-size carries both.
 			Size = new System.Drawing.Size(TagFormWidth,TagFormHeight);
 			Text = "Metadata Edit";
 			_radioButtonNone = new RadioButton();
@@ -224,6 +229,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_labelComment = new Label();
 			_labelComment.Parent = _groupMetaData;
 			_labelComment.Location = new Point(8,20);
+			// NOTE: a fixed height for one line of text.  The scale pass doubles it to 30 while the font the line has to
+			// hold grows to 32, so this caption and the Tags one below are cut off at 192 dots per inch and fit at 96
+			// (measured 2026-11-30).  Dropping the assignment would let the label size itself, and would move both
+			// captions at 96 as well, which is why it is not done here: the second arm of
+			// bug-design-dialog-sized-by-its-outer-size.
 			_labelComment.Height = 15;
 			_labelComment.Text = "Comment";
 			_textBoxComment = new TextBox();

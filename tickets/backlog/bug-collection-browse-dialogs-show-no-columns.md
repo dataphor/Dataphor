@@ -1,7 +1,7 @@
 description: Four small dialogs in the form designer, the ones for picking the columns of a key or an order and for listing constraints, show an empty list instead of what they are meant to be listing.
 architecture: docs/modernization-plan.md#ws6-windows-client-and-dataphoria
 files: src/windows/DAE.Client.Controls/Design/Editor.cs
-repro: static
+repro: verified
 severity: wrong-result
 likelihood: normal-use
 tradeoffs: Four rarely-opened design-time dialogs, broken this way since the 2008 source import, and adding the missing call changes what four public dialogs look like without anyone being able to check the result against a working version - a maintainer may reasonably want it driven by hand first, or leave it alone until someone complains.
@@ -20,7 +20,7 @@ So the single site that has to change is the missing call. The natural place is 
 
 This is not a port regression. The call is absent in the 2008 source this repository starts from, so these dialogs have presumably looked like this for their whole life, which is the most likely reason nobody has reported it - they may simply never be opened.
 
-**`repro: static`.** Found by reading the code while `ui-dataphoria-dpi-mode` was converting these dialogs' scaling, and recorded as a `NOTE:` on `InitColumns` naming this ticket. What would confirm it: start the development environment, open a form designer on a document with an adorn or a table node, select the node, and click the editor button on its `Keys`, `Orders`, `Constraints` or column-expressions property. A list with no headings and no visible rows is the defect.
+**`repro: verified`.** Found by reading the code while `ui-dataphoria-dpi-mode` was converting these dialogs' scaling, and recorded as a `NOTE:` on `InitColumns` naming this ticket. That ticket's review then constructed all four dialogs against the built control library and read their list views: **every one reports a column count of zero**, measured 2026-11-30, at an ordinary display scaling and at 200 %. It is still worth one look on screen, because what an empty details-view list looks like to a user is the part a column count cannot show: start the development environment, open a form designer on a document with an adorn or a table node, select the node, and click the editor button on its `Keys`, `Orders`, `Constraints` or column-expressions property.
 
 ## What "fixed" means
 

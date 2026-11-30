@@ -1715,7 +1715,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			this.btnUp.Size = new System.Drawing.Size(24, 23);
 			this.btnUp.TabIndex = 4;
 			this.btnUp.Click += new System.EventHandler(this.btnUp_Click);
-			this.btnUp.Image = LoadBitmap("Alphora.Dataphor.DAE.Design.UpArrow.bmp");
+			this.btnUp.Image = LoadBitmap("Alphora.Dataphor.DAE.Client.Controls.Design.UpArrow.bmp");
 			// 
 			// btnDown
 			// 
@@ -1724,7 +1724,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			this.btnDown.Size = new System.Drawing.Size(24, 23);
 			this.btnDown.TabIndex = 5;
 			this.btnDown.Click += new System.EventHandler(this.btnDown_Click);
-			this.btnDown.Image = LoadBitmap("Alphora.Dataphor.DAE.Design.DownArrow.bmp");
+			this.btnDown.Image = LoadBitmap("Alphora.Dataphor.DAE.Client.Controls.Design.DownArrow.bmp");
 			// 
 			// btnOK
 			// 
@@ -1769,6 +1769,16 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		}
 
+		/// <remarks>
+		///		The argument is the whole manifest name, root namespace included.  Until this review the four call sites
+		///		in this class and in KeyDefinitionEdit below asked for "Alphora.Dataphor.DAE.Design.UpArrow.bmp" and its
+		///		DownArrow sibling - the names those files had in the legacy Alphora.Dataphor.DAE assembly, where this
+		///		folder used to live.  They are not resources of this assembly, which embeds them under its own
+		///		Alphora.Dataphor.DAE.Client.Controls root, so GetManifestResourceStream answered null, new Bitmap(null)
+		///		threw ArgumentNullException out of InitializeComponent, and neither of these two dialogs could be opened
+		///		at all.  A name like that is invisible to the compiler and to every resource pass that checks only what is
+		///		embedded: HardCodedResourceNameTest in tests/UI.Tests checks the asking side.
+		/// </remarks>
 		protected System.Drawing.Bitmap LoadBitmap(string resourceName)
 		{
 			System.Drawing.Bitmap result = new System.Drawing.Bitmap(typeof(OrderDefinitionEdit).Assembly.GetManifestResourceStream(resourceName));
@@ -2380,7 +2390,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			this.btnUp.Size = new System.Drawing.Size(24, 23);
 			this.btnUp.TabIndex = 4;
 			this.btnUp.Click += new System.EventHandler(this.btnUp_Click);
-			this.btnUp.Image = LoadBitmap("Alphora.Dataphor.DAE.Design.UpArrow.bmp");
+			this.btnUp.Image = LoadBitmap("Alphora.Dataphor.DAE.Client.Controls.Design.UpArrow.bmp");
 			// 
 			// btnDown
 			// 
@@ -2389,7 +2399,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			this.btnDown.Size = new System.Drawing.Size(24, 23);
 			this.btnDown.TabIndex = 5;
 			this.btnDown.Click += new System.EventHandler(this.btnDown_Click);
-			this.btnDown.Image = LoadBitmap("Alphora.Dataphor.DAE.Design.DownArrow.bmp");
+			this.btnDown.Image = LoadBitmap("Alphora.Dataphor.DAE.Client.Controls.Design.DownArrow.bmp");
 			// 
 			// btnOK
 			// 
@@ -2434,6 +2444,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		}
 
+		/// <remarks> The whole manifest name; OrderDefinitionEdit.LoadBitmap above carries why that is worth saying. </remarks>
 		protected System.Drawing.Bitmap LoadBitmap(string resourceName)
 		{
 			System.Drawing.Bitmap result = new System.Drawing.Bitmap(typeof(KeyDefinitionEdit).Assembly.GetManifestResourceStream(resourceName));

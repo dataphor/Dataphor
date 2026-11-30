@@ -57,6 +57,7 @@
     <Compile Include="FrontendClientEditorAttributeTest.cs" />
     <Compile Include="FrontendClientResourceTest.cs" />
     <Compile Include="FrontendClientSerializationTest.cs" />
+    <Compile Include="HardCodedResourceNameTest.cs" />
     <Compile Include="ImageCaptureFormTest.cs" />
     <Compile Include="NodeTypeChecklistTest.cs" />
     <Compile Include="NodeTypes.cs" />

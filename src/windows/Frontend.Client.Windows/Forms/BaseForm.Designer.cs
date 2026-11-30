@@ -132,7 +132,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// size from OnGetNaturalSize() plus the live control sizes in GetBorderSize(). A one-off scaling at handle creation
 			// would be scaling something about to be recomputed, so it could only do harm. The descendants that add absolutely
 			// positioned children of their own set the baseline on themselves, which scales those children and leaves the docked
-			// chrome alone. docs/architecture/frontend.md has the whole picture. One piece of that chrome does not size itself
+			// chrome alone. docs/architecture/high-resolution.md has the whole picture. One piece of that chrome does not size itself
 			// after all - the status bar, whose hint panel springs and so cannot auto-size - and BaseForm.ScaleToDisplay converts
 			// the two heights below by hand; the measurement is in that method's remarks.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;

@@ -40,8 +40,9 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </para>
 	/// <para>
 	/// The pairs are matched in order - the i-th <c>AutoScaleMode</c> assignment must come before the i-th baseline -
-	/// because a file can hold more than one form: <c>DAE.Client.Controls/Design/Editor.cs</c> holds nine, eight of
-	/// which carry a baseline. Taking the first of each would have asked only whether the file's first form is right.
+	/// because a file can hold more than one form: <c>DAE.Client.Controls/Design/Editor.cs</c> holds twelve, eight of
+	/// which carry a baseline of their own - the other four are browse dialogs deriving from the first and inheriting
+	/// its. Taking the first of each would have asked only whether the file's first form is right.
 	/// Matching in order is correct as long as each form in a file assigns both, and still catches a designer that
 	/// reordered any one pair; a form that carries a baseline and assigns no mode at all shifts the pairing and is
 	/// reported too.
