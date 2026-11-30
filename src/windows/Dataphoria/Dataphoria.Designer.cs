@@ -576,7 +576,16 @@ namespace Alphora.Dataphor.Dataphoria
             // 
             this.FDebugStepIntoMenuItem.Image = global::Alphora.Dataphor.Dataphoria.MenuImages.DebugStepInto;
             this.FDebugStepIntoMenuItem.Name = "FDebugStepIntoMenuItem";
-            this.FDebugStepIntoMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F12;
+            // F11, not the F12 this item was given in 2009: View > Dataphor Explorer above declares F12 as well, and
+            // the Explorer wins (measured - F12 reopens a closed Explorer pane and never steps), so Step Into has had
+            // no working shortcut for its whole life. F11 is unclaimed anywhere in this shell and is what a developer
+            // expects Step Into to be; moving the Explorer instead would change a keystroke people press all day.
+            // NOTE: nothing stops a second item claiming a shortcut this one already has. One assertion over the menu
+            // bar's items would catch that whole class, and there is nowhere to put it today: UI.Tests deliberately
+            // does not construct this shell, because doing so reads and writes the user's settings file
+            // (DataphoriaFormConstructionTest records the exclusion and why). Add the uniqueness check if the shell
+            // ever becomes constructible there.
+            this.FDebugStepIntoMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F11;
             this.FDebugStepIntoMenuItem.Size = new System.Drawing.Size(191, 22);
             this.FDebugStepIntoMenuItem.Text = "Step &Into";
             // 

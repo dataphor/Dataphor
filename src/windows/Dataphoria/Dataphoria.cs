@@ -451,6 +451,14 @@ namespace Alphora.Dataphor.Dataphoria
 									_dataSession = null;
 									dataSession.Dispose(); // Set the DataSession null before the close to ensure the Dataphoria appears disconnected and cleanup executes properly.
 								}
+
+								// The debug items the debugger's own state drives were brought up to date by the clear-state above,
+								// but that runs while the session is still open, so the four gated on IsConnected alone were left
+								// enabled on a disconnected shell (measured). Here the session is gone, so this is the first point at
+								// which asking again gives the right answer.
+								UpdateDebuggerState();
+								UpdateBreakOnException();
+								UpdateBreakOnStart();
 							}							
 						}
 					}
@@ -1434,8 +1442,7 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private void ShowWarnings()
 		{
-			_dockContentErrorListView.Show(FDockPanel);
-			_dockContentErrorListView.Activate();								   
+			ShowDockContent(_dockContentErrorListView);
 		}
 
 		private void WarningsAdded(object sender, EventArgs args)
@@ -1830,29 +1837,50 @@ namespace Alphora.Dataphor.Dataphoria
 				case "FViewSessionsMenuItem":
 				case "FViewSessionsButton" :
 					EnsureSessionView();
-					_dockContentSessionsView.Show(FDockPanel);
+					ShowDockContent(_dockContentSessionsView);
 					break;
 				case "FViewProcessesMenuItem":
 				case "FViewProcessesButton":
 					EnsureProcessesView();
-					_dockContentProcessesView.Show(FDockPanel);
+					ShowDockContent(_dockContentProcessesView);
 					break;
 				case "FViewDebugProcessesMenuItem" :
 				case "FViewDebugProcessesButton":
 					EnsureDebugProcessesView();
-					_dockContentDebugProcessesView.Show(FDockPanel);
+					ShowDockContent(_dockContentDebugProcessesView);
 					break;
 				case "FViewCallStackMenuItem":
 				case "FViewCallStackButton" :
 					EnsureCallStackView();
-					_dockContentCallStackView.Show(FDockPanel);
+					ShowDockContent(_dockContentCallStackView);
 					break;
 				case "FViewStackMenuItem":
 				case "FViewStackButton":
 					EnsureStackView();
-					_dockContentStackView.Show(FDockPanel);
+					ShowDockContent(_dockContentStackView);
 					break;
 			}
+		}
+
+		/// <summary> Shows a docked view and brings it forward. </summary>
+		/// <remarks>
+		/// Show alone leaves a content that is already open sitting behind whichever sibling shares its pane, so a
+		/// second View Sessions would look as though it did nothing; Activate selects it in its tab group.
+		/// <para>
+		/// This pairing is also why the five debug views are docked rather than auto-hidden. They were hinted
+		/// DockBottomAutoHide, which draws a content collapsed to a sliver tab on the window's edge, and Show on its
+		/// own never brought it out - which is what made View Sessions and View Processes look dead. Activate is not
+		/// enough on its own either: measured, an auto-hidden content activated from a tool strip button slides back
+		/// as the strip takes the focus again, so the pane is collapsed by the time anyone looks. A grid of sessions
+		/// or a call stack is read continuously while stepping rather than glanced at like a notification, so these
+		/// five dock at the bottom and stay there; the Errors/Warnings pane, which is a notification pane and pops
+		/// itself from code rather than from a button, keeps its auto-hide hint.
+		/// </para>
+		/// </remarks>
+		private void ShowDockContent(DockContent content)
+		{
+			content.Show(FDockPanel);
+			content.Activate();
 		}
 
 		private void UpdateDebuggerState()
@@ -1909,7 +1937,7 @@ namespace Alphora.Dataphor.Dataphoria
 				_dockContentSessionsView.Controls.Add(_sessionsView);
 				_dockContentSessionsView.TabText = "Sessions";
 				_dockContentSessionsView.Text = "Sessions - Dataphoria";
-				_dockContentSessionsView.ShowHint = DockState.DockBottomAutoHide;
+				_dockContentSessionsView.ShowHint = DockState.DockBottom;
 			}
 		}
 
@@ -1927,7 +1955,7 @@ namespace Alphora.Dataphor.Dataphoria
 				_dockContentProcessesView.Controls.Add(_processesView);
 				_dockContentProcessesView.TabText = "Processes";
 				_dockContentProcessesView.Text = "Processes - Dataphoria";
-				_dockContentProcessesView.ShowHint = DockState.DockBottomAutoHide;
+				_dockContentProcessesView.ShowHint = DockState.DockBottom;
 			}
 		}
 
@@ -1945,7 +1973,7 @@ namespace Alphora.Dataphor.Dataphoria
 				_dockContentDebugProcessesView.Controls.Add(_debugProcessesView);
 				_dockContentDebugProcessesView.TabText = "Debug Processes ";
 				_dockContentDebugProcessesView.Text = "Debug Processes - Dataphoria";
-				_dockContentDebugProcessesView.ShowHint = DockState.DockBottomAutoHide;
+				_dockContentDebugProcessesView.ShowHint = DockState.DockBottom;
 			}
 		}
 
@@ -1963,7 +1991,7 @@ namespace Alphora.Dataphor.Dataphoria
 				_dockContentCallStackView.Controls.Add(_callStackView);
 				_dockContentCallStackView.TabText = "Call Stack";
 				_dockContentCallStackView.Text = "Call Stack - Dataphoria";
-				_dockContentCallStackView.ShowHint = DockState.DockBottomAutoHide;
+				_dockContentCallStackView.ShowHint = DockState.DockBottom;
 			}
 		}
 
@@ -1981,7 +2009,7 @@ namespace Alphora.Dataphor.Dataphoria
 				_dockContentStackView.Controls.Add(_stackView);
 				_dockContentStackView.TabText = "Stack";
 				_dockContentStackView.Text = "Stack - Dataphoria";
-				_dockContentStackView.ShowHint = DockState.DockBottomAutoHide;
+				_dockContentStackView.ShowHint = DockState.DockBottom;
 			}
 		}
 
