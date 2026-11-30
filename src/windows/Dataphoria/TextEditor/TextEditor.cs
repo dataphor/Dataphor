@@ -203,11 +203,7 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 
         private void UpdateTitle()
         {
-            // Text as well as TabText: BaseForm.Designer.cs assigns both to the literal "BaseForm", and the
-            // window caption is what accessibility and the MDI child window report.
-            string title = _service.GetDescription() + (_service.IsModified ? "*" : "");
-            this.TabText = title;
-            this.Text = title;
+            SetCaption(_service.GetDescription() + (_service.IsModified ? "*" : ""));
         }
 
         // Service callbacks

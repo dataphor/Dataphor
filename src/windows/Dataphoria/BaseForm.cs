@@ -32,8 +32,26 @@ namespace Alphora.Dataphor.Dataphoria
 				DisposeStatusBar();
 				FStatusHighlightTimer.Dispose();
 				FStatusHighlightTimer = null;
+				// The container InitializeComponent builds, which nothing disposed: FToolTip owns a native window and
+				// outlived every document window the environment closed.  The timer is in the container too, so the line
+				// above is now redundant as a disposal - it stays for the null, which StatusHighlightTimerTick reads.
+				if (components != null)
+					components.Dispose();
 				base.Dispose(disposing);
 			}
+		}
+
+		/// <summary> Sets the window caption and the document tab caption to the same text. </summary>
+		/// <remarks>
+		///		Neither can be left alone.  BaseForm.Designer.cs assigns the literal "BaseForm" to both, so the
+		///		docking library never falls back to Text for the document tab, and nothing derives the window
+		///		caption - what accessibility reports as the MDI child's name - from TabText.  A designer document
+		///		that sets only one of them leaves "BaseForm" showing in the other.
+		/// </remarks>
+		protected void SetCaption(string caption)
+		{
+			TabText = caption;
+			Text = caption;
 		}
 
 		#region StatusBar

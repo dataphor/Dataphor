@@ -270,6 +270,11 @@ namespace Alphora.Dataphor.UI.Tests
 									// still reached - an exception raised here, inside the multiple-assertion block,
 									// would abandon the rest of the pass.
 									Assert.DoesNotThrow(() => control.Dispose(), type.FullName);
+
+									// And held to having actually been disposed, which is the other half of the same thing: a
+									// Dispose override that returns early never reaches Control.Dispose(bool), so the window
+									// handle and the child controls are never released and nothing throws to say so.
+									Assert.That(control.IsDisposed, Is.True, type.FullName + " was disposed without reaching Control.Dispose(bool)");
 								}
 							}
 						}

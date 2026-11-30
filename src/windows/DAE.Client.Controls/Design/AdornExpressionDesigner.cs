@@ -105,6 +105,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				finally
 				{
 					_disposed = true;
+					// Disposing the children is not disposing the form: without this the window handle was never released
+					// and IsDisposed never became true, for every one of these dialogs ever opened.
+					base.Dispose(disposing);
 				}
 			}
 		}
@@ -304,6 +307,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				finally
 				{
 					_disposed = true;
+					// Disposing the children is not disposing the form: without this the window handle was never released
+					// and IsDisposed never became true, for every one of these dialogs ever opened.
+					base.Dispose(disposing);
 				}
 			}
 		}

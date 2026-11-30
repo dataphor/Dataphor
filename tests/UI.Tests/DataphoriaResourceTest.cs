@@ -207,5 +207,45 @@ namespace Alphora.Dataphor.UI.Tests
 			ResourceManager general = new ResourceManager(Prefix + "General", DataphoriaAssembly);
 			Assert.That(general.GetResourceSet(CultureInfo.InvariantCulture, true, true), Is.Not.Null);
 		}
+
+		/// <summary>
+		/// The other direction, per key rather than per set. The three tables' accessor classes are checked in and
+		/// maintained by hand - no Generator metadata in the project file regenerates Strings.Designer.cs,
+		/// General.Designer.cs or DataphoriaException.Designer.cs from their resx - so an accessor can name a key its
+		/// resx does not hold. A ResourceManager answers a missing name with null rather than throwing, so what reaches
+		/// the user is an empty caption or an empty message and nothing in a build says why. The counts above hold the
+		/// resx side of each table; this calls every accessor on the other side. Reflection, because all three classes
+		/// are internal.
+		/// </summary>
+		[TestCase("Strings")]
+		[TestCase("General")]
+		[TestCase("DataphoriaException")]
+		public void EveryAccessorOfATableResolves(string tableName)
+		{
+			Type table = DataphoriaAssembly.GetType(Prefix + tableName, true);
+			int accessors = 0;
+
+			Assert.Multiple
+				(
+					() =>
+					{
+						foreach (PropertyInfo property in table.GetProperties(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+						{
+							// ResourceManager and Culture are the class's own plumbing, not entries of the table.
+							if ((property.Name == "ResourceManager") || (property.Name == "Culture"))
+								continue;
+
+							accessors++;
+							object value = null;
+							string name = tableName + "." + property.Name;
+							Assert.DoesNotThrow(() => { value = property.GetValue(null); }, name);
+							Assert.That(value, Is.Not.Null, name + " names a resource its resx does not hold");
+						}
+					}
+				);
+
+			// So that a reflection change which stops seeing the accessors fails rather than passes vacuously.
+			Assert.That(accessors, Is.GreaterThan(0), tableName + " exposes no accessors to call");
+		}
 	}
 }

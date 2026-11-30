@@ -68,47 +68,55 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
 		protected override void Dispose(bool disposed)
 		{
-			if (!IsDisposed && (Dataphoria != null))
+			if (!IsDisposed)
 			{
 				try
 				{
-					SetDesignHost(null, true);
-				}
-				finally
-				{
-					try
-					{
-						_palettePanel.ClearPalette();
-					}
-					finally
+					// Only the constructor that is given a Dataphoria has any of this to undo, and the parameterless one
+					// DataphoriaFormConstructionTest uses has no design service and so no Dataphoria to ask.  Guarding the
+					// work rather than the whole method is what keeps the container and base.Dispose reachable for such an
+					// instance: both were skipped outright, so the window handle and the child controls were never released
+					// and nothing said so.  Same shape as D4Editor.DeinitializeDebugger.
+					if (Dataphoria != null)
 					{
 						try
 						{
-							if (_frontendSession != null)
-							{
-								_frontendSession.Dispose();
-								_frontendSession = null;
-							}
+							SetDesignHost(null, true);
 						}
 						finally
 						{
 							try
 							{
-								Dataphoria.OnFormDesignerLibrariesChanged -= new EventHandler(FormDesignerLibrariesChanged);
+								_palettePanel.ClearPalette();
 							}
 							finally
 							{
 								try
 								{
-									if (components != null)
-										components.Dispose();
+									if (_frontendSession != null)
+									{
+										_frontendSession.Dispose();
+										_frontendSession = null;
+									}
 								}
 								finally
 								{
-									base.Dispose(disposed);
+									Dataphoria.OnFormDesignerLibrariesChanged -= new EventHandler(FormDesignerLibrariesChanged);
 								}
 							}
 						}
+					}
+				}
+				finally
+				{
+					try
+					{
+						if (components != null)
+							components.Dispose();
+					}
+					finally
+					{
+						base.Dispose(disposed);
 					}
 				}
 			}
@@ -708,18 +716,16 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
 		private void UpdateTitle()
 		{
-			// Text as well as TabText: BaseForm.Designer.cs assigns both to the literal "BaseForm", and the
-			// window caption is what accessibility and the MDI child window report.
-			string title =
+			SetCaption
+				(
 				String.Format
 					(
 					"{0} - {1}{2}",
 					(_isDesignHostOwner ? Strings.Designer : Strings.LiveDesigner),
 					_service.GetDescription(),
 					(_service.IsModified ? "*" : String.Empty)
-					);
-			TabText = title;
-			Text = title;
+					)
+				);
 		}
 
 		protected string GetDocumentExpression(DesignBuffer buffer)

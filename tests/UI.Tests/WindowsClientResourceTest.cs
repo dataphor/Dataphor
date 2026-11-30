@@ -168,5 +168,43 @@ namespace Alphora.Dataphor.UI.Tests
 			ResourceManager general = new ResourceManager(Prefix + "General", WindowsClientAssembly);
 			Assert.That(general.GetObject("cogwheel"), Is.InstanceOf<Bitmap>());
 		}
+
+		/// <summary>
+		/// The other direction, per key rather than per set, and the counterpart of
+		/// DataphoriaResourceTest.EveryAccessorOfATableResolves. Strings.Designer.cs and General.Designer.cs are checked
+		/// in and maintained by hand - no Generator metadata in the project file regenerates either from its resx - so an
+		/// accessor can name a key its resx does not hold. A ResourceManager answers a missing name with null rather than
+		/// throwing, so what reaches the user is an empty caption or a null picture and nothing in a build says why.
+		/// Reflection, because both classes are internal.
+		/// </summary>
+		[TestCase("Strings")]
+		[TestCase("General")]
+		public void EveryAccessorOfATableResolves(string tableName)
+		{
+			Type table = WindowsClientAssembly.GetType(Prefix + tableName, true);
+			int accessors = 0;
+
+			Assert.Multiple
+				(
+					() =>
+					{
+						foreach (PropertyInfo property in table.GetProperties(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+						{
+							// ResourceManager and Culture are the class's own plumbing, not entries of the table.
+							if ((property.Name == "ResourceManager") || (property.Name == "Culture"))
+								continue;
+
+							accessors++;
+							object value = null;
+							string name = tableName + "." + property.Name;
+							Assert.DoesNotThrow(() => { value = property.GetValue(null); }, name);
+							Assert.That(value, Is.Not.Null, name + " names a resource its resx does not hold");
+						}
+					}
+				);
+
+			// So that a reflection change which stops seeing the accessors fails rather than passes vacuously.
+			Assert.That(accessors, Is.GreaterThan(0), tableName + " exposes no accessors to call");
+		}
 	}
 }

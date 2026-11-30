@@ -48,11 +48,17 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 
 		protected override void Dispose(bool disposed)
 		{
-			if (!IsDisposed && (Dataphoria != null))
+			if (!IsDisposed)
 			{
 				try
 				{
-					Dataphoria.Settings.SetSetting("Analyzer.ExpandOnDemand", _analyzerControl.MainSurface.ExpandOnDemand);
+					// Only the constructor that is given a Dataphoria has a design service to ask for one, and the
+					// parameterless one DataphoriaFormConstructionTest uses has none.  Guarding the setting write rather
+					// than the whole method is what keeps base.Dispose reachable for such an instance: it was skipped
+					// outright, so the window handle and the child controls were never released and nothing said so.
+					// Same shape as D4Editor.DeinitializeDebugger.
+					if (Dataphoria != null)
+						Dataphoria.Settings.SetSetting("Analyzer.ExpandOnDemand", _analyzerControl.MainSurface.ExpandOnDemand);
 				}
 				finally
 				{
@@ -466,19 +472,17 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 
 		private void UpdateTitle()
 		{
-			// Both captions, because BaseForm.Designer.cs assigns TabText outright: the docking library
-			// therefore never falls back to Text for the document tab, so setting only Text leaves the tab
-			// reading "BaseForm".  Shaped like FormDesigner.UpdateTitle so the two tools read alike.
-			string title =
+			// Shaped like FormDesigner.UpdateTitle so the two tools read alike.
+			SetCaption
+				(
 				String.Format
 					(
 					"{0} - {1}{2}",
 					Strings.Analyzer_Title,
 					_service.GetDescription(),
 					(_service.IsModified ? "*" : String.Empty)
-					);
-			TabText = title;
-			Text = title;
+					)
+				);
 		}
 		
 		#endregion
