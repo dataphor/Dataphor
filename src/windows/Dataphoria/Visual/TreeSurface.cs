@@ -15,8 +15,27 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 {
 	public class TreeSurface : Surface
 	{
+		/// <summary> The design dot gaps between one node box and the next, horizontally and vertically. </summary>
 		public const int GutterWidth = 4;
 		public const int GutterHeight = 4;
+
+		/// <summary> The design dot width of a node box; <see cref="OnLayout"/> gives every box this width. </summary>
+		/// <remarks> A node's text is measured from the live font, so this has to follow the display or a box that held
+		/// its whole caption at 100 % ellipsises it at 200 %. </remarks>
+		public const int NodeWidth = 250;
+
+		/// <summary> The design dot size of the triangle drawn under a node that has children. </summary>
+		public const int StubWidth = 7;
+		public const int StubHeight = 6;
+
+		/// <remarks>
+		/// Converted once for the process rather than at each read, because <see cref="OnLayout"/> places a node box
+		/// from these and <see cref="OnPaint"/> draws the lines leading to it from the same numbers: a box drawn where
+		/// the lines do not reach it is exactly what two separate conversions would produce.
+		/// </remarks>
+		private static readonly int ScaledGutterWidth = DAE.Client.Controls.DisplayScale.Dots(GutterWidth);
+		private static readonly int ScaledGutterHeight = DAE.Client.Controls.DisplayScale.Dots(GutterHeight);
+		private static readonly int ScaledNodeWidth = DAE.Client.Controls.DisplayScale.Dots(NodeWidth);
 
 		public TreeSurface()
 		{
@@ -48,7 +67,13 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 		#region Cosmetic Properties
 
-		private int _rowHeight = 40;
+		/// <summary> The design dot counts <see cref="RowHeight"/> and <see cref="Indent"/> start at. </summary>
+		public const int DefaultRowHeight = 40;
+		public const int DefaultIndent = 40;
+
+		/// <remarks> Device dots, defaulted from the design dot count above.  Both of these are read for painting, for
+		/// hit testing and for scrolling, so there is one conversion here and none at the reads. </remarks>
+		private int _rowHeight = DAE.Client.Controls.DisplayScale.Dots(DefaultRowHeight);
 		public int RowHeight
 		{
 			get { return _rowHeight; }
@@ -65,7 +90,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			}
 		}
 
-		private int _indent = 40;
+		private int _indent = DAE.Client.Controls.DisplayScale.Dots(DefaultIndent);
 		public int Indent
 		{
 			get { return _indent; }
@@ -230,10 +255,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 				designer.Bounds =
 					new Rectangle
 					(
-						((node.Level() - _location.X) * _indent) + (GutterWidth / 2),
-						((i - _location.Y) * _rowHeight) + (GutterHeight / 2),
-						250,
-						_rowHeight - GutterHeight
+						((node.Level() - _location.X) * _indent) + (ScaledGutterWidth / 2),
+						((i - _location.Y) * _rowHeight) + (ScaledGutterHeight / 2),
+						ScaledNodeWidth,
+						_rowHeight - ScaledGutterHeight
 					);
 			}
 		}
@@ -408,7 +433,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 								(
 									bounds.X + (-_location.X * _indent),
 									bounds.Y + ((i - _location.Y) * _rowHeight),
-									(nodeLevel * _indent) + (GutterWidth / 2),
+									(nodeLevel * _indent) + (ScaledGutterWidth / 2),
 									_rowHeight
 								);
 
@@ -430,14 +455,27 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 								args.Graphics.DrawLine(shadowPen, x + 1, lineRect.Top, x + 1, y - 1);
 							}
 
-							// Draw the stub
+							// Draw the stub: a downward triangle straddling the bottom of the row, which is what says a
+							// collapsed node has children.  Its size is design dots and its apex is the middle of that
+							// size rather than the 3 and 4 dots this read before the display came into it - at 96 dots
+							// per inch those are the same number, StubWidth / 2 being 3.  The one-dot offsets around it
+							// are hairlines and stay as they are.
 							if (node.Children.Count > 0)
 							{
-								Rectangle rect = new Rectangle((((nodeLevel - _location.X) * _indent) + (_indent / 2) - (GutterWidth / 2)) - 1, lineRect.Bottom - 5, 7, 6);
+								int stubWidth = DAE.Client.Controls.DisplayScale.Dots(StubWidth);
+								int stubHeight = DAE.Client.Controls.DisplayScale.Dots(StubHeight);
+								Rectangle rect =
+									new Rectangle
+									(
+										(((nodeLevel - _location.X) * _indent) + (_indent / 2) - (ScaledGutterWidth / 2)) - 1,
+										lineRect.Bottom - (stubHeight - 1),
+										stubWidth,
+										stubHeight
+									);
 								if (args.Graphics.IsVisible(rect))
 								{
-									args.Graphics.DrawLine(shadowPen, new Point(rect.X + 4, rect.Bottom), new Point(rect.Right, rect.Y + 1));
-									args.Graphics.FillPolygon(brush, new Point[] {new Point(rect.X, rect.Y), new Point(rect.X + 3, rect.Bottom - 1), new Point(rect.Right - 1, rect.Y)});
+									args.Graphics.DrawLine(shadowPen, new Point(rect.X + (stubWidth / 2) + 1, rect.Bottom), new Point(rect.Right, rect.Y + 1));
+									args.Graphics.FillPolygon(brush, new Point[] {new Point(rect.X, rect.Y), new Point(rect.X + (stubWidth / 2), rect.Bottom - 1), new Point(rect.Right - 1, rect.Y)});
 								}
 							}
 						}

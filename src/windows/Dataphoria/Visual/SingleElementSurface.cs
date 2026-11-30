@@ -12,6 +12,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 {
 	public class SingleElementSurface : Surface
 	{
+		/// <summary> The design dot count <see cref="BorderSize"/> starts at, which was the whole of it before the
+		/// display's resolution came into this. </summary>
+		public const int DefaultBorderSize = 10;
+
 		public SingleElementSurface(object element, IElementDesigner designer)
 		{
 			SuspendLayout();
@@ -29,7 +33,11 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 		private IElementDesigner _designer;
 		public IElementDesigner Designer { get { return _designer; } }
 
-		private int _borderSize = 10;
+		/// <summary> The margin the surface leaves around its one element, in device dots. </summary>
+		/// <remarks> The default is ten design dots converted for the display, so a zoomed-in plan node sits as far
+		/// inside the surface as it did when Windows stretched the whole program.  A value assigned here is already in
+		/// device dots. </remarks>
+		private int _borderSize = DAE.Client.Controls.DisplayScale.Dots(DefaultBorderSize);
 		public int BorderSize
 		{
 			get { return _borderSize; }
@@ -37,7 +45,9 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			{
 				if (value < 0)
 					value = 0;
-				if (_borderSize == value)
+				// Was "==", so every assignment of a different size was discarded and only an assignment of the size it
+				// already held did anything.  Nothing in the program assigns this, which is why nobody met it.
+				if (_borderSize != value)
 				{
 					_borderSize = value;
 					PerformLayout();

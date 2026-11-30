@@ -11,10 +11,24 @@ using System.Windows.Forms;
 
 namespace Alphora.Dataphor.Dataphoria.Visual
 {
+	/// <summary> A box with a tab-shaped header drawn across its top. </summary>
+	/// <remarks> NOTE: nothing in this program constructs one - the query analyzer is the drawing engine's only user
+	/// and it draws plan nodes with <see cref="FloatingBox"/> and <see cref="TextDesignerBox"/> - so the sizes below
+	/// are converted for the display by the same rule as the rest of the engine rather than left on a second scale for
+	/// whoever next draws with it. </remarks>
 	public class TabbedBox : ShadowBox
 	{
+		/// <summary> Design dots above and below the header's text, and from the left edge to where the tab starts. </summary>
 		public const int TitleVerticalPad = 2;
 		public const int HeaderOffset = 6;
+
+		/// <summary> The size a box is given before anything has laid it out, in design dots. </summary>
+		public static readonly Size DefaultTabbedBoxSize = new Size(400, 60);
+
+		/// <remarks> Converted once: the header's height is read by the painting, by
+		/// <see cref="DisplayRectangle"/> and so by the layout that places the one child, and those three must agree. </remarks>
+		private static readonly int ScaledTitleVerticalPad = DAE.Client.Controls.DisplayScale.Dots(TitleVerticalPad);
+		private static readonly int ScaledHeaderOffset = DAE.Client.Controls.DisplayScale.Dots(HeaderOffset);
 
 		public TabbedBox()
 		{
@@ -30,7 +44,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			SetStyle(ControlStyles.CacheText, true);
 			SetStyle(ControlStyles.Selectable, false);
 			TabStop = false;
-			Size = new Size(400, 60);
+			Size = DAE.Client.Controls.DisplayScale.Dots(DefaultTabbedBoxSize);
 			
 			ResumeLayout(false);
 		}
@@ -50,16 +64,16 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 		{
 			Rectangle bounds = base.DisplayRectangle;
 
-			int headerHeight = (TitleVerticalPad * 2) + Font.Height;
-			int headerTextWidth = Math.Min(bounds.Width - (HeaderOffset + (headerHeight * 2)), Size.Ceiling(args.Graphics.MeasureString(Text, Font)).Width);
+			int headerHeight = (ScaledTitleVerticalPad * 2) + Font.Height;
+			int headerTextWidth = Math.Min(bounds.Width - (ScaledHeaderOffset + (headerHeight * 2)), Size.Ceiling(args.Graphics.MeasureString(Text, Font)).Width);
 			Point[] points = 
 				new Point[] 
 				{ 
 					new Point(bounds.X, bounds.Y + headerHeight), 
-					new Point(bounds.X + HeaderOffset, bounds.Y + headerHeight), 
-					new Point(bounds.X + HeaderOffset + headerHeight, bounds.Y),
-					new Point(bounds.X + HeaderOffset + headerHeight + headerTextWidth, bounds.Y),
-					new Point(bounds.X + HeaderOffset + headerHeight + headerTextWidth + headerHeight, bounds.Y + headerHeight),
+					new Point(bounds.X + ScaledHeaderOffset, bounds.Y + headerHeight), 
+					new Point(bounds.X + ScaledHeaderOffset + headerHeight, bounds.Y),
+					new Point(bounds.X + ScaledHeaderOffset + headerHeight + headerTextWidth, bounds.Y),
+					new Point(bounds.X + ScaledHeaderOffset + headerHeight + headerTextWidth + headerHeight, bounds.Y + headerHeight),
 					new Point(bounds.Right, bounds.Y + headerHeight),
 					new Point(bounds.Right, bounds.Bottom),
 					new Point(bounds.X, bounds.Bottom),
@@ -77,7 +91,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 			using (Brush textBrush = new SolidBrush(ForeColor))
 			{
-				args.Graphics.DrawString(Text, Font, textBrush, bounds.X + HeaderOffset + headerHeight, bounds.Y + TitleVerticalPad, GetTitleStringFormat());
+				args.Graphics.DrawString(Text, Font, textBrush, bounds.X + ScaledHeaderOffset + headerHeight, bounds.Y + ScaledTitleVerticalPad, GetTitleStringFormat());
 			}
 
 			bounds.X += Depth;
@@ -91,7 +105,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			get
 			{
 				Rectangle bounds = base.DisplayRectangle;
-				int headerHeight = (TitleVerticalPad * 2) + Font.Height;
+				int headerHeight = (ScaledTitleVerticalPad * 2) + Font.Height;
 				bounds.Y += headerHeight;
 				bounds.Height -= headerHeight;
 				bounds.Inflate(-1, -1);

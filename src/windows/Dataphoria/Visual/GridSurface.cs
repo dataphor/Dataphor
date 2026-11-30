@@ -11,12 +11,29 @@ using System.Collections;
 
 namespace Alphora.Dataphor.Dataphoria.Visual
 {
+	/// <summary> A surface that lays its elements out on a sparse grid of fixed cells. </summary>
+	/// <remarks> NOTE: nothing in this program constructs one - the query analyzer is the drawing engine's only user
+	/// and it draws plans with <see cref="TreeSurface"/> and <see cref="SingleElementSurface"/> - so the cell geometry
+	/// below is converted for the display by the same rule as the rest of the engine rather than left on a second
+	/// scale for whoever next draws with it. </remarks>
 	public class GridSurface : Surface
 	{
+		/// <summary> The design dot size of a cell, and of the gap left inside it around an element. </summary>
 		public const int CellWidth = 150;
 		public const int CellHeight = 78;
 		public const int GutterWidth = 30;
 		public const int GutterHeight = 30;
+
+		/// <remarks>
+		/// Converted once for the process rather than at each of the reads below, and this is the surface where that
+		/// matters most: the same four numbers place an element, decide how many cells fit, size the drop highlight
+		/// and - in <see cref="ClientToGrid"/> - turn a mouse position back into a cell.  Two conversions that rounded
+		/// differently would drop an element into the cell beside the one under the cursor.
+		/// </remarks>
+		private static readonly int ScaledCellWidth = DAE.Client.Controls.DisplayScale.Dots(CellWidth);
+		private static readonly int ScaledCellHeight = DAE.Client.Controls.DisplayScale.Dots(CellHeight);
+		private static readonly int ScaledGutterWidth = DAE.Client.Controls.DisplayScale.Dots(GutterWidth);
+		private static readonly int ScaledGutterHeight = DAE.Client.Controls.DisplayScale.Dots(GutterHeight);
 
 		public GridSurface()
 		{
@@ -127,12 +144,12 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 		private Point ClientToGrid(Point location)
 		{
-			return new Point((location.X / CellWidth) + _activeRect.X, (location.Y / CellHeight) + _activeRect.Y);
+			return new Point((location.X / ScaledCellWidth) + _activeRect.X, (location.Y / ScaledCellHeight) + _activeRect.Y);
 		}
 
 		private Point GridToClient(Point location)
 		{
-			return new Point((location.X - _activeRect.X) * CellWidth, (location.Y - _activeRect.Y) * CellHeight);
+			return new Point((location.X - _activeRect.X) * ScaledCellWidth, (location.Y - _activeRect.Y) * ScaledCellHeight);
 		}
 
 		protected override void OnResize(EventArgs args)
@@ -174,8 +191,8 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 					new Rectangle
 					(
 						GridToClient(_grid.GetPosition(designer.Element)) + 
-							new Size(GutterWidth / 2, GutterHeight / 2),
-						new Size(CellWidth - GutterWidth, CellHeight - GutterHeight)
+							new Size(ScaledGutterWidth / 2, ScaledGutterHeight / 2),
+						new Size(ScaledCellWidth - ScaledGutterWidth, ScaledCellHeight - ScaledGutterHeight)
 					);
 			}
 			Size clientSize = ClientSize;
@@ -190,8 +207,8 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 		private void UpdateActiveSize()
 		{
 			Size clientSize = ClientSize - new Size(_vScrollBar.Width, _hScrollBar.Height);
-			_activeRect.Width = ((clientSize.Width - 1) / CellWidth) + 1;
-			_activeRect.Height = ((clientSize.Height - 1) / CellHeight) + 1;
+			_activeRect.Width = ((clientSize.Width - 1) / ScaledCellWidth) + 1;
+			_activeRect.Height = ((clientSize.Height - 1) / ScaledCellHeight) + 1;
 			_hScrollBar.LargeChange = Math.Max(_activeRect.Width, 1);
 			_vScrollBar.LargeChange = Math.Max(_activeRect.Height, 1);
 		}
@@ -461,7 +478,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 		private Rectangle GetCellRect(Point location)
 		{
-			return new Rectangle(GridToClient(location), new Size(CellWidth, CellHeight));
+			return new Rectangle(GridToClient(location), new Size(ScaledCellWidth, ScaledCellHeight));
 		}
 
 		protected override void OnPaint(PaintEventArgs args)
@@ -472,7 +489,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 				Rectangle rect = GetCellRect(_dragLocation);
 				if (args.Graphics.IsVisible(rect))
 				{
-					rect.Inflate(-(GutterWidth / 2), -(GutterHeight / 2));
+					rect.Inflate(-(ScaledGutterWidth / 2), -(ScaledGutterHeight / 2));
 					using (SolidBrush brush = new SolidBrush(Color.FromArgb(70, Color.Gray)))
 					{
 						args.Graphics.FillRectangle(brush, rect);

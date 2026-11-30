@@ -63,6 +63,7 @@
     <Compile Include="NodeTypes.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
     <Compile Include="ObjectTreeMenuTest.cs" />
+    <Compile Include="PlanSurfaceGeometryTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScalingBaselineTest.cs" />
     <Compile Include="ScriptCompilerTest.cs" />

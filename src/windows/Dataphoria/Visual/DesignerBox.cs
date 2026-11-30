@@ -13,8 +13,22 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 {
 	public abstract class ShadowBox : Control
 	{
+		/// <summary> Milliseconds between two steps of the shadow's fade, not a size: not a design dot count. </summary>
 		public const int FadeInterval = 50;
+
+		/// <summary>
+		/// The number of one-dot lines the shadow under a box is drawn with, and so its thickness in device dots.
+		/// </summary>
+		/// <remarks>
+		/// NOTE: accepted tradeoff - a depth is left at device dots on every display, so a shadow two dots deep at
+		/// 100 % is two dots deep at 200 % as well, and reads as a hairline there.  That is the tradeoff the control
+		/// library's one- and two-dot borders carry (docs/architecture/high-resolution.md), and there are two reasons
+		/// here: the depth is also the number of <see cref="FadeInterval"/> steps the fade animation takes, so
+		/// converting it would make the animation twice as long on a 200 % display; and <see cref="MaxDepth"/> is what
+		/// <see cref="DisplayRectangle"/> holds back for the shadow, which is text room rather than shadow room.
+		/// </remarks>
 		public const int DefaultNormalDepth = 2;
+
 		public static Color CShadowColor = Color.Black;
 
 		public ShadowBox()
@@ -170,10 +184,15 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 	
 	public class FloatingBox : ShadowBox, IZoomable
 	{
+		/// <summary> The size a box is given before anything has laid it out, in design dots. </summary>
+		/// <remarks> Every surface in this assembly assigns a box's bounds from its own arithmetic as soon as it lays
+		/// out, so this is what a box drawn by nothing comes out at rather than what the plan diagram shows. </remarks>
+		public static readonly Size DefaultBoxSize = new Size(120, 25);
+
 		public FloatingBox()
 		{
 			SuspendLayout();
-			Size = new Size(120, 25);
+			Size = DAE.Client.Controls.DisplayScale.Dots(DefaultBoxSize);
 			SetStyle(ControlStyles.FixedHeight, true);
 			SetStyle(ControlStyles.FixedWidth, true);
 			SetStyle(ControlStyles.Selectable, true);
@@ -355,6 +374,9 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 	public class TextDesignerBox : DesignerBox
 	{
+		/// <summary> The design dot counts <see cref="TextHPadding"/> and <see cref="TextVPadding"/> start at. </summary>
+		/// <remarks> The text itself is measured from the live font, which carries the display's resolution, so these
+		/// two have to be converted or the gap around a 32-dot line of text stays the one chosen for a 16-dot one. </remarks>
 		public const int DefaultTextHPadding = 4;
 		public const int DefaultTextVPadding = 2;
 
@@ -377,7 +399,9 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			}
 		}
 
-		private int _textVPadding = DefaultTextVPadding;
+		/// <remarks> Device dots, defaulted from the design dot count above; a value assigned here is already in
+		/// device dots. </remarks>
+		private int _textVPadding = DAE.Client.Controls.DisplayScale.Dots(DefaultTextVPadding);
 		public int TextVPadding
 		{
 			get { return _textVPadding; }
@@ -405,7 +429,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			}
 		}
 
-		private int _textHPadding = DefaultTextHPadding;
+		/// <remarks> Device dots, as <see cref="TextVPadding"/> is.  NOTE: nothing reads this one - the text is drawn
+		/// across the whole of <see cref="GetTextBounds"/>, which insets nothing horizontally - and it is converted
+		/// anyway, so that the pair cannot end up on two different scales the first time something does. </remarks>
+		private int _textHPadding = DAE.Client.Controls.DisplayScale.Dots(DefaultTextHPadding);
 		public int TextHPadding
 		{
 			get { return _textHPadding; }

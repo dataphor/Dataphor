@@ -291,13 +291,42 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 		#endregion
 	}
 
+	/// <summary> The breadcrumb bar above a designer's surface: one tab per level the user has zoomed into. </summary>
+	/// <remarks>
+	/// Its own height is the one size in this assembly's drawing engine that is <em>not</em> a design dot count to
+	/// convert, because the window above it already scales it.  Measured 2026-11-30, one build run twice on a 200 %
+	/// display: this control is given 400 by 20 in its constructor and comes out 23 dots tall in a resolution-unaware
+	/// process and 49 in a system-aware one, because it exists before its window's one <c>AutoScaleMode.Font</c> pass
+	/// runs and that pass scales a child's bounds by the live font over the designer's 6-by-13 - 15/13 at 96 dots per
+	/// inch and 32/13 at 192.  Its font is 16 and 32 dots tall at those two, so the bar keeps its proportion to its own
+	/// text and converting the 20 as well would make it twice as tall as it needs to be.  The dot counts its painting
+	/// reads are a different matter: nothing scales those, so each is converted below.
+	/// </remarks>
 	public class DepthGuage : Control
 	{
+		// NOTE: unread, and left exactly as written rather than converted: nothing in this assembly reads it, and -5 is
+		// a genuine negative offset rather than a "not set" sentinel, so passing it through DisplayScale.Dots - which
+		// returns a value of zero or less unchanged - would be a silent no-op and the wrong answer.  Whoever finds a use
+		// for it converts the magnitude and negates.
 		public const int HorizontalPad = -5;
+
+		/// <summary> Design dot counts the bar's painting reads; see <see cref="ScaledSpacing"/>. </summary>
 		public const int HorizontalSpacing = 4;
 		public const int VerticalPadding = 2;
 		public const int CurveWidth = 10;
 		public const int ItemTextPad = 1;
+
+		/// <remarks>
+		/// Converted once for the process rather than at each of the eight reads in <see cref="OnPaint"/>, so that the
+		/// sum the bar scrolls by and the path it draws cannot come from two different numbers.  Static because
+		/// <see cref="DAE.Client.Controls.DisplayScale"/> holds one scale for the process; the ticket that gives a
+		/// window its own scale (<c>feat-windows-client-per-monitor-dpi</c>) is where these would become instance
+		/// fields.
+		/// </remarks>
+		private static readonly int ScaledSpacing = DAE.Client.Controls.DisplayScale.Dots(HorizontalSpacing);
+		private static readonly int ScaledVerticalPadding = DAE.Client.Controls.DisplayScale.Dots(VerticalPadding);
+		private static readonly int ScaledCurveWidth = DAE.Client.Controls.DisplayScale.Dots(CurveWidth);
+		private static readonly int ScaledItemTextPad = DAE.Client.Controls.DisplayScale.Dots(ItemTextPad);
 
 		public DepthGuage()
 		{
@@ -310,6 +339,8 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			SetStyle(ControlStyles.StandardClick, true);
 			SetStyle(ControlStyles.SupportsTransparentBackColor, true);
 			
+			// Not converted for the display, and the class remark above has the measurement that says why: the window's
+			// own font scale pass has already grown this height by the time the bar is drawn.
 			Size = new Size(400, 20);
 			Dock = DockStyle.Top;
 			
@@ -411,15 +442,17 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			using (Brush brush = new LinearGradientBrush(bounds, BackColor, FadeColor, 90))
 				args.Graphics.FillRectangle(brush, bounds);
 
-			// Shrink down to the items bounds
-			bounds.Inflate(-HorizontalSpacing, -(VerticalPadding - 1));
+			// Shrink down to the items bounds.  The two one-dot insets are hairlines and stay at device dots; the padding
+			// is converted, so the band that is left holds its proportion to the text - 19 dots for a 16-dot font at 96
+			// dots per inch, where the bar is 23 tall, and 41 for a 32-dot font at 192, where it is 49.
+			bounds.Inflate(-ScaledSpacing, -(ScaledVerticalPadding - 1));
 			args.Graphics.SetClip(bounds);
 			bounds.Inflate(0, -1);
 
 			int sum = 0;
 			foreach (int width in _widths)
 				sum += width;
-			sum += (((CurveWidth * 2) + (ItemTextPad * 2)) * _items.Count) + (HorizontalSpacing * (_items.Count - 1));
+			sum += (((ScaledCurveWidth * 2) + (ScaledItemTextPad * 2)) * _items.Count) + (ScaledSpacing * (_items.Count - 1));
 
 			int extentX = bounds.Left + Math.Min(0, bounds.Width - sum);
 			
@@ -434,17 +467,17 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 						{
 							using (GraphicsPath path = new GraphicsPath())
 							{
-								width = _widths[i] + (ItemTextPad * 2);
-								path.AddLine(extentX, bounds.Y, extentX + CurveWidth + width, bounds.Y); 
-								path.AddBezier(extentX + CurveWidth + width, bounds.Y, extentX + CurveWidth + width + CurveWidth, bounds.Y, extentX + CurveWidth + width + CurveWidth, bounds.Bottom, extentX + CurveWidth + width, bounds.Bottom);
-								path.AddLine(extentX + CurveWidth + width, bounds.Bottom, extentX, bounds.Bottom);
-								path.AddBezier(extentX, bounds.Bottom, extentX + CurveWidth, bounds.Bottom, extentX + CurveWidth, bounds.Y, extentX, bounds.Y);
+								width = _widths[i] + (ScaledItemTextPad * 2);
+								path.AddLine(extentX, bounds.Y, extentX + ScaledCurveWidth + width, bounds.Y);
+								path.AddBezier(extentX + ScaledCurveWidth + width, bounds.Y, extentX + ScaledCurveWidth + width + ScaledCurveWidth, bounds.Y, extentX + ScaledCurveWidth + width + ScaledCurveWidth, bounds.Bottom, extentX + ScaledCurveWidth + width, bounds.Bottom);
+								path.AddLine(extentX + ScaledCurveWidth + width, bounds.Bottom, extentX, bounds.Bottom);
+								path.AddBezier(extentX, bounds.Bottom, extentX + ScaledCurveWidth, bounds.Bottom, extentX + ScaledCurveWidth, bounds.Y, extentX, bounds.Y);
 								path.CloseFigure();
 								args.Graphics.FillPath(fillBrush, path);
 								args.Graphics.DrawPath(pen, path);
 							}
-							args.Graphics.DrawString(_items[i], Font, textBrush, extentX + CurveWidth + ItemTextPad, bounds.Y + ((bounds.Height / 2) - (Font.Height / 2)));
-							extentX += _widths[i] + (CurveWidth * 2) + (ItemTextPad * 2) + HorizontalSpacing;
+							args.Graphics.DrawString(_items[i], Font, textBrush, extentX + ScaledCurveWidth + ScaledItemTextPad, bounds.Y + ((bounds.Height / 2) - (Font.Height / 2)));
+							extentX += _widths[i] + (ScaledCurveWidth * 2) + (ScaledItemTextPad * 2) + ScaledSpacing;
 						}
 					}
 				}

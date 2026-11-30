@@ -14,7 +14,15 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 {
 	public class Table : Control
 	{
-		public const int MinAutoSize = 80;	// Minimum auto-size (after padding)
+		public const int MinAutoSize = 80;	// Minimum auto-size (after padding), in design dots
+
+		/// <summary> The design dots of padding above and below a row's text, and above and below the header's. </summary>
+		/// <remarks> The other term in each of those two heights is a font measurement, which already carries the
+		/// display's resolution, so only this one is converted. </remarks>
+		public const int RowVerticalPadding = 8;
+
+		/// <summary> The design dots of padding either side of a cell's text; see <see cref="HorizontalPadding"/>. </summary>
+		public const int DefaultHorizontalPadding = 2;
 
 		public Table() : base()
 		{
@@ -28,10 +36,15 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 			_columns = new TableColumns(this);
 			_rows = new TableRows(this);
-			_rowHeight = Font.Height + 8;
+			int verticalPadding = DAE.Client.Controls.DisplayScale.Dots(RowVerticalPadding);
+			_rowHeight = Font.Height + verticalPadding;
 			_headerFont = new Font(this.Font, FontStyle.Bold);
 			_headerForeColor = Color.Black;
-			_headerHeight = _headerFont.Height + 8;
+			// NOTE: computed once, here, from the font the control has at construction.  A table whose Font or
+			// HeaderFont is changed afterwards keeps this height and draws its header text against the old one; nothing
+			// in the program does that, and a resolution change cannot reach it in a system-aware process, where every
+			// window has the resolution the machine was signed in at.  Pre-existing, and left as it was.
+			_headerHeight = _headerFont.Height + verticalPadding;
 
 			SuspendLayout();
 			try
@@ -137,7 +150,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			}
 		}
 
-		private int _horizontalPadding = 2;
+		/// <remarks> Device dots, defaulted from the design dot count above; a value assigned here is already in device
+		/// dots.  Read for painting a cell, for placing a cell's designer and for auto-sizing a column, so it is
+		/// converted once here rather than at each of those. </remarks>
+		private int _horizontalPadding = DAE.Client.Controls.DisplayScale.Dots(DefaultHorizontalPadding);
 		public int HorizontalPadding
 		{
 			get { return _horizontalPadding; }
@@ -261,6 +277,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 		public virtual void AutoSizeColumns(int width)
 		{
+			// One conversion for the three reads below: a column's floor, the excess measured over it and the width
+			// finally assigned all have to be the same number, or a column could be given less than its own minimum.
+			int minAutoSize = DAE.Client.Controls.DisplayScale.Dots(MinAutoSize);
+
 			// Calculate the size (in excess of the min auto size for each auto-sized column
 			int[] sizes = new int[_columns.Count];
 			int max;
@@ -279,7 +299,7 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 							if (current > max)
 								max = current;
 						}
-						sizes[x] = Math.Max(0, max - MinAutoSize);
+						sizes[x] = Math.Max(0, max - minAutoSize);
 					}
 				}
 			}
@@ -299,12 +319,12 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 					fixedSum += _columns[x].Width;
 			}
 
-			int excessWidth = Math.Max(0, width - (fixedSum + (autoCount * MinAutoSize)));
+			int excessWidth = Math.Max(0, width - (fixedSum + (autoCount * minAutoSize)));
 
 			// Distribute the excess to the scrunched auto-sized columns based on their size proportion over the minumum auto-size
 			for (int x = 0; x < _columns.Count; x++)
 				if (_columns[x].AutoSize)
-					_columns[x]._width = MinAutoSize + (autoSum == 0 ? 0 : Math.Min(sizes[x], (int)(((double)sizes[x] / (double)autoSum) * excessWidth)));
+					_columns[x]._width = minAutoSize + (autoSum == 0 ? 0 : Math.Min(sizes[x], (int)(((double)sizes[x] / (double)autoSum) * excessWidth)));
 		}
 
 		protected override void OnLayout(LayoutEventArgs args)
@@ -571,6 +591,12 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			return _dataStringFormat;
 		}
 
+		/// <remarks>
+		/// NOTE: accepted tradeoff - the one- and two-dot offsets the header rule and the column rules are drawn at are
+		/// left at device dots, so they read as hairlines on a high-resolution display.  That is the control library's
+		/// tradeoff, recorded in docs/architecture/high-resolution.md, applied here; every other number in this method
+		/// is either a font measurement or a converted padding.
+		/// </remarks>
 		protected override void OnPaint(PaintEventArgs args)
 		{
 			base.OnPaint(args);
@@ -729,6 +755,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 
 	public class TableColumn
 	{
+		/// <summary> The design dot width a column starts at, which only a column with <see cref="AutoSize"/> cleared
+		/// keeps: an auto-sized one is measured from its text on the next layout. </summary>
+		public const int DefaultWidth = 100;
+
 		public TableColumn(Table table)
 		{
 			_table = table;
@@ -758,7 +788,8 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			}
 		}
 
-		internal int _width = 100;
+		/// <remarks> Device dots: <see cref="Table.AutoSizeColumns"/> writes a measured width here. </remarks>
+		internal int _width = DAE.Client.Controls.DisplayScale.Dots(DefaultWidth);
 		public int Width
 		{
 			get { return _width; }

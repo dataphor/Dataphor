@@ -100,6 +100,11 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 
 	public class SimplePlanNodeBox : TextDesignerBox, IElementDesigner
 	{
+		/// <summary> The design dot corner radius a node box is drawn with, by the plan node's category: an
+		/// instruction has rounded ends and an unknown node rounder ones still. </summary>
+		public const int InstructionRoundRadius = 10;
+		public const int UnknownRoundRadius = 20;
+
 		public SimplePlanNodeBox(Visual.TreeNode node)
 		{
 			_node = node;
@@ -117,12 +122,15 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 			else
 				SurfaceColor = Color.FromArgb(230, 200, 200);
 
+			// The two radii are design dots: a corner drawn 10 dots round against 16-dot text has to be 20 against
+			// 32-dot text to read as the same shape.  RoundRadius is a float, and DisplayScale converts whole dots, so
+			// the conversion is of the constant rather than of the property.
 			XAttribute category = element.Attribute("Category");
 			if (category != null)
 				if (category.Value == "Instruction")
-					RoundRadius = 10;
+					RoundRadius = DAE.Client.Controls.DisplayScale.Dots(InstructionRoundRadius);
 				else if (category.Value == "Unknown")
-					RoundRadius = 20;
+					RoundRadius = DAE.Client.Controls.DisplayScale.Dots(UnknownRoundRadius);
 		}
 
 		private Visual.TreeNode _node;
@@ -162,6 +170,9 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 	public class DetailedPlanNodeBox : FloatingBox, IElementDesigner
 	{
 		public static Color CTabSurfaceColor = Color.FromArgb(200, 230, 230);
+
+		/// <summary> The design dot gap this box leaves around the tables it holds. </summary>
+		public const int DetailInset = 5;
 
 		public DetailedPlanNodeBox(XElement element)
 		{
@@ -385,7 +396,9 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 			base.OnLayout(args);
 
 			Rectangle bounds = DisplayRectangle;
-			bounds.Inflate(-5, -5);
+			// A design dot inset: the gap between the detail box's edge and the tables inside it.
+			int inset = DAE.Client.Controls.DisplayScale.Dots(DetailInset);
+			bounds.Inflate(-inset, -inset);
 
 			// Give a quarter of the area to the properties table
 			_properties.Bounds = new Rectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height / 4);
