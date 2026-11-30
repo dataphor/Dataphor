@@ -129,52 +129,5 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			_libraryNode.RefreshRegistered();
 			MessageBox.Show(Strings.UpgradeLibrariesSuccess);
 		}
-
-		// TODO: Schema editor disabled until complete
-//		private void EditSchemaClicked(object ASender, EventArgs AArgs)
-//		{
-//			Connect();
-//
-//			string LScript;
-//
-//			IServerProcess LProcess = Server.DataSession.ServerSession.StartProcess();
-//			try
-//			{
-//				IServerExpressionPlan LPlan = LProcess.PrepareExpression("table { row { ScriptCatalog() Script } }", null);
-//				try
-//				{
-//					IServerCursor LCursor = LPlan.Open(null);
-//					try
-//					{
-//						LCursor.Next();
-//						using (DAE.Runtime.Data.Row LRow = LCursor.Select())
-//							LScript = LRow[0].EditConveyor.GetAsString(LRow[0]);
-//					}
-//					finally
-//					{
-//						LPlan.Close(LCursor);
-//					}
-//				}
-//				finally
-//				{
-//					LProcess.UnprepareExpression(LPlan);
-//				}
-//			}
-//			finally
-//			{
-//				Server.DataSession.ServerSession.StopProcess(LProcess);
-//			}
-//			
-//			SchemaDesigner.SchemaForm LForm = new SchemaDesigner.SchemaForm(LScript);
-//			try
-//			{
-//				Dataphoria.AttachForm(LForm, LForm.Text);
-//			}
-//			catch
-//			{
-//				LForm.Dispose();
-//				throw;
-//			}
-//		}
 	}
 }

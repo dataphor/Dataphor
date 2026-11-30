@@ -102,7 +102,7 @@ namespace Alphora.Dataphor.UI.Tests
 				{ Prefix + "ProcessesView", 1 },
 				{ Prefix + "SessionsView", 0 },
 				{ Prefix + "StackView", 0 },
-				{ Prefix + "Strings", 119 },
+				{ Prefix + "Strings", 117 },
 				{ Prefix + "TextEditor.D4CompletionDataProvider", 1 },
 				{ Prefix + "TextEditor.D4Editor", 0 },
 				{ Prefix + "TextEditor.ResultPanel", 0 },

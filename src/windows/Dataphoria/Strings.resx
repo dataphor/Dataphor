@@ -120,9 +120,6 @@
   <data name="SaveChangesCaption" xml:space="preserve">
     <value>Save Changes?</value>
   </data>
-  <data name="SchemaFormTitle" xml:space="preserve">
-    <value>Schema Designer</value>
-  </data>
   <data name="RenameMenuItemText" xml:space="preserve">
     <value>&amp;Rename</value>
   </data>
@@ -345,9 +342,6 @@ Prepare Time: {0} (Compile Time: {1} Optimize Time: {2} Bind Time: {3})</value>
   </data>
   <data name="OpenFileWithMenuText" xml:space="preserve">
     <value>Open File &amp;With...</value>
-  </data>
-  <data name="EditSchemaMenuText" xml:space="preserve">
-    <value>&amp;Edit Schema</value>
   </data>
   <data name="SaveCatalogMenuText" xml:space="preserve">
     <value>&amp;Save Catalog</value>

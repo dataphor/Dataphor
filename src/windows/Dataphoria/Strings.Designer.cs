@@ -322,15 +322,6 @@ namespace Alphora.Dataphor.Dataphoria {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &amp;Edit Schema.
-        /// </summary>
-        internal static string EditSchemaMenuText {
-            get {
-                return ResourceManager.GetString("EditSchemaMenuText", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Exporting....
         /// </summary>
         internal static string Exporting {
@@ -976,15 +967,6 @@ namespace Alphora.Dataphor.Dataphoria {
         internal static string SaveDialogTitle {
             get {
                 return ResourceManager.GetString("SaveDialogTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Schema Designer.
-        /// </summary>
-        internal static string SchemaFormTitle {
-            get {
-                return ResourceManager.GetString("SchemaFormTitle", resourceCulture);
             }
         }
         

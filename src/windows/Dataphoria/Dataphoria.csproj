@@ -124,8 +124,8 @@
   </ItemGroup>
 
   <!--
-    The legacy Compile list, in the legacy order. SchemaDesigner\ is not in it and never was - its fourteen files are
-    compiled by no project, and ui-dataphoria-designers owns them.
+    The legacy Compile list, in the legacy order. SchemaDesigner\ was retired by ui-dataphoria-schema-designer-retire:
+    an unfinished tool, never in this list and never built; the source is in history if it is ever wanted back.
   -->
   <ItemGroup>
     <Compile Include="AboutForm.cs" />
