@@ -13,8 +13,9 @@ The Dataphor User’s Guide introduces the Dataphor product, and provides inform
 1.  [Product Tour](product-tour.md)
 2.  [Dataphoria](dataphoria.md)
 3.  [Dataphor Service](dataphor-service.md)
-4.  [Security](security.md)
-5.  [Using Dataphor Applications](using-dataphor-applications.md)
+4.  [Command-Line Tools](command-line-tools.md)
+5.  [Security](security.md)
+6.  [Using Dataphor Applications](using-dataphor-applications.md)
 
 Application development in the software industry is a complex and multi-faceted problem. Software architects and engineers are faced with a multitude of issues ranging from performance and scalability to security and usability. Over the years, more and more of these issues have been resolved generally by implementing the solutions in server layer software. With each layer of automation, application development becomes more and more declarative, and less and less procedural. In other words, the developer simply states what is to be done, not how it should be accomplished.
 
@@ -29,13 +30,16 @@ Covers Dataphoria, the Dataphor development environment.
 **[Dataphor Service](dataphor-service.md)**  
 Discusses installation and administration of the Dataphor Service.
 
+**[Command-Line Tools](command-line-tools.md)**  
+Covers `dataphor`, the command-line tool for running D4 against an instance, and the older command-line programs it sits beside.
+
 **[Security](security.md)**  
 Discusses the Dataphor Security Model from the Administrator’s perspective.
 
 **[Using Dataphor Applications](using-dataphor-applications.md)**  
 Contains an in-depth discussion on using Dataphor applications from the perspective of an end-user.
 
-The first four chapters are intended to be read by Dataphor developers and administrators, while the final chapter is intended to be read by anyone using a Dataphor application.
+The first five chapters are intended to be read by Dataphor developers and administrators, while the final chapter is intended to be read by anyone using a Dataphor application.
 
 > The Dataphor Platform is largely based on the concepts portrayed in **The Third Manifesto: Foundation for Future Database Systems** \[3\] by C. J. Date and Hugh Darwen. The book is the culmination of thirty years of research and development in the relational model, and brings together in one volume the current state of the art in relational theory. For a complete list of the references used in building the Dataphor Server, refer to the Notices and References section of this manual. Alphora gratefully acknowledges all those who have contributed time and energy to the computer science field in general, and the relational field in particular.
 

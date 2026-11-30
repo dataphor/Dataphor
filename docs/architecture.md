@@ -67,6 +67,10 @@ Both Windows programs draw at the display's real resolution rather than being st
 
 What loads an instance and serves it: three WCF services on one binary-over-TCP binding, the CoreWCF hosts and the host program around them, the shutdown order and the contract declarations - [hosting-protocol-discovery.md](architecture/hosting-protocol-discovery.md).
 
+## Command-line tools
+
+The programs a deployment runs from a prompt: the five 3.1 executables, kept with their names and switches, and `dataphor`, the one tool new commands are added to - with the two ways any of them reaches a server and the exit codes a script reads - [command-line-tools.md](architecture/command-line-tools.md).
+
 ## On disk
 
 Where the binaries, the shipped libraries, the instance list, the catalog store file, the per-instance data and the client aliases live: [on-disk.md](architecture/on-disk.md).

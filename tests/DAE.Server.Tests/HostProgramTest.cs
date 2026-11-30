@@ -26,8 +26,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The host program (<see cref="DataphorHost"/>), which both host executables are one line over: that the .NET
 	/// Generic Host it builds brings a server up when it is started and takes it down when it is stopped, and that a
 	/// failure to start is not swallowed. Then the two halves of the same check over every program the runtime layout
-	/// ships - the two host executables, and the Windows client and Dataphoria, each of which hosts a server in its own
-	/// process for an in-process alias: that each one's dependency file names every assembly the server loads by simple
+	/// ships - the two host executables, the dataphor command-line tool, and the Windows client and Dataphoria, each of
+	/// which hosts a server in its own process: that each one's dependency file names every assembly the server loads by simple
 	/// name, and that the layout holds every file those dependency files name.
 	/// </summary>
 	/// <remarks>
@@ -133,14 +133,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// three Ascend assemblies deleted outright in 37-ui-toolbox-replace-ascend). The case compares by file name over
 		// whatever the dependency file names, so it covered every route without knowing which is which, and needed no
 		// change through any of those moves.
-		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
+		private static readonly string[] _layoutProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "DAEConfigUtil.deps.json", "Dataphoria.deps.json" };
 
 		// Of those, the programs that start a server in their own process and so load a catalog store by name: the two host
-		// executables, the Windows client and Dataphoria, each of which does it for an in-process alias. The tray
-		// configuration utility (DAEConfigUtil) is the one program here that is deliberately not among them - it registers
-		// and controls the Windows service and starts no server itself - so it references no store and its dependency file
-		// names none.
-		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "WindowsClient.deps.json", "Dataphoria.deps.json" };
+		// executables, the dataphor command-line tool (--in-process), and the Windows client and Dataphoria, each of which
+		// does it for an in-process alias. The tray configuration utility (DAEConfigUtil) is the one program here that is
+		// deliberately not among them - it registers and controls the Windows service and starts no server itself - so it
+		// references no store and its dependency file names none.
+		private static readonly string[] _serverProgramDependencyFileNames = new string[] { "DAEServer.deps.json", "DAEService.deps.json", "dataphor.deps.json", "WindowsClient.deps.json", "Dataphoria.deps.json" };
 
 		[Test]
 		public void TheHostsDependencyFilesNameTheAssembliesTheServerLoadsByName()

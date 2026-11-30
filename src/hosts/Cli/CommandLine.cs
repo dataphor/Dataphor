@@ -1,0 +1,33 @@
+﻿/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+using System.CommandLine;
+
+namespace Alphora.Dataphor.Cli
+{
+	/// <summary>The command tree the dataphor program parses with.</summary>
+	/// <remarks>
+	/// Built here rather than in Program so that a test can parse a command line without starting a process, and so
+	/// that each later WS10 command group (server, catalog, library, docs) is one line added below.
+	/// </remarks>
+	public static class CommandLine
+	{
+		/// <summary>The whole command tree, newly built.</summary>
+		/// <remarks>
+		/// A new tree each call: a System.CommandLine option or argument object belongs to the command it was added to,
+		/// so handing out one shared tree would make two callers share parse state.
+		/// </remarks>
+		public static RootCommand NewRootCommand()
+		{
+			RootCommand result =
+				new RootCommand
+				(
+					"Dataphor command-line tool. Runs D4 against a server that is already running, or against an engine started inside this process."
+				);
+			result.Subcommands.Add(D4Commands.NewCommand());
+			return result;
+		}
+	}
+}

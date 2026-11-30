@@ -23,6 +23,8 @@
     <Compile Include="CatalogStoreTest.cs" />
     <Compile Include="CatalogStoreConcurrencyTest.cs" />
     <Compile Include="ClientStackTestFixture.cs" />
+    <Compile Include="CliCommandLineTest.cs" />
+    <Compile Include="CliD4CommandTest.cs" />
     <Compile Include="ColumnChangeRollbackTest.cs" />
     <Compile Include="ConcurrentDDLTest.cs" />
     <Compile Include="ConnectionKeepAliveTest.cs" />
@@ -144,6 +146,8 @@
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- The ADO.NET provider over that client, reached the same way: ProviderSchemaTableTest. -->
     <ProjectReference Include="..\..\src\client\DAE.Client.Provider\DAE.Client.Provider.csproj" />
+    <!-- The dataphor command-line program, whose two fixtures drive its entry point in process. An Exe project referenced by a test project is ordinary: the referenced program's entry point is not an entry point for the test host. -->
+    <ProjectReference Include="..\..\src\hosts\Cli\Dataphor.Cli.csproj" />
     <!-- The client's copies of the three service contracts, which ContractParityTest compares with the server's. Both are named explicitly, although the server reference already brings the NativeCLI one in, because this project compiles against them. -->
     <ProjectReference Include="..\..\src\protocol\Client\Client.csproj" />
     <ProjectReference Include="..\..\src\protocol\NativeCLI\DAE.NativeCLI.csproj" />

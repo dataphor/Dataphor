@@ -60,6 +60,7 @@
     <ProjectReference Include="..\..\src\hosts\DAEServer\DAEServer.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\hosts\DAEService\DAE.Service.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\hosts\D4Runner\D4Runner.csproj" DataphorLayoutRole="Bin" />
+    <ProjectReference Include="..\..\src\hosts\Cli\Dataphor.Cli.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\client\DAE.Client.Provider\DAE.Client.Provider.csproj" DataphorLayoutRole="Bin" />
     <ProjectReference Include="..\..\src\windows\DAE.Client.Controls\DAE.Client.Controls.csproj" DataphorLayoutRole="Bin" SkipGetTargetFrameworkProperties="true" />

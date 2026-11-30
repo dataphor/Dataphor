@@ -95,6 +95,17 @@
     <PackageVersion Include="NUnit" Version="4.6.1" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
     <PackageVersion Include="System.Data.Odbc" Version="10.0.15" />
+    <!--
+      System.CommandLine, the argument parser the dataphor command-line program is built on (tool-cli-skeleton). It
+      replaces the hand-written parsing each of the old programs had; the vendored 500-line parser behind D4Runner.exe
+      is retired separately (tool-d4runner-shim), that executable being a compatibility surface.
+
+      3.0.0 is the newest release, published by Microsoft and MIT-licensed. Measured 2026-11-30: its net10.0 asset has
+      no package dependencies at all (only the netstandard2.0 asset depends on System.Memory), and a net10.0 project
+      that references it restores and builds with 0 warnings - no NU19xx, so nothing here needs the package-override
+      treatment CoreWCF.NetTcp needs.
+    -->
+    <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <PackageVersion Include="System.Data.OleDb" Version="10.0.15" />
     <PackageVersion Include="System.Data.SQLite.Core" Version="1.0.119" />
     <PackageVersion Include="System.ServiceModel.Http" Version="10.1.0" />
