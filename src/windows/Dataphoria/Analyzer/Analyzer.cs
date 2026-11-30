@@ -466,7 +466,19 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 
 		private void UpdateTitle()
 		{
-			Text = _service.GetDescription() + (_service.IsModified ? "*" : "");
+			// Both captions, because BaseForm.Designer.cs assigns TabText outright: the docking library
+			// therefore never falls back to Text for the document tab, so setting only Text leaves the tab
+			// reading "BaseForm".  Shaped like FormDesigner.UpdateTitle so the two tools read alike.
+			string title =
+				String.Format
+					(
+					"{0} - {1}{2}",
+					Strings.Analyzer_Title,
+					_service.GetDescription(),
+					(_service.IsModified ? "*" : String.Empty)
+					);
+			TabText = title;
+			Text = title;
 		}
 		
 		#endregion

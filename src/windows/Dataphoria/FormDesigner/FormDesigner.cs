@@ -708,7 +708,9 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
 		private void UpdateTitle()
 		{
-			TabText =
+			// Text as well as TabText: BaseForm.Designer.cs assigns both to the literal "BaseForm", and the
+			// window caption is what accessibility and the MDI child window report.
+			string title =
 				String.Format
 					(
 					"{0} - {1}{2}",
@@ -716,6 +718,8 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 					_service.GetDescription(),
 					(_service.IsModified ? "*" : String.Empty)
 					);
+			TabText = title;
+			Text = title;
 		}
 
 		protected string GetDocumentExpression(DesignBuffer buffer)

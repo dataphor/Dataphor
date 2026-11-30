@@ -457,6 +457,9 @@ Prepare Time: {0} (Compile Time: {1} Optimize Time: {2} Bind Time: {3})</value>
   <data name="Analyzer.TextDetailTitle" xml:space="preserve">
     <value>Text</value>
   </data>
+  <data name="Analyzer.Title" xml:space="preserve">
+    <value>Analyzer</value>
+  </data>
   <data name="Analyzer.DetailsColumnTitle" xml:space="preserve">
     <value>Details...</value>
   </data>

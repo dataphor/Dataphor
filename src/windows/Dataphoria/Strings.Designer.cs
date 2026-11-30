@@ -133,6 +133,15 @@ namespace Alphora.Dataphor.Dataphoria {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Analyzer.
+        /// </summary>
+        internal static string Analyzer_Title {
+            get {
+                return ResourceManager.GetString("Analyzer.Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to A script is currently being executed.  The script execution will be cancelled in order for the editor to close..
         /// </summary>
         internal static string AttemptingToCloseWhileExecuting {

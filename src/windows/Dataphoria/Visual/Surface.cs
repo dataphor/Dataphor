@@ -19,6 +19,10 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 			try
 			{
 				AutoScroll = false;
+				// NOTE: the blue-violet behind the pastel plan nodes is deliberate, not an unset colour - as is
+				// the gradient to Color.Thistle that DepthGuage.OnPaint (Visual/DesignerControl.cs) draws in the
+				// breadcrumb bar above the surface.  Both are unchanged from the 2008 open-source import, so this
+				// is the look the query analyzer shipped with for its whole life.  Leave them.
 				BackColor = Color.FromArgb(148, 148, 255);
 				Dock = System.Windows.Forms.DockStyle.Fill;
 			}
