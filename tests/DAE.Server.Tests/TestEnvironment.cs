@@ -70,6 +70,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		public static string LibrariesDirectory => TestFixtureEnvironment.LibrariesDirectory;
 
+		public static string BinDirectory => TestFixtureEnvironment.BinDirectory;
+
 		/// <summary>The test server program (tests/TestHarness), which a fixture starts as a child process.</summary>
 		public static string TestHarnessPath => TestFixtureEnvironment.TestHarnessPath;
 

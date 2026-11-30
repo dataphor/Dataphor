@@ -31,8 +31,6 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>Where the definitions live in the tree; the project file copies each one to the output folder's root.</summary>
 		private const string ModesDirectory = "src/windows/Dataphoria/TextEditor/Modes";
 
-		private const string LayoutBinFolderName = "bin";
-
 		[Test]
 		public void TheRuntimeLayoutHoldsEverySyntaxModeDefinition()
 		{
@@ -40,7 +38,7 @@ namespace Alphora.Dataphor.UI.Tests
 			// Guards the case itself: a renamed or moved folder would otherwise make it pass by comparing nothing.
 			Assert.That(inTheTree, Is.Not.Empty, String.Format("there are no .xshd files in {0}; this case is looking in the wrong place", ModesDirectory));
 
-			string[] inTheLayout = DefinitionNames(Path.Combine(TestFixtureEnvironment.LayoutDirectory, LayoutBinFolderName));
+			string[] inTheLayout = DefinitionNames(TestFixtureEnvironment.BinDirectory);
 			Assert.That
 			(
 				inTheLayout,

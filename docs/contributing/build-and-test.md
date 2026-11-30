@@ -36,7 +36,7 @@ AGENTS.md carries a set of five such commands that together run the whole suite 
 
 ## The runtime layout
 
-The build does more than compile. It also assembles `artifacts/layout/<debug|release>/`: a complete server, with `bin/` holding the engine, server and host assemblies and `Libraries/<Name>/` holding each D4 library's files beside its assembly. The shipped, sample and test libraries all land in that one `Libraries/` folder, which is the shape the server expects.
+The build does more than compile. It also assembles `artifacts/layout/<debug|release>/`: a complete server, with `bin/` holding the engine, server and host assemblies - and the Windows programs beside them, with the data files they read from their own folder, such as the development environment's syntax-highlighting definitions - and `Libraries/<Name>/` holding each D4 library's files beside its assembly. The shipped, sample and test libraries all land in that one `Libraries/` folder, which is the shape the server expects.
 
 One assembled copy serves everything that needs a working installation: the tests start their servers from it, a local run of the host starts from it, and the installer will be built from it. That is the point — a test and a release both see the same files.
 

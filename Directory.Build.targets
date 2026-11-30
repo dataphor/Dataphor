@@ -118,8 +118,10 @@
         whatever reads it fails, or silently does nothing at all. ContentWithTargetPath is what AssignTargetPaths computes
         from @(Content); %(TargetPath) is where the SDK would copy the file under the output folder, which is the shape the
         layout wants as well (Link="<name>" on a Content item therefore puts the file at the root of bin\ or of a library
-        folder). Only the items with CopyToOutputDirectory set: a Content file the build does not put beside the assembly is
-        not a deployment file. Kind Output rather than Package for the reason the loose-reference branch above gives - to
+        folder). The CopyToOutputDirectory condition is the SDK's own, from _ContentFilesToCopy in
+        Microsoft.Common.CurrentVersion.targets - PreserveNewest or Always, so the third legal value, Never, is left out
+        along with the items that set nothing: a Content file the build does not put beside the assembly is not a
+        deployment file. Kind Output rather than Package for the reason the loose-reference branch above gives - to
         the layout it is a file that must sit beside this project's assembly, and it has no NuGet package id to split on.
         The ->'%(FullPath)' is load-bearing: a Content item's identity is relative to its own project, and the layout
         project resolves what this target returns against *its* folder, so a relative identity would be copied from
@@ -140,7 +142,7 @@
         CopyToOutputDirectory), and Content is the idiomatic marker for a deployed data file, which is why the rule is
         the narrow one; if a project ever copies a None item, match @(_NoneWithTargetPath) here too.
       -->
-      <_DataphorContentFile Include="@(ContentWithTargetPath)" Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' != ''" />
+      <_DataphorContentFile Include="@(ContentWithTargetPath)" Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' == 'PreserveNewest' or '%(ContentWithTargetPath.CopyToOutputDirectory)' == 'Always'" />
       <_DataphorLayoutItem Include="@(_DataphorContentFile->'%(FullPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(_DataphorContentFile.TargetPath)" />
       <_DataphorLayoutItem Include="@(_DataphorPrivatePackageFile)" DataphorLayoutKind="Package" DataphorPrivate="true" />
       <_DataphorLayoutItem Include="@(_DataphorSharedPackageFile)" DataphorLayoutKind="Package" DataphorPrivate="false" />

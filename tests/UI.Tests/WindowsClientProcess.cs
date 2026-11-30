@@ -54,9 +54,6 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>The client program's own name in the runtime layout's bin folder.</summary>
 		private const string ClientProgramName = "WindowsClient.exe";
 
-		/// <summary>The folder of the runtime layout the client program and its dependencies are in.</summary>
-		private const string LayoutBinFolderName = "bin";
-
 		/// <summary>The copy of that folder this class starts the client out of.</summary>
 		private const string ClientFolderName = "ClientBin";
 
@@ -107,7 +104,7 @@ namespace Alphora.Dataphor.UI.Tests
 			// NOTE: about 67 MB per instance of this class (89 files, measured in Debug), copied in the fixture's one-time
 			// setup and removed in its teardown, which is a second or two either way. If a second fixture ever starts a
 			// client, share one copy between them rather than taking two.
-			TestFixtureEnvironment.CopyDirectory(Path.Combine(TestFixtureEnvironment.LayoutDirectory, LayoutBinFolderName), _clientDirectory);
+			TestFixtureEnvironment.CopyDirectory(TestFixtureEnvironment.BinDirectory, _clientDirectory);
 
 			_temporaryDirectory = Path.Combine(rootDirectory, "ClientTemp");
 			Directory.CreateDirectory(_temporaryDirectory);

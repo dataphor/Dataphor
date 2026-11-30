@@ -158,7 +158,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"the default catalog store's assembly is not among the shipped stores this case checks"
 			);
 
-			string binDirectory = Path.Combine(TestEnvironment.LayoutDirectory, "bin");
+			string binDirectory = TestEnvironment.BinDirectory;
 			foreach (string dependencyFileName in _serverProgramDependencyFileNames)
 			{
 				string dependencyFilePath = Path.Combine(binDirectory, dependencyFileName);
@@ -188,7 +188,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// missing from bin\ means tools\layout\Layout.csproj does not copy it. Every Bin project's own assembly and
 			// package closure is copied for it, but not a referenced *project's* assembly, which is how the PostgreSQL store's
 			// connection library came to be named and absent.
-			string binDirectory = Path.Combine(TestEnvironment.LayoutDirectory, "bin");
+			string binDirectory = TestEnvironment.BinDirectory;
 			HashSet<string> present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			foreach (string file in Directory.GetFiles(binDirectory, "*", SearchOption.AllDirectories))
 				present.Add(Path.GetFileName(file));

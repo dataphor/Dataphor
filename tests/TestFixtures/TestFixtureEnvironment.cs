@@ -56,6 +56,9 @@ namespace Alphora.Dataphor.TestFixtures
 
 		public static string LibrariesDirectory => Path.Combine(LayoutDirectory, "Libraries");
 
+		/// <summary>The layout folder every program and assembly is in: the folder a program in the layout runs out of.</summary>
+		public static string BinDirectory => Path.Combine(LayoutDirectory, "bin");
+
 		/// <summary>What the project file recorded under <paramref name="key"/>, or null.</summary>
 		private static string Metadata(string key)
 		{
