@@ -27,10 +27,10 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 		}
 
 		#if !ALLOWMANAGEUSERS
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = new ContextMenu();
-			menu.MenuItems.Add(0, new MenuItem(Strings.ObjectTree_ManageUsersText, new EventHandler(ManageUsersClicked)));
+			ContextMenuStrip menu = new ContextMenuStrip();
+			menu.Items.Insert(0, new ToolStripMenuItem(Strings.ObjectTree_ManageUsersText, null, new EventHandler(ManageUsersClicked)));
 			return menu;
 		}
 
@@ -52,6 +52,11 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			SelectedImageIndex = ImageIndex;
 		}
 
+		// NOTE: the three ALLOWMANAGEUSERS blocks in this class are dead and left as they are. No configuration defines
+		// that symbol, and the code inside also calls Strings.Get, which went away when the string table became
+		// generated - so the block does not compile under its own define today, and converting its menu to the strip
+		// controls would hide that. Deleting it, or making it compile, needs a decision about whether the development
+		// environment manages users at all.
 		#if ALLOWMANAGEUSERS
 		protected override ContextMenu GetContextMenu()
 		{

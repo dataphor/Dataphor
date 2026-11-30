@@ -11,11 +11,11 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
             SelectedImageIndex = ImageIndex;
         }
 
-        protected override ContextMenu GetContextMenu()
+        protected override ContextMenuStrip GetNodeMenu()
         {
-            ContextMenu menu = base.GetContextMenu();
-			
-            menu.MenuItems.Add(2, new MenuItem(Strings.ObjectTree_ExecuteMenuText, new EventHandler(ExecuteClicked), Shortcut.F9));
+            ContextMenuStrip menu = base.GetNodeMenu();
+
+            menu.Items.Insert(2, new ToolStripMenuItem(Strings.ObjectTree_ExecuteMenuText, null, new EventHandler(ExecuteClicked), Keys.F9));
 
             return menu;
         }

@@ -44,6 +44,8 @@
     <Compile Include="ControlConstruction.cs" />
     <Compile Include="ControlConstructionTest.cs" />
     <Compile Include="ControlResourceTest.cs" />
+    <Compile Include="DataphoriaResourceTest.cs" />
+    <Compile Include="DesignerRegistrationTest.cs" />
     <Compile Include="DisplayScaleTest.cs" />
     <Compile Include="FormDocumentNodeTreeTest.cs" />
     <Compile Include="FrontendClientEditorAttributeTest.cs" />
@@ -53,6 +55,7 @@
     <Compile Include="NodeTypeChecklistTest.cs" />
     <Compile Include="NodeTypes.cs" />
     <Compile Include="NodeTypeRegistrationTest.cs" />
+    <Compile Include="ObjectTreeMenuTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScalingBaselineTest.cs" />
     <Compile Include="ScriptCompilerTest.cs" />
@@ -86,6 +89,14 @@
     <!-- The Windows half of the Frontend client: the visual elements and forms the other half of that table names
          (NodeTypeRegistrationTest, WindowsClientResourceTest, WindowsFormConstructionTest, FormDocumentNodeTreeTest). -->
     <ProjectReference Include="..\..\src\windows\Frontend.Client.Windows\Frontend.Client.Windows.csproj" />
+    <!--
+      The development environment, for its object tree's menus (ObjectTreeMenuTest), its resources
+      (DataphoriaResourceTest) and the designer classes the shipped catalog names (DesignerRegistrationTest). The first
+      test project to reference it, and worth saying why it is not like the other two Windows programs: WindowsClient
+      and DAEConfigUtil are a start-up class and a tray form that only a running program exercises, while this is 28,520
+      lines of catalog-browser, editor and designer code whose menus and resources a test can read without a server.
+    -->
+    <ProjectReference Include="..\..\src\windows\Dataphoria\Dataphoria.csproj" />
     <!-- The data-access client the controls bind to: DataSession, DataView and DataSource (AttachedDataViewTest). -->
     <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- ServerConfiguration and the catalog store class name the hosted instance is configured with. -->

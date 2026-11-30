@@ -42,36 +42,36 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			_reconciliationMode = reconciliationMode;
 		}
 		
-		private MenuItem LNone;
-		private MenuItem LStartup;
-		private MenuItem LCommand;
-		private MenuItem LAutomatic;
+		private ToolStripMenuItem LNone;
+		private ToolStripMenuItem LStartup;
+		private ToolStripMenuItem LCommand;
+		private ToolStripMenuItem LAutomatic;
 		private DAE.Language.D4.ReconcileMode _reconciliationMode;
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			LNone = new MenuItem(Strings.ObjectTree_ReconciliationModeNoneMenuText, new EventHandler(NoneClicked));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			LNone = new ToolStripMenuItem(Strings.ObjectTree_ReconciliationModeNoneMenuText, null, new EventHandler(NoneClicked));
 			LNone.Checked = _reconciliationMode == DAE.Language.D4.ReconcileMode.None;
-			LStartup = new MenuItem(Strings.ObjectTree_ReconciliationModeStartupMenuText, new EventHandler(StartupClicked));
+			LStartup = new ToolStripMenuItem(Strings.ObjectTree_ReconciliationModeStartupMenuText, null, new EventHandler(StartupClicked));
 			LStartup.Checked = (_reconciliationMode & DAE.Language.D4.ReconcileMode.Startup) != 0;
-			LCommand = new MenuItem(Strings.ObjectTree_ReconciliationModeCommandMenuText, new EventHandler(CommandClicked));
+			LCommand = new ToolStripMenuItem(Strings.ObjectTree_ReconciliationModeCommandMenuText, null, new EventHandler(CommandClicked));
 			LCommand.Checked = (_reconciliationMode & DAE.Language.D4.ReconcileMode.Command) != 0;
-			LAutomatic = new MenuItem(Strings.ObjectTree_ReconciliationModeAutomaticMenuText, new EventHandler(AutomaticClicked));
+			LAutomatic = new ToolStripMenuItem(Strings.ObjectTree_ReconciliationModeAutomaticMenuText, null, new EventHandler(AutomaticClicked));
 			LAutomatic.Checked = (_reconciliationMode & DAE.Language.D4.ReconcileMode.Automatic) != 0;
-			menu.MenuItems.Add
+			// The submenu: ToolStripMenuItem's (text, image, params ToolStripItem[]) constructor is the equivalent of
+			// MenuItem's (text, MenuItem[]) one.
+			menu.Items.Insert
 			(
 				0,
-				new MenuItem
+				new ToolStripMenuItem
 				(
-					Strings.ObjectTree_ReconciliationModeMenuText, 
-					new MenuItem[]
-					{
-						LNone,
-						LStartup,
-						LCommand,
-						LAutomatic
-					}
+					Strings.ObjectTree_ReconciliationModeMenuText,
+					null,
+					LNone,
+					LStartup,
+					LCommand,
+					LAutomatic
 				)
 			);
 			return menu;

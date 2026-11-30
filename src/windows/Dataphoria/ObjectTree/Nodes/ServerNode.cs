@@ -51,28 +51,28 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 		private ApplicationListNode _applicationNode;
 		public ApplicationListNode ApplicationNode { get { return _applicationNode; } }
 
-		private MenuItem _disconnectMenuItem;
-		private MenuItem _newDesignerMenuItem;
-		private MenuItem _openFileMenuItem;
-		private MenuItem _openFileWithMenuItem;
-		//private MenuItem FSaveCatalogMenuItem;
-		//private MenuItem FBackupCatalogMenuItem;
-		private MenuItem _upgradeLibrariesMenuItem;
-		private MenuItem _viewLogMenuItem;
+		private ToolStripMenuItem _disconnectMenuItem;
+		private ToolStripMenuItem _newDesignerMenuItem;
+		private ToolStripMenuItem _openFileMenuItem;
+		private ToolStripMenuItem _openFileWithMenuItem;
+		//private ToolStripMenuItem FSaveCatalogMenuItem;
+		//private ToolStripMenuItem FBackupCatalogMenuItem;
+		private ToolStripMenuItem _upgradeLibrariesMenuItem;
+		private ToolStripMenuItem _viewLogMenuItem;
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = new ContextMenu();
-			menu.MenuItems.Add(_disconnectMenuItem = new MenuItem(Strings.DisconnectMenuText, new EventHandler(DisconnectClicked)));
-			menu.MenuItems.Add(_viewLogMenuItem = new MenuItem(Strings.ViewLogMenuText, new EventHandler(ViewLogClicked)));
-			menu.MenuItems.Add(new MenuItem("-"));
-			menu.MenuItems.Add(_newDesignerMenuItem = new MenuItem(Strings.NewDesignerMenuText, new EventHandler(NewDesignerClicked)));
-			menu.MenuItems.Add(_openFileMenuItem = new MenuItem(Strings.OpenFileMenuText, new EventHandler(OpenFileClicked)));
-			menu.MenuItems.Add(_openFileWithMenuItem = new MenuItem(Strings.OpenFileWithMenuText, new EventHandler(OpenFileWithClicked)));
-			menu.MenuItems.Add(new MenuItem("-"));
-			//LMenu.MenuItems.Add(FSaveCatalogMenuItem = new MenuItem(Strings.Get("SaveCatalogMenuText"), new EventHandler(SaveCatalogClicked)));
-			//LMenu.MenuItems.Add(FBackupCatalogMenuItem = new MenuItem(Strings.Get("BackupCatalogMenuText"), new EventHandler(BackupCatalogClicked)));
-			menu.MenuItems.Add(_upgradeLibrariesMenuItem = new MenuItem(Strings.UpgradeLibrariesMenuText, new EventHandler(UpgradeLibrariesClicked)));
+			ContextMenuStrip menu = new ContextMenuStrip();
+			menu.Items.Add(_disconnectMenuItem = new ToolStripMenuItem(Strings.DisconnectMenuText, null, new EventHandler(DisconnectClicked)));
+			menu.Items.Add(_viewLogMenuItem = new ToolStripMenuItem(Strings.ViewLogMenuText, null, new EventHandler(ViewLogClicked)));
+			menu.Items.Add(new ToolStripSeparator());
+			menu.Items.Add(_newDesignerMenuItem = new ToolStripMenuItem(Strings.NewDesignerMenuText, null, new EventHandler(NewDesignerClicked)));
+			menu.Items.Add(_openFileMenuItem = new ToolStripMenuItem(Strings.OpenFileMenuText, null, new EventHandler(OpenFileClicked)));
+			menu.Items.Add(_openFileWithMenuItem = new ToolStripMenuItem(Strings.OpenFileWithMenuText, null, new EventHandler(OpenFileWithClicked)));
+			menu.Items.Add(new ToolStripSeparator());
+			//LMenu.Items.Add(FSaveCatalogMenuItem = new ToolStripMenuItem(Strings.Get("SaveCatalogMenuText"), null, new EventHandler(SaveCatalogClicked)));
+			//LMenu.Items.Add(FBackupCatalogMenuItem = new ToolStripMenuItem(Strings.Get("BackupCatalogMenuText"), null, new EventHandler(BackupCatalogClicked)));
+			menu.Items.Add(_upgradeLibrariesMenuItem = new ToolStripMenuItem(Strings.UpgradeLibrariesMenuText, null, new EventHandler(UpgradeLibrariesClicked)));
 			return menu;
 		}
 

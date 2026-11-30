@@ -52,14 +52,14 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			ObjectName = name;
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			menu.MenuItems.Add(0, new MenuItem("-"));
-			MenuItem browseMenuItem = new MenuItem(Strings.ObjectTree_BrowseMenuText, new EventHandler(BrowseClicked));
-			browseMenuItem.DefaultItem = true;
-			menu.MenuItems.Add(0, browseMenuItem);
-			menu.MenuItems.Add(1, new MenuItem(Strings.ObjectTree_DeriveMenuText, new EventHandler(DeriveClicked)));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			menu.Items.Insert(0, new ToolStripSeparator());
+			ToolStripMenuItem browseMenuItem = new ToolStripMenuItem(Strings.ObjectTree_BrowseMenuText, null, new EventHandler(BrowseClicked));
+			DefaultMenuItem = browseMenuItem;
+			menu.Items.Insert(0, browseMenuItem);
+			menu.Items.Insert(1, new ToolStripMenuItem(Strings.ObjectTree_DeriveMenuText, null, new EventHandler(DeriveClicked)));
 			return menu;
 		}
 

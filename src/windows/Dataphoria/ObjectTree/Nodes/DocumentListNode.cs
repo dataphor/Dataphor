@@ -55,15 +55,21 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
                     );
         }
 		
-        protected override ContextMenu GetContextMenu()
+        /// <remarks>
+        /// Hides the Add item and its separator that BrowseNode put at the top: a document is added by dropping a file
+        /// or another document on this node, not through a form. Available rather than Visible - on a ToolStripItem,
+        /// Visible also reports whether the parent is showing, so it reads back false either way, and Available is the
+        /// property that means "not in this menu".
+        /// </remarks>
+        protected override ContextMenuStrip GetNodeMenu()
         {
-            ContextMenu menu = base.GetContextMenu();
-			
-            _addSeparator.Visible = false;
-            _addMenuItem.Visible = false;
-			
+            ContextMenuStrip menu = base.GetNodeMenu();
+
+            _addSeparator.Available = false;
+            _addMenuItem.Available = false;
+
             return menu;
-        }			
+        }
 		
         protected override void InternalRefresh()
         {
@@ -168,6 +174,11 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
                 switch (args.Effect)
                 {
                     case DragDropEffects.Copy | DragDropEffects.Move :
+                        // NOTE: ContextMenu.Show was modal and ContextMenuStrip.Show is not, so this statement returns
+                        // before the user has chosen and the chosen action runs later. The action still does the right
+                        // thing - the menu captured everything it needs in its constructor - but an exception out of it
+                        // no longer reaches the catch in DataTree.OnDragDrop; it reaches Program.ThreadException, which
+                        // also ends in Session.HandleException, so the user still sees it.
                         new DocumentListDropMenu(source, this).Show(TreeView, TreeView.PointToClient(System.Windows.Forms.Control.MousePosition));
                         break;
                     case DragDropEffects.Copy :
@@ -185,6 +196,7 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
                 switch (args.Effect)
                 {
                     case DragDropEffects.Copy | DragDropEffects.Move :
+                        // NOTE: not modal; see the note on the document drop menu above.
                         new DocumentListFileDropMenu(fileList, this).Show(TreeView, TreeView.PointToClient(System.Windows.Forms.Control.MousePosition));
                         break;
                     case DragDropEffects.Copy :

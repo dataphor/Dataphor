@@ -26,16 +26,16 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			SelectedImageIndex = ImageIndex;
 		}
 		
-		private MenuItem _attachMenuItem;
-		private MenuItem _attachLibrariesMenuItem;
+		private ToolStripMenuItem _attachMenuItem;
+		private ToolStripMenuItem _attachLibrariesMenuItem;
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			_attachMenuItem = new MenuItem(Strings.ObjectTree_AttachMenuText, new EventHandler(AttachClicked));
-			menu.MenuItems.Add(1, _attachMenuItem);
-			_attachLibrariesMenuItem = new MenuItem(Strings.ObjectTree_AttachLibrariesMenuText, new EventHandler(AttachLibrariesClicked));
-			menu.MenuItems.Add(2, _attachLibrariesMenuItem);
+			ContextMenuStrip menu = base.GetNodeMenu();
+			_attachMenuItem = new ToolStripMenuItem(Strings.ObjectTree_AttachMenuText, null, new EventHandler(AttachClicked));
+			menu.Items.Insert(1, _attachMenuItem);
+			_attachLibrariesMenuItem = new ToolStripMenuItem(Strings.ObjectTree_AttachLibrariesMenuText, null, new EventHandler(AttachLibrariesClicked));
+			menu.Items.Insert(2, _attachLibrariesMenuItem);
 			return menu;
 		}
 
@@ -288,46 +288,46 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			}
 		}
 
-		private MenuItem _detachMenuItem;		
-		private MenuItem _loadMenuItem;
-		private MenuItem _registerMenuItem;
-		private MenuItem _setAsCurrentMenuItem;
-		private MenuItem _upgradeLibraryMenuItem;
-		//private MenuItem FScriptChangesMenuItem;
-		
-		protected override ContextMenu GetContextMenu()
+		private ToolStripMenuItem _detachMenuItem;
+		private ToolStripMenuItem _loadMenuItem;
+		private ToolStripMenuItem _registerMenuItem;
+		private ToolStripMenuItem _setAsCurrentMenuItem;
+		private ToolStripMenuItem _upgradeLibraryMenuItem;
+		//private ToolStripMenuItem FScriptChangesMenuItem;
+
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			
-			menu.MenuItems.Add(new MenuItem("-"));	
+			ContextMenuStrip menu = base.GetNodeMenu();
 
-			_registerMenuItem = new MenuItem(Strings.ObjectTree_RegisterMenuText, new EventHandler(RegisterToggleClicked));
-			menu.MenuItems.Add(_registerMenuItem);
-			
-			_loadMenuItem = new MenuItem(Strings.ObjectTree_LoadMenuText, new EventHandler(LoadToggleClicked));
-			menu.MenuItems.Add(_loadMenuItem);
-			
-			_detachMenuItem = new MenuItem(Strings.ObjectTree_DetachMenuText, new EventHandler(DetachClicked));
-			menu.MenuItems.Add(_detachMenuItem);
+			menu.Items.Add(new ToolStripSeparator());
 
-			_setAsCurrentMenuItem = new MenuItem(Strings.ObjectTree_SetAsCurrentMenuText, new EventHandler(SetAsCurrentClicked));
-			_setAsCurrentMenuItem.DefaultItem = true;
-			menu.MenuItems.Add(_setAsCurrentMenuItem);
+			_registerMenuItem = new ToolStripMenuItem(Strings.ObjectTree_RegisterMenuText, null, new EventHandler(RegisterToggleClicked));
+			menu.Items.Add(_registerMenuItem);
 
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_OpenRegisterScriptMenuText, new EventHandler(OpenRegisterScriptClicked)));
-			menu.MenuItems.Add(new MenuItem("-"));	
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_UpgradesMenuText, new EventHandler(UpgradesClicked)));
-			
-			_upgradeLibraryMenuItem = new MenuItem(Strings.ObjectTree_UpgradeLibraryMenuText, new EventHandler(UpgradeLibraryClicked));
-			menu.MenuItems.Add(_upgradeLibraryMenuItem);
+			_loadMenuItem = new ToolStripMenuItem(Strings.ObjectTree_LoadMenuText, null, new EventHandler(LoadToggleClicked));
+			menu.Items.Add(_loadMenuItem);
 
-			//FScriptChangesMenuItem = new MenuItem(Strings.Get("ObjectTree.ScriptChangesText"), new EventHandler(ScriptChangesClicked));
-			//LMenu.MenuItems.Add(FScriptChangesMenuItem);
+			_detachMenuItem = new ToolStripMenuItem(Strings.ObjectTree_DetachMenuText, null, new EventHandler(DetachClicked));
+			menu.Items.Add(_detachMenuItem);
+
+			_setAsCurrentMenuItem = new ToolStripMenuItem(Strings.ObjectTree_SetAsCurrentMenuText, null, new EventHandler(SetAsCurrentClicked));
+			DefaultMenuItem = _setAsCurrentMenuItem;
+			menu.Items.Add(_setAsCurrentMenuItem);
+
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_OpenRegisterScriptMenuText, null, new EventHandler(OpenRegisterScriptClicked)));
+			menu.Items.Add(new ToolStripSeparator());
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_UpgradesMenuText, null, new EventHandler(UpgradesClicked)));
+
+			_upgradeLibraryMenuItem = new ToolStripMenuItem(Strings.ObjectTree_UpgradeLibraryMenuText, null, new EventHandler(UpgradeLibraryClicked));
+			menu.Items.Add(_upgradeLibraryMenuItem);
+
+			//FScriptChangesMenuItem = new ToolStripMenuItem(Strings.Get("ObjectTree.ScriptChangesText"), null, new EventHandler(ScriptChangesClicked));
+			//LMenu.Items.Add(FScriptChangesMenuItem);
 
 			return menu;
 		}
 
-		protected override void UpdateContextMenu(ContextMenu menu)
+		protected override void UpdateNodeMenu(ContextMenuStrip menu)
 		{
 			_setAsCurrentMenuItem.Enabled = Registered && !Current;
 			_registerMenuItem.Text = Registered ? Strings.ObjectTree_UnregisterMenuText : Strings.ObjectTree_RegisterMenuText;
@@ -712,11 +712,11 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			SelectedImageIndex = ImageIndex;
 		}
 		
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = new ContextMenu();
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, new EventHandler(EmitCreateLibraryScriptClicked)));
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_EmitDropScriptMenuText, new EventHandler(EmitDropLibraryScriptClicked)));
+			ContextMenuStrip menu = new ContextMenuStrip();
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, null, new EventHandler(EmitCreateLibraryScriptClicked)));
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_EmitDropScriptMenuText, null, new EventHandler(EmitDropLibraryScriptClicked)));
 			return menu;
 		}
 

@@ -62,14 +62,12 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			return ".System.Operators";
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			menu.MenuItems.Add
-			(
-				0, 
-				new MenuItem(Strings.ObjectTree_OpenMenuText, new EventHandler(OpenClicked)) { DefaultItem = true }
-			);
+			ContextMenuStrip menu = base.GetNodeMenu();
+			ToolStripMenuItem openMenuItem = new ToolStripMenuItem(Strings.ObjectTree_OpenMenuText, null, new EventHandler(OpenClicked));
+			DefaultMenuItem = openMenuItem;
+			menu.Items.Insert(0, openMenuItem);
 			return menu;
 		}
 

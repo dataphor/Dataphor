@@ -119,16 +119,16 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			SelectedImageIndex = ImageIndex;
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			menu.MenuItems.Add(0, new MenuItem("-"));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			menu.Items.Insert(0, new ToolStripSeparator());
 
-			MenuItem startMenuItem = new MenuItem(Strings.ObjectTree_StartMenuText, new EventHandler(StartClicked));
-			startMenuItem.DefaultItem = true;
-			menu.MenuItems.Add(0, startMenuItem);
+			ToolStripMenuItem startMenuItem = new ToolStripMenuItem(Strings.ObjectTree_StartMenuText, null, new EventHandler(StartClicked));
+			DefaultMenuItem = startMenuItem;
+			menu.Items.Insert(0, startMenuItem);
 
-			menu.MenuItems.Add(1, new MenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, new EventHandler(EmitCreateScriptClicked)));
+			menu.Items.Insert(1, new ToolStripMenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, null, new EventHandler(EmitCreateScriptClicked)));
 
 			return menu;
 		}

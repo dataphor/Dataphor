@@ -289,6 +289,11 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
 					)
 					{
 						if (data.RightButton)
+							// NOTE: ContextMenu.Show was modal and ContextMenuStrip.Show is not, so EndDrag below now
+							// runs before the user has chosen and the chosen action runs later. The action still does the
+							// right thing - the menu captured source, target and position in its constructor - but an
+							// exception out of it no longer reaches the catch below; it reaches Program.ThreadException,
+							// which also ends in Session.HandleException, so the user still sees it.
 							new DesignerTreeDropMenu(data.TreeNode, (DesignerNode)_dropFilter.DropHighlightNode, _dropFilter.DropLinePosition, _dropFilter.DropOperation).Show(this, PointToClient(Control.MousePosition));
 						else
 						{

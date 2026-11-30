@@ -3,17 +3,17 @@ using System.Windows.Forms;
 
 namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes.Menus
 {
-    public class DocumentListDropMenu : ContextMenu
+    public class DocumentListDropMenu : ContextMenuStrip
     {
         public DocumentListDropMenu(DocumentData source, DocumentListNode target)
         {
             _source = source;
             _target = target;
 
-            MenuItems.Add(new MenuItem(Strings.DropMenu_Copy, new EventHandler(CopyClick)));
-            MenuItems.Add(new MenuItem(Strings.DropMenu_Move, new EventHandler(MoveClick)));
-            MenuItems.Add(new MenuItem("-"));
-            MenuItems.Add(new MenuItem(Strings.DropMenu_Cancel));
+            Items.Add(new ToolStripMenuItem(Strings.DropMenu_Copy, null, new EventHandler(CopyClick)));
+            Items.Add(new ToolStripMenuItem(Strings.DropMenu_Move, null, new EventHandler(MoveClick)));
+            Items.Add(new ToolStripSeparator());
+            Items.Add(new ToolStripMenuItem(Strings.DropMenu_Cancel));
         }
 
         private DocumentData _source;

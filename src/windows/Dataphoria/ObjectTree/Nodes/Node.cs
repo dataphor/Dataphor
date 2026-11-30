@@ -18,10 +18,10 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			get { return BuildMode.OnExpand; }
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = new ContextMenu();
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_RefreshMenuText, new EventHandler(RefreshClicked), Shortcut.F5));
+			ContextMenuStrip menu = new ContextMenuStrip();
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_RefreshMenuText, null, new EventHandler(RefreshClicked), Keys.F5));
 			return menu;
 		}
 
@@ -117,16 +117,16 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 	
 	public abstract class BrowseNode : ListNode
 	{
-		protected MenuItem _addSeparator;
-		protected MenuItem _addMenuItem;
-		
-		protected override ContextMenu GetContextMenu()
+		protected ToolStripSeparator _addSeparator;
+		protected ToolStripMenuItem _addMenuItem;
+
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			_addSeparator = new MenuItem("-");
-			menu.MenuItems.Add(0, _addSeparator);
-			_addMenuItem = new MenuItem(Strings.ObjectTree_AddMenuText, new EventHandler(AddClicked), Shortcut.Ins);
-			menu.MenuItems.Add(0, _addMenuItem);
+			ContextMenuStrip menu = base.GetNodeMenu();
+			_addSeparator = new ToolStripSeparator();
+			menu.Items.Insert(0, _addSeparator);
+			_addMenuItem = new ToolStripMenuItem(Strings.ObjectTree_AddMenuText, null, new EventHandler(AddClicked), Keys.Insert);
+			menu.Items.Insert(0, _addMenuItem);
 			return menu;
 		}
 
@@ -162,10 +162,10 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			get { return BuildMode.Never; }
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = new ContextMenu();
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_ViewMenuText, new EventHandler(ViewClicked), Shortcut.CtrlF2));
+			ContextMenuStrip menu = new ContextMenuStrip();
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_ViewMenuText, null, new EventHandler(ViewClicked), Keys.Control | Keys.F2));
 			return menu;
 		}
 
@@ -203,11 +203,11 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 
 	public abstract class EditableItemNode : ItemNode
 	{
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			menu.MenuItems.Add(0, new MenuItem(Strings.ObjectTree_EditMenuText, new EventHandler(EditClicked), Shortcut.F2));
-			menu.MenuItems.Add(0, new MenuItem(Strings.ObjectTree_DeleteMenuText, new EventHandler(DeleteClicked), Shortcut.Del));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			menu.Items.Insert(0, new ToolStripMenuItem(Strings.ObjectTree_EditMenuText, null, new EventHandler(EditClicked), Keys.F2));
+			menu.Items.Insert(0, new ToolStripMenuItem(Strings.ObjectTree_DeleteMenuText, null, new EventHandler(DeleteClicked), Keys.Delete));
 			return menu;
 		}
 
@@ -304,16 +304,16 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 			_libraryName = libraryName;
 		}
 
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			MenuItem menuItem = new MenuItem(Strings.ObjectTree_ShowGeneratedObjects, new EventHandler(ShowGeneratedObjectsClicked));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			ToolStripMenuItem menuItem = new ToolStripMenuItem(Strings.ObjectTree_ShowGeneratedObjects, null, new EventHandler(ShowGeneratedObjectsClicked));
 			menuItem.Checked = false;
-			menu.MenuItems.Add(0, menuItem);
-			menuItem = new MenuItem(Strings.ObjectTree_ShowSystemObjects, new EventHandler(ShowSystemObjectsClicked));
+			menu.Items.Insert(0, menuItem);
+			menuItem = new ToolStripMenuItem(Strings.ObjectTree_ShowSystemObjects, null, new EventHandler(ShowSystemObjectsClicked));
 			menuItem.Checked = true;
-			menu.MenuItems.Add(1, menuItem);
-			menu.MenuItems.Add(2, new MenuItem("-"));
+			menu.Items.Insert(1, menuItem);
+			menu.Items.Insert(2, new ToolStripSeparator());
 			return menu;
 		}
 
@@ -334,15 +334,15 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 		
 		private void ShowGeneratedObjectsClicked(object sender, EventArgs args)
 		{
-			MenuItem menuItem = (MenuItem)sender;
+			ToolStripMenuItem menuItem = (ToolStripMenuItem)sender;
 			menuItem.Checked = !menuItem.Checked;
 			_showGeneratedObjects = menuItem.Checked;
 			Refresh();
 		}
-		
+
 		private void ShowSystemObjectsClicked(object sender, EventArgs args)
 		{
-			MenuItem menuItem = (MenuItem)sender;
+			ToolStripMenuItem menuItem = (ToolStripMenuItem)sender;
 			menuItem.Checked = !menuItem.Checked;
 			_showSystemObjects = menuItem.Checked;
 			Refresh();
@@ -373,15 +373,15 @@ namespace Alphora.Dataphor.Dataphoria.ObjectTree.Nodes
 
 	public abstract class SchemaItemNode : ItemNode
 	{
-		protected override ContextMenu GetContextMenu()
+		protected override ContextMenuStrip GetNodeMenu()
 		{
-			ContextMenu menu = base.GetContextMenu();
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_DropMenuText, new EventHandler(DropClicked), Shortcut.Del));
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_ViewDependencies, new EventHandler(ViewDependenciesClicked)));
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_ViewDependents, new EventHandler(ViewDependentsClicked)));
-			menu.MenuItems.Add(new MenuItem("-"));
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, new EventHandler(EmitCreateScriptClicked)));
-			menu.MenuItems.Add(new MenuItem(Strings.ObjectTree_EmitDropScriptMenuText, new EventHandler(EmitDropScriptClicked)));
+			ContextMenuStrip menu = base.GetNodeMenu();
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_DropMenuText, null, new EventHandler(DropClicked), Keys.Delete));
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_ViewDependencies, null, new EventHandler(ViewDependenciesClicked)));
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_ViewDependents, null, new EventHandler(ViewDependentsClicked)));
+			menu.Items.Add(new ToolStripSeparator());
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_EmitCreateScriptMenuText, null, new EventHandler(EmitCreateScriptClicked)));
+			menu.Items.Add(new ToolStripMenuItem(Strings.ObjectTree_EmitDropScriptMenuText, null, new EventHandler(EmitDropScriptClicked)));
 			return menu;
 		}
 
