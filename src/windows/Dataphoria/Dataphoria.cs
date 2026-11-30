@@ -1543,7 +1543,7 @@ namespace Alphora.Dataphor.Dataphoria
 		/// <summary> Opens a document or a link with whatever application the machine associates with it. </summary>
 		/// <remarks> UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting anything
 		/// that is not an executable throws Win32Exception ("not a valid application for this OS platform"). Shell
-		/// execution is what both callers mean - the help file's reader, and the browser or news reader for a link. Same
+		/// execution is what every caller means - the help file's reader, and the browser or news reader for a link. Same
 		/// fix as ShowLinkAction's in Frontend.Client.Windows and DBFileForm.OpenFile's in DAE.Client.Controls. </remarks>
 		private static void OpenWithShell(string target)
 		{

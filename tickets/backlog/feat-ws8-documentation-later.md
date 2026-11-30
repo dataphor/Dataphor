@@ -1,4 +1,4 @@
-description: Two documentation guides that cannot be written yet - one for the people who install and run the product, one for the people moving an existing application onto the new release - because both describe things that have not been built.
+description: Two documentation guides that cannot be written yet - one for the people who install and run the product, one for the people moving an existing application onto the new release - because both describe things that have not been built; plus one small decision about where the development environment's Help menu should send people now that the product's documentation is no longer a help file.
 architecture: docs/modernization-plan.md#ws8-documentation
 files: docs/admin/, docs/migration-notes.md, docs/users-guide/dataphor-service.md, docs/contributing/
 tradeoffs: Both guides are written against work that has not happened, so filing them now parks two tickets that sit untouched for a long time; a maintainer may reasonably prefer to let each workstream write its own documentation when it lands, and delete this ticket.
@@ -43,3 +43,13 @@ Plan scope: "Turn the accumulated migration notes into a guide for moving an app
 **Related, and already filed:** `debt-split-the-migration-notes` sits in `tickets/blocked/` - the notes document has grown past what one page carries. Whoever promotes this arm should read that decision first: if the notes get split, this guide is written over the split, and if the guide subsumes part of them, that changes what the split should be. Do not plan the two independently.
 
 **Also related:** `compat-application-run` in the plan's WS13 table takes `docs-migration-guide-custom-code` as a prerequisite - the guide is what the real-corpus run follows. So this arm's output is read by a later work item, not only by a customer.
+
+## Arm 3 - where the development environment's Help menu should point
+
+Added by the review of `ui-dataphoria-known-defects`, 2026-11-29, because that ticket's code comment and `docs/migration-notes.md` both say the decision is "held here" and this ticket did not yet say anything about it.
+
+The development environment has a **Documentation** item on its Help menu that opens a compiled help file. It opens whatever file the `HelpFileName` setting names, and that setting's default - `..\Documentation\Dataphor.chm` - has never been installed by any installer in this tree, so the item has only ever been able to report *unable to open help*. The underlying call was broken on .NET 10 for a separate reason and is fixed, so the item now opens a help file correctly when a deployment has configured one of its own; what it has no answer for is the out-of-the-box case.
+
+The product's documentation is now the Markdown under `docs/`, which is not a help file. So this is a small product decision with three plausible answers - point the item at the published documentation on the web, point it at the Markdown in a browser, or remove the item - and it belongs with whoever writes the user-facing documentation rather than with a port ticket. Settle it with the arm that lands first, and whatever is chosen, `src/windows/Dataphoria/Dataphoria.cs`'s `Documentation()` carries a `NOTE:` at the site that should go with the change.
+
+**Waiting on:** nothing technical. It is a decision, and it is cheap either way.
