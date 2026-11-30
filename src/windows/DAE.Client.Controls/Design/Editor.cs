@@ -205,7 +205,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// designer writes: the mode setter discards dimensions already recorded unless the mode it replaces is Inherit,
 			// and nothing observable at run time separates a working baseline from an inert one, so ScalingBaselineTest in
 			// tests/UI.Tests holds the order and this file's membership as source text. Why 96, and why the two programs
-			// deliberately disagree: docs/architecture/high-resolution.md.
+			// deliberately disagree: docs/architecture/high-resolution.md and high-resolution-dataphoria.md beside it.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
 			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(368, 150);

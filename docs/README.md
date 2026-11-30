@@ -123,7 +123,8 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
-  - [High-resolution displays](architecture/high-resolution.md): how the Windows client and the development environment size themselves for the screen's real resolution.
+  - [High-resolution displays](architecture/high-resolution.md): how the Windows client sizes itself for the screen's real resolution, and what a size written as a fixed number of dots means.
+  - [High-resolution displays in the development environment](architecture/high-resolution-dataphoria.md): the same question for the IDE, which answers it by a different convention.
   - [Hosting, protocol, discovery](architecture/hosting-protocol-discovery.md): what loads an instance and what it serves, on which addresses.
   - [On disk](architecture/on-disk.md): where a deployment's files live.
   - [What is alive](architecture/what-is-alive.md): which projects are in use, which are parked, and what the port removed.

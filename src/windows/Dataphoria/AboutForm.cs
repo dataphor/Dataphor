@@ -26,6 +26,14 @@ namespace Alphora.Dataphor.Dataphoria
 			//
 			InitializeComponent();
 
+			// A ListView's column widths are the one piece of this window the scale pass does not reach: measured
+			// 2026-11-30, both stay 230 and 89 at 192 dots per inch while the list grows from 392 to 726 wide and the
+			// font doubles, so the module names were cut off in half a column with 407 dots of the list left empty.
+			// Converted here rather than in the designer file, which a designer would rewrite; same hand conversion
+			// ErrorListView and the twelve design-time dialogs make, and the identity at 96.
+			FColumnHeader1.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader1.Width);
+			FColumnHeader2.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader2.Width);
+
 			FTxtVersion.Text = this.GetType().Assembly.GetName(false).Version.ToString();
 
             

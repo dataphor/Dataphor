@@ -137,8 +137,20 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 
         #endregion
 
+        /// <remarks>
+        /// The editor is docked Fill inside a DockContent, so the docking layout assigns its bounds and the Location and
+        /// Size this method used to give it were dead numbers - measured 2026-11-30, it came out 529 by 407 against the
+        /// 455 by 376 it was given, and 984 by 870 at 192 dots per inch.  They are gone rather than converted; a number
+        /// nobody reads is not a design dot.  TabIndent and VRulerRow stay as they are: a tab width in characters and a
+        /// ruler column, neither of them dots.  What the panel itself needs is the conversion below.
+        /// </remarks>
         private void InitializeDocking()
         {
+            // The size a pane dragged out of this panel opens at; its pane portions are the docking library's own
+            // proportions, which ScaleDockPanelToDisplay leaves alone.  D4Editor derives from this window and shares
+            // this panel, so this is one call per panel.
+            ScaleDockPanelToDisplay(FDockPanel);
+
             // 
             // FTextEdit
             // 
@@ -147,12 +159,10 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
                                 CausesValidation = false,
                                 EnableFolding = false,
                                 IndentStyle = IndentStyle.Auto,
-                                Location = new Point(0, 0),
                                 Name = "FTextEdit",
                                 ShowInvalidLines = false,
                                 ShowLineNumbers = false,
                                 ShowVRuler = true,
-                                Size = new Size(455, 376),
                                 TabIndent = 3,
                                 VRulerRow = 100,
                                 Dock = DockStyle.Fill

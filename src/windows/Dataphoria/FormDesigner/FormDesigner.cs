@@ -204,8 +204,30 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
 		#endregion
 
+		/// <remarks>
+		/// Every control this method builds is docked Fill inside a <c>DockContent</c>, so the docking layout assigns
+		/// its bounds and the Location and Size the generated code used to carry here were dead numbers - measured
+		/// 2026-11-30, the node tree came out 370 by 357 against the 283 by 209 it was given and the palette pane 206 by
+		/// 341 against 163 by 187.  They are gone rather than converted; a number nobody reads is not a design dot.
+		/// What the layout does read is below: the panel's pane portions and float-window size, and the icon list the
+		/// node tree draws from.
+		/// </remarks>
 		private void InitializeDocking()
 		{
+			// The pane portions the designer file carries, and the size a pane dragged out of the panel opens at.  Three
+			// of the four are pixel counts and one is a proportion, which is the distinction ScaleDockPanelToDisplay
+			// makes; measured 2026-11-30, none of them followed the display, which left the palette pane 206 and the
+			// property pane 216 dots wide at 192 dots per inch with doubled text inside them.  Converted here rather
+			// than in the designer file, which a designer would rewrite, and before the Show calls below, which is when
+			// a pane first takes a portion.
+			ScaleDockPanelToDisplay(FDockPanel);
+
+			// The node tree's icons.  An ImageList does not scale itself - measured 2026-11-30, ImageSize stays 16 by 16
+			// at 192 - and assigning ImageSize to a list whose native handle exists empties it, so the helper takes the
+			// icons out and puts them back stretched.  Exactly once per list: this list is this window's own, the tool
+			// box has a same-named list of its own, and both constructors reach here through this one method.
+			DAE.Client.Controls.DisplayScale.ScaleImageList(FNodesImageList);
+
 			// 
 			// FNodesTree
 			// 
@@ -216,10 +238,8 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			FNodesTree.Dock = DockStyle.Fill;
 			FNodesTree.HideSelection = false;
 			FNodesTree.ImageList = FNodesImageList;
-			FNodesTree.Location = new Point(0, 0);
 			FNodesTree.Name = "FNodesTree";
 			FNodesTree.ShowRootLines = false;
-			FNodesTree.Size = new Size(283, 209);
 			FNodesTree.TabIndex = 0;
 			FNodesTree.AfterSelect += FNodesTree_AfterSelect;
 			FNodesTree.Dock = DockStyle.Fill;
@@ -237,9 +257,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			// 
 			_palettePanel = new ToolBox.ToolBox();
 			_palettePanel.NodesTree = this.FNodesTree;
-			_palettePanel.Location = new Point(1, 21);
 			_palettePanel.Name = "FPalettePanel";
-			_palettePanel.Size = new Size(163, 187);
 			_palettePanel.TabIndex = 1;
 			_palettePanel.Dock = DockStyle.Fill;
 			_palettePanel.StatusChanged += FPalettePanel_StatusChanged;
@@ -257,9 +275,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			// 
 			FFormPanel = new FormPanel();
 			FFormPanel.BackColor = SystemColors.ControlDark;
-			FFormPanel.Location = new Point(1, 21);
 			FFormPanel.Name = "FFormPanel";
-			FFormPanel.Size = new Size(685, 283);
 			FFormPanel.TabIndex = 3;
 			FFormPanel.Dock = DockStyle.Fill;
 
@@ -281,7 +297,6 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			FPropertyGrid.Cursor = Cursors.HSplit;
 			FPropertyGrid.LargeButtons = false;
 			FPropertyGrid.LineColor = SystemColors.ScrollBar;
-			FPropertyGrid.Location = new Point(1, 21);
 			FPropertyGrid.Name = "FPropertyGrid";
 			FPropertyGrid.PropertySort = PropertySort.Alphabetical;
 			FPropertyGrid.TabIndex = 2;

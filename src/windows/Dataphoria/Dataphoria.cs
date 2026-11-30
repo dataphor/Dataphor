@@ -62,6 +62,12 @@ namespace Alphora.Dataphor.Dataphoria
 			_explorer.CausesValidation = false;
 			_explorer.HideSelection = false;
 			_explorer.ImageIndex = 0;
+			// The object tree's thirty-seven icons, stretched to the display's resolution.  An ImageList does not scale
+			// itself - measured 2026-11-30, ImageSize stays 16 by 16 at 192 dots per inch - so every icon in the tree
+			// was drawn at a quarter of its area.  Here rather than in the designer file: assigning ImageSize to a list
+			// whose native handle exists empties it, which an ImageStream assignment is enough to do, so the helper
+			// takes the icons out and puts them back stretched.  Exactly once per list; this is the only owner.
+			DAE.Client.Controls.DisplayScale.ScaleImageList(FTreeImageList);
 			_explorer.ImageList = FTreeImageList;
 			_explorer.Name = "FExplorer";
 			_explorer.SelectedImageIndex = 0;
@@ -94,10 +100,15 @@ namespace Alphora.Dataphor.Dataphoria
 			_dockContentExplorer.Show(this.FDockPanel);
 			_dockContentErrorListView.Show(this.FDockPanel);
 
+			// The width a pane gets when it is first docked, in design dots.
 			FDockPanel.DockLeftPortion = 240;
 			FDockPanel.DockRightPortion = 240;
 			FDockPanel.DockTopPortion = 240;
 			FDockPanel.DockBottomPortion = 240;
+			// ... and the one conversion of them, and of the size a pane dragged out of the panel opens at.  See
+			// BaseForm.ScaleDockPanelToDisplay: the four above are pixel counts rather than proportions and none of them
+			// follows the display, which left this pane 236 dots wide at 192 dots per inch with a doubled tree inside it.
+			BaseForm.ScaleDockPanelToDisplay(FDockPanel);
 
 			LoadSettings();
 		}

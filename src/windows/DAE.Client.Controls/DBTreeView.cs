@@ -39,6 +39,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			_link.OnFocusControl += new DataLinkFieldHandler(FocusControl);
 			UpdateReadOnly(this, EventArgs.Empty);
 			_autoRefresh = true;
+			// The framework's own indentation default does not follow the display's resolution: measured 2026-11-30, a
+			// TreeView's Indent is 19 at both 96 and 192 dots per inch while a row's height goes 18 to 34, so on a
+			// 200 % display the levels of a tree sit half as far apart as the rows are tall.  19 is the framework's
+			// number rather than one of ours, which is why it is written here instead of as a constant of this class,
+			// and the conversion is exactly the identity at 96 - this control's recorded geometry does not move.
+			// feat-windows-client-dpi-awareness missed it because a framework default is not a number in the source.
+			Indent = DisplayScale.Dots(19);
 		}
 
 		protected override void Dispose(bool disposing)

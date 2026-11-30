@@ -94,12 +94,22 @@ namespace Alphora.Dataphor.UI.Tests
 		/// at 96 dots per inch; all three are the same artefact at one site rather than anything a user sees.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// <see cref="Alphora.Dataphor.Dataphoria.FormDesigner.CustomFormDesigner"/> has two constructors, and the
 		/// parameterless one - commented "dummy constructor for MDI menu merging?" since 2008, and the only one this
 		/// pass can reach - runs the base designer's generated layout, which sizes the window 818 by 637, and then its
-		/// own, four lines long, which sets Size back to 300 by 300. The menu strip, the tool strip and the form panel's
-		/// scroll bar are then outside the 284-by-261 client area that leaves. The constructor the program actually uses
-		/// is <c>CustomFormDesigner(IDataphoria, string)</c>, and nothing reachable from it is laid out this way.
+		/// own, four lines long, which sets Size back to 300 by 300. The menu strip and the tool strip are then outside
+		/// the 284-by-261 client area that leaves, and the form panel that area leaves room for is 284 by 39, which is
+		/// less than the 17-by-80 a vertical scroll bar is by default. The constructor the program actually uses is
+		/// <c>CustomFormDesigner(IDataphoria, string)</c>, and nothing reachable from it is laid out this way.
+		/// </para>
+		/// <para>
+		/// This list is also the guard on one line of <see cref="Alphora.Dataphor.Dataphoria.FormDesigner.FormPanel"/>:
+		/// its two scroll bars are constructed hidden, because a docked control that is not visible is not laid out
+		/// again, so bars that were visible for one layout kept the bounds that layout gave them for good. Verified
+		/// 2026-11-30 by taking the two lines out: this case then reports both of the form designer's bars and the
+		/// custom designer's horizontal one as well, all three from a layout at nothing by nothing.
+		/// </para>
 		/// </remarks>
 		private static readonly string[] _childrenOutsideTheirParent =
 		{

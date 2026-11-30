@@ -51,7 +51,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			_dropHighlightBackColor = System.Drawing.SystemColors.Highlight;
 			_dropHighlightForeColor = System.Drawing.SystemColors.HighlightText;
 			_dropLineColor = System.Drawing.SystemColors.ControlText;
-			_dropLineWidth = 2;
+			_dropLineWidth = DAE.Client.Controls.DisplayScale.Dots(2);
 		} 
 
 		private TreeView _tree;
@@ -217,12 +217,18 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			{
 				using (System.Drawing.Pen pen = new System.Drawing.Pen(_dropLineColor, _dropLineWidth))
 				{
-					int leftEdge = args.Node.Bounds.Left - 4;
+					// Every offset here is a design dot count and is converted.  The 20 is the one that cannot be left
+					// as written: it steps back over the node's icon, whose list ui-dataphoria-fixed-sizes stretched to
+					// the display's resolution, so at 192 dots per inch an unconverted 20 would start the insertion line
+					// in the middle of a 32-dot icon rather than to the left of it.  The 4s are the gap the tree leaves
+					// beside the text and beside its right edge, and the small numbers below draw a bracket at each end.
+					int gap = DAE.Client.Controls.DisplayScale.Dots(4);
+					int leftEdge = args.Node.Bounds.Left - gap;
 					if (args.Node.ImageIndex >= 0)
-						leftEdge -= 20;
+						leftEdge -= DAE.Client.Controls.DisplayScale.Dots(20);
 
 					System.Windows.Forms.TreeView tree = args.Node.TreeView; 
-					int rightEdge = tree.DisplayRectangle.Right - 4;
+					int rightEdge = tree.DisplayRectangle.Right - gap;
 
 					int lineVPosition;
 
@@ -230,24 +236,34 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 					{
 						lineVPosition = _dropHighlightNode.Bounds.Top;
 						args.Graphics.DrawLine(pen, leftEdge, lineVPosition, rightEdge, lineVPosition);
-						pen.Width = 1;
-						args.Graphics.DrawLine(pen, leftEdge, lineVPosition - 3, leftEdge, lineVPosition + 2);
-						args.Graphics.DrawLine(pen, leftEdge + 1, lineVPosition - 2, leftEdge + 1, lineVPosition + 1);
-						args.Graphics.DrawLine(pen, rightEdge, lineVPosition - 3, rightEdge, lineVPosition + 2);
-						args.Graphics.DrawLine(pen, rightEdge - 1, lineVPosition - 2, rightEdge - 1, lineVPosition + 1);
+						DrawEndBrackets(args.Graphics, pen, leftEdge, rightEdge, lineVPosition);
 					}
 					if ((_dropLinePosition & DropLinePosition.BelowNode) == DropLinePosition.BelowNode)
 					{
 						lineVPosition = _dropHighlightNode.Bounds.Bottom;
 						args.Graphics.DrawLine(pen, leftEdge, lineVPosition, rightEdge, lineVPosition);
-						pen.Width = 1;
-						args.Graphics.DrawLine(pen, leftEdge, lineVPosition - 3, leftEdge, lineVPosition + 2);
-						args.Graphics.DrawLine(pen, leftEdge + 1, lineVPosition - 2, leftEdge + 1, lineVPosition + 1);
-						args.Graphics.DrawLine(pen, rightEdge, lineVPosition - 3, rightEdge, lineVPosition + 2);
-						args.Graphics.DrawLine(pen, rightEdge - 1, lineVPosition - 2, rightEdge - 1, lineVPosition + 1);
+						DrawEndBrackets(args.Graphics, pen, leftEdge, rightEdge, lineVPosition);
 					}
 				}
 			}
+		}
+
+		/// <summary> The serif at each end of the insertion line: a six-dot stroke and a four-dot one beside it. </summary>
+		/// <remarks> The two statements this was identical in differed only in which edge of the node the line sits on,
+		/// so the pen width change that belongs to the bracket rather than to the line is made in one place.  The
+		/// narrower stroke is a design dot rather than a hairline, unlike the one-dot borders the control library leaves
+		/// at device dots: it is the inner half of a mark the line needs to be readable, and leaving it at one device dot
+		/// would show a gap beside a doubled outer stroke. </remarks>
+		private static void DrawEndBrackets(System.Drawing.Graphics graphics, System.Drawing.Pen pen, int leftEdge, int rightEdge, int lineVPosition)
+		{
+			int inner = DAE.Client.Controls.DisplayScale.Dots(1);
+			int above = DAE.Client.Controls.DisplayScale.Dots(3);
+			int below = DAE.Client.Controls.DisplayScale.Dots(2);
+			pen.Width = inner;
+			graphics.DrawLine(pen, leftEdge, lineVPosition - above, leftEdge, lineVPosition + below);
+			graphics.DrawLine(pen, leftEdge + inner, lineVPosition - below, leftEdge + inner, lineVPosition + inner);
+			graphics.DrawLine(pen, rightEdge, lineVPosition - above, rightEdge, lineVPosition + below);
+			graphics.DrawLine(pen, rightEdge - inner, lineVPosition - below, rightEdge - inner, lineVPosition + inner);
 		}
 	}
 }

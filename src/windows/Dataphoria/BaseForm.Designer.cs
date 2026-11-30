@@ -74,8 +74,8 @@ namespace Alphora.Dataphor.Dataphoria
 			// identity at 96, where this pair is 7/6 by 15/13) and reintroduce the caption clipping
 			// bug-dialog-captions-drawn-for-the-old-font owns on the client's side.  The client's dialogs went the other
 			// way because they asked for no scaling at all; these were drawn asking for font scaling and have had it
-			// ever since.  docs/architecture/high-resolution.md carries both conventions and why neither may be carried
-			// into the other's assembly.
+			// ever since.  docs/architecture/high-resolution-dataphoria.md carries both conventions and why neither may
+			// be carried into the other's assembly.
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.ClientSize = new System.Drawing.Size(284, 264);

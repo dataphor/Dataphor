@@ -36,6 +36,15 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
         public ToolBox()
         {
             InitializeComponent();
+            // The palette's icons and the pointer row's one icon, stretched to the display's resolution.  An ImageList
+            // does not scale itself - measured 2026-11-30, ImageSize stays 16 by 16 at 192 dots per inch - and assigning
+            // ImageSize to a list whose native handle exists empties it, which the ImageStream assignment above is
+            // enough to do, so the helper takes the icons out and puts them back stretched.  Before InitializeGroupView
+            // rather than after, so that each list is its final size when the list view that draws it first sees it.
+            // Exactly once per list: these two are this control's own, and the form designer's same-named list is a
+            // different one that its own InitializeDocking scales.
+            DAE.Client.Controls.DisplayScale.ScaleImageList(FNodesImageList);
+            DAE.Client.Controls.DisplayScale.ScaleImageList(FPointerImageList);
             InitializeGroupView();
         }
 
@@ -67,6 +76,14 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
         }        
 
 
+        /// <remarks>
+        /// Both lists are built after this control's own scale pass and so get none of it, which makes every fixed
+        /// number here a site rather than a designer value.  Only one of them turns out to be read: the palette list is
+        /// docked Fill and the layout assigns all four of its bounds - measured 2026-11-30, it came out 175 by 149
+        /// against the 163 by 163 it used to be given, and 325 by 345 at 192 dots per inch - so its Location and Size
+        /// are gone rather than converted, as is the pointer list's Location, which a top dock assigns as well.  The
+        /// pointer list's height is the one the layout leaves alone; see the comment at it.
+        /// </remarks>
         private void InitializeGroupView()
         {
             //
@@ -90,9 +107,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
                                    // reason.
                                    HideSelection = false,
                                    SmallImageList = FNodesImageList,
-                                   Location = new Point(0, 24),
                                    Name = "FPaletteList",
-                                   Size = new Size(163, 163),
                                    TabIndex = 1
                                };
             // The one column the Details view needs; LoadPalette sizes it to the longest class name, which is wider
@@ -114,9 +129,16 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.ToolBox
                                    // Drawn as the armed row whenever no palette item is, and it never holds focus,
                                    // so its highlight has to survive losing it.
                                    HideSelection = false,
-                                   Location = new Point(0, 0),
                                    Name = "FPointerList",
-                                   Size = new Size(163, 24),
+                                   // The one number in this method that is read: a list docked to the top keeps the
+                                   // height it is given and takes its width from the pane.  24 design dots for one row,
+                                   // and the only height here the layout does not assign - measured 2026-11-30, it
+                                   // stayed 24 at 192 dots per inch while the row inside it grew from 17 to 33, so the
+                                   // pointer row was cut off.  Taken from the design dot count rather than from the
+                                   // row's own bounds, which are not available until the list has a native handle and
+                                   // which at 96 would shrink the row from 24 to 17 - the seven dots of slack the 24
+                                   // leaves over a row are part of what this pane looks like today.
+                                   Height = DAE.Client.Controls.DisplayScale.Dots(24),
                                    TabIndex = 0
                                };
             _pointerList.Items.Add(new ListViewItem("Pointer", 0));

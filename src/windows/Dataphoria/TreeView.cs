@@ -20,7 +20,21 @@ namespace Alphora.Dataphor.Dataphoria
 	{
 		public const int DragOverInterval = 500;
 		public const int HoverScrollInterval = 50;
+		/// <summary> How close to the top or bottom edge a drag has to come before the tree scrolls, in design dots. </summary>
+		/// <remarks> A design dot count rather than a device one, so <see cref="OnDragOver"/> converts it where it reads
+		/// it; the value is public and keeps its meaning. </remarks>
 		public const int HoverScrollMargin = 5;
+
+		/// <summary> The indentation the framework's own default leaves unscaled. </summary>
+		/// <remarks> Measured 2026-11-30: a TreeView's Indent is 19 at both 96 and 192 dots per inch while a row's
+		/// height goes 18 to 34, so on a 200 % display the levels of this program's object tree, designer tree and
+		/// palette tree - all three of which come through this class - sit half as far apart as the rows are tall. 19
+		/// is the framework's number rather than one of ours, which is why it is written here rather than as a constant,
+		/// and the conversion is exactly the identity at 96. </remarks>
+		public TreeView()
+		{
+			Indent = DAE.Client.Controls.DisplayScale.Dots(19);
+		}
 
 		protected override void Dispose(bool disposing)
 		{
@@ -177,9 +191,13 @@ namespace Alphora.Dataphor.Dataphoria
 			HoverAction newAction;
 			TreeNode newNode = null;
 			Point localPoint = PointToClient(new Point(args.X, args.Y));
-			if (localPoint.Y < HoverScrollMargin)
+			// The margin is design dots and the point is device dots, so the margin is converted here.  Left as written
+			// it would be a 5-device-dot band on a 200 % display - half the physical reach it has always had, and about
+			// as much of the window as a mouse can be expected to hit while dragging.
+			int margin = DAE.Client.Controls.DisplayScale.Dots(HoverScrollMargin);
+			if (localPoint.Y < margin)
 				newAction = HoverAction.ScrollUp;
-			else if (localPoint.Y > (ClientSize.Height - HoverScrollMargin))
+			else if (localPoint.Y > (ClientSize.Height - margin))
 				newAction = HoverAction.ScrollDown;
 			else
 			{

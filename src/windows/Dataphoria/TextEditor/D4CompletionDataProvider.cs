@@ -19,6 +19,7 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
         public D4CompletionDataProvider(IDataphoria dataphoria)
         {
             InitializeComponent();
+            ScaleImageList();
             _dataphoria = dataphoria;
         }
 
@@ -26,7 +27,20 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
         {            
             container.Add(this);
             InitializeComponent();
+            ScaleImageList();
             _dataphoria = dataphoria;
+        }
+
+        /// <summary> Stretches the completion list's forty-four icons to the display's resolution. </summary>
+        /// <remarks> An ImageList does not scale itself - measured 2026-11-30, ImageSize stays 16 by 16 at 192 dots per
+        /// inch - so the icon beside each completion entry was drawn at a quarter of its area beside doubled text.
+        /// Assigning ImageSize to a list whose native handle exists empties it, which the ImageStream assignment in
+        /// InitializeComponent is enough to do, so the helper takes the icons out and puts them back stretched.  Called
+        /// from both constructors, which is once per instance; the indices GenerateCompletionData hands out are
+        /// unaffected, the list keeping its order. </remarks>
+        private void ScaleImageList()
+        {
+            DAE.Client.Controls.DisplayScale.ScaleImageList(FImageList);
         }
 
         #region Implementation of ICompletionDataProvider

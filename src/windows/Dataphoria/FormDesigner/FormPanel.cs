@@ -19,13 +19,23 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
             SuspendLayout();
 
+            // Hidden until a form is hosted, which is what OnLayout below sets them to anyway while HostedForm is null.
+            // Starting them visible meant the first layout of this panel placed them and the layout that hid them left
+            // those bounds behind, because a docked control that is not visible is not laid out again - measured
+            // 2026-11-30, and the reason both bars sat at a negative width once the form designer stopped assigning
+            // this panel a size it never keeps: they had been docked into a client area of nothing by nothing.  They
+            // now keep the framework's own default size until a hosted form makes them visible and the layout places
+            // them properly.  Nothing was ever drawn wrong either way, both being invisible; the geometry record in
+            // DataphoriaFormConstructionTest is what showed it.  SmallChange is in scroll units, not dots.
             _hScrollBar = new HScrollBar();
+            _hScrollBar.Visible = false;
             _hScrollBar.Dock = DockStyle.Bottom;
             _hScrollBar.SmallChange = 5;
             _hScrollBar.Scroll += HScrollBarScroll;
             Controls.Add(_hScrollBar);
 
             _vScrollBar = new VScrollBar();
+            _vScrollBar.Visible = false;
             _vScrollBar.Dock = DockStyle.Right;
             _vScrollBar.SmallChange = 5;
             _vScrollBar.Scroll += VScrollBarScroll;

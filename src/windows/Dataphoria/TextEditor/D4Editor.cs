@@ -122,6 +122,13 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			DeinitializeDebugger();
 		}
 		
+		/// <remarks>
+		/// The result pane is docked Fill inside a DockContent, so the docking layout assigns its bounds and the Location
+		/// and Size this method used to give it were dead numbers - measured 2026-11-30, it came out 300 by 300, the
+		/// content window's own default, against the 453 by 212 it was given, at 192 dots per inch as well as at 96.
+		/// They are gone rather than converted; a number nobody reads is not a design dot.  The panel these panes dock
+		/// into is the one TextEditor.InitializeDocking builds and converts.
+		/// </remarks>
 		private void InitializeDocking()
 		{
 			_resultPanel = new ResultPanel();
@@ -134,12 +141,10 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			_resultPanel.EnableFolding = false;
 			_resultPanel.IndentStyle = IndentStyle.Auto;
 			_resultPanel.IsIconBarVisible = false;
-			_resultPanel.Location = new Point(1, 21);
 			_resultPanel.Name = "FResultPanel";
 			_resultPanel.ShowInvalidLines = false;
 			_resultPanel.ShowLineNumbers = false;
 			_resultPanel.ShowVRuler = true;
-			_resultPanel.Size = new Size(453, 212);
 			_resultPanel.TabIndent = 3;
 			_resultPanel.TabIndex = 1;
 			_resultPanel.TabStop = false;

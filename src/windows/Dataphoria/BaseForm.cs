@@ -166,6 +166,48 @@ namespace Alphora.Dataphor.Dataphoria
 		
 		#endregion
 
+		#region Docking
+
+		/// <summary> The docking library's own default size for a pane dragged out of a panel, in design dots. </summary>
+		/// <remarks> Never assigned by this program before now, so the number is the library's rather than ours;
+		/// measured 2026-11-30, it reads 300 by 300 at 192 dots per inch as well as at 96. </remarks>
+		private static readonly System.Drawing.Size DefaultFloatWindowSize = new System.Drawing.Size(300, 300);
+
+		/// <summary>
+		///	Converts a docked panel's pane portions and float-window size to the display's resolution.
+		/// </summary>
+		/// <remarks>
+		///		<para>The docking library reads a pane portion above 1 as a count of pixels and a portion of 1 or below as
+		///		a proportion of the panel, which is what <see cref="ScalePortion"/> turns on: a pixel count is a design dot
+		///		count and is converted, a proportion is left exactly as it is, because converting one would make it a pixel
+		///		count and collapse the pane to nothing.  The three panels this program owns carry seven pixel portions
+		///		between them - the shell's four 240s and the form designer's 210, 220 and 220 - and one proportion, the
+		///		form designer's 0.4; the script editor's panel sets none and keeps the library's 0.25.</para>
+		///		<para>Measured 2026-11-30: nothing in the library follows the display, so at 192 dots per inch the explorer
+		///		pane still opened 236 dots wide and the palette pane 206, with a tree whose rows, icons and text had all
+		///		doubled inside them, and a floated pane opened at 300 by 300 rather than 600 by 600.  The library
+		///		re-measures none of this when a window's resolution changes either, which is one of the two reasons this
+		///		program declares the system's resolution mode rather than a per-monitor one.</para>
+		///		<para>Call once per panel.  A pane takes its portion when it is created, so before the first pane is shown
+		///		is the natural place; assigning a portion afterwards re-lays out the panes it already has, which is what
+		///		the shell relies on - it sets its four portions after showing its first two panes and has always done.</para>
+		/// </remarks>
+		internal static void ScaleDockPanelToDisplay(DockPanel panel)
+		{
+			panel.DockLeftPortion = ScalePortion(panel.DockLeftPortion);
+			panel.DockRightPortion = ScalePortion(panel.DockRightPortion);
+			panel.DockTopPortion = ScalePortion(panel.DockTopPortion);
+			panel.DockBottomPortion = ScalePortion(panel.DockBottomPortion);
+			panel.DefaultFloatWindowSize = DAE.Client.Controls.DisplayScale.Dots(DefaultFloatWindowSize);
+		}
+
+		private static double ScalePortion(double portion)
+		{
+			return portion > 1 ? DAE.Client.Controls.DisplayScale.Dots((int)portion) : portion;
+		}
+
+		#endregion
+
 		protected override void OnClosed(EventArgs args)
 		{
 			if (MdiParent != null)

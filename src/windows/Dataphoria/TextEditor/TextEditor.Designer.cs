@@ -143,6 +143,10 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			// 
 			// FToolbarImageList
 			// 
+			// NOTE: nothing reads this list - checked 2026-11-30, the name occurs nowhere outside this file - so it is
+			// deliberately not scaled to the display's resolution as the lists the program draws from are: an icon list
+			// nobody draws from has no size to get right.  This window's tool strip takes its images from the MenuImages
+			// resource class directly.  Whether to delete it is a separate question from scaling it.
 			this.FToolbarImageList.ImageStream = ((System.Windows.Forms.ImageListStreamer)(resources.GetObject("FToolbarImageList.ImageStream")));
 			this.FToolbarImageList.TransparentColor = System.Drawing.Color.Transparent;
 			this.FToolbarImageList.Images.SetKeyName(0, "");

@@ -171,6 +171,9 @@ namespace Alphora.Dataphor.Dataphoria
             // 
             // FColumnHeader1
             // 
+            // NOTE: these two widths are design dots that the form's scale pass does not reach - it scales the list but
+            // not the columns inside it - so AboutForm's constructor converts both after this method runs.  Reopening
+            // this file in a designer and rewriting these lines does not undo that; writing a larger number here would.
             this.FColumnHeader1.Text = "Name";
             this.FColumnHeader1.Width = 230;
             // 

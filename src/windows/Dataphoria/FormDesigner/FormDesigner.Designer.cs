@@ -99,6 +99,11 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			// 
 			// FPointerImageList
 			// 
+			// NOTE: nothing reads this list or ToolBarImageList below - checked 2026-11-30, neither name occurs outside
+			// this file - so neither goes through DisplayScale.ScaleImageList with FNodesImageList: an icon list nobody
+			// draws from has no size to get right.  The tool box has a pointer list of its own, which is scaled, and the
+			// tool strip takes its images from the MenuImages resource class directly.  Whether to delete these two is a
+			// separate question from scaling them.
 			this.FPointerImageList.ImageStream = ((System.Windows.Forms.ImageListStreamer)(resources.GetObject("FPointerImageList.ImageStream")));
 			this.FPointerImageList.TransparentColor = System.Drawing.Color.Lime;
 			this.FPointerImageList.Images.SetKeyName(0, "");
@@ -130,6 +135,9 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			// 
 			this.FDockPanel.ActiveAutoHideContent = null;
 			this.FDockPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+			// NOTE: the three portions above 1 are counts of pixels and so design dots, which InitializeDocking converts
+			// after this method runs (BaseForm.ScaleDockPanelToDisplay); the 0.4 is a proportion of the panel and is left
+			// alone there.  Reopening this file in a designer and rewriting these lines does not undo the conversion.
 			this.FDockPanel.DockBottomPortion = 0.4;
 			this.FDockPanel.DockLeftPortion = 210;
 			this.FDockPanel.DockRightPortion = 220;

@@ -61,7 +61,7 @@ The server derives a form document from a query expression and a page type, a cu
 
 ## High-resolution displays
 
-Both Windows programs draw at the display's real resolution rather than being stretched from 96 dots per inch; which dialogs carry a scaling baseline, why the two programs deliberately use different ones, and what a fixed number of dots in this code or in a form document means - [high-resolution.md](architecture/high-resolution.md).
+Both Windows programs draw at the display's real resolution rather than being stretched from 96 dots per inch. The client's half, and what a fixed number of dots in this code or in a form document means anywhere, are in [high-resolution.md](architecture/high-resolution.md); the development environment's, which uses a different scaling convention on purpose, is in [high-resolution-dataphoria.md](architecture/high-resolution-dataphoria.md).
 
 ## Hosting, protocol, discovery
 
