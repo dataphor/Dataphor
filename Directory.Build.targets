@@ -38,12 +38,10 @@
 
   <!--
     GetDataphorLayoutItems returns, and copies nothing:
-      DataphorLayoutKind=Output   the assembly, its .pdb and satellite assemblies, the copy-local files of the project's own
-                                  loose assembly references (a <Reference> with a HintPath into external\, which is neither
-                                  a package nor a project), the Content files the build copies beside the assembly, and for
-                                  an executable project also its application host, .deps.json and .runtimeconfig.json
-                                  (never .runtimeconfig.dev.json: the development runtime configuration names the building
-                                  developer's NuGet cache);
+      DataphorLayoutKind=Output   the assembly, its .pdb and satellite assemblies, the Content files the build copies beside
+                                  the assembly, and for an executable project also its application host, .deps.json and
+                                  .runtimeconfig.json (never .runtimeconfig.dev.json: the development runtime configuration
+                                  names the building developer's NuGet cache);
       DataphorLayoutKind=Package  the package runtime files, keeping NuGetPackageId, AssetType, RuntimeIdentifier and
                                   DestinationSubPath, and DataphorPrivate=true when no project this one references has the package.
     DataphorLayoutPath is the file's path relative to the folder it goes to, in the SDK's copy-local shape. A project in a library's
@@ -54,6 +52,16 @@
     relies on the D4 library references loading that library first (MSSQLDevice -> SQLDevice -> Connection), so the files are
     already loaded when this library needs them; no run registers MSSQLDevice from the layout yet. If a library ever references
     a library's project without a D4 library reference that leads to it, check that pairing in the layout or copy those files too.
+
+    There used to be a third kind of dependency here, and a branch for it: a *loose assembly reference*, a <Reference> whose
+    HintPath named a checked-in file under external\, which is neither a package nor a project and so reached none of the
+    package item lists. 37.5-ui-editor-and-docking replaced its last subject - the code editor, in Frontend.Client.Windows
+    and Dataphoria - with a package, external\ is empty, and the branch is gone with it. If a project ever takes a loose
+    reference again, the branch has to come back: without it the layout would hold a .deps.json naming a file the layout
+    does not have, and the program would fail with FileNotFoundException at the first use of it. ReferenceCopyLocalPaths is
+    where such a file appears, told apart from the other two origins by metadata - a package file has NuGetPackageId, a
+    referenced project's output has ReferenceSourceTarget=ProjectReference, and what RAR resolved from a HintPath has
+    neither.
 
     The calls into referenced projects pass the same global properties as the SDK's own (see GetCopyToOutputDirectoryItems in
     Microsoft.Common.CurrentVersion.targets), so they reach the project instances the build already evaluated and built instead
@@ -87,25 +95,6 @@
       <_DataphorLayoutItem Include="@(DebugSymbolsProjectOutputGroupOutput->'%(FinalOutputPath)')" Condition="Exists('%(DebugSymbolsProjectOutputGroupOutput.FinalOutputPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(DebugSymbolsProjectOutputGroupOutput.TargetPath)" />
       <_DataphorLayoutItem Include="@(SatelliteDllsProjectOutputGroupOutput->'%(FinalOutputPath)')" DataphorLayoutKind="Output" DataphorLayoutPath="%(SatelliteDllsProjectOutputGroupOutput.TargetPath)" />
       <!--
-        A loose assembly reference - a <Reference> whose HintPath names a checked-in file under external\ - is copy-local
-        like a package file but reaches none of the package item lists above, so without this line the layout would hold a
-        .deps.json naming a file the layout does not have, and the first form with a texteditor element would fail with
-        FileNotFoundException. ReferenceCopyLocalPaths carries all three origins, told apart by metadata: a package file has
-        NuGetPackageId, a referenced project's output has ReferenceSourceTarget=ProjectReference (and reaches the layout
-        through that project's own answer to this target), and what is left is resolved by RAR from a HintPath. Treated as
-        Output rather than Package because that is what it is to the layout - a file that must sit beside this project's
-        assembly - and because the private/shared split the package files get is about NuGet package ids, which these have
-        none of. Today that is external\ICSharpCode.TextEditor.dll and nothing else, in both Frontend.Client.Windows and
-        Dataphoria; 37.5-ui-editor-and-docking replaces the text editor, and is therefore the ticket that can delete this
-        line, once no project has a loose reference left. Two products used to be here and are not: the docking library,
-        a package file since ui-docking-replace, and the three Ascend assemblies in Dataphoria, deleted outright with the
-        form designer's palette rewrite (37-ui-toolbox-replace-ascend).
-      -->
-      <_DataphorLayoutItem Include="@(ReferenceCopyLocalPaths)"
-                           Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)' == '' and '%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ResolveAssemblyReference'"
-                           DataphorLayoutKind="Output"
-                           DataphorLayoutPath="%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)" />
-      <!--
         An executable project also contributes the three files a host needs beside its assembly. $(ProjectDepsFilePath) and
         $(ProjectRuntimeConfigFilePath) are the SDK's own properties for them (Microsoft.NET.Sdk.targets) and both point into
         $(TargetDir); the application host has no such property, and .exe is spelled outright because the layout is flattened
@@ -124,8 +113,9 @@
         folder). The CopyToOutputDirectory condition is the SDK's own, from _ContentFilesToCopy in
         Microsoft.Common.CurrentVersion.targets - PreserveNewest or Always, so the third legal value, Never, is left out
         along with the items that set nothing: a Content file the build does not put beside the assembly is not a
-        deployment file. Kind Output rather than Package for the reason the loose-reference branch above gives - to
-        the layout it is a file that must sit beside this project's assembly, and it has no NuGet package id to split on.
+        deployment file. Kind Output rather than Package because that is what it is to the layout - a file that must sit
+        beside this project's assembly - and because the private/shared split the package files get is about NuGet package
+        ids, which a content file has none of.
         The ->'%(FullPath)' is load-bearing: a Content item's identity is relative to its own project, and the layout
         project resolves what this target returns against *its* folder, so a relative identity would be copied from
         tools\layout\. Every other line here returns an absolute path already.
@@ -135,9 +125,9 @@
         colouring and no error - and before ui-dataphoria-layout the only thing that put them anywhere was a hand-written
         list of the five in the installer. The rejected alternative was to embed them in the assembly and read them from
         there: that would remove a class of deployment file and this silent failure mode, but it changes what an
-        installation contains, loses the ability to drop a mode file beside the program, and ui-editor-and-docking replaces
-        the text editor - a different editor reads a different definition format - so the five would likely be rewritten
-        there anyway. Porting the deployment shape as it stands costs less and keeps that choice open.
+        installation contains and loses the ability to drop a mode file beside the program. Porting the deployment shape as
+        it stands cost less and kept that choice open; 37.5-ui-editor-and-docking then replaced the editor with a package
+        build of the same control, which reads the same definition format, so the five are unchanged and still files.
 
         NOTE: only @(Content) is matched, not @(None). The SDK copies a None item with CopyToOutputDirectory set to the
         output folder as well, so such an item would be beside the assembly in artifacts\bin\ and absent from the

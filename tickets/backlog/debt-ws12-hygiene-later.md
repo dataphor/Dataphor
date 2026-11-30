@@ -37,6 +37,8 @@ This item no longer covers the Visual Studio 2003-format copy of the ODBC connec
 
 Final sweep over `external/`: either it is empty, or each remaining file has a recorded reason. Needs `ui-editor-and-docking` and `installer-msi`. Decision D11 is the policy — a checked-in third-party binary is replaced by a package as each consumer is converted — and this item is the audit that closes it out.
 
+**Half of it is already answered** (2026-11-30, `37.5-ui-editor-and-docking`): `external/` is empty and the directory itself is gone, the code editor having become the `ICSharpCode.TextEditorEx` NuGet package. Nothing in the source tree or the build names a checked-in third-party binary any more. What is left for this item is the one other place such a file is still named: `Setup/Files.wxs`, the 3.1-era installer file list, which names `ICSharpCode.TextEditor.dll` beside `Ascend.dll`, `Ascend.Resources.dll`, `Ascend.Windows.Forms.dll`, `WeifenLuo.WinFormsUI.Docking.dll` and the old `Npgsql.dll` - six files that no longer exist, and part of a list of 867 that `installer-msi` rewrites wholesale. So this is an audit of that rewrite's result, not a sweep of its own.
+
 ### `hygiene-remove-net-spike`
 
 Delete `tools/net-spike/`, the throwaway harness that proved the code builds and runs on .NET 10 without changing any repository source, and update the places that point at it: `AGENTS.md` (the tools table and the *Build and test* section), the plan's Appendix A and the plan's WS1 notes.

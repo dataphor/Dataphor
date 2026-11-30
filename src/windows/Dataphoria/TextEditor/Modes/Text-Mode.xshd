@@ -4,18 +4,23 @@
 
 <SyntaxDefinition name = "Text" extensions = "*">
 	
+	<!-- NOTE: the editor's Mode.xsd allows exactly thirteen Environment colours - Default, Selection, VRuler,
+	     InvalidLines, CaretMarker, CaretLine, LineNumbers, FoldLine, FoldMarker, SelectedFoldLine, EOLMarkers,
+	     SpaceMarkers and TabMarkers - plus <Custom name="..."> for a highlighting colour. This file also carried
+	     <Cursor> and <BookMarks>, which are in neither list, so it failed schema validation and asking for the
+	     "Text" highlighter threw HighlightingDefinitionInvalidException - from its first day in this tree until
+	     37.5-ui-editor-and-docking deleted the two lines. The editor has no bookmark or caret colour beyond
+	     CaretMarker; IconBarMargin draws bookmarks with its own colours. Do not add either back. -->
 	<Environment> 
 		<Default      color = "SystemColors.WindowText" bgcolor="SystemColors.Window"/>
 		<VRuler       color = "Blue"/>
 		<Selection    bgcolor = "LightBlue"/>
-		<Cursor       color = "DarkBlue"/>
 		<LineNumbers  color = "#FF5D5D5D" bgcolor = "WhiteSmoke"/>
 		<InvalidLines color = "Red"/>
 		<EOLMarkers   color = "#E0E0E5"/>
 		<SpaceMarkers color = "#E0E0E5"/>
 		<TabMarkers   color = "#E0E0E5"/>
 		<CaretMarker  color = "Yellow"/>
-		<BookMarks    color = "Black" bgcolor = "#FF408080"/>
 		<FoldLine     color = "#808080" bgcolor="Black"/>
 		<FoldMarker   color = "#808080" bgcolor="White"/>
 	</Environment>

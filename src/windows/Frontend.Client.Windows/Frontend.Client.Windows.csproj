@@ -33,18 +33,13 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
-  <!-- The text-editor control the TextEditor\ nodes are built on, as the legacy project had it: a loose assembly under
-       external\, not a package. ui-editor-and-docking replaces it, with this project and Dataphoria both building.
-
-       It reaches the runtime layout's bin\ since ui-windows-client-port, which put WindowsClient.exe there and so made
-       a layout without this file one whose client cannot open a form with a texteditor element. GetDataphorLayoutItems
-       in Directory.Build.targets used to return a project's own output plus its package runtime files only; it now also
-       returns a project's loose-reference copy-local files, and the comment at that line says how the three origins are
-       told apart. -->
+  <!-- The text-editor control the TextEditor\ nodes are built on - TextEdit and DBTextEdit derive from its
+       TextEditorControl, and a form's texteditor element is one of them. A package since 37.5-ui-editor-and-docking,
+       which replaced the checked-in ICSharpCode.TextEditor.dll 3.2.1.6466 with a maintained build of the same control;
+       the assembly name changed and the namespace did not, so this project needed no source change.
+       Directory.Packages.props records the version, the licence and the measurement. -->
   <ItemGroup>
-    <Reference Include="ICSharpCode.TextEditor">
-      <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>
-    </Reference>
+    <PackageReference Include="ICSharpCode.TextEditorEx" />
   </ItemGroup>
 
   <ItemGroup>

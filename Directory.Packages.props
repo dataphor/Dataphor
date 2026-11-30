@@ -32,6 +32,40 @@
     <PackageVersion Include="DockPanelSuite" Version="3.1.1" />
     <PackageVersion Include="DockPanelSuite.ThemeVS2005" Version="3.1.1" />
     <!--
+      ICSharpCode.TextEditorEx, the code-editor control the D4 script editor, the result pane and the Windows client's
+      texteditor element are built on. It replaced the checked-in ICSharpCode.TextEditor.dll 3.2.1.6466 - a .NET
+      Framework build of SharpDevelop 3.2's editor, last released in 2011, with no source here and no upstream support.
+      That binary worked on .NET 10 (its 18 resources are raw files, so the BinaryFormatter failure that cost the other
+      two vendored controls their component - plan K48 - does not touch it); it was replaced because nobody can patch
+      it, not because it was broken, and it was the last file in external\.
+
+      1.4.0 is the newest release, published 2025-12-19, with no package dependencies. Licence LGPL-2.1-or-later, which
+      is the licence this repository already shipped: the vendored binary is the SharpDevelop editor, LGPL-2.1 since
+      SharpDevelop 2.x, and every fork of it inherits that. The package embeds one Ms-PL file from MiniSqlQuery
+      (SQL-Mode.xshd), which this product does not use. Source at github.com/StefH/ICSharpCode.TextEditorEx; root
+      namespace still ICSharpCode.TextEditor, so the swap needed no source change at all.
+
+      Measured 2026-11-29 and again 2026-11-30 against the vendored assembly, on .NET 10: of its 194 exported types and
+      their public members, 0 are missing from the package's 212 - the control and its TextArea/IDocument,
+      HighlightingManager, the completion interfaces, the IEditAction model and the bookmark, marker and icon-bar
+      margin types the debugger's breakpoint and current-line markers are built on, all with identical signatures. Its
+      four resource sets (13, 1, 0 and 1 entries) read in full, with no BinaryFormatter payload - read through
+      ResourceManager.GetResourceSet, which picks the reader the format needs: the package is SDK-built, so its sets
+      name System.Resources.Extensions.DeserializingResourceReader and refuse the plain ResourceReader, and a sweep
+      with the wrong reader reports a false failure (debt-third-party-resource-guard records that trap).
+
+      net8.0-windows is the newest asset in it, resolved for net10.0-windows through framework compatibility rather
+      than an exact target. It restores and loads with no NU1701 and no warning today; a later SDK could start warning.
+
+      The two rejected candidates, both looked at on 2026-11-29. gitextensions/ICSharpCode.TextEditor is the most
+      actively maintained fork of the same 3.2 code and even targets net10.0-windows, but it publishes no package and
+      carries no LICENCE file, so using it means vendoring copyleft source whose licence has to be inferred into a
+      public BSD repository - an owner's decision, not a ticket's. AvalonEdit (MIT, WPF) keeps none of the areas
+      named above - no IEditAction model, different bookmark, margin and completion models, an incompatible .xshd version -
+      so it means rewriting the editor and hosting WPF in the WinForms designer, to change a licence already shipped.
+    -->
+    <PackageVersion Include="ICSharpCode.TextEditorEx" Version="1.4.0" />
+    <!--
       Roslyn, the compiler ScriptAction compiles a form's script actions with (ui-scriptaction-roslyn); CodeDom, which it
       used, throws PlatformNotSupportedException on .NET 10. 5.12.0 is the newest stable release of both packages as of
       2026-11-29 (`dotnet package search Microsoft.CodeAnalysis.CSharp` with the exact-match switch; the only prerelease

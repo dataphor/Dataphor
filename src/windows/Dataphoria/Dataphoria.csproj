@@ -110,16 +110,17 @@
   </ItemGroup>
 
   <!--
-    The one remaining loose reference, as the legacy project had it, with a HintPath into external\ and no version. The
-    three Ascend assemblies were here until 37-ui-toolbox-replace-ascend: the form designer's palette was their only
-    use, it is a grouped ListView now, and the binaries are deleted. 37.5-ui-editor-and-docking replaces the text
-    editor, which is the last of the five the legacy project had; this project is built against it as it is, and
-    Dataphoria's 3.2.1.6466 was the last declared assembly version left in the tree.
+    The code-editor control the D4 script editor, its result pane and the designers' source views are built on, as a
+    package since 37.5-ui-editor-and-docking. It replaced the checked-in ICSharpCode.TextEditor.dll 3.2.1.6466 - the
+    last of the five loose assembly references the legacy project had, and the last file in external\ - with a
+    maintained build of the same control: the assembly name changed, the namespace did not, and no source here changed.
+    Directory.Packages.props records the version, the licence and the measurement that chose it.
+
+    The five .xshd definitions below still load as files beside the program: the package reads the same definition
+    format, so ui-dataphoria-layout's deployment shape is unaffected.
   -->
   <ItemGroup>
-    <Reference Include="ICSharpCode.TextEditor">
-      <HintPath>..\..\..\external\ICSharpCode.TextEditor.dll</HintPath>
-    </Reference>
+    <PackageReference Include="ICSharpCode.TextEditorEx" />
   </ItemGroup>
 
   <!--
