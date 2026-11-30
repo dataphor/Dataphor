@@ -38,3 +38,7 @@ So a fix has to separate the two callers: raise on the operator path (`isAttache
 Attaching a library whose descriptor is not found in the given directory should fail, saying which file it looked for, so that a deployment script or an installer stops rather than continuing with an application that is not installed. Starting a server should still tolerate a recorded directory that has gone.
 
 This changes what a D4 operator does, so it needs a new error code, an entry in `docs/migration-notes.md`, and the two pinning test cases above re-pointed at the new behaviour in the same change.
+
+## Owner decision (2026-11-30)
+
+Proceed - the owner reports this has bitten in practice. Make the change *Expected behaviour* describes: the `AttachLibrary` operator raises, naming the descriptor file it looked for, and server start-up stays tolerant of a recorded directory that has gone. Separate the two callers as *Why the obvious fix is not a one-liner* says (raise on the operator path, not in the shared `LibraryUtility.AttachLibrary` start-up path). At start-up, log each recorded library that could not be re-attached rather than dropping it silently. New error code in `docs/reference/error-codes.md`, a `docs/migration-notes.md` entry, and the two pinning cases in `LibraryAttachTest.cs` re-pointed at the new behaviour in the same change.

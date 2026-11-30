@@ -33,3 +33,9 @@ Whichever shape is chosen, the question of whether the plan then joins the size 
 ## Not in scope
 
 The architecture hierarchy itself (done), and `docs/migration-notes.md`, which has its own ticket (`debt-split-the-migration-notes`).
+
+## Owner decision (2026-11-30)
+
+Proceed with the cut-down shape: **split off only the parts that are not plan prose** - Known defects (10,641 words) and the two appendices - onto pages of their own beside the plan, leaving every workstream section and therefore every ticket's `architecture:` anchor where it is. Whether the moved pages join the size check's `CHECKED` set is the planner's call; if Known defects does, it is split again (by area or by status) rather than exempted.
+
+**Reference fixes run by automation, not by an agent editing by hand.** Every link and mention that has to change - links to `#known-defects`, `#appendix-a-spike-results`, `#appendix-b-inventory` (one today) and to any per-defect anchor, across `docs/`, `AGENTS.md`, `README.md`, `tools/` and open tickets (not `tickets/complete/` or logs) - is rewritten by a script that is committed under `tools/` or run from the ticket and recorded in it, then verified by the link check (`.github/workflows/docs.yml`'s command) and by a before/after count of references. Moving the sections themselves is also scripted - cut on the headings and check that the moved text is byte-identical apart from the heading levels.

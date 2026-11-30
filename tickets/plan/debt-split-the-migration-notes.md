@@ -29,3 +29,14 @@ Whichever shape is chosen, decide at the same time whether the result joins the 
 ## Not in scope
 
 The architecture hierarchy itself (done), and `docs/modernization-plan.md`, which has its own ticket (`debt-split-the-modernization-plan`).
+
+## Owner decision (2026-11-30)
+
+The owner delegated the shape, with one criterion: whatever works best for **agent passes over existing applications** - an agent given a customer's D4 libraries, form documents and extension source, looking for what 4.0 changes for that application. Decided by the gardener on that criterion:
+
+- **Split by what an application contains, not by reader.** An agent walks an application's artifacts, so the pages follow them: D4 language and operators; catalog, libraries and `.d4l`; devices and connections; forms and the Windows client; custom C# extensions; deployment, hosting and configuration; building from source. Split the two large sections (D4 and catalog 8,343 words; custom extensions 7,110) further by subsystem until every page passes the 1,500-word size check, and add the set to the size check's `CHECKED` set like the architecture pages.
+- **Every entry says what to look for.** Add a `Look for:` line to each entry naming the literal strings an application would contain if the change affects it - operator, type, class or tag names, `.d4l` attributes, setting names, error codes, CLR type names - so an agent can grep an application for them rather than read 18,000 words. An entry with nothing greppable says so (`Look for: nothing literal - <how to tell instead>`). Back-fill the line for every existing entry in this change.
+- **The root page is the index an agent starts from**: the preamble, one line per page saying which artifacts it covers, and how to run a pass (read the root, grep the application for each page's `Look for:` terms, read the matching entries).
+- **The append rule names the page.** Update `tickets/rules/10-dataphor.md` and `AGENTS.md`: a landing ticket appends to the page for the artifact it changes, and every new entry carries a `Look for:` line.
+- Move entries with a script, not by hand, so no entry is lost or rewritten: split on the existing headings, then check that the entry count and text before and after match. Fix links into the file (16 files, no anchors today) the same way, and run the link check.
+- `docs-migration-guide-custom-code` (WS8) still turns these notes into a guide later; this shape is meant to be what that guide and WS13's `compat-corpus-harness` read from.

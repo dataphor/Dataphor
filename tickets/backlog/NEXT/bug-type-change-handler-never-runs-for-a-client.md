@@ -65,3 +65,7 @@ So fixing the first line alone corrects a table created *after* the handler is a
 ## How a fix would be confirmed
 
 One case on the client-stack fixture, in `tests/DAE.Server.Tests/RemoteEventHandlerCacheTest.cs` beside its siblings: the script above, asking the same question of the client stack and of the engine and asserting they agree, as every case in that file does. A second case for the stale arm — the table created before the handler is attached, the client preparing afterwards — if that arm is taken. Both need no database server. Note that the fixture's existing cases assert the *client's* answer against the engine's, so a fix that changed where the work happens without changing the answer would still pass them, which is the intended property.
+
+## Owner decision (2026-11-30)
+
+Do not change the behaviour now. Parked in `backlog/NEXT/`, the owner's folder for possible future fixes and enhancements; it is not promoted by the umbrella order and is picked up only on the owner's word. The measurements above stand as the record for whoever takes it up.
