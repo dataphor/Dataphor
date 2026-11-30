@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.ComponentModel;
-using Alphora.Dataphor.DAE;
 using Alphora.Dataphor.DAE.Debug;
 using Alphora.Dataphor.DAE.Runtime.Data;
 
@@ -75,7 +74,7 @@ namespace Alphora.Dataphor.Dataphoria
 		{
 			if (_dataphoria.IsConnected)
 			{
-				var debugger = _dataphoria.EvaluateQuery("(.System.Debug.GetDebuggers() where Session_ID = SessionID())[]") as IRow;
+				var debugger = _dataphoria.EvaluateQuery(DebuggerStateQuery) as IRow;
 				if (debugger != null)
 					InternalInitializeState((bool)debugger["IsPaused"], (bool)debugger["BreakOnException"], (bool)debugger["BreakOnStart"]);
 				else
@@ -108,6 +107,7 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private void InternalClearState()
 		{
+			StopPauseWait();
 			_isStarted = false;
 			_isPaused = false;
 			_breakOnException = false;
@@ -197,7 +197,7 @@ namespace Alphora.Dataphor.Dataphoria
 			if (!IsPaused)
 			{
 				Start();
-				// Note: Pause is asynchronous, so we aren't actually paused until our debugger thread is woken by a response to WaitForBreak
+				// Note: Pause is asynchronous, so we aren't actually paused until the pause wait reads the debugger's own row and finds it paused
 				_dataphoria.ExecuteScript(@".System.Debug.Pause();");
 			}
 		}
@@ -207,30 +207,129 @@ namespace Alphora.Dataphor.Dataphoria
 			SelectedProcessID = -1;
 			InternalSetIsPaused(false);
 			ClearSelectedError();
-			new Thread(new ThreadStart(DebuggerThread)).Start();
+			StartPauseWait();
 		}
 
-		public void DebuggerThread()
+		// The pause wait
+
+		/// <summary> How often the pause wait asks the server whether the debugger has paused. </summary>
+		/// <remarks> The granularity the engine's own wait already has - Debugger.WaitForPause in
+		///  src/engine/DAE/Debug/Debugger.cs re-tests IsPaused every 500 ms - so polling at this interval gives up no
+		///  latency against waiting on that operator. </remarks>
+		public const int PauseWaitIntervalMilliseconds = 500;
+
+		/// <summary> This session's own debugger, as a row; no row at all when this session has no debugger. </summary>
+		private const string DebuggerStateQuery = "(.System.Debug.GetDebuggers() where Session_ID = SessionID())[]";
+
+		/// <summary> The thread that is watching for a pause, or null when none is. </summary>
+		/// <remarks> This reference is also what ends that thread: the loop runs only while this still refers to the thread
+		///  running it, so clearing or replacing it ends the previous one within one interval, with no handle to dispose and
+		///  nothing for the stopping thread to wait on. Written on the user-interface thread and read by the wait thread,
+		///  hence volatile; the wait thread writes it only to clear its own identity as it ends. </remarks>
+		private volatile Thread _pauseWaitThread;
+
+		/// <summary> Whether a thread is currently watching for the debugger to pause. </summary>
+		/// <remarks> One is enough, and two would read the debugger's row twice as often; see <see cref="PauseWaitLoop"/>. </remarks>
+		public bool IsWaitingForPause
 		{
+			get { return _pauseWaitThread != null; }
+		}
+
+		/// <summary> Starts watching for a pause, unless something is watching already. </summary>
+		private void StartPauseWait()
+		{
+			if (_pauseWaitThread == null)
+			{
+				// A background thread, and never joined: the loop can be blocked marshalling to the user-interface thread,
+				// which is the thread that stops it, so waiting for it to end would be waiting for ourselves.
+				var thread = new Thread(new ThreadStart(PauseWaitLoop));
+				thread.IsBackground = true;
+				thread.Name = "Dataphoria debugger pause wait";
+				_pauseWaitThread = thread;
+				thread.Start();
+			}
+		}
+
+		/// <summary> Ends the pause wait; the thread notices within one interval, and never polls again. </summary>
+		private void StopPauseWait()
+		{
+			_pauseWaitThread = null;
+		}
+
+		/// <summary> Watches for the debugger pausing, by reading its own row every <see cref="PauseWaitIntervalMilliseconds"/>. </summary>
+		/// <remarks>
+		/// <para>
+		/// Polled rather than waited on, and that is the whole point of this thread. .System.Debug.WaitForPause() answers
+		/// only once the debugger reports itself paused, so a client call that issues it is outstanding from the moment the
+		/// debugger starts until something stops it - which, before the first break, is never - and the connection's send
+		/// and receive time-outs are infinite (see the note at DataphorServiceUtility.DefaultBuildBinding), so nothing on
+		/// either side recovers it. A program with a window must not hold open a request that by design has no answer. The
+		/// IsPaused read here is the same flag that operator waits on, so what the environment learns does not change.
+		/// </para>
+		/// <para>
+		/// The read is marshalled to the user-interface thread rather than issued from this one, because every query
+		/// IDataphoria answers goes through the single utility process that the user-interface thread is already using for
+		/// everything else, and nothing says that process may be called from two threads at once - the thread this replaces
+		/// started a server process of its own for exactly that reason. One row read twice a second costs that thread about
+		/// what the property notifications it already does cost it.
+		/// </para>
+		/// </remarks>
+		private void PauseWaitLoop()
+		{
+			var self = Thread.CurrentThread;
 			try
 			{
-				var process = _dataphoria.DataSession.ServerSession.StartProcess(new ProcessInfo(_dataphoria.DataSession.ServerSession.SessionInfo));
-				try
+				while (ReferenceEquals(_pauseWaitThread, self))
 				{
-					process.Execute(".System.Debug.WaitForPause();", null);
-					if (_dataphoria.IsConnected)
-						_dataphoria.Invoke(new ThreadStart(delegate { DebuggerPaused(); }));
-				}
-				finally
-				{
-					if (_dataphoria.IsConnected)
-						_dataphoria.DataSession.ServerSession.StopProcess(process);
+					Thread.Sleep(PauseWaitIntervalMilliseconds);
+					var dataphoria = _dataphoria;
+					if (!ReferenceEquals(_pauseWaitThread, self) || (dataphoria == null) || !dataphoria.IsConnected)
+						break;
+					dataphoria.Invoke(new ThreadStart(CheckForPause));
 				}
 			}
 			catch (Exception exception)
 			{
-				if (_dataphoria.IsConnected)
-					_dataphoria.Invoke(new ThreadStart(delegate { _dataphoria.Warnings.AppendError(null, exception, false); }));
+				// NOTE: reported once, and then this thread ends rather than polling on. A poll that failed will fail
+				// again - the connection has gone, or the window it marshals through is disposed - and a loop that
+				// reported every attempt would bury the first error under one copy of it per interval.
+				ReportPauseWaitError(exception);
+			}
+			finally
+			{
+				if (ReferenceEquals(_pauseWaitThread, self))
+					_pauseWaitThread = null;
+			}
+		}
+
+		private void ReportPauseWaitError(Exception exception)
+		{
+			var dataphoria = _dataphoria;
+			if ((dataphoria == null) || !dataphoria.IsConnected)
+				return;
+			try
+			{
+				dataphoria.Invoke(new ThreadStart(delegate { dataphoria.Warnings.AppendError(null, exception, false); }));
+			}
+			catch
+			{
+				// Nothing is left to report through: marshalling is what just failed, so the window is going away.
+			}
+		}
+
+		/// <summary> Reports a pause that has not been reported yet; runs on the user-interface thread. </summary>
+		/// <remarks> _isPaused is what makes this the rising edge of a pause rather than a report per poll: it is set by
+		///  DebuggerPaused and cleared by InternalUnpause, both on this thread. </remarks>
+		private void CheckForPause()
+		{
+			if (!_isStarted || _isPaused || !_dataphoria.IsConnected)
+				return;
+			using (var state = _dataphoria.EvaluateQuery(DebuggerStateQuery))
+			{
+				var debugger = state as IRow;
+				// No row means the debugger has been stopped from somewhere else; UpdateDebuggerState owns noticing that.
+				if ((debugger != null) && (bool)debugger["IsPaused"])
+					DebuggerPaused();
 			}
 		}
 

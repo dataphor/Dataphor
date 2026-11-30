@@ -9,12 +9,13 @@
     anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
     would run in no part at all.
 
-    Two of its fixtures reach a server, and both host it in this process through Dataphor.TestFixtures' HostedInstance,
-    which is why this project references the engine, the host and the SQLite catalog store: AttachedDataViewTest, the
-    DBGrid over a live DataView that test-ui-attached-data-view recovered, and WindowsClientSmokeTest, which starts the
-    shipped client against it as a child process (test-ui-smoke). The rest reach no server: they ask the two Frontend
-    client assemblies and the control library what they ship, construct it, and read the repository's own form documents
-    and node-type table.
+    Three of its fixtures reach a server, and all three host it in this process through Dataphor.TestFixtures'
+    HostedInstance, which is why this project references the engine, the host and the SQLite catalog store:
+    AttachedDataViewTest, the DBGrid over a live DataView that test-ui-attached-data-view recovered;
+    WindowsClientSmokeTest, which starts the shipped client against it as a child process (test-ui-smoke); and
+    DebuggerPauseWaitTest, which drives the development environment's debugger against a real one. The rest reach no
+    server: they ask the two Frontend client assemblies and the control library what they ship, construct it, and read
+    the repository's own form documents and node-type table.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -48,6 +49,7 @@
     <Compile Include="DataphoriaNativeStructTest.cs" />
     <Compile Include="DataphoriaResourceTest.cs" />
     <Compile Include="DataphoriaSyntaxModeTest.cs" />
+    <Compile Include="DebuggerPauseWaitTest.cs" />
     <Compile Include="DesignerRegistrationTest.cs" />
     <Compile Include="DisplayScaleTest.cs" />
     <Compile Include="FormDocumentNodeTreeTest.cs" />

@@ -31,6 +31,14 @@ namespace Alphora.Dataphor.DAE.Service
 			transportElement.MaxReceivedMessageSize = DataphorServiceUtility.MaxMessageLength;
 
 			CoreWCF.Channels.CustomBinding binding = new CoreWCF.Channels.CustomBinding(messageEncodingElement, transportElement);
+			// NOTE: accepted tradeoff - the send and receive time-outs are infinite, and stay so. A D4 script may
+			// legitimately run for hours, so a time-out short enough to cut off a call that has wedged would also cut off
+			// correct work, which is the worse defect of the two; and the host must not be the side that gives up on a
+			// call a client is still waiting for. What made an infinite time-out dangerous was a client call that by
+			// construction could never be answered: the development environment held one (.System.Debug.WaitForPause())
+			// open for the whole of a debugging session, and bug-attaching-a-session-can-wedge-the-development-environment
+			// replaced it with a bounded poll. Revisit if another call of that kind appears - not because a call is merely
+			// slow. The client half carries the same note, at DataphorServiceUtility.DefaultBuildBinding.
 			binding.SendTimeout = TimeSpan.MaxValue;
 			binding.ReceiveTimeout = TimeSpan.MaxValue;
 			return binding;
