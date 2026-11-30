@@ -20,7 +20,10 @@ namespace Alphora.Dataphor.Frontend.Client
 		public bool IsListed
 		{
 			get { return _isListed; }
-			set { IsListed = value; }
+			// Assigns the field. It assigned the property until 2026-11-30, which recursed until the stack ran out -
+			// unreachable from the program itself, which only ever reads this, and it took the process down for anyone
+			// who set it.
+			set { _isListed = value; }
 		}
 	}
 

@@ -451,46 +451,21 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 		#region Palette
 
 		private Hashtable _imageIndex = new Hashtable();
-		private bool _isMultiDrop;
-		private PaletteItem _selectedPaletteItem;
 
+		/// <remarks>
+		/// The palette owns what is armed; this reads it back. Kept as a property of this class because a registered
+		/// designer may derive from it, and because <c>OnHelpRequested</c> asks it what element the user has armed.
+		/// </remarks>
 		[Browsable(false)]
 		public PaletteItem SelectedPaletteItem
 		{
-			get { return _selectedPaletteItem; }
+			get { return _palettePanel.SelectedPaletteItem; }
 		}
 
 		[Browsable(false)]
 		public bool IsMultiDrop
 		{
-			get { return _isMultiDrop; }
-		}
-
-		private bool IsTypeListed(Type type)
-		{
-			var listIn =
-				(ListInDesignerAttribute) ReflectionUtility.GetAttribute(type, typeof (ListInDesignerAttribute));
-			if (listIn != null)
-				return listIn.IsListed;
-			return true;
-		}
-
-		private string GetDescription(Type type)
-		{
-			var description =
-				(DescriptionAttribute) ReflectionUtility.GetAttribute(type, typeof (DescriptionAttribute));
-			if (description != null)
-				return description.Description;
-			return String.Empty;
-		}
-
-		private string GetDesignerCategory(Type type)
-		{
-			var category =
-				(DesignerCategoryAttribute) ReflectionUtility.GetAttribute(type, typeof (DesignerCategoryAttribute));
-			if (category != null)
-				return category.Category;
-			return Strings.UnspecifiedCategory;
+			get { return _palettePanel.IsMultiDrop; }
 		}
 
 		private Image LoadImage(string imageExpression)
@@ -520,6 +495,14 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			return null;
 		}
 
+		/// <summary>The index of a node type's icon in the node tree's image list, loading it on first use.</summary>
+		/// <remarks>
+		/// NOTE: <c>ToolBox.GetDesignerImage</c> is a second copy of this, and the two are deliberately separate rather
+		/// than one a leftover of the palette rewrite. Each fills a different <c>ImageList</c> - this one the node
+		/// tree's, the tool box's its own palette list's - and the number it returns is an index into that list, so a
+		/// shared cache would hand one control the other's indices. They can only be merged by first merging the two
+		/// image lists, which would make the designer's tree depend on the palette pane existing.
+		/// </remarks>
 		public int GetDesignerImage(Type type)
 		{
 			var imageAttribute =

@@ -110,7 +110,7 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private PaintTreeItemEventArgs GetPaintTreeItemEventArgs(NMTVCUSTOMDRAW customDrawInfo)
 		{
-			TreeNode node = TreeNode.FromHandle(this, (IntPtr)customDrawInfo.nmcd.dwItemSpec);
+			TreeNode node = TreeNode.FromHandle(this, customDrawInfo.nmcd.dwItemSpec);
 			return
 				new PaintTreeItemEventArgs
 				(
@@ -404,6 +404,14 @@ namespace Alphora.Dataphor.Dataphoria
 		CDRF_NOTIFYPOSTERASE    = 0x00000040
 	}
 
+	/// <remarks>
+	/// Every pointer-sized native field here is <see cref="IntPtr"/>, not <c>int</c>. The four of them - TVITEM's
+	/// lParam, NMHDR's idFrom and NMCUSTOMDRAW's dwItemSpec and lItemlParam - were int until 2026-11-30, which is the
+	/// same size as the native field in a 32-bit process and half of it in a 64-bit one. This program was built x86
+	/// for its whole life before .NET 10, so the declarations were right then and wrong the moment the port made it
+	/// 64-bit: every field after the first short one lands at the wrong offset, and the custom-draw notification that
+	/// draws the form designer's insertion feedback was never recognised.
+	/// </remarks>
 	[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Auto)]
 	public struct TVITEM 
 	{
@@ -416,14 +424,14 @@ namespace Alphora.Dataphor.Dataphoria
 		public	int       iImage;
 		public	int       iSelectedImage;
 		public	int       cChildren;
-		public	int       lParam;
+		public	IntPtr    lParam;
 	} 
 
 	[StructLayout(LayoutKind.Sequential)]
 	public struct NMHDR
 	{
 		public IntPtr hwndFrom;
-		public int idFrom;
+		public IntPtr idFrom;
 		public int code;
 	}
 
@@ -443,9 +451,9 @@ namespace Alphora.Dataphor.Dataphoria
 		public int dwDrawStage;
 		public IntPtr hdc;
 		public RECT rc;
-		public int dwItemSpec;
+		public IntPtr dwItemSpec;
 		public int uItemState;
-		public int lItemlParam;
+		public IntPtr lItemlParam;
 	}
 
 	[StructLayout(LayoutKind.Sequential)]
