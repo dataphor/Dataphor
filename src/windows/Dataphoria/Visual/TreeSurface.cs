@@ -31,11 +31,14 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 		/// <remarks>
 		/// Converted once for the process rather than at each read, because <see cref="OnLayout"/> places a node box
 		/// from these and <see cref="OnPaint"/> draws the lines leading to it from the same numbers: a box drawn where
-		/// the lines do not reach it is exactly what two separate conversions would produce.
+		/// the lines do not reach it is exactly what two separate conversions would produce.  The stub's two are read
+		/// once per node of every repaint, which is the other reason not to convert at the read.
 		/// </remarks>
 		private static readonly int ScaledGutterWidth = DAE.Client.Controls.DisplayScale.Dots(GutterWidth);
 		private static readonly int ScaledGutterHeight = DAE.Client.Controls.DisplayScale.Dots(GutterHeight);
 		private static readonly int ScaledNodeWidth = DAE.Client.Controls.DisplayScale.Dots(NodeWidth);
+		private static readonly int ScaledStubWidth = DAE.Client.Controls.DisplayScale.Dots(StubWidth);
+		private static readonly int ScaledStubHeight = DAE.Client.Controls.DisplayScale.Dots(StubHeight);
 
 		public TreeSurface()
 		{
@@ -456,26 +459,24 @@ namespace Alphora.Dataphor.Dataphoria.Visual
 							}
 
 							// Draw the stub: a downward triangle straddling the bottom of the row, which is what says a
-							// collapsed node has children.  Its size is design dots and its apex is the middle of that
-							// size rather than the 3 and 4 dots this read before the display came into it - at 96 dots
-							// per inch those are the same number, StubWidth / 2 being 3.  The one-dot offsets around it
-							// are hairlines and stay as they are.
+							// collapsed node has children.  Its size follows the display and its apex is the middle of
+							// that size rather than the 3 and 4 dots this read before the display came into it - at 96
+							// dots per inch those are the same number, the stub being 7 wide.  The one-dot offsets around
+							// it are hairlines and stay as they are.
 							if (node.Children.Count > 0)
 							{
-								int stubWidth = DAE.Client.Controls.DisplayScale.Dots(StubWidth);
-								int stubHeight = DAE.Client.Controls.DisplayScale.Dots(StubHeight);
 								Rectangle rect =
 									new Rectangle
 									(
 										(((nodeLevel - _location.X) * _indent) + (_indent / 2) - (ScaledGutterWidth / 2)) - 1,
-										lineRect.Bottom - (stubHeight - 1),
-										stubWidth,
-										stubHeight
+										lineRect.Bottom - (ScaledStubHeight - 1),
+										ScaledStubWidth,
+										ScaledStubHeight
 									);
 								if (args.Graphics.IsVisible(rect))
 								{
-									args.Graphics.DrawLine(shadowPen, new Point(rect.X + (stubWidth / 2) + 1, rect.Bottom), new Point(rect.Right, rect.Y + 1));
-									args.Graphics.FillPolygon(brush, new Point[] {new Point(rect.X, rect.Y), new Point(rect.X + (stubWidth / 2), rect.Bottom - 1), new Point(rect.Right - 1, rect.Y)});
+									args.Graphics.DrawLine(shadowPen, new Point(rect.X + (ScaledStubWidth / 2) + 1, rect.Bottom), new Point(rect.Right, rect.Y + 1));
+									args.Graphics.FillPolygon(brush, new Point[] {new Point(rect.X, rect.Y), new Point(rect.X + (ScaledStubWidth / 2), rect.Bottom - 1), new Point(rect.Right - 1, rect.Y)});
 								}
 							}
 						}

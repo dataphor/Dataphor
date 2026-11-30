@@ -174,6 +174,10 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 		/// <summary> The design dot gap this box leaves around the tables it holds. </summary>
 		public const int DetailInset = 5;
 
+		/// <remarks> Converted once for the process rather than at each layout, which is the rule the rest of the
+		/// drawing engine's unsettable sizes follow; see <see cref="Visual.TreeSurface"/>. </remarks>
+		private static readonly int ScaledDetailInset = DAE.Client.Controls.DisplayScale.Dots(DetailInset);
+
 		public DetailedPlanNodeBox(XElement element)
 		{
 			SuspendLayout();
@@ -397,8 +401,7 @@ namespace Alphora.Dataphor.Dataphoria.Analyzer
 
 			Rectangle bounds = DisplayRectangle;
 			// A design dot inset: the gap between the detail box's edge and the tables inside it.
-			int inset = DAE.Client.Controls.DisplayScale.Dots(DetailInset);
-			bounds.Inflate(-inset, -inset);
+			bounds.Inflate(-ScaledDetailInset, -ScaledDetailInset);
 
 			// Give a quarter of the area to the properties table
 			_properties.Bounds = new Rectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height / 4);
