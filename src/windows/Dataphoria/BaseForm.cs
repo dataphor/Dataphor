@@ -14,6 +14,18 @@ namespace Alphora.Dataphor.Dataphoria
     public partial class BaseForm : DockContent, IStatusBarClient
 	{
 
+		/// <remarks>
+		///		NOTE: the AutoScaleMode.None line is load-bearing, however much it looks like a contradiction of the
+		///		AutoScaleMode.Font that BaseForm.Designer.cs sets two statements later.  AutoScaleMode's setter discards
+		///		dimensions already recorded unless the mode it replaces is Inherit, so leaving the mode at None here is
+		///		what makes InitializeComponent's own 6-by-13 baseline be discarded the moment that same method sets the
+		///		mode to Font - and a scale pass with no recorded baseline does nothing.  Measured 2026-11-30: a bare
+		///		BaseForm comes out 284 by 264, the designer's own value, at 96 and at 192 dots per inch alike.  That is
+		///		what keeps a derived window from being scaled twice: the derived InitializeComponent re-records 6-by-13
+		///		over a mode that is already Font, so nothing is discarded and exactly one scale pass runs, over this
+		///		form's chrome and the derived controls together.  Remove the line and the chrome is scaled by about 1.15
+		///		and then again by the derived pass.
+		/// </remarks>
         public BaseForm() : base()
 		{
 			AutoScaleMode = AutoScaleMode.None;
@@ -55,7 +67,60 @@ namespace Alphora.Dataphor.Dataphoria
 		}
 
 		#region StatusBar
-		
+
+		/// <summary> The height BaseForm.Designer.cs writes for the status bar, against the 13 of its 6-by-13 baseline. </summary>
+		/// <remarks> Dataphoria.Designer.cs writes the same 22 for the shell's status bar against the same baseline, and
+		/// the shell's constructor converts it through the method below. </remarks>
+		internal const int StatusBarHeight = 22;
+
+		internal const float StatusBarBaselineHeight = 13F;
+
+		/// <summary>
+		///	Grows a window's status bar, and so the hint line inside it, to the font that window is drawn in.
+		/// </summary>
+		/// <remarks>
+		///		<para>The rest of this window's chrome follows the form's own AutoScaleMode.Font pass, but the status bar
+		///		cannot: the only item the designer puts in it springs across the whole width and carries no text at
+		///		construction, so it asks the strip for nothing, and a StatusStrip with nothing to size itself around sits
+		///		at the framework's own unscaled 22-dot default.  Measured 2026-11-30 on a 192-dot-per-inch display: the
+		///		form designer's and the analyzer's strip stayed 22 dots tall with the hint item 12 inside it, for a font
+		///		32 dots tall, which is a sliver of each letter.  (The two script editors escape it by accident -
+		///		TextEditor.InitializeStatusBar adds items built from the live font, and the strip auto-sizes up to hold
+		///		them: 46 and 36 at 192.)</para>
+		///		<para>MinimumSize is the only property that reaches it, and that is a measurement rather than a
+		///		preference.  The strip is a child of a ToolStripPanel, and the panel's row owns its bounds: measured the
+		///		same day, assigning the strip's Height is discarded in the same statement - it reads back 22 - with
+		///		AutoSize on or off, and so is assigning the hint item's Height, because the strip's height is what limits
+		///		an item inside it.  A minimum height is honoured by the auto-size pass instead, and keeps it: the strip
+		///		comes out at the larger of this height and what its items ask for, so the script editors' run-time items
+		///		are not clipped.  Measured: 25 with the hint at 20 at 96 dots per inch, 54 with the hint at 44 at 192,
+		///		for all five document windows and the shell.</para>
+		///		<para>The factor is the form's own - CurrentAutoScaleDimensions.Height over the 13 the designer recorded -
+		///		and deliberately not DisplayScale.Factor: this assembly scales by font, so a resolution-based conversion
+		///		would leave the status bar out of proportion with the window it sits in.  The 96-dot-per-inch numbers are
+		///		therefore a three-dot change rather than the identity, and that is a fix: 17 dots for a 15-dot font with
+		///		padding is already marginal, which is why nobody has noticed the hint line is tight today.</para>
+		/// </remarks>
+		internal static void ScaleStatusBarToDisplay(ContainerControl window, StatusStrip statusBar)
+		{
+			int height = (int)Math.Round(StatusBarHeight * (window.CurrentAutoScaleDimensions.Height / StatusBarBaselineHeight), MidpointRounding.AwayFromZero);
+			statusBar.MinimumSize = new System.Drawing.Size(statusBar.MinimumSize.Width, height);
+		}
+
+		/// <remarks>
+		///		Not in the constructor, which is where the shell makes the same call: a derived document window's own
+		///		InitializeComponent runs after this constructor has returned and its ResumeLayout is what runs the one
+		///		scale pass over this chrome, and that pass scales a child's MinimumSize along with its bounds.  Converting
+		///		before it would be converted twice.  The handle is created after construction in every case, the value is
+		///		computed from the designer's constant rather than from the current one, so a handle recreation recomputes
+		///		the same number.
+		/// </remarks>
+		protected override void OnHandleCreated(EventArgs args)
+		{
+			base.OnHandleCreated(args);
+			ScaleStatusBarToDisplay(this, FStatusStrip);
+		}
+
 		protected virtual void InitializeStatusBar()
 		{
 		}

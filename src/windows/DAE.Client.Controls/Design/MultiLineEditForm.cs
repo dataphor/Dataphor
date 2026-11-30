@@ -75,7 +75,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
             this.btnCancel.Click += new System.EventHandler(this.btnCancel_Click);
             // 
             // MultiLineEditForm
-            // 
+            //
+            // Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AcceptButton = this.btnOK;
             this.CancelButton = this.btnCancel;
             this.ClientSize = new System.Drawing.Size(504, 324);

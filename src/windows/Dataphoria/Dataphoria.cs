@@ -44,6 +44,12 @@ namespace Alphora.Dataphor.Dataphoria
 		{
 			InitializeComponent();
 
+			// The shell's status bar is the one a user reads - BaseForm.MergeStatusBarWith merges a document window's
+			// strip into this one and hides the document's own - and it has the same defect for the same reason, so it
+			// takes the same fix.  Here in the constructor rather than in OnHandleCreated as BaseForm does it, because
+			// this window's own InitializeComponent above is the last scale pass over it: nothing derives from the shell.
+			BaseForm.ScaleStatusBarToDisplay(this, FStatusStrip);
+
 			ICSharpCode.TextEditor.Document.HighlightingManager.Manager.AddSyntaxModeFileProvider(new ICSharpCode.TextEditor.Document.FileSyntaxModeProvider(PathUtility.GetBinDirectory()));
 
 			_services.Add(typeof(DAE.Client.Controls.Design.IPropertyTextEditorService), new PropertyTextEditorService());

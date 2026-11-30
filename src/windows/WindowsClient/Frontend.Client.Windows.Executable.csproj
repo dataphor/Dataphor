@@ -33,8 +33,10 @@
     content and nobody has measured what it does when the display's resolution changes underneath it. That used to
     wait on ui-editor-and-docking replacing the editor binary - 37.5-ui-editor-and-docking has, with a package build
     of the *same* control (ICSharpCode.TextEditorEx), so the painting code is unchanged and what is still owed is the
-    measurement rather than a different component. ui-dataphoria-dpi-awareness does the same for the development
-    environment, which stays unaware and hosts this library's forms in-process until then.
+    measurement rather than a different component - and ui-dataphoria-dpi-mode has since measured what that is: the
+    editor caches its font metrics per process and the docking library reacts to a resolution change not at all, so
+    per-monitor is blocked on those two rather than on anything here. The development environment, which hosts this
+    library's forms in process, declares the same mode as this program since that ticket.
 
     This property is half the switch. Measured 2026-11-29 - a net10.0-windows Windows Forms program with the
     property and no ApplicationConfiguration.Initialize() call reports Application.HighDpiMode DpiUnaware, process

@@ -59,6 +59,10 @@ A device translates the plan nodes it claims to support into a native command an
 
 The server derives a form document from a query expression and a page type, a customization merges a delta onto it, and the client deserializes the result into a node tree: [frontend.md](architecture/frontend.md).
 
+## High-resolution displays
+
+Both Windows programs draw at the display's real resolution rather than being stretched from 96 dots per inch; which dialogs carry a scaling baseline, why the two programs deliberately use different ones, and what a fixed number of dots in this code or in a form document means - [high-resolution.md](architecture/high-resolution.md).
+
 ## Hosting, protocol, discovery
 
 What loads an instance and serves it: three WCF services on one binary-over-TCP binding, the CoreWCF hosts and the host program around them, the shutdown order and the contract declarations - [hosting-protocol-discovery.md](architecture/hosting-protocol-discovery.md).

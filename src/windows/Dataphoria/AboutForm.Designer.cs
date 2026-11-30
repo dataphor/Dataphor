@@ -200,7 +200,19 @@ namespace Alphora.Dataphor.Dataphoria
             this.FLinkLabel3.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.linkLabel3_LinkClicked);
             // 
             // AboutForm
-            // 
+            //
+            // The scaling baseline the other twelve containers of this assembly have always carried, and the one window
+            // that had none: this form's AutoScaleMode was Inherit, which for a top-level form means no scaling at all,
+            // so its client area stayed 354 by 471 whatever the display or the font.  Measured 2026-11-30 before it was
+            // given one: at 192 dots per inch the version box and its text box fell outside the client area and five
+            // captions were too narrow for their text, and at 96 FLabel1 was already clipped by the font this program
+            // has been drawn in for years rather than the 8-point MS Sans Serif its coordinates were chosen for.  A font
+            // baseline rather than the Windows client's 96-by-96 AutoScaleMode.Dpi one, for the reasons
+            // BaseForm.Designer.cs's NOTE gives; the designer's own order - dimensions, then mode - is correct here
+            // precisely because the mode being replaced is Inherit, which is the one mode whose replacement keeps
+            // dimensions already recorded.
+            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.White;
             this.ClientSize = new System.Drawing.Size(354, 471);
             this.Controls.Add(this.FLinkLabel3);

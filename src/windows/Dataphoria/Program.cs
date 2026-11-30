@@ -38,7 +38,15 @@ namespace Alphora.Dataphor.Dataphoria
         {
             AppDomain.CurrentDomain.UnhandledException += AppDomainException;
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException, true);
-            Application.EnableVisualStyles();
+
+            // Visual styles, the text rendering default and the high-resolution mode in one call, which the build
+            // generates from this project's ApplicationHighDpiMode so that the mode is written in one place.  It is the
+            // half of the switch that does the work: measured 2026-11-30, the property without this call leaves the
+            // program reporting Application.HighDpiMode DpiUnaware.  Where EnableVisualStyles() was, and still after
+            // SetUnhandledExceptionMode: both must precede the first window, which the shell below is.  It also calls
+            // SetCompatibleTextRenderingDefault(false), this program's first such call and also the framework default,
+            // so that part changes nothing.  src/windows/WindowsClient/Start.cs carries the same line in the same place.
+            ApplicationConfiguration.Initialize();
 
             Application.ThreadException += ThreadException;
             try

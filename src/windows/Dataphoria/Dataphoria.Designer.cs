@@ -876,7 +876,10 @@ namespace Alphora.Dataphor.Dataphoria
             this.FTreeImageList.Images.SetKeyName(36, "Table - Generated.png");
             // 
             // Dataphoria
-            // 
+            //
+            // NOTE: a font baseline rather than the Windows client's 96-by-96 AutoScaleMode.Dpi one, deliberately and
+            // for the reasons BaseForm.Designer.cs's own NOTE spells out at the same pair.  Do not make the two
+            // programs match: this one would lose about 14 % of every window's size at every display scaling.
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(664, 507);

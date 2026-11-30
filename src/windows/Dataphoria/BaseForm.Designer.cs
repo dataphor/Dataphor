@@ -61,9 +61,21 @@ namespace Alphora.Dataphor.Dataphoria
 			this.FStatusStrip.Name = "FStatusStrip";
 			this.FStatusStrip.Size = new System.Drawing.Size(284, 22);
 			this.FStatusStrip.TabIndex = 0;
-			// 
+			//
 			// BaseForm
-			// 
+			//
+			// NOTE: a font baseline, not the 96-by-96 AutoScaleMode.Dpi one the Windows client's own dialogs carry, and
+			// the difference is deliberate.  AutoScaleMode.Font scales a form by the ratio of its live font's average
+			// character size to the 6-by-13 of 8-point MS Sans Serif, which carries the display's resolution as a side
+			// effect of carrying the font: measured 2026-11-30, that ratio is 7-by-15 over 6-by-13 in a
+			// resolution-unaware process and 13-by-32 over 6-by-13 in a system-aware one on a 192-dot-per-inch display,
+			// so the twelve containers of this assembly that carry this pair scale correctly for both.  Converting them
+			// to the client's convention would shrink every one by about 14 % at every display scaling (96-by-96 is the
+			// identity at 96, where this pair is 7/6 by 15/13) and reintroduce the caption clipping
+			// bug-dialog-captions-drawn-for-the-old-font owns on the client's side.  The client's dialogs went the other
+			// way because they asked for no scaling at all; these were drawn asking for font scaling and have had it
+			// ever since.  docs/architecture/high-resolution.md carries both conventions and why neither may be carried
+			// into the other's assembly.
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.ClientSize = new System.Drawing.Size(284, 264);

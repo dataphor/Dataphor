@@ -25,11 +25,11 @@ namespace Alphora.Dataphor.UI.Tests
 	/// Most of this assembly's controls had never been constructed by anything before this pass; what it covers is
 	/// whether each can be put on screen in isolation, which is where the docking failure was. It also calls
 	/// <see cref="ControlConstruction.AssertEveryChildFitsWhereItIsDrawn"/>, which records this assembly's geometry at
-	/// 96 dots per inch: four entries, three of them an artefact of constructing a form designer through the one
-	/// constructor this pass can reach and the fourth the About box's caption, cut off by the font change this
-	/// assembly's dialogs have never been redrawn for. The lists are what the high-resolution work after
-	/// <c>ui-dataphoria-dpi-mode</c> will be diffed against: with them, "nothing moved at the ordinary display scaling"
-	/// is a diff rather than an assertion nobody can check.
+	/// 96 dots per inch: three entries, all of them an artefact of constructing a form designer through the one
+	/// constructor this pass can reach. It is what the high-resolution work is diffed against, and it has already earned
+	/// that: <c>ui-dataphoria-dpi-mode</c> made this program draw at the display's real resolution, and these lists are
+	/// how "nothing moved at the ordinary display scaling" was checked rather than asserted - the one caption that was
+	/// recorded as clipped came right with the scaling baseline that ticket gave the About box, and nothing else moved.
 	/// </remarks>
 	[TestFixture]
 	[Apartment(ApartmentState.STA)]
@@ -109,20 +109,19 @@ namespace Alphora.Dataphor.UI.Tests
 		};
 
 		/// <summary>
-		/// The fixed-size captions too narrow for their own text, recorded rather than tolerated or widened. Measured
-		/// 2026-11-30 at 96 dots per inch.
+		/// The fixed-size captions too narrow for their own text, recorded rather than tolerated or widened. Empty, and
+		/// asserted both ways so that one appearing is a diff. Measured 2026-11-30 at 96 dots per inch.
 		/// </summary>
 		/// <remarks>
-		/// A cosmetic defect, and the same one the Windows client has in three places: coordinates drawn for 8-point MS
-		/// Sans Serif, drawn ever since in 9-point Segoe UI, so the caption wraps to one line more than it has room for.
-		/// Widening the label to shorten this list would hide the defect rather than fix it, and there is no ticket of
-		/// its own for this instance because <c>ui-dataphoria-dpi-mode</c> gives the About box a font-based scaling
-		/// baseline that is expected to resolve it - this entry is what will show whether it did.
+		/// It held one entry, <c>AboutForm.FLabel1</c>: coordinates drawn for 8-point MS Sans Serif, drawn ever since in
+		/// 9-point Segoe UI, so that caption wrapped to one line more than it had room for - the same cosmetic defect the
+		/// Windows client has in three places, where <c>bug-dialog-captions-drawn-for-the-old-font</c> owns it.
+		/// <c>ui-dataphoria-dpi-mode</c> cleared it by giving the About box the 6-by-13 font baseline its twelve siblings
+		/// already carried, which is the compensation for exactly that font change: measured, the window grows from 354
+		/// by 471 to 413 by 543 at 96 dots per inch and the label from 336 to 392 wide, which is enough for its text.
+		/// Nothing was widened by hand, and this list is what showed the baseline did the work.
 		/// </remarks>
-		private static readonly string[] _captionsNarrowerThanTheirText =
-		{
-			"AboutForm.FLabel1"
-		};
+		private static readonly string[] _captionsNarrowerThanTheirText = new string[0];
 
 		[Test]
 		public void EveryControlConstructsAndCreatesItsHandle()

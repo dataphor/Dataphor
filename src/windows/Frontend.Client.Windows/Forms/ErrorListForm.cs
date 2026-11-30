@@ -58,7 +58,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
             // 
             // ErrorListForm
             // 
-            // Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/frontend.md.
+            // Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.ClientSize = new System.Drawing.Size(584, 254);

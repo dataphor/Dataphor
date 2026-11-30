@@ -546,10 +546,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		/// <summary> Line width of the axis, in dots; it starts at one design dot converted to the display. </summary>
 		// NOTE: this [DefaultValue] and the three others like it in this library (DefaultColumnWidth below,
 		// ImageAspect.FocusedBorderWidth, IncrementalSearchColumn.ControlWidth) stay at the design dot number, which is
-		// what the value starts at in a resolution-unaware process. Dataphoria is one, so its form designer still omits an
-		// untouched property from what it writes. If ui-dataphoria-dpi-awareness makes that process resolution-aware, the
-		// attribute stops matching the starting value and the designer serializes these four properties on every control
-		// that has one; a DefaultValue cannot be computed, so the fix would be a ShouldSerialize method for each.
+		// what the value starts at only in a resolution-unaware process. Both shipped programs are resolution-aware now -
+		// ui-dataphoria-dpi-mode was the second - so on a display above 100 % these four attributes no longer match the
+		// starting value, and a Windows Forms *code* designer asked to serialize one of these controls will write the
+		// property on every instance that has one. Nothing in this repository is exposed to that: Dataphoria's form
+		// designer serializes Frontend *nodes* through BOP, which never reaches a control-library control or grid column,
+		// so the exposure is a custom C# extension designed in Visual Studio. A DefaultValue cannot be computed, so the
+		// fix, if that ever matters, is a ShouldSerialize method for each.
 		[DefaultValue(1)]
 		[Category("Appearance")]
 		[Description("Grid lines width")]

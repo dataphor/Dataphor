@@ -47,6 +47,24 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		public NameValueEdit()
 		{
+			// A suspension region enclosing the whole construction, which this hand-written constructor did not have.
+			// Assigning AutoScaleDimensions asks for a scale immediately unless layout is suspended, and every child
+			// below is parented with absolute Left and Top, so a scale before they exist would move the form and leave
+			// them where they were. Suspended, exactly one pass runs at the resume with everything in place.
+			SuspendLayout();
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			AutoScaleMode = AutoScaleMode.Dpi;
+			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+			// NOTE: this form's size is an *outer* Size, and that is why its client area does not come out at exactly
+			// twice its 96-dot-per-inch one. The non-client chrome is already sized for the display when this is
+			// assigned, so a 300-by-200 window gives a client area of 284 by 161 at 96 dots per inch but only 274 by 129
+			// at 192, and the scale pass doubles that smaller area: measured 2026-11-30, 548 by 258 where 568 by 322 was
+			// wanted. Every child does come out at exactly twice its 96 bounds, so the only consequence is that the OK
+			// and Cancel buttons end 2 dots past the right edge of the client area at 192 and have their border shaved;
+			// no caption is clipped. Assigning ClientSize instead would fix it and is not done here, because this
+			// assembly is shared with the Windows client and the rule for this folder is that nothing changes at 96
+			// dots per inch - ClientSize = 300 by 200 would make the window 16 wider and 39 taller there.
+			// bug-design-dialog-sized-by-its-outer-size owns the decision; MetaDataEditForm below is the other instance.
 			Size = new System.Drawing.Size(TagFormWidth,TagFormHeight);
 			Text = "Tag Editor Dialog";
 			SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
@@ -84,6 +102,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_buttonCancel.DialogResult = DialogResult.Cancel;
 			_buttonCancel.Click += new EventHandler(DoButtonCancelClick);
 			_buttonOK.Click += new EventHandler(DoButtonOKClick);
+			ResumeLayout(false);
 		}
 
 		private bool _disposed;
@@ -174,6 +193,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		public MetaDataEditForm(MetaData tempValue)
 		{
+			// A suspension region enclosing the whole construction, for the reason NameValueEdit's own comment gives.
+			SuspendLayout();
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			AutoScaleMode = AutoScaleMode.Dpi;
+			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+			// NOTE: an outer Size, with the same consequence NameValueEdit's own NOTE above measures and names a ticket
+			// for; this dialog cannot be constructed without a MetaData, so its own numbers at 192 are unmeasured.
 			Size = new System.Drawing.Size(TagFormWidth,TagFormHeight);
 			Text = "Metadata Edit";
 			_radioButtonNone = new RadioButton();
@@ -223,8 +249,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 								  System.Windows.Forms.AnchorStyles.Right);
 			_listView.View = View.Details;
 			_listView.GridLines = false;
-			_listView.Columns.Add("Name", 98, HorizontalAlignment.Left);
-			_listView.Columns.Add("Value", 1500, HorizontalAlignment.Left);
+			_listView.Columns.Add("Name", DisplayScale.Dots(98), HorizontalAlignment.Left);
+			_listView.Columns.Add("Value", DisplayScale.Dots(1500), HorizontalAlignment.Left);
 			_listView.Scrollable = true;
 			_listView.FullRowSelect = true;
 			_buttonPanel = new Panel();
@@ -273,6 +299,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				//FTextBoxComment.Text = FMetaData.Comment;
 				Changed();
 			}
+			ResumeLayout(false);
 		}
 
 		private bool _disposed;
@@ -462,8 +489,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				_textBoxComment.Clear();
 				_listView.Items.Clear();
-				_listView.Columns.Add("Name", 98, HorizontalAlignment.Left);
-				_listView.Columns.Add("Value", 1500, HorizontalAlignment.Left);
+				_listView.Columns.Add("Name", DisplayScale.Dots(98), HorizontalAlignment.Left);
+				_listView.Columns.Add("Value", DisplayScale.Dots(1500), HorizontalAlignment.Left);
 				_radioButtonNone.Checked = true;
 				_radioButtonMetadata.Checked = false;
 				_groupMetaData.Enabled = false;

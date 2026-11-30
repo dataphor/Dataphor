@@ -14,9 +14,10 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
-	/// The 96-by-96 scaling baseline that the dialogs the Windows client lays out by absolute pixel coordinates carry,
-	/// held as a source-text invariant because nothing observable at run time tells a working baseline from an inert
-	/// one.
+	/// The 96-by-96 scaling baseline that the dialogs laid out by absolute pixel coordinates carry - the Windows
+	/// client's own, and the design-time dialogs of the shared control library, which only the development environment
+	/// opens - held as a source-text invariant because nothing observable at run time tells a working baseline from an
+	/// inert one.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -35,7 +36,15 @@ namespace Alphora.Dataphor.UI.Tests
 	/// silently undoes the change. The list is matched both ways as well, so a dialog that gains absolute coordinates
 	/// without a baseline - or loses the one it had - is a diff here rather than a surprise on someone's screen.
 	/// <c>BaseForm</c> is deliberately not in it: its contents are recomputed from live font metrics on every layout,
-	/// and <c>docs/architecture/frontend.md</c> says why scaling them once would only do harm.
+	/// and <c>docs/architecture/high-resolution.md</c> says why scaling them once would only do harm.
+	/// </para>
+	/// <para>
+	/// The pairs are matched in order - the i-th <c>AutoScaleMode</c> assignment must come before the i-th baseline -
+	/// because a file can hold more than one form: <c>DAE.Client.Controls/Design/Editor.cs</c> holds nine, eight of
+	/// which carry a baseline. Taking the first of each would have asked only whether the file's first form is right.
+	/// Matching in order is correct as long as each form in a file assigns both, and still catches a designer that
+	/// reordered any one pair; a form that carries a baseline and assigns no mode at all shifts the pairing and is
+	/// reported too.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -46,6 +55,14 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			"src/windows/DAE.Client.Controls/DBDateLookup.cs",
 			"src/windows/DAE.Client.Controls/DBFileForm.cs",
+			// The design-time dialogs the development environment's property grid opens, by file rather than by form:
+			// the twelve of them are two forms in AdornExpressionDesigner.cs, eight in Editor.cs and one each in the
+			// other two. The client opens none of them - it has no property grid - which is why they were left alone
+			// until ui-dataphoria-dpi-mode made the development environment resolution-aware.
+			"src/windows/DAE.Client.Controls/Design/AdornExpressionDesigner.cs",
+			"src/windows/DAE.Client.Controls/Design/Editor.cs",
+			"src/windows/DAE.Client.Controls/Design/MultiLineEditForm.cs",
+			"src/windows/DAE.Client.Controls/Design/PasswordEdit.cs",
 			"src/windows/Frontend.Client.Windows/ErrorListView.cs",
 			"src/windows/Frontend.Client.Windows/Forms/ApplicationListForm.cs",
 			"src/windows/Frontend.Client.Windows/Forms/EditAliasForm.cs",
@@ -63,9 +80,14 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string SourceRoot = "src/windows";
 
 		/// <remarks>
-		/// Only the 96-by-96 pair, not every <c>AutoScaleDimensions</c>: Dataphoria's designers carry font baselines of
-		/// their own, written in the designer's order on forms whose mode is still <c>Inherit</c>, where that order is
-		/// correct. <c>ui-dataphoria-dpi-awareness</c> owns those.
+		/// Only the 96-by-96 pair, not every <c>AutoScaleDimensions</c>: the development environment's own windows carry
+		/// 6-by-13 <em>font</em> baselines, written in the designer's order, and they are deliberately outside this pass
+		/// twice over. The order is correct there, because the mode they replace is <c>Inherit</c> or is already
+		/// <c>Font</c>; and the value is deliberately not 96-by-96, because that program scales by font while the client
+		/// scales by resolution and neither convention may be carried into the other's assembly
+		/// (<c>docs/architecture/high-resolution.md</c>, and the <c>NOTE:</c> at
+		/// <c>src/windows/Dataphoria/BaseForm.Designer.cs</c>). <c>ui-dataphoria-dpi-awareness</c> owns what is still
+		/// owed in that program - the fixed dot counts its own layout code computes with.
 		/// </remarks>
 		private static readonly Regex _baseline = new Regex(@"AutoScaleDimensions\s*=\s*new\s+(System\.Drawing\.)?SizeF\(\s*96F\s*,\s*96F\s*\)", RegexOptions.Compiled);
 
@@ -80,16 +102,17 @@ namespace Alphora.Dataphor.UI.Tests
 			foreach (string path in WindowsSources())
 			{
 				string[] lines = File.ReadAllLines(path);
-				int baseline = Array.FindIndex(lines, line => _baseline.IsMatch(line));
-				if (baseline < 0)
+				List<int> baselines = LinesMatching(lines, _baseline);
+				if (baselines.Count == 0)
 					continue;
 
 				string source = RepositoryRelative(path);
 				carrying.Add(source);
 
-				int mode = Array.FindIndex(lines, line => _mode.IsMatch(line));
-				if ((mode < 0) || (mode > baseline))
-					modeNotFirst.Add(source);
+				List<int> modes = LinesMatching(lines, _mode);
+				for (int index = 0; index < baselines.Count; index++)
+					if ((index >= modes.Count) || (modes[index] > baselines[index]))
+						modeNotFirst.Add(source + ":" + (baselines[index] + 1));
 			}
 
 			Assert.Multiple
@@ -97,9 +120,18 @@ namespace Alphora.Dataphor.UI.Tests
 				() =>
 				{
 					Assert.That(carrying, Is.EquivalentTo(_carryingAScalingBaseline), "sources carrying a 96-by-96 scaling baseline");
-					Assert.That(modeNotFirst, Is.Empty, "sources whose AutoScaleMode is not assigned before its AutoScaleDimensions");
+					Assert.That(modeNotFirst, Is.Empty, "baselines, by source and line, whose AutoScaleMode is not assigned before them");
 				}
 			);
+		}
+
+		private static List<int> LinesMatching(string[] lines, Regex pattern)
+		{
+			List<int> found = new List<int>();
+			for (int index = 0; index < lines.Length; index++)
+				if (pattern.IsMatch(lines[index]))
+					found.Add(index);
+			return found;
 		}
 
 		/// <summary> Sources as checked in: a build output under obj or bin is a copy and would be counted twice. </summary>

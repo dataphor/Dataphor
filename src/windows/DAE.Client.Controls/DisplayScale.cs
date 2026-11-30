@@ -36,7 +36,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		private static double ResolveFactor()
 		{
 			// DeviceDpi answers without creating a window handle, and in a resolution-unaware process it answers 96, which
-			// is what makes this the identity there - the development environment still hosts these controls that way.
+			// is what makes this the identity there. Both shipped programs are resolution-aware now, so the identity case
+			// is a host that is not - a custom C# host, or this library's own test assembly, which is pinned at 96.
 			using (Control control = new Control())
 				return control.DeviceDpi / (double)DesignDotsPerInch;
 		}

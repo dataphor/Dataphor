@@ -196,6 +196,18 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// AbstractCollectionBrowse
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// The scaling baseline the twelve design-time dialogs of this folder carry, and the first of them: 96-by-96
+			// against AutoScaleMode.Dpi is the identity in a resolution-unaware process and doubles the layout at 192 dots
+			// per inch, exactly as stretching used to. That identity is the requirement rather than a convenience - this
+			// assembly is shared with the Windows client, whose own geometry is recorded at 96 and must not move - so the
+			// font baseline Dataphoria writes on its own windows may not be used here even though Dataphoria is the only
+			// program that opens these dialogs. Mode before dimensions, which is the opposite of what a Windows Forms
+			// designer writes: the mode setter discards dimensions already recorded unless the mode it replaces is Inherit,
+			// and nothing observable at run time separates a working baseline from an inert one, so ScalingBaselineTest in
+			// tests/UI.Tests holds the order and this file's membership as source text. Why 96, and why the two programs
+			// deliberately disagree: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(368, 150);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.btnDelete,
@@ -210,6 +222,14 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		}
 
+		/// <remarks>
+		///		NOTE: nothing in this repository calls this method - not this class, not the four subclasses that
+		///		override it, and not Dataphoria, which is the only program that opens these dialogs (measured 2026-11-30
+		///		by searching the whole tree for the name). So the browse dialogs show a Details-view list with no columns,
+		///		and the column widths each override writes are converted to the display's resolution against the day
+		///		something calls it rather than because anything does today.
+		///		bug-collection-browse-dialogs-show-no-columns owns the missing call.
+		/// </remarks>
 		protected virtual void InitColumns()
 		{
 			//Abstract
@@ -253,9 +273,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
-			_listView.Columns.Add("Column Name", 100, HorizontalAlignment.Left);
-			_listView.Columns.Add("Default", 110, HorizontalAlignment.Left);
-			_listView.Columns.Add("Constraint", 180, HorizontalAlignment.Left);
+			_listView.Columns.Add("Column Name", DisplayScale.Dots(100), HorizontalAlignment.Left);
+			_listView.Columns.Add("Default", DisplayScale.Dots(110), HorizontalAlignment.Left);
+			_listView.Columns.Add("Constraint", DisplayScale.Dots(180), HorizontalAlignment.Left);
 		}
 
 		private void ExpressionsChanged(object sender, object item)
@@ -682,6 +702,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(456, 318);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.btnCancel,
@@ -1002,8 +1025,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
-			_listView.Columns.Add("Constraint Name", 100, HorizontalAlignment.Left);
-			_listView.Columns.Add("Expression", 120, HorizontalAlignment.Left);
+			_listView.Columns.Add("Constraint Name", DisplayScale.Dots(100), HorizontalAlignment.Left);
+			_listView.Columns.Add("Expression", DisplayScale.Dots(120), HorizontalAlignment.Left);
 		}
 
 		private void ConstraintsChanged(object sender, object item)
@@ -1222,6 +1245,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form5
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(216, 190);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.btnConstraintMetaData,
@@ -1499,6 +1525,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(200, 134);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.rbDescending,
@@ -1586,6 +1615,14 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		public OrderDefinitionEdit(OrderDefinition tempValue)
 		{
 			InitializeComponent();
+			// A ListView's column widths do not follow AutoScaleMode.Dpi - measured, a self-scaling control whose own
+			// size doubles at 192 dots per inch leaves them exactly as they were written - so they are converted by
+			// hand. After InitializeComponent and outside it, as ErrorListView does the same thing in
+			// Frontend.Client.Windows, so that opening this file in a designer cannot drop the conversion; the default
+			// width of a header that was never given one is converted with the rest. DisplayScale.Dots is exactly the
+			// identity in a resolution-unaware process, which is what keeps the Windows client unaffected by this file.
+			foreach (ColumnHeader column in listView1.Columns)
+				column.Width = DisplayScale.Dots(column.Width);
 			Value = tempValue;
 		}
 
@@ -1712,6 +1749,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form3
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(368, 182);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.btnCancel,
@@ -1901,7 +1941,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
-			_listView.Columns.Add("Order", 250, HorizontalAlignment.Left);
+			_listView.Columns.Add("Order", DisplayScale.Dots(250), HorizontalAlignment.Left);
 		}
 
 		private void OrdersChanged(object sender, object item)
@@ -2168,6 +2208,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(200, 82);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.label1,
@@ -2249,6 +2292,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		public KeyDefinitionEdit(KeyDefinition tempValue)
 		{
 			InitializeComponent();
+			// The ListView column widths, converted by hand for the reason OrderDefinitionEdit's constructor gives.
+			foreach (ColumnHeader column in listView1.Columns)
+				column.Width = DisplayScale.Dots(column.Width);
 			Value = tempValue;
 		}
 
@@ -2368,6 +2414,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form3
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(368, 182);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.btnCancel,
@@ -2544,7 +2593,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
-			_listView.Columns.Add("Order", 250, HorizontalAlignment.Left);
+			_listView.Columns.Add("Order", DisplayScale.Dots(250), HorizontalAlignment.Left);
 		}
 
 		protected override void btnAdd_Click(object sender, System.EventArgs args)
@@ -2778,6 +2827,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Form
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
+			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
+			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.ClientSize = new System.Drawing.Size(232, 230);
 			this.Controls.AddRange(new System.Windows.Forms.Control[] {
 																		  this.rbNone,

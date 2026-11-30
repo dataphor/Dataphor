@@ -14,6 +14,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <AssemblyName>Dataphoria</AssemblyName>
     <RootNamespace>Alphora.Dataphor.Dataphoria</RootNamespace>
     <OutputType>WinExe</OutputType>
@@ -48,9 +49,17 @@
     customErrors element for a feature that no longer exists, seven system.diagnostics trace switches nothing reads
     (the project's one Trace.WriteLine is inside #if TRACEFOCUS), a supportedRuntime declaration, an asInvoker
     execution level with uiAccess false - the default an SDK WinExe gets anyway - and a partial-trust
-    applicationRequestMinimum permission set the runtime does not honour. The manifest carried no dpiAware element, so
-    this program stays resolution-unaware: ApplicationHighDpiMode is deliberately not set here, and
-    ui-dataphoria-dpi-awareness owns that change.
+    applicationRequestMinimum permission set the runtime does not honour. There is still no application manifest, and
+    none is needed for the high-resolution mode: the manifest carried no dpiAware element, and the switch that makes
+    this program draw at the display's real resolution is two halves in the build and the source instead -
+    ApplicationHighDpiMode above, and the ApplicationConfiguration.Initialize() call Program.Main makes where it used
+    to call EnableVisualStyles. The property alone measurably does nothing (measured 2026-11-30: a program carrying it
+    with no Initialize() call still reports Application.HighDpiMode DpiUnaware and DeviceDpi 96, because the generated
+    Initialize() is where SetHighDpiMode is actually called), so neither half is optional and reversing the decision is
+    editing the property. SystemAware rather than PerMonitorV2 because two third-party components re-measure nothing
+    when a window's resolution changes - the docking library has no WM_DPICHANGED path at all and shares one theme font
+    across every panel, and the code editor caches its font metrics - and docs/architecture/high-resolution.md records
+    both findings.
 
     No AllowUnsafeBlocks either: legacy Debug set it and there is no unsafe code. No System.Runtime.Remoting,
     System.Runtime.Serialization.Formatters.Soap or System.Web: nothing in the compiled sources names them. System.Design
