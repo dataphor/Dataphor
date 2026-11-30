@@ -52,11 +52,13 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		private static readonly string[] _typesNotConstructedHere =
 		{
-			// The shell itself. Its Dispose saves the user's settings, which writes
-			// %APPDATA%\Alphora\Dataphor\4\Dataphoria.config - and a test that writes into the user's profile is
-			// forbidden here. Constructing the shell is what the by-hand run of ui-docking-replace does, and the panel
-			// it owns is the same DockPanel the two editors below carry, with the same theme, so what this pass would
-			// add over them is the settings file.
+			// The shell itself. Constructing it reads the user's settings and disposing it saves them, both under
+			// %APPDATA%\Alphora\Dataphor\4.0\ - major and minor version, PathUtility.UserAppDataPath() resolving
+			// VersionSpecific, unlike the client's major-specific alias folder beside it. Reading creates that folder,
+			// so excluding the type is what keeps this pass out of the user's profile, where a test here must not write;
+			// excluding only its Dispose would not. Constructing the shell is what the by-hand run of
+			// ui-docking-replace does, and the panel it owns is the same DockPanel the two editors below carry, with the
+			// same theme, so what this pass would add over them is the settings file.
 			"Alphora.Dataphor.Dataphoria.Dataphoria"
 		};
 

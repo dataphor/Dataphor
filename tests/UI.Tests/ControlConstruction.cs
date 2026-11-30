@@ -219,6 +219,10 @@ namespace Alphora.Dataphor.UI.Tests
 						Assert.That(names, Is.SupersetOf(notConstructedHere), "recorded as not constructed here, but no longer a constructible control of this assembly");
 						Assert.That(names, Is.SupersetOf(stillFailing.Keys), "recorded as still failing, but no longer a constructible control of this assembly");
 
+						// The lists are read in order below, so a type in both would be skipped and its recorded
+						// failure would cover nothing - the one thing recording a type instead of skipping it is for.
+						Assert.That(stillFailing.Keys.Intersect(notConstructedHere), Is.Empty, "recorded both as not constructed here and as still failing");
+
 						foreach (Type type in constructible)
 						{
 							if (Array.IndexOf(notConstructedHere, type.FullName) >= 0)
@@ -238,6 +242,10 @@ namespace Alphora.Dataphor.UI.Tests
 								if (control == null)
 									continue;
 
+								// NOTE: parenting and moving are the two steps here not held by an assertion of their
+								// own, so a control that threw from one of them would abandon the rest of the pass
+								// rather than be recorded as a case; nothing in three assemblies does. Wrap them the
+								// way the three steps below are wrapped if one ever does.
 								if (!(control is Form))
 									host.Controls.Add(control);
 								else
@@ -255,10 +263,13 @@ namespace Alphora.Dataphor.UI.Tests
 									if (!(control is Form))
 										host.Controls.Remove(control);
 
-									// Deliberately not guarded: a control that cannot be disposed is as unusable as one
-									// that cannot be constructed, and D4Editor threw out of Dispose here until
-									// ui-docking-replace fixed it.
-									control.Dispose();
+									// Held to disposing: a control that cannot be disposed is as unusable as one that
+									// cannot be constructed, and D4Editor threw out of Dispose here until
+									// ui-docking-replace fixed it. Asserted rather than left to throw, so that the one
+									// control whose Dispose fails is recorded as a case and the controls after it are
+									// still reached - an exception raised here, inside the multiple-assertion block,
+									// would abandon the rest of the pass.
+									Assert.DoesNotThrow(() => control.Dispose(), type.FullName);
 								}
 							}
 						}
