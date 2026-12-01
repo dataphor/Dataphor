@@ -37,6 +37,8 @@ Stopping it is its own question, and the answer is not obvious: the shipped host
 
 WS10 adds a new program, `dataphor`, and `tool-cli-server-commands` gives its `dataphor server run` verb a `--logging on|off` switch. A new program is not a compatibility surface, so the switch costs nothing there, and it sets exactly the property this ticket needs set: `DataphorServiceHost.LoggingEnabled`.
 
+**That switch has landed** (`tool-cli-server-commands`, 2026-11-30), and it was measured by hand: `dataphor server run --instance <throwaway> --logging off` against a private instance list started the instance, served its port, and wrote **no** `Log\` folder at all, where the same command with the default `--logging on` wrote `Log\Dataphor.log`. So the cheaper route below is available now rather than conditional.
+
 Two consequences for this ticket, and neither closes it:
 
 - **The precedent now exists in the product**, not only in the test suite. If the answer here turns out to be a switch rather than an environment variable, `dataphor server run --logging off` is the shape to copy, and whether `DAEServer.exe` should take the same switch becomes a question about widening `HostCommandLine` rather than an open design question.

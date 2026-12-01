@@ -7,6 +7,7 @@ using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.ServiceProcess;
 
 using NUnit.Framework;
 
@@ -19,6 +20,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// selected, on a timer, whether or not that instance has a service registered. Both answers must therefore be a default
 	/// rather than an exception, which is the branch most easily lost in the move off the .NET Framework installer classes
 	/// (host-service-registration).
+	///
+	/// <see cref="ServiceUtility.TryGetServiceStatus"/> is the member the command-line tool's instance listing reads
+	/// instead, because the listing has to tell "no service registered for this instance" from the four other things
+	/// <see cref="ServiceUtility.GetServiceStatus"/> answers Unavailable for; its unregistered answer is pinned here too.
 	///
 	/// Two further cases pin what the build cannot check: that the string table is embedded under the name Strings looks it
 	/// up by, and that the event-log source name this assembly keeps its own copy of still matches the engine's.
@@ -45,6 +50,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.That(ServiceUtility.GetServiceStatus(instanceName), Is.EqualTo(ServiceStatus.Unavailable));
 			Assert.That(ServiceUtility.GetServiceAutoStart(instanceName), Is.False);
+		}
+
+		[Test]
+		public void UnregisteredServiceIsReportedAsHavingNoServiceRatherThanAStatus()
+		{
+			// What TryGetServiceStatus exists for, and the one thing GetServiceStatus above cannot say: "no service is
+			// registered for this instance" rather than the Unavailable it collapses together with starting, stopping,
+			// paused and a service control manager that could not be read. dataphor server list prints one from the
+			// other, so the false answer is the branch that case depends on.
+			ServiceControllerStatus status;
+			Assert.That(ServiceUtility.TryGetServiceStatus(UnregisteredInstanceName(), out status), Is.False);
 		}
 
 		[Test]

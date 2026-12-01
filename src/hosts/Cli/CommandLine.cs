@@ -3,6 +3,7 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 
+using System;
 using System.CommandLine;
 
 namespace Alphora.Dataphor.Cli
@@ -24,9 +25,17 @@ namespace Alphora.Dataphor.Cli
 			RootCommand result =
 				new RootCommand
 				(
-					"Dataphor command-line tool. Runs D4 against a server that is already running, or against an engine started inside this process."
+					"Dataphor command-line tool. Hosts and manages server instances, and runs D4 against a server that is already running or against an engine started inside this process."
 				);
 			result.Subcommands.Add(D4Commands.NewCommand());
+
+			// Behind the analyzer's platform guard rather than annotated: ServerCommands registers and inspects a
+			// Windows service, so it is [SupportedOSPlatform("windows")], and this project targets plain net10.0. The
+			// guard is what keeps that annotation off this method, Program and the fixtures that drive them, and
+			// CA1416 is never suppressed. The product is Windows-only, so the branch is always taken in a deployment.
+			if (OperatingSystem.IsWindows())
+				result.Subcommands.Add(ServerCommands.NewCommand());
+
 			return result;
 		}
 	}

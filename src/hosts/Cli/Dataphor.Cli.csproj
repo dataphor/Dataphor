@@ -23,6 +23,14 @@
     <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
     <!-- ServerConfiguration, InstanceManager and the engine itself, which the in-process option starts in this process. -->
     <ProjectReference Include="..\..\engine\Server\Server.csproj" />
+    <!-- DataphorServiceHost, which "server run" hosts an instance with, as the two shipped host executables do. -->
+    <ProjectReference Include="..\..\engine\Server.Hosting\Server.Hosting.csproj" />
+    <!--
+      DataphorHost.BuildHost, which "server run" builds its Generic Host through, and ServiceUtility, which the
+      install, uninstall and list verbs register, remove and inspect the Windows service through. The skeleton left
+      this reference out deliberately; tool-cli-server-commands is the item that needs it.
+    -->
+    <ProjectReference Include="..\Host\DAE.Host.csproj" />
     <!-- DataSession, the connection aliases and ScriptExecutionUtility, which produces the text output format. -->
     <ProjectReference Include="..\..\client\DAE.Client\DAE.Client.csproj" />
     <!--
@@ -50,8 +58,15 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <!--
+    System.CommandLine: the argument parser the whole program is built on.
+    System.ServiceProcess.ServiceController: ServiceController and ServiceControllerStatus, which "server start" and
+    "server stop" drive the service through and "server list" reads its state from. Declared here as well as in
+    DAE.Host.csproj, which this project references, because this project compiles against it.
+  -->
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
   </ItemGroup>
 
   <ItemGroup>
@@ -61,6 +76,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ScriptResultWriter.cs" />
+    <Compile Include="ServerCommands.cs" />
   </ItemGroup>
 
 </Project>

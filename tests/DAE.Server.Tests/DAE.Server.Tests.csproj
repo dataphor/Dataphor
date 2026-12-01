@@ -25,6 +25,7 @@
     <Compile Include="ClientStackTestFixture.cs" />
     <Compile Include="CliCommandLineTest.cs" />
     <Compile Include="CliD4CommandTest.cs" />
+    <Compile Include="CliServerCommandTest.cs" />
     <Compile Include="ColumnChangeRollbackTest.cs" />
     <Compile Include="ConcurrentDDLTest.cs" />
     <Compile Include="ConnectionKeepAliveTest.cs" />
@@ -128,11 +129,13 @@
     Running this suite therefore needs the ASP.NET Core shared runtime as well as the .NET one, which every .NET SDK
     install provides.
   -->
+  <!-- System.ServiceProcess.ServiceController: ServiceControllerStatus, which ServiceUtilityTest reads back from ServiceUtility.TryGetServiceStatus. -->
   <ItemGroup>
     <PackageReference Include="CoreWCF.NetTcp" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

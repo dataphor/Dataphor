@@ -7,6 +7,9 @@ using System.ServiceProcess;
 
 namespace Alphora.Dataphor.DAE.Service
 {
+	// NOTE: Unassigned is returned by nothing and read by nothing - GetServiceStatus answers Running, Stopped or
+	// Unavailable and has no fourth branch - but it is a member of a public enumeration in a shipped assembly, so a
+	// custom extension may name it in a switch. Left in place for that reason rather than deleted.
 	public enum ServiceStatus { Running, Stopped, Unavailable, Unassigned };
 
 	/// <summary>Registers, removes and inspects the Windows service that runs a Dataphor Server instance.</summary>
@@ -234,6 +237,60 @@ namespace Alphora.Dataphor.DAE.Service
 			}
 
 			return ServiceStatus.Unavailable;
+		}
+
+		/// <summary>The service control manager's own status for the given instance's service.</summary>
+		/// <returns>
+		/// False when no service is registered for the instance, in which case <paramref name="status"/> is not
+		/// meaningful; otherwise true, with the manager's status.
+		/// </returns>
+		/// <remarks>
+		/// <para>
+		/// Beside <see cref="GetServiceStatus"/> rather than inside it: that member collapses not registered, starting,
+		/// stopping, paused and "the manager could not be read" into one answer, and the tray utility reads it and is a
+		/// shipped caller, so what it returns is a compatibility surface. A listing has to tell those apart - "no
+		/// service registered for this instance" and "a service is registered and is mid-transition" are different
+		/// things to show an operator - so it asks here instead.
+		/// </para>
+		/// <para>
+		/// Only the manager saying <em>no such service</em> is an answer; every other failure is thrown, so that a
+		/// caller which cannot read the manager at all (policy, or an account with no query right) can say so rather
+		/// than reporting every instance as unregistered.
+		/// </para>
+		/// </remarks>
+		[SupportedOSPlatform("windows")]
+		public static bool TryGetServiceStatus(string instanceName, out ServiceControllerStatus status)
+		{
+			try
+			{
+				using (ServiceController serviceController = new ServiceController(GetServiceName(instanceName)))
+				{
+					status = serviceController.Status;
+					return true;
+				}
+			}
+			catch (Exception exception) when (IsServiceDoesNotExist(exception))
+			{
+				status = default(ServiceControllerStatus);
+				return false;
+			}
+		}
+
+		/// <summary>Whether <paramref name="exception"/> is the service control manager saying there is no such service.</summary>
+		/// <remarks>
+		/// ServiceController wraps the manager's error in an InvalidOperationException, so the code is read off the
+		/// Win32Exception under it; the chain is walked rather than one level unwrapped, because how deeply it is
+		/// wrapped is the framework's business and not a contract.
+		/// </remarks>
+		private static bool IsServiceDoesNotExist(Exception exception)
+		{
+			for (Exception cause = exception; cause != null; cause = cause.InnerException)
+			{
+				Win32Exception win32 = cause as Win32Exception;
+				if ((win32 != null) && (win32.NativeErrorCode == ErrorServiceDoesNotExist))
+					return true;
+			}
+			return false;
 		}
 
 		[SupportedOSPlatform("windows")]
