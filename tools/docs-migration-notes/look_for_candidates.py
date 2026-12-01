@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_notes import LOOK_FOR, RECORD, code_spans, first_words, parse, read_text, repo_root
+from check_notes import LOOK_FOR, RECORD, code_spans, first_words, parse, read_text, repo_root, section_names, unreadable_reason
 
 # Tokens worth offering as candidates come from the Change and What to do cells.
 # The Status cell holds only `done` or `planned`.
@@ -43,14 +43,6 @@ def candidates(entry):
     return found
 
 
-def section_names(entries):
-    names = []
-    for entry in entries:
-        if entry.section not in names:
-            names.append(entry.section)
-    return names
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Print the candidate search terms of each entry of a migration-notes section.")
     parser.add_argument("section", nargs="?", help="the ## heading to print, or any unique part of it; omit to list the sections")
@@ -60,9 +52,10 @@ def main(argv=None):
     if args.root is not None and not Path(args.root).is_dir():
         parser.error("not a directory: %s" % args.root)
     root = Path(args.root) if args.root else repo_root()
-    text = read_text(root.joinpath(*RECORD.split("/")))
+    record_path = root.joinpath(*RECORD.split("/"))
+    text = read_text(record_path)
     if text is None:
-        parser.error("cannot read %s as UTF-8" % RECORD)
+        parser.error("%s: %s" % (RECORD, unreadable_reason(record_path)))
     entries, _ = parse(text, RECORD)
     names = section_names(entries)
     if not args.section:

@@ -159,6 +159,9 @@ def bare_pipes_in_code(row):
     is to write the pipe as `\\|`, which the table parser unescapes back to a
     pipe inside the span.
     """
+    # NOTE: a pipe preceded by an *escaped backslash* reads as escaped here and as a cell boundary
+    # in split_cells, which is the correct reading. No row of the record contains that pair, and if
+    # one ever does the disagreement is loud rather than silent - the row's cell count is reported.
     found = []
     for start, end in code_spans(row):
         for offset in range(start, end):
@@ -183,24 +186,27 @@ def first_words(change, count=FIRST_WORDS):
 
 
 def row_words(row):
-    """The entry's size, counted as `wc -w` and the size check count.
+    """The entry's size, counted over the **raw row** as `wc -w` counts it.
 
-    An entry is one line and so can hold no fenced code block, which is why this
-    needs none of the size check's fence machinery: the rule for a single line is
-    the same in both tools, so these totals are comparable with its page counts.
+    The row's own pipes are words to `wc -w`, and so to check_size.py, which is
+    what will measure these pages once the split lands - so they are counted
+    here too, or a page measured at the limit would land over it. An entry is one
+    line and so can hold no fenced code block, which is why this needs none of
+    the size check's fence machinery: the rule for a single line is the same in
+    both tools, so these totals are comparable with its page counts.
     """
     return len(row.split())
 
 
 class Entry:
-    def __init__(self, path, line, section, cells, columns):
+    def __init__(self, path, line, section, row, cells, columns):
         self.path, self.line, self.section = path, line, section
         self.cells = cells
         self.columns = columns
         self.change = self.cell("Change")
         self.look_for = self.cell(LOOK_FOR)
         self.key = entry_key(self.change)
-        self.words = row_words(" ".join(cells))
+        self.words = row_words(row)
 
     def cell(self, column):
         """The named cell, or empty where the table's header has no such column.
@@ -226,6 +232,10 @@ def parse(text, path=RECORD):
     entries = []
     section = None
     columns = None
+    # NOTE: one table per `##` section. The first row of a section's table is its header; a section
+    # that ever grew a *second* table would have that table's header read as an entry whose Change
+    # cell is the word "Change". If the record gains a second table under an entry heading, reset
+    # `columns` on the blank line that ends a table rather than on the heading alone.
     for number, raw in enumerate(_normalise(text).split("\n"), 1):
         row = raw.rstrip()
         if row.startswith("## "):
@@ -248,7 +258,7 @@ def parse(text, path=RECORD):
         if len(cells) != len(columns):
             findings.append(Finding(path, number, "cells", "row has %d cells, its table's header has %d" % (len(cells), len(columns))))
             continue
-        entries.append(Entry(path, number, section, cells, columns))
+        entries.append(Entry(path, number, section, row, cells, columns))
     return entries, findings
 
 
@@ -318,7 +328,7 @@ def page_is_declared(page, pages=PAGES, page_root=PAGE_ROOT):
 # back-fill's own state: `pending` is an entry whose cell is not filled yet, and
 # `over` is a planned page that has grown past the limit before the split ticket
 # can give it a child page. `form` is a cell a reader should look at.
-ERROR_KINDS = ("pipe", "cells", "header", "unkeyed", "stray", "changed", "malformed", "page", "unreadable")
+ERROR_KINDS = ("pipe", "cells", "header", "duplicate", "unkeyed", "stray", "changed", "malformed", "page", "unreadable", "section")
 
 
 class Finding:
@@ -357,6 +367,11 @@ def repo_root():
     return Path(__file__).resolve().parents[2]
 
 
+def unreadable_reason(path):
+    """Why a file could not be read, so a missing one is not reported as bad UTF-8."""
+    return "no such file" if not Path(path).exists() else "cannot read as UTF-8"
+
+
 def read_text(path):
     try:
         with open(path, encoding="utf-8-sig", newline="") as stream:
@@ -365,19 +380,30 @@ def read_text(path):
         return None
 
 
+def section_names(entries):
+    """The record's `##` headings, in the order they appear."""
+    names = []
+    for entry in entries:
+        if entry.section not in names:
+            names.append(entry.section)
+    return names
+
+
 def check(root=None, record=RECORD, pages_tsv=PAGES_TSV, limit=LIMIT, pages=PAGES, section=None):
     """Check the record below `root`; returns a Report of the findings.
 
-    `section` narrows the per-entry findings to one `##` heading, which is how a
-    back-fill ticket sees its own remaining work; the table-shape and page-
-    assignment checks always cover the whole record, because a broken table
-    elsewhere is still broken.
+    `section` narrows the per-entry findings - `pending`, `unkeyed` and `form` -
+    to one `##` heading, which is how a back-fill ticket sees its own remaining
+    work; the table-shape checks and the pages.tsv checks always cover the whole
+    record, because a broken table elsewhere is still broken. A name matching no
+    section is an error rather than an empty report.
     """
     root = Path(root) if root is not None else repo_root()
     report = Report()
-    record_text = read_text(root.joinpath(*record.split("/")))
+    record_path = root.joinpath(*record.split("/"))
+    record_text = read_text(record_path)
     if record_text is None:
-        report.findings.append(Finding(record, 0, "unreadable", "cannot read as UTF-8"))
+        report.findings.append(Finding(record, 0, "unreadable", unreadable_reason(record_path)))
         return report
     entries, findings = parse(record_text, record)
     report.findings.extend(findings)
@@ -385,13 +411,25 @@ def check(root=None, record=RECORD, pages_tsv=PAGES_TSV, limit=LIMIT, pages=PAGE
     pages_path = root.joinpath(*pages_tsv.split("/"))
     pages_text = read_text(pages_path)
     if pages_text is None:
-        report.findings.append(Finding(pages_tsv, 0, "unreadable", "cannot read as UTF-8"))
+        report.findings.append(Finding(pages_tsv, 0, "unreadable", unreadable_reason(pages_path)))
         assignments = []
     else:
         assignments, findings = parse_pages(pages_text, pages_tsv)
         report.findings.extend(findings)
 
-    by_key = {entry.key: entry for entry in entries}
+    if section is not None and not any(entry.section == section for entry in entries):
+        # A mistyped --section would otherwise report nothing and exit 0, which
+        # reads exactly like a section with no work left in it.
+        report.findings.append(Finding(record, 0, "section", "no section named '%s'; the record has %s" % (section, ", ".join("'%s'" % name for name in section_names(entries)))))
+
+    by_key = {}
+    for entry in entries:
+        first = by_key.setdefault(entry.key, entry)
+        if first is not entry:
+            # Two entries with the same Change text hash alike, so one pages.tsv
+            # line would silently answer for both and the second entry's missing
+            # assignment would go unreported.
+            report.findings.append(Finding(record, entry.line, "duplicate", "Change cell is identical to the entry at line %d (key %s)" % (first.line, entry.key)))
     # An assignment made before an entry's text was edited still names the entry
     # by its old hash. Matching the leftovers on section and first words tells
     # that case - the fix is to update the key - from an assignment for an entry

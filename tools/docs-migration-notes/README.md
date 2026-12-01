@@ -87,7 +87,7 @@ The reasoning behind 1,500 does not transfer. The architecture pages are prose a
 
 The response to a page over its limit is the architecture set's: **split it. Do not raise the limit, and do not add an exception.**
 
-`check_notes.py` reports each page's running total, counted over the entries assigned to it. Each page will also carry a heading, a sentence saying which artifacts it covers and a table header — a few dozen words on top of the entry totals — so a page measured near 4,000 is already at it. The totals are counted the way `check_size.py` counts, `wc -w` over the row, which needs none of that tool's fenced-code machinery: an entry is one line and can hold no fenced code block.
+`check_notes.py` reports each page's running total, counted over the entries assigned to it. Each page will also carry a heading, a sentence saying which artifacts it covers and a table header — a few dozen words on top of the entry totals — so a page measured near 4,000 is already at it. The totals are counted the way `check_size.py` counts, `wc -w` over the whole row — **the row's own pipes included, because they are words to `wc -w`** and so to the gate that will measure these pages. It needs none of that tool's fenced-code machinery: an entry is one line and can hold no fenced code block.
 
 ## What `check_notes.py` reports
 
@@ -98,19 +98,21 @@ It exits 1 on anything that would silently break the record, and 0 otherwise.
 | `pipe` | yes | a bare pipe inside a code span of a row (see below) |
 | `cells` | yes | a row whose cell count differs from its table's own header row |
 | `header` | yes | a table's header is not `Status / Change / Look for / What to do` |
+| `duplicate` | yes | two entries whose `Change` text is identical, and so whose keys are |
+| `section` | yes | a `--section` name that matches no `##` heading of the record |
 | `unkeyed` | yes | an entry whose cell is filled but which no `pages.tsv` line assigns a page |
 | `changed` | yes | a `pages.tsv` key whose entry text has since been edited, or whose section has moved |
 | `stray` | yes | a `pages.tsv` key that matches no entry of the record |
 | `malformed` | yes | a `pages.tsv` line that is not four tab-separated fields, or a duplicate key |
 | `page` | yes | a `page` value that is not a declared page or a child of one |
-| `unreadable` | yes | the record or `pages.tsv` is not valid UTF-8 |
+| `unreadable` | yes | the record or `pages.tsv` is missing, or is not valid UTF-8 |
 | `pending` | no | an entry whose `Look for` cell is still empty — the back-fill's remaining work |
 | `form` | no | a filled cell that is neither backtick-quoted terms nor the `nothing literal` form |
 | `over` | no | a planned page whose entries exceed the limit |
 
-**`pending` is how each back-fill ticket finds its work**, which is why an empty cell is reported rather than failed; `--section` narrows the list to one heading. It becomes an error with the split, when the back-fill is finished and an empty cell can only be a new entry that skipped the rule. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
+**`pending` is how each back-fill ticket finds its work**, which is why an empty cell is reported rather than failed; `--section` narrows the list to one heading — and to the exact heading, because a mistyped name is a `section` error rather than an empty list that reads like finished work. It becomes an error with the split, when the back-fill is finished and an empty cell can only be a new entry that skipped the rule. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
 
-**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 39,616-word file.
+**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 40,011-word file.
 
 ### The pipe rule, which is the one that bites
 

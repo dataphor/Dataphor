@@ -58,7 +58,7 @@ These documents are long and are not in `CHECKED`. Do not add them: the reasons 
 
 | Document | Words | Why it is outside |
 |---|---|---|
-| `docs/modernization-plan.md` | 70,655 | It is the anchor every ticket names; splitting it moves those anchors, which is a decision of its own. Its own split is ticket `debt-split-the-modernization-plan`. |
+| `docs/modernization-plan.md` | 70,668 | It is the anchor every ticket names; splitting it moves those anchors, which is a decision of its own. Its own split is ticket `debt-split-the-modernization-plan`. |
 | `docs/migration-notes.md` | 40,011 | A running append-only record, not a hierarchy. Its own split is ticket `debt-split-the-migration-notes`. |
 | `docs/perf-baseline.md` | 3,565 | A record of measurements with the procedure that produced them, not architecture prose. |
 | `docs/coverage-report.md` | 3,567 | The same: the output of one measured run. |

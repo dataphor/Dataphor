@@ -1,10 +1,12 @@
-"""Tests for check_notes: the two things here that branch and can go wrong quietly.
+"""Tests for check_notes: the things here that branch and can go wrong quietly.
 
 Everything else in the tool reads a file and prints it, and is checked by running
-it over the real record. These two are not: a row's cell count is read through an
-escape rule that two rows of the record shipped on the wrong side of, and an
-entry's identity is a hash whose whole purpose is to notice an edit that a
-positional key would have swallowed.
+it over the real record. These are not: a row's cell count is read through an
+escape rule that two rows of the record shipped on the wrong side of, an entry's
+identity is a hash whose whole purpose is to notice an edit that a positional key
+would have swallowed, and the page totals have to agree with the word count of
+the gate that will measure those pages. The last three cases are the review
+pass's own findings, kept as their reproductions.
 
 Each case points the tool at a temporary folder with --root, so the real
 configuration (the declared pages, the limit) is what gets exercised and nothing
@@ -109,6 +111,47 @@ class CheckNotesTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("entry text has changed under key deadbeef0000", output)
         self.assertIn("it is now %s" % check_notes.entry_key(changed), output)
+
+    def test_an_entry_whose_change_text_is_a_duplicate_is_reported(self):
+        """Identical Change text hashes alike, so one assignment answers for both.
+
+        Without this the second entry's missing page assignment is satisfied by
+        the first entry's line and goes unreported - the one way an entry can
+        lose its page silently.
+        """
+        code, output = self.run_main({
+            check_notes.RECORD: record(row("Same text twice", look_for="`X`"), row("Same text twice", look_for="`X`")),
+            check_notes.PAGES_TSV: pages("A section\t%s\tdocs/migration-notes/d4-language.md\tSame text twice"
+                                         % check_notes.entry_key("Same text twice")),
+        })
+        self.assertEqual(code, 1, output)
+        self.assertIn("Change cell is identical to the entry at line", output)
+
+    # -- what the page totals have to agree with -----------------------------
+
+    def test_an_entry_is_counted_the_way_the_size_check_counts_its_line(self):
+        """The page totals predict a gate that counts the row's pipes as words.
+
+        check_size.py measures the pages once the split lands, and to `wc -w` -
+        which is its rule - the pipes of `| a | b |` are words. Counting the
+        cells alone understates every entry by the row's five pipes, so a page
+        measured at the limit would land over it.
+        """
+        line = row("A change of four words", look_for="`X`", what="do something").strip()
+        entries, findings = check_notes.parse(record(row("A change of four words", look_for="`X`")))
+        self.assertEqual(findings, [])
+        self.assertEqual(entries[0].words, len(line.split()))
+
+    # -- the section filter --------------------------------------------------
+
+    def test_a_section_name_matching_nothing_is_an_error_not_an_empty_report(self):
+        """A mistyped --section reads exactly like a section with no work left."""
+        code, output = self.run_main({
+            check_notes.RECORD: record(row("An entry", look_for="`X`")),
+            check_notes.PAGES_TSV: pages(),
+        }, "--section", "A sectoin")
+        self.assertEqual(code, 1, output)
+        self.assertIn("no section named 'A sectoin'", output)
 
     def test_an_assignment_for_an_entry_that_is_gone_is_reported_as_stray(self):
         code, output = self.run_main({
