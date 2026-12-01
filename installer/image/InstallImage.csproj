@@ -1,0 +1,271 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Assembles the install image, $(DataphorImageDir) (defined in Directory.Build.targets), after the runtime layout it copies
+    from. This is the only project that writes there, and installer-msi is its only consumer:
+
+      bin\                a self-contained win-x64 publish of every program in the Program list below, all seven into one
+                          folder: their assemblies, the package runtime files flattened for win-x64, and the .NET runtime
+                          itself, so that a locked-down machine needs nothing installed first (plan decision D10).
+      Libraries\<Name>\   each library folder, copied from the runtime layout, so that one file says what a library folder
+                          holds - the .d4l file-list check in tools\layout\Layout.csproj included.
+      docs\               the product's user-facing documentation set, as Markdown (the MSI's Documentation feature).
+      LICENSE
+
+    bin\ and Libraries\ are siblings because the server requires it, not as a free choice.
+    ServerConfiguration.DefaultInstance (src\engine\Server\Server\ServerConfiguration.cs) gives a new instance a library
+    directory of PathUtility.GetInstallationDirectory() plus Libraries, and GetInstallationDirectory
+    (src\engine\Base.Windows\PathUtility.cs) is one level above the folder the running program sits in. So an installed server
+    started for an instance the machine does not yet know registers that instance with <install>\Libraries as its library
+    directory, which only resolves if the binaries are one level down. The runtime layout has exactly that shape, which is why
+    the image copies it rather than inventing another one.
+
+    NOTE: this project is deliberately not in Dataphor.slnx, and its absence from the solution is not an oversight. A
+    self-contained publish of seven programs - 231 MB per configuration, measured 2026-12-01 - inside
+    `dotnet build Dataphor.slnx` would be paid by every build in the repository, including
+    every build an agent runs while working a ticket, and `dotnet test Dataphor.slnx` would have to step around it. Build the
+    image by naming this project:
+
+      dotnet build installer/image/InstallImage.csproj -c Release
+
+    CI builds it in a job of its own so that it cannot rot (installer-msi adds that job). The rest of D10 - built by
+    `dotnet build` rather than by a vendored toolset and a hand-written MSBuild task - holds either way.
+
+    NOTE: build a release image from a clean checkout. The image copies the layout's library folders as they are on disk, and
+    a server pointed at the layout rewrites .d4l files, creates library folders and leaves untracked files there (the warning
+    tools\layout\Layout.csproj carries for itself), so a developer who has run a server against the layout can carry that
+    into an image. The mirror step below removes what this build did not put there, which covers folders a server created,
+    but it cannot tell a developer's scratch document in a library's Documents\ folder from a tracked one.
+
+    This project's own InstallImage.dll (an empty assembly in artifacts\bin\InstallImage\) is not part of the image.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- The image copies files that are no project's inputs (documentation, library documents), so Visual Studio must always call MSBuild for this project. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <_DataphorRepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</_DataphorRepositoryRoot>
+  </PropertyGroup>
+
+  <!-- The runtime layout, assembled before this project runs: the image copies Libraries\ from it and checks its bin\ against the image's. Nothing is referenced for compilation. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\layout\Layout.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!--
+    The programs the image ships, one item per executable project - the list a later executable is added to. It is not a
+    ProjectReference list: each program is built and published with RuntimeIdentifier and SelfContained set, which is a
+    different set of global properties from the one an ordinary build of the repository uses, so referencing them as well
+    would only build them a second time without those properties.
+  -->
+  <ItemGroup>
+    <DataphorImageProgram Include="..\..\src\hosts\DAEServer\DAEServer.csproj" />
+    <DataphorImageProgram Include="..\..\src\hosts\DAEService\DAE.Service.csproj" />
+    <DataphorImageProgram Include="..\..\src\hosts\D4Runner\D4Runner.csproj" />
+    <DataphorImageProgram Include="..\..\src\hosts\Cli\Dataphor.Cli.csproj" />
+    <DataphorImageProgram Include="..\..\src\windows\WindowsClient\Frontend.Client.Windows.Executable.csproj" />
+    <DataphorImageProgram Include="..\..\src\windows\ConfigurationUtility\DAE.Service.ConfigurationUtility.csproj" />
+    <DataphorImageProgram Include="..\..\src\windows\Dataphoria\Dataphoria.csproj" />
+  </ItemGroup>
+
+  <!--
+    The documentation the MSI's Documentation feature installs: the product's own user-facing set, as Markdown. No rendered
+    form of it exists and inventing one is not this item's work - a reader opens the files in any editor or on the project's
+    web pages; feat-ws8-documentation-later holds pointing the IDE's Help menu at this folder. Whole folders are taken by
+    glob, never by a file list, so a page added under docs\users-guide\ reaches the image without anyone remembering.
+    docs\architecture\, docs\contributing\, docs\migration-notes* and docs\modernization-plan* are left out, and so is any
+    folder added to docs\ later until it is named here: those are this repository's documents, not the product's.
+  -->
+  <ItemGroup>
+    <DataphorImageDocFolder Include="users-guide" />
+    <DataphorImageDocFolder Include="developers-guide" />
+    <DataphorImageDocFolder Include="reference" />
+    <DataphorImageDocFolder Include="images" />
+    <DataphorImageDocFile Include="$(_DataphorRepositoryRoot)docs\README.md;$(_DataphorRepositoryRoot)docs\glossary.md;$(_DataphorRepositoryRoot)docs\bibliography.md" />
+  </ItemGroup>
+
+  <!-- Every write and delete below goes through _DataphorImageDirFull, which this target confines to artifacts\image\<something>\. -->
+  <Target Name="_DataphorCheckImageDir">
+    <PropertyGroup>
+      <_DataphorImageRoot>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'image'))</_DataphorImageRoot>
+      <_DataphorImageDirFull Condition="'$(DataphorImageDir)' != ''">$([MSBuild]::NormalizeDirectory('$(DataphorImageDir)'))</_DataphorImageDirFull>
+    </PropertyGroup>
+    <Error Condition="'$(ArtifactsPath)' == '' or '$(_DataphorImageDirFull)' == '' or '$(_DataphorImageDirFull.ToUpperInvariant().StartsWith($(_DataphorImageRoot.ToUpperInvariant())))' != 'True' or '$(_DataphorImageDirFull.Length)' &lt;= '$(_DataphorImageRoot.Length)'"
+           Text="DataphorImageDir '$(DataphorImageDir)' must be a folder inside '$(_DataphorImageRoot)'; the image step deletes files there and refuses to work anywhere else." />
+    <PropertyGroup>
+      <_DataphorImageBinDir>$(_DataphorImageDirFull)bin\</_DataphorImageBinDir>
+      <!-- The global properties the build of every shipped program carries; _DataphorGetImagePrograms says what each is for. -->
+      <_DataphorImagePublishProperties>Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=true;SatelliteResourceLanguages=en</_DataphorImagePublishProperties>
+    </PropertyGroup>
+  </Target>
+
+  <!--
+    Builds every program with the publish settings and collects the file list the image is made of, without letting any of
+    them write the image folder: GetDataphorImageItems (in the root Directory.Build.targets) returns the files a
+    self-contained publish of that program would produce, and _DataphorComputeImage below merges the seven lists and copies
+    them. Publishing the seven into one folder also works - it is what was first measured - but each publish then overwrites
+    what the one before it put there, and of the files two shared frameworks both ship (see _DataphorComputeImage) the image
+    would keep whichever copy ran last. Merging the lists before anything is copied makes the result independent of the order
+    the programs are listed in, which the publish route could only have been checked for after the fact.
+
+    All seven share one bin\ because each keeps its own .deps.json and .runtimeconfig.json and they share one set of framework
+    files: the whole repository is one framework version under central package management, so no two programs disagree about a
+    file - and if two ever do, the destination check in _DataphorComputeImage fails the build. The runtime files are the union
+    of the three shared frameworks the programs need (Microsoft.NETCore.App; Microsoft.AspNetCore.App, which every server host
+    needs because CoreWCF's net.tcp listener runs on Kestrel; Microsoft.WindowsDesktop.App for the three Windows programs),
+    which is what the deployment needs anyway.
+
+    PublishDir is passed so that the one folder the publish machinery creates for itself is the image's own bin\, rather
+    than a publish folder under artifacts\ that nothing would ever read. RuntimeIdentifier is only half of what a
+    self-contained build needs - the other half is that every executable declares win-x64 in RuntimeIdentifiers, which the
+    root Directory.Build.targets does for the reason recorded there.
+
+    The call is sequential. The seven programs are built with RuntimeIdentifier set, which an ordinary build of the
+    repository does not have, so each of them builds the projects it references again under those properties - and the WPF
+    markup compiler builds a referenced UseWPF project through a generated temp project (Frontend.Client.Windows_*_wpftmp)
+    whose intermediate folder is the referenced project's own. Two programs reaching Frontend.Client.Windows at the same
+    moment therefore fail with CS2001 on GeneratedInternalTypeHelper.g.cs, which three of the seven programs reference.
+
+    SatelliteResourceLanguages=en drops the thirteen language folders a publish otherwise brings (cs, de, es, fr, it, ja, ko,
+    pl, pt-BR, ru, tr, zh-Hans, zh-Hant - measured 2026-12-01 at 351 files and 35 MB, almost all of them Roslyn's, against a
+    218 MB bin\ with them gone). Dataphor has no localized resources of its own and every string it shows is English; the only visible effect is
+    that a framework or compiler message surfaced through a Dataphor error is English on a non-English Windows, which is what
+    this product has always shown. It is set here rather than in the projects so that the runtime layout keeps everything and
+    only the deployment is trimmed; reversing the decision is deleting the property.
+
+    Deliberately not set. PublishTrimmed cannot work here at all: the engine resolves catalog stores, device classes and
+    library classes by name through reflection (Type.GetType, each assembly's DAERegister), so a trimmer would remove exactly
+    the types the product loads at run time. PublishReadyToRun and PublishSingleFile are open to a later ticket if start-up
+    time ever matters; neither is measured and neither is needed to ship.
+  -->
+  <Target Name="_DataphorGetImagePrograms" DependsOnTargets="_DataphorCheckImageDir">
+    <MSBuild Projects="@(DataphorImageProgram)"
+             Targets="GetDataphorImageItems"
+             BuildInParallel="false"
+             Properties="$(_DataphorImagePublishProperties);PublishDir=$(_DataphorImageBinDir)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DataphorImagePublishedFile" />
+    </MSBuild>
+  </Target>
+
+  <!-- _DataphorImageFile: every file the image holds, with DataphorImageSource (the file to copy) and DataphorImageDestination (where it goes). -->
+  <Target Name="_DataphorComputeImage" DependsOnTargets="_DataphorCheckImageDir;_DataphorGetImagePrograms">
+    <ItemGroup>
+      <_DataphorImageProgramFile Include="@(_DataphorImagePublishedFile)">
+        <DataphorImageDestination>$(_DataphorImageBinDir)%(_DataphorImagePublishedFile.DataphorImagePath)</DataphorImageDestination>
+      </_DataphorImageProgramFile>
+
+      <!--
+        Seven assemblies are shipped by two of the shared frameworks at once, and bin\ can hold only one copy of each.
+        Measured 2026-12-01 on the 10.0.8 runtime packs: Microsoft.VisualBasic.dll, System.Drawing.dll and WindowsBase.dll are
+        type-forwarding facades in Microsoft.NETCore.App and the real implementations in Microsoft.WindowsDesktop.App (the
+        facade WindowsBase.dll is 16 KB at assembly version 4.0.0.0, the implementation 2.1 MB at 10.0.0.0);
+        System.Diagnostics.EventLog.dll, System.Diagnostics.EventLog.Messages.dll, System.Security.Cryptography.Pkcs.dll and
+        System.Security.Cryptography.Xml.dll are in both Microsoft.AspNetCore.App and Microsoft.WindowsDesktop.App at the same
+        assembly version and the same file version, differing only in build metadata.
+
+        So the shared frameworks are ranked, most derived first, the way Layout.csproj ranks a private package's runtime
+        identifiers: a file Microsoft.WindowsDesktop.App provides wins over the other two, and one Microsoft.AspNetCore.App
+        provides wins over Microsoft.NETCore.App. That is the layering .NET itself applies - a Windows Desktop application on
+        a machine with all three shared frameworks installed binds to the Desktop copy - and keeping the base framework's
+        facade instead would leave the three Windows programs unable to load WPF at all. Anything still colliding after the
+        ranking is a real disagreement, and the error below fails the build on it.
+      -->
+      <_DataphorImageDesktopFile Include="@(_DataphorImageProgramFile)" Condition="'%(_DataphorImageProgramFile.NuGetPackageId)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
+      <_DataphorImageAspNetFile Include="@(_DataphorImageProgramFile)" Condition="'%(_DataphorImageProgramFile.NuGetPackageId)' == 'Microsoft.AspNetCore.App.Runtime.win-x64'" />
+      <_DataphorImageUnrankedFile Include="@(_DataphorImageProgramFile)" Exclude="@(_DataphorImageDesktopFile);@(_DataphorImageAspNetFile)" />
+      <_DataphorImageAspNetFile Remove="@(_DataphorImageDesktopFile)" MatchOnMetadata="DataphorImageDestination" MatchOnMetadataOptions="PathLike" />
+      <_DataphorImageUnrankedFile Remove="@(_DataphorImageDesktopFile)" MatchOnMetadata="DataphorImageDestination" MatchOnMetadataOptions="PathLike" />
+      <_DataphorImageUnrankedFile Remove="@(_DataphorImageAspNetFile)" MatchOnMetadata="DataphorImageDestination" MatchOnMetadataOptions="PathLike" />
+      <_DataphorImageFile Include="@(_DataphorImageDesktopFile);@(_DataphorImageAspNetFile);@(_DataphorImageUnrankedFile)" />
+
+      <!-- Library folders come from the layout as they are, minus .pdb files: the image ships no debug symbols. -->
+      <!-- NOTE: that is every library the layout holds, so the sample libraries and the test-framework libraries are in the image too. 3.1 shipped them as well (Setup\Files.wxs names TestFramework 249 times and Sample 166, measured 2026-12-01), so this matches the installed tree it replaces; which of them a feature installs is installer-msi's to decide, and a second list here would be a second definition of what a library folder is. -->
+      <_DataphorImageLibraryFile Include="$(DataphorLayoutDir)Libraries\**" Exclude="$(DataphorLayoutDir)Libraries\**\*.pdb" />
+      <_DataphorImageFile Include="@(_DataphorImageLibraryFile)">
+        <DataphorImageDestination>$(_DataphorImageDirFull)Libraries\%(_DataphorImageLibraryFile.RecursiveDir)%(_DataphorImageLibraryFile.Filename)%(_DataphorImageLibraryFile.Extension)</DataphorImageDestination>
+      </_DataphorImageFile>
+
+      <_DataphorImageDocFolderFile Include="$(_DataphorRepositoryRoot)docs\%(DataphorImageDocFolder.Identity)\**">
+        <DocFolder>%(DataphorImageDocFolder.Identity)</DocFolder>
+      </_DataphorImageDocFolderFile>
+      <_DataphorImageFile Include="@(_DataphorImageDocFolderFile)">
+        <DataphorImageDestination>$(_DataphorImageDirFull)docs\%(_DataphorImageDocFolderFile.DocFolder)\%(_DataphorImageDocFolderFile.RecursiveDir)%(_DataphorImageDocFolderFile.Filename)%(_DataphorImageDocFolderFile.Extension)</DataphorImageDestination>
+      </_DataphorImageFile>
+      <_DataphorImageFile Include="@(DataphorImageDocFile)">
+        <DataphorImageDestination>$(_DataphorImageDirFull)docs\%(DataphorImageDocFile.Filename)%(DataphorImageDocFile.Extension)</DataphorImageDestination>
+      </_DataphorImageFile>
+
+      <_DataphorImageFile Include="$(_DataphorRepositoryRoot)LICENSE">
+        <DataphorImageDestination>$(_DataphorImageDirFull)LICENSE</DataphorImageDestination>
+      </_DataphorImageFile>
+
+      <_DataphorImageFile>
+        <DataphorImageSource>%(FullPath)</DataphorImageSource>
+      </_DataphorImageFile>
+      <_DataphorImageDestination Include="@(_DataphorImageFile->'%(DataphorImageDestination)')" />
+    </ItemGroup>
+
+    <!--
+      The same file reached through several programs is copied once; two *different* files for one destination that the
+      framework ranking above did not settle means two programs disagree about a version, and the build fails rather than
+      shipping whichever of them this target happened to list first.
+    -->
+    <Error Condition="'@(_DataphorImageDestination->Metadata('DataphorImageSource')->Distinct()->Count())' != '1'"
+           Text="Two different files would be copied to %(_DataphorImageDestination.Identity): @(_DataphorImageDestination->'%(DataphorImageSource)', ', '). Align the package versions (Directory.Packages.props) or rename one of the files." />
+    <RemoveDuplicates Inputs="@(_DataphorImageDestination)">
+      <Output TaskParameter="Filtered" ItemName="_DataphorImageTarget" />
+    </RemoveDuplicates>
+  </Target>
+
+  <!--
+    The image's bin\ must hold every file the layout's bin\ does. The two are produced differently - the layout is a
+    framework-dependent copy-local set, the image a self-contained publish - and the image is a superset only because every
+    project in Layout.csproj's Bin list is in the reference closure of at least one of the seven programs. Nothing else
+    enforces that: a class library added to the Bin list and referenced by no executable would be in the layout and silently
+    absent from the installed product, and so would a program dropped from the Program list above. This is the guard
+    Layout.csproj already applies to a library's .d4l file list, applied one level out.
+
+    Three kinds of file are left out of the comparison, each of them something the image is meant not to have. runtimes\<rid>\...
+    subtrees, because a self-contained win-x64 publish flattens the runtime-specific assets it keeps (SQLite.Interop.dll,
+    Microsoft.Data.SqlClient.SNI.dll, the win\lib\net* assemblies) into the folder root and drops the other platforms', where
+    the layout keeps the subtrees a framework-dependent .deps.json expects - so a file under runtimes\ in the layout is either
+    at the root of the image or rightly absent. Satellite assemblies (*.resources.dll, in a culture folder), which
+    SatelliteResourceLanguages drops. And .pdb files. The deliberate differences between the two folders are exactly these
+    three, so a name the check reports is a real gap.
+  -->
+  <Target Name="_DataphorCheckImageIsLayoutSuperset" DependsOnTargets="_DataphorComputeImage">
+    <ItemGroup>
+      <_DataphorLayoutBinFile Include="$(DataphorLayoutDir)bin\**" Exclude="$(DataphorLayoutDir)bin\runtimes\**;$(DataphorLayoutDir)bin\**\*.pdb;$(DataphorLayoutDir)bin\**\*.resources.dll" />
+      <_DataphorLayoutBinName Include="@(_DataphorLayoutBinFile->'%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_DataphorImageBinName Include="@(_DataphorImagePublishedFile->'%(DataphorImagePath)')" />
+      <_DataphorImageBinMissing Include="@(_DataphorLayoutBinName)" Exclude="@(_DataphorImageBinName)" />
+    </ItemGroup>
+    <Error Condition="'@(_DataphorImageBinMissing)' != ''"
+           Text="The runtime layout's bin\ holds files the install image's bin\ does not: @(_DataphorImageBinMissing, '; '). Either a project is in the Bin list in tools\layout\Layout.csproj and in no shipped executable's reference closure, or a shipped executable is missing from the Program list in this file." />
+  </Target>
+
+  <Target Name="AssembleDataphorImage" AfterTargets="Build" DependsOnTargets="_DataphorComputeImage;_DataphorCheckImageIsLayoutSuperset">
+    <!-- Copies, never links, for the reason Layout.csproj gives: a link would carry a write into the source tree or the NuGet cache. This one task writes the whole image - bin\, Libraries\, docs\ and LICENSE - and skips every file a previous build already put there unchanged. -->
+    <Copy SourceFiles="@(_DataphorImageTarget->'%(DataphorImageSource)')"
+          DestinationFiles="@(_DataphorImageTarget)"
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="false"
+          UseSymboliclinksIfPossible="false"
+          Retries="$(CopyRetryCount)"
+          RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
+
+    <!-- Mirror: delete what the build did not put there, as Layout.csproj does for the runtime layout. -->
+    <!-- NOTE: empty folders left behind (a library dropped from the layout, a docs page deleted) are not removed, the same gap Layout.csproj records for itself; the server loads only a folder that holds <Name>.d4l, and the installer harvests files. If that stops being true, remove empty folders here too. -->
+    <ItemGroup>
+      <_DataphorImageExisting Include="$(_DataphorImageDirFull)**" />
+      <_DataphorImageStale Include="@(_DataphorImageExisting)" Exclude="@(_DataphorImageTarget)" />
+    </ItemGroup>
+    <Delete Files="@(_DataphorImageStale)" />
+    <Message Importance="normal" Text="Install image: $(_DataphorImageDirFull) (@(_DataphorImageTarget->Count()) files)" />
+  </Target>
+
+  <Target Name="CleanDataphorImage" AfterTargets="Clean" DependsOnTargets="_DataphorCheckImageDir">
+    <RemoveDir Directories="$(_DataphorImageDirFull)" />
+  </Target>
+
+</Project>

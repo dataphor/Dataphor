@@ -9,6 +9,33 @@
   -->
   <PropertyGroup>
     <DataphorLayoutDir>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'layout', '$(Configuration.ToLowerInvariant())'))</DataphorLayoutDir>
+    <!--
+      Install image (plan WS9): artifacts/image/<debug|release>/, the tree the installer packages - bin\ (a self-contained
+      win-x64 publish of every shipped executable, the .NET runtime included), Libraries\<Name>\ beside it, docs\ and LICENSE.
+      Only installer/image/InstallImage.csproj writes there, and installer-msi is its only consumer. It is produced only by a
+      build that names that project: the project is deliberately not in Dataphor.slnx, for the reason its own comment gives.
+      Found through this property, never by spelling the path, like DataphorLayoutDir above.
+    -->
+    <DataphorImageDir>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'image', '$(Configuration.ToLowerInvariant())'))</DataphorImageDir>
+  </PropertyGroup>
+
+  <!--
+    Every executable declares the install image's runtime identifier, so that *every* restore of it - the implicit one in
+    `dotnet build`, `dotnet restore`, the IDE's - writes a win-x64 target into its assets file beside the plain net10.0 one.
+    This is what the NETSDK1047 the image build would otherwise hit asks for ("you may also need to include 'win-x64' in your
+    project's RuntimeIdentifiers"), and nothing short of it works: restoring with -r win-x64 from inside the image build
+    writes the right assets file, and the same build still fails on it, because `dotnet build` has already restored that
+    project without a runtime identifier in the same process. Measured 2026-12-01 - the failure is reliable whenever the
+    implicit restore actually runs, which is after any edit to a project in the graph.
+
+    This is the plural property, which only tells restore what to resolve for; it does not make the build runtime-specific,
+    so an ordinary build and the runtime layout are unchanged (the layout was compared file for file across this change).
+    Only installer/image/InstallImage.csproj asks for the identifier on a build, and only it publishes self-contained.
+    A library needs nothing here: a self-contained publish does not pass its runtime identifier down to a referenced
+    project, so only the programs' own assets files are asked for a win-x64 target.
+  -->
+  <PropertyGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <!--
@@ -146,6 +173,30 @@
       <_DataphorLayoutItem>
         <DataphorLibrary>$(_DataphorLibrary)</DataphorLibrary>
       </_DataphorLayoutItem>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    GetDataphorImageItems returns the files a self-contained publish of this project would put in the install image's bin\,
+    and copies nothing: one item per file, its identity the file to copy and DataphorImagePath its path relative to bin\. The
+    SDK's own publish metadata comes with each item - NuGetPackageId, AssemblyVersion, AssetType, RuntimeIdentifier - which is
+    how the image decides between two shared frameworks that both ship a file of the same name.
+
+    installer/image/InstallImage.csproj calls this rather than the Publish target and does the copying itself, so that it is
+    the only thing that writes the image folder. Seven publishes into one folder would each overwrite what the last one put
+    there, and which copy of a file two frameworks both ship survived would depend on the order they ran in; a list the image
+    merges before it copies anything does not depend on that order at all.
+
+    Build is in DependsOnTargets as well as ComputeFilesToPublish because ComputeFilesToPublish alone does not build the
+    referenced projects, and ResolvedFileToPublish is then missing every referenced project's assembly - measured: 373 files
+    instead of 387 for the dataphor command-line tool.
+
+    .pdb files are left out here: the image ships no debug symbols, for the reason InstallImage.csproj records.
+  -->
+  <Target Name="GetDataphorImageItems" DependsOnTargets="Build;ComputeFilesToPublish" Returns="@(_DataphorImageItem)">
+    <ItemGroup>
+      <_DataphorImagePublishFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' != '.pdb'" />
+      <_DataphorImageItem Include="@(_DataphorImagePublishFile->'%(FullPath)')" DataphorImagePath="%(_DataphorImagePublishFile.RelativePath)" />
     </ItemGroup>
   </Target>
 

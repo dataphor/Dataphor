@@ -50,6 +50,7 @@
       "Alphora.Dataphor.DAE.Diagnostics",
       "Alphora.Dataphor.DAE.SQLRecorder",
       "Layout",
+      "InstallImage",
       "CoreWCF.Dispatcher"
     ]
   },

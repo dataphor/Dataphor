@@ -119,7 +119,7 @@ The reorganization goes first because it touches every path and is cheapest whil
 
 ## Repository layout
 
-**Status: done (November 2026).** The move was made by three chained tickets: `repo-move-renames` (one rename-only commit, so that `git log --follow` and `git blame` follow every file), `repo-move-fix-references` (paths inside project files, the legacy solution, `.gitignore`, the code-search configuration and the spike, whose results did not change) and `repo-move-to-new-layout` (the documentation). The old → new table below is kept as the record of where each old path went; use it to map an old path found in a pre-move ticket, commit or document. The parts of the target tree that later work items create (`installer/`, `assets/`, `artifacts/`, `Dataphor.slnx`, `CHANGELOG.md`, the root props files) do not exist yet; the root `.editorconfig` and `.gitattributes` were added by `hygiene-gitattributes-editorconfig`.
+**Status: done (November 2026).** The move was made by three chained tickets: `repo-move-renames` (one rename-only commit, so that `git log --follow` and `git blame` follow every file), `repo-move-fix-references` (paths inside project files, the legacy solution, `.gitignore`, the code-search configuration and the spike, whose results did not change) and `repo-move-to-new-layout` (the documentation). The old → new table below is kept as the record of where each old path went; use it to map an old path found in a pre-move ticket, commit or document. The parts of the target tree that later work items create (`assets/`, `artifacts/`, `Dataphor.slnx`, `CHANGELOG.md`, the root props files) do not exist yet; the root `.editorconfig` and `.gitattributes` were added by `hygiene-gitattributes-editorconfig`.
 
 **Target.**
 
@@ -138,7 +138,7 @@ libraries/             shipped D4 libraries, one folder each: <Name>.d4l, Docume
 samples/               Sample.* libraries
 tests/                 C# test projects; tests/libraries/ holds the D4 test libraries (TestFramework.*)
                        and tests/goldens/ the checked-in files the golden passes compare generated output with
-installer/             WiX project
+installer/             image/ (the install image the installer packages) and the WiX project
 docs/                  all documentation
 tools/                 build and maintenance scripts, editor support files
 assets/                icons and images the product actually uses
@@ -694,7 +694,7 @@ One more thing the chain changed rather than gave up: **the AsciiDoc conversion 
 
 | Work item | Scope | Prereq | Difficulty |
 |---|---|---|---|
-| `installer-publish-profiles` | `dotnet publish` profiles producing the install image from the layout. | `build-runtime-layout`, `host-generic-host` | medium |
+| `installer-publish-profiles` | `dotnet publish` profiles producing the install image from the layout. **Done**: `installer/image/InstallImage.csproj` assembles `artifacts/image/<debug|release>/` - `bin/` (a self-contained `win-x64` publish of all seven shipped executables into one folder, the .NET runtime included), `Libraries/<Name>/` beside it copied from the layout, `docs/` and `LICENSE`. Measured 2026-12-01 in both configurations: **1,590 files, 231 MB** (`bin/` 480 files and 218 MB; `Libraries/` 35 libraries in 524 files and 10 MB; `docs/` 585 files and 3.1 MB), and all seven programs run from it. Satellite assemblies are dropped (`SatelliteResourceLanguages=en`; thirteen language folders, 351 files and 35 MB, almost all of them Roslyn's), `.pdb` files are not shipped (matching the 3.1 harvest, which has none), and neither trimming nor ReadyToRun nor single-file is used - trimming cannot work at all, because the engine resolves catalog stores, device classes and library classes by name through reflection. The project **fails the build when the layout's `bin/` holds a file the image's does not**, which is what stops a project that is in the layout's Bin list and in no executable's reference closure from being silently absent from the installed product; it is deliberately **not in `Dataphor.slnx`**, because a 231 MB publish per configuration would be paid by every build in the repository. Two things the item had to settle that the plan did not foresee: three assemblies ship in both `Microsoft.NETCore.App` and `Microsoft.WindowsDesktop.App` (`WindowsBase.dll` is a 16 KB facade in one and the 2.1 MB implementation in the other), so the shared frameworks are *ranked* most-derived-first and the image is byte-for-byte independent of the order the programs are listed in; and every executable now declares `RuntimeIdentifiers=win-x64` (once, in `Directory.Build.targets`), because a restore for the runtime identifier from inside the image build does not reach the same build. | `build-runtime-layout`, `host-generic-host` | medium |
 | `installer-msi` | New WiX project, on the newest WiX major version without the maintenance fee (Q11); delete `Setup/` and `Utilities/Wix`. | `installer-publish-profiles` | hard |
 | `installer-service-and-firewall` | Service, firewall and Event Log registration; default instance option. | `installer-msi` | medium |
 | `installer-test` | L8 scripted install, upgrade and uninstall test. | `installer-service-and-firewall` | medium |
