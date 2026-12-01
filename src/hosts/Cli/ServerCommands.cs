@@ -382,11 +382,15 @@ namespace Alphora.Dataphor.Cli
 					ServiceControllerStatus.Running,
 					ServiceControllerStatus.StartPending,
 					// NOTE: -n <instance> is parity with the tray configuration utility, which starts the service with
-					// exactly these two arguments. The service control manager appends them to the registered command
-					// line, which normally already carries -name "<instance>", and HostCommandLine takes the first
-					// match scanning forward - so for an ordinary registration the duplicate is simply ignored, and it
-					// only decides anything for a registration that carries no instance name at all. It can therefore
-					// never override the instance a registration names.
+					// exactly these two arguments. It decides nothing at all here, and not for the reason it may look
+					// like: the service control manager hands a start's arguments to the service's own ServiceMain
+					// rather than appending them to the registered command line, and this program's host has already
+					// fixed its instance from that command line before the service starts - DataphorHost.RunServer
+					// parses it and builds the host with the name, and nothing in the program reads a start's
+					// arguments. So this can never override the instance a registration names, nor supply one to a
+					// registration that carries none, which is the one case 3.1's own OnStart used it for (see the
+					// Service-class entry in docs/migration-notes.md). It is passed because the shipped utility passes
+					// it, and it would mean something again only if that fallback were ever restored.
 					delegate(ServiceController serviceController) { serviceController.Start(new string[] { "-n", instanceName }); },
 					"running",
 					"started"
@@ -527,14 +531,15 @@ namespace Alphora.Dataphor.Cli
 			return InstanceConfiguration.Load(Path.Combine(InstanceManager.InstanceDirectory, InstanceManager.InstanceConfigurationFileName));
 		}
 
-		// NOTE: the instance's catalogstoreconnectionstring is deliberately in neither format. It is the one instance
-		// setting that can carry a credential - a SQL Server or PostgreSQL store's connection string holds a password
-		// where the deployment does not use integrated security - and a listing is the thing an operator pastes into a
-		// support request. Everything else an instance carries is here. If a caller ever needs it, give it a switch of
-		// its own rather than adding it to the default listing.
+		// NOTE: two of an instance's settings are deliberately in neither format. catalogstoreconnectionstring is the
+		// one that can carry a credential - a SQL Server or PostgreSQL store's connection string holds a password where
+		// the deployment does not use integrated security - and a listing is the thing an operator pastes into a support
+		// request. devicesettings is a list of per-device property values, which does not fit a field of a row at all.
+		// Every other setting the user's guide documents is here. If a caller ever needs one of those two, give it a
+		// switch of its own rather than adding it to the default listing.
 		private static void WriteAsText(TextWriter writer, InstanceConfiguration configuration)
 		{
-			// A block per instance rather than a line: eight fields, one of them a semicolon-separated list of absolute
+			// A block per instance rather than a line: ten fields, one of them a semicolon-separated list of absolute
 			// paths, do not fit a line anybody can read. --output json is the format for a script.
 			bool first = true;
 			foreach (ServerConfiguration instance in configuration.Instances.Values)
@@ -550,6 +555,10 @@ namespace Alphora.Dataphor.Cli
 				WriteField(writer, "library directories", TextOrDefault(instance.LibraryDirectories));
 				WriteField(writer, "instance directory", TextOrDefault(instance.InstanceDirectory));
 				WriteField(writer, "catalog store class", TextOrDefault(instance.CatalogStoreClassName));
+				// Reported although nothing in this server acts on either - the instance's own log says so when one is
+				// set, and tells the operator to take it out; a listing is how they find which instances carry one.
+				WriteField(writer, "secure connection", RequiredText(instance.RequireSecureConnection));
+				WriteField(writer, "secure listener", RequiredText(instance.RequireSecureListenerConnection));
 				WriteField(writer, "service", ServiceUtility.GetServiceName(instance.Name) + ": " + ServiceStateOf(instance.Name));
 			}
 		}
@@ -562,6 +571,12 @@ namespace Alphora.Dataphor.Cli
 		private static string TextOrDefault(string value)
 		{
 			return String.IsNullOrEmpty(value) ? NotSetText : value;
+		}
+
+		/// <summary>A setting that asks for something, where the field names the thing and the value carries the verb.</summary>
+		private static string RequiredText(bool required)
+		{
+			return required ? "required" : "not required";
 		}
 
 		/// <summary>The listing as one JSON array, written with a JSON writer so that the shape is stated here.</summary>
@@ -582,6 +597,8 @@ namespace Alphora.Dataphor.Cli
 						WriteStringOrNull(writer, "libraryDirectories", instance.LibraryDirectories);
 						WriteStringOrNull(writer, "instanceDirectory", instance.InstanceDirectory);
 						WriteStringOrNull(writer, "catalogStoreClassName", instance.CatalogStoreClassName);
+						writer.WriteBoolean("requireSecureConnection", instance.RequireSecureConnection);
+						writer.WriteBoolean("requireSecureListenerConnection", instance.RequireSecureListenerConnection);
 						writer.WriteString("serviceName", ServiceUtility.GetServiceName(instance.Name));
 						writer.WriteString("serviceState", ServiceStateOf(instance.Name));
 						writer.WriteEndObject();

@@ -120,6 +120,13 @@ namespace Alphora.Dataphor.DAE.Service
 			return 0;
 		}
 
+		// NOTE: accepted tradeoff - the instance is fixed here, from this program's own command line, before the service
+		// starts, so the arguments the service control manager delivers to a start (the Services control panel's "start
+		// parameters", and the -n <instance> the tray configuration utility passes) are not read. 3.1's ServiceBase.OnStart
+		// read them as a fallback instance name, used only where the registration carried no -name; recovering that would
+		// mean a host lifetime of our own in place of UseWindowsService, for a case no registration the product writes can
+		// reach - every one of them carries -name "<instance>". Documented in docs/migration-notes.md on the Service class;
+		// revisit if a deployment turns up that registers the service without an instance name.
 		private static int RunServer(string instanceName)
 		{
 			IHost host;

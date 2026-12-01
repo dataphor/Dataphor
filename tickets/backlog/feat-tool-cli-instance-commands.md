@@ -25,7 +25,7 @@ Three verbs beside the six the `server` group already has:
 - **set** — change named settings of an existing entry.
 - **remove** — delete an entry. It must say clearly that this removes the *configuration* and leaves the instance's data folder and catalog where they are, because an administrator will assume otherwise.
 
-And a **show** verb, which is `list` for one instance with every setting spelled out, would fall out of the same work.
+And a **show** verb, which is `list` for one instance with every setting spelled out, would fall out of the same work. That verb is also where the two settings `server list` deliberately leaves out of both its output formats belong (noted by the review of `tool-cli-server-commands`, 2026-11-30): the catalog store connection string, which can carry a password and so must not be in a listing an operator pastes into a support request, and the per-device property values, which are a list and do not fit a field of a row. A `show` of one named instance is asked for deliberately, so it can carry both — the connection string behind a switch of its own, so that the credential is never printed by accident.
 
 ## What the person doing this will meet
 

@@ -46,6 +46,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private const string FirstInstanceName = "CliServerCommandTestA";
 		private const string SecondInstanceName = "CliServerCommandTestB";
 
+		/// <summary>Stands in for the password a catalog store connection string can carry, so that a leak of it is visible.</summary>
+		private const string ConnectionStringMarker = "ThisMustNeverBeListed";
+
 		/// <summary>Whatever the machine or the build agent had in the environment variable, so that teardown restores it exactly.</summary>
 		private string _savedVariable;
 
@@ -176,7 +179,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		[Test]
-		public void TheListingCarriesEverySettingOfEveryInstanceAndTheStateOfItsService()
+		public void TheListingCarriesTheSettingsOfEveryInstanceAndTheStateOfItsService()
 		{
 			string directory = TestEnvironment.NewDirectory("CliServerList");
 			try
@@ -191,6 +194,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(asText.Output, Does.Contain(SecondInstanceName), asText.Diagnosis);
 				Assert.That(asText.Output, Does.Contain("18061"), asText.Diagnosis);
 				Assert.That(asText.Output, Does.Contain("MSSQLStore"), asText.Diagnosis);
+				// Matched rather than contained: "required" is a substring of "not required", so a plain containment
+				// assertion would pass even if the field reported the wrong one of the two. The carriage return is
+				// matched explicitly because the listing's lines end CRLF and a multiline $ anchors before the newline
+				// alone.
+				Assert.That(asText.Output, Does.Match("(?m)^  secure connection +required\r?$"), asText.Diagnosis);
+				Assert.That(asText.Output, Does.Match("(?m)^  secure listener +not required\r?$"), asText.Diagnosis);
+				// The one setting that can carry a password is in neither format, which is what the NOTE at WriteAsText
+				// records: a listing is what an operator pastes into a support request.
+				Assert.That(asText.Output, Does.Not.Contain(ConnectionStringMarker), asText.Diagnosis);
 				// A service name nothing has registered: the state the listing exists to tell apart from a transitional
 				// one, which the shipped GetServiceStatus cannot.
 				Assert.That(asText.Output, Does.Contain("none"), asText.Diagnosis);
@@ -210,6 +222,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(first.GetProperty("libraryDirectories").GetString(), Does.Contain("Libraries"), asJson.Diagnosis);
 					Assert.That(first.GetProperty("instanceDirectory").GetString(), Is.Not.Null, asJson.Diagnosis);
 					Assert.That(first.GetProperty("catalogStoreClassName").GetString(), Does.Contain("MSSQLStore"), asJson.Diagnosis);
+					Assert.That(first.GetProperty("requireSecureConnection").GetBoolean(), Is.True, asJson.Diagnosis);
+					Assert.That(first.GetProperty("requireSecureListenerConnection").GetBoolean(), Is.True, asJson.Diagnosis);
 					Assert.That(first.GetProperty("serviceName").GetString(), Is.EqualTo("Alphora Dataphor (" + FirstInstanceName + ")"), asJson.Diagnosis);
 					Assert.That(first.GetProperty("serviceState").GetString(), Is.EqualTo("none"), asJson.Diagnosis);
 
@@ -219,7 +233,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(second.GetProperty("shouldListen").GetBoolean(), Is.True, asJson.Diagnosis);
 					Assert.That(second.GetProperty("instanceDirectory").ValueKind, Is.EqualTo(JsonValueKind.Null), asJson.Diagnosis);
 					Assert.That(second.GetProperty("catalogStoreClassName").ValueKind, Is.EqualTo(JsonValueKind.Null), asJson.Diagnosis);
+					Assert.That(second.GetProperty("requireSecureConnection").GetBoolean(), Is.False, asJson.Diagnosis);
 				}
+
+				Assert.That(asJson.Output, Does.Not.Contain(ConnectionStringMarker), asJson.Diagnosis);
 			}
 			finally
 			{
@@ -266,6 +283,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			configured.LibraryDirectories = Path.Combine(directory, "Libraries") + ";" + Path.Combine(directory, "MoreLibraries");
 			configured.InstanceDirectory = Path.Combine(directory, "Instance");
 			configured.CatalogStoreClassName = "Alphora.Dataphor.DAE.Store.MSSQL.MSSQLStore,Alphora.Dataphor.DAE.MSSQL";
+			configured.CatalogStoreConnectionString = "Data Source=NoSuchHost;Password=" + ConnectionStringMarker;
+			// Set here and false on the other instance: nothing acts on either, but a listing is how an operator finds
+			// the instances that carry one, the instance's log having told them to take it out.
+			configured.RequireSecureConnection = true;
+			configured.RequireSecureListenerConnection = true;
 			configuration.Instances.Add(configured);
 
 			ServerConfiguration bare = new ServerConfiguration();
