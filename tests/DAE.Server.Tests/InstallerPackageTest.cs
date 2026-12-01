@@ -78,6 +78,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>msidbServiceInstallErrorControlVital: a failed registration fails the install.</summary>
 		private const int ServiceErrorControlVital = 0x8000;
 
+		/// <summary>The feature carrying the service registration and the service program, from <c>installer\msi\Service.wxs</c>.</summary>
+		private const string ServiceFeature = "ServerService";
+
+		/// <summary>
+		/// What makes that feature stand down, from <c>installer\msi\Service.wxs</c>: a service already holds the name,
+		/// and this is neither an upgrade of a 4.x product nor a repair or a modify of one.
+		/// </summary>
+		private const string ServiceFeatureStandDownCondition = "DATAPHORSERVICEFOUND AND NOT DATAPHOR4FOUND AND NOT Installed";
+
 		/// <summary>The files the 3.5 installer packaged that nothing should carry forward (plan K16).</summary>
 		/// <remarks>
 		/// They are leftovers of the .NET Framework installer classes: the log and state files the old service
@@ -369,7 +378,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			using (Database database = OpenPackage())
 			{
 				List<string> fileNames = Rows(database, "SELECT `FileName` FROM `File`").Select(row => LongName(row[0])).ToList();
-				List<string> directoryIds = Rows(database, "SELECT `Directory` FROM `Directory`").Select(row => row[0]).ToList();
 
 				Assert.Multiple
 				(
@@ -384,14 +392,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							Is.Empty,
 							"the install image is published without symbols, so a .pdb in the package means it was built from something else"
 						);
-
-						Assert.That
-						(
-							directoryIds,
-							Has.None.EqualTo(InstanceDataStandardDirectory),
-							String.Format("{0} is %ProgramData%: the package installs nothing there, which is what makes \"instance data is never removed on upgrade or uninstall\" true by construction", InstanceDataStandardDirectory)
-						);
 					}
+				);
+			}
+		}
+
+		[Test]
+		public void ThePackageWritesNothingWhereInstanceDataLives()
+		{
+			using (Database database = OpenPackage())
+			{
+				// The package's most important promise, and a case of its own because of that: a reader looking for
+				// "instance data is never removed on upgrade or uninstall" should find it under its own name rather than
+				// as one assertion inside a case about what the 3.5 installer carried.
+				List<string> directoryIds = Rows(database, "SELECT `Directory` FROM `Directory`").Select(row => row[0]).ToList();
+				Assert.That
+				(
+					directoryIds,
+					Has.None.EqualTo(InstanceDataStandardDirectory),
+					String.Format("{0} is %ProgramData%: the package installs nothing there, which is what makes \"instance data is never removed on upgrade or uninstall\" true by construction rather than by a careful uninstall sequence", InstanceDataStandardDirectory)
 				);
 			}
 		}
@@ -459,6 +478,37 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		[Test]
+		public void TheServiceFeatureStandsDownOnlyWhereAnotherProductsServiceHoldsTheName()
+		{
+			using (Database database = OpenPackage())
+			{
+				// installer\msi\Service.wxs's rule: where a service already holds the name - a 3.x installation
+				// registers this very name - the service feature drops to level 0 instead of reconfiguring a
+				// registration this package did not make. The two negated terms are what keep that rule from being a
+				// disaster, and that file says so in as many words: without them the search "turns every upgrade into a
+				// silent service removal", because on an upgrade the service it finds is our own. This one row carries
+				// the whole rule, and losing a term from it is one edit - so it is read here the way the upgrade range
+				// is, and for the same reason.
+				string[] row =
+					TheOneRow
+					(
+						database,
+						String.Format("SELECT `Level`,`Condition` FROM `Condition` WHERE `Feature_`='{0}'", ServiceFeature),
+						String.Format("condition on the {0} feature, which is what makes it stand down where another product's service holds the name", ServiceFeature)
+					);
+
+				Assert.Multiple
+				(
+					delegate
+					{
+						Assert.That(Integer(row[0]), Is.Zero, "the level the condition drops the feature to, 0 being absent");
+						Assert.That(row[1], Is.EqualTo(ServiceFeatureStandDownCondition), "the condition. DATAPHOR4FOUND excludes our own service on an upgrade and Installed excludes a repair or a modify; without either term the install unregisters the service the operator is upgrading. Reordering the terms is fine to follow here, dropping one is not");
+					}
+				);
+			}
+		}
+
 		#region Extracting the package
 
 		/// <summary>
@@ -478,6 +528,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the detail being in the log. The test's own run folder under %TEMP% is around 80 characters, which leaves room;
 		/// a machine whose TEMP is far deeper would see this case fail, which is why the message says so. Measured
 		/// 2026-12-01: a 155-character target failed with 1603 and a 38-character one succeeded.
+		/// </para>
+		/// <para>
+		/// NOTE: accepted tradeoff - installer-test's review weighed measuring the target's length and reporting
+		/// Inconclusive instead, and kept the failure. An Inconclusive would also swallow a genuine extraction failure
+		/// that happened to be on a deep machine, and the message below already names the cause; revisit if this case
+		/// ever actually fails on a developer's machine for its path length rather than for the package.
 		/// </para>
 		/// <para>
 		/// The arguments are a command line rather than an argument list, because msiexec reads property assignments off

@@ -2,11 +2,11 @@
 
 The installer is checked in two places, and the split is deliberate.
 
-**`InstallerPackageTest`, in `tests/DAE.Server.Tests`,** reads a built MSI: it extracts the package with an administrative install and compares the tree with the install image file by file, and it reads the package's own tables — the upgrade range, the per-machine and 64-bit settings, the order of `RemoveExistingProducts`, the service registration, and the absence of anything the old WiX 3.5 installer carried. It needs no elevation and changes nothing on the machine, so it runs in the ordinary test suite on every build that has a package to look at, and reports *inconclusive* on a machine that has none. That covers the mistakes that are actually likely — a file that stopped being harvested, a service row that drifted, an upgrade range widened until it would match a working 3.1 installation.
+**`InstallerPackageTest`, in `tests/DAE.Server.Tests`,** reads a built MSI: it extracts the package with an administrative install and compares the tree with the install image file by file, and it reads the package's own tables — the upgrade range, the per-machine and 64-bit settings, the order of `RemoveExistingProducts`, the service registration and the condition that makes the service feature stand down where another product's service holds the name, the absence of any directory under `%ProgramData%`, and the absence of anything the old WiX 3.5 installer carried. It needs no elevation and changes nothing on the machine, so it runs in the ordinary test suite on every build that has a package to look at, and reports *inconclusive* on a machine that has none. That covers the mistakes that are actually likely — a file that stopped being harvested, a service row that drifted, an upgrade range widened until it would match a working 3.1 installation.
 
 **`Test-Installer.ps1`, in this folder,** covers what only installing can show: that the service starts, that a client reaches it over the network, that an upgrade keeps a customer's data, that a repair does not fail on a service it already registered, and that an uninstall takes the product away and leaves the data behind. It is run by hand on a machine you are willing to throw away, and the result is recorded at the bottom of this page.
 
-> **It has not yet been run end to end.** The ticket that wrote it deliberately did not install anything: the script registers a Windows service, writes to `%ProgramFiles%` and `%ProgramData%` and changes firewall and event-log state, which is not a reasonable thing for an automated run to do to somebody's machine. What *was* checked is that the script parses, that `-Validate` reports its preconditions correctly in both directions, that the sandbox configuration is valid and its mapped folder resolves, and that each assertion names the registration the installer actually writes. See **First runs** below, and add to it.
+> **It has not yet been run end to end.** The ticket that wrote it deliberately did not install anything: the script registers a Windows service, writes to `%ProgramFiles%` and `%ProgramData%` and changes firewall and event-log state, which is not a reasonable thing for an automated run to do to somebody's machine. What *was* checked is that the script parses, that `-Validate` reports its preconditions correctly in both directions, that the sandbox configuration is well-formed and its mapping resolves, and that each assertion names the registration the installer actually writes. See **First runs** below, and add to it.
 
 ## What you need
 
@@ -54,6 +54,8 @@ Use one when you want a case the sandbox cannot give you: a 3.1 installation sid
 .\Test-Installer.ps1 -Msi .\Dataphor.msi -PreviousMsi .\Dataphor-previous.msi
 ```
 
+**A machine where a 3.x *service* is registered is a case the main sequence declines rather than covers.** `installer/msi/Service.wxs` drops the service feature to level 0 where a service already holds the name `Alphora Dataphor (Dataphor)`, on the rule that this package never takes over a registration it did not make — so a first install there correctly registers no service, installs no `bin\DAEService.exe` and adds no firewall rule, and every service check here would fail for that reason rather than for a defect. The script makes it a precondition and says so instead of running. What is worth checking on such a machine, by hand, is the other side of that rule: that the install succeeds, that the 3.x service is untouched, and that the feature really was declined. Nothing automated covers it yet; record what you find below.
+
 **Do not run it on a machine with a Dataphor installation you care about.** Step 3 installs over whatever 4.x is there and step 8 removes it. A *3.x* installation is a different matter and is checked rather than disturbed: the script records every Add/Remove Programs entry named Dataphor that is not a 4.x one before it starts, and checks after the install, the upgrade and the uninstall that the set is unchanged — which is the plan's "a customer's working 3.x server is left alone" requirement, and not a hypothetical one. The development machine this was written on has Dataphor 3.1.5779 installed, and `-Validate` names it.
 
 ## What a pass looks like
@@ -73,7 +75,9 @@ All 38 checks passed.
 
 A failure names what failed and, where it helps, what was found instead. Every expectation in the script is the other half of a declaration in `installer/msi/*.wxs` or of a constant in `src/hosts/Host/ServiceUtility.cs`, and the comment above it says which — so a check that starts failing can be read against the thing it is checking.
 
-Run `-Validate` first. It prints the same numbered lines for the script's own preconditions — an elevated session, the packages it was given, this folder's sandbox configuration and the host folder it maps — and installs nothing.
+Run `-Validate` first. It prints the same numbered lines for the script's own preconditions — an elevated session, the packages it was given, a writable log folder, `msiexec`, this folder's sandbox configuration, and that no service outside this package already holds the name `Alphora Dataphor (Dataphor)` — and installs nothing. A failed precondition stops the run before anything is installed.
+
+The sandbox configuration's mapped folder is *reported*, not checked: `HostFolder` is a path on the host that starts the sandbox, and this script runs on the machine under test, where it is normally absent. The line tells you which folder to create if you are about to start a sandbox.
 
 ## The three questions this script exists to settle
 

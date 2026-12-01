@@ -423,7 +423,23 @@ function Invoke-Msiexec
 	)
 
 	$logPath = Join-Path $LogDirectory ("installer-test-{0}-{1:yyyyMMdd-HHmmss}.log" -f $What, (Get-Date))
-	$all = $Arguments + @('/qn', '/l*v', $logPath)
+
+	# Quoted here, and not left to Start-Process. Measured 2026-12-01: -ArgumentList joins an array with spaces and
+	# quotes nothing, so an argument containing one arrives at msiexec as two - a package under C:\Program Files, or
+	# the %TEMP% of a user whose profile name has a space in it, which is what $LogDirectory defaults to. Only the
+	# arguments that need it are quoted, so the line printed below stays one a person can paste.
+	$all = @()
+	foreach ($argument in ($Arguments + @('/qn', '/l*v', $logPath)))
+	{
+		if ($argument -match '\s')
+		{
+			$all += '"{0}"' -f $argument
+		}
+		else
+		{
+			$all += $argument
+		}
+	}
 	Write-Host "   msiexec $($all -join ' ')"
 	$process = Start-Process -FilePath 'msiexec.exe' -ArgumentList $all -Wait -PassThru
 	Write-Host "   exit code $($process.ExitCode); log: $logPath"
@@ -470,7 +486,7 @@ function Test-Preconditions
 	Test-Check "the log folder exists and is writable: $LogDirectory" (Test-LogDirectoryWritable)
 	Test-Check 'msiexec.exe is on the path' ($null -ne (Get-Command -Name msiexec.exe -ErrorAction SilentlyContinue))
 
-	Test-SandboxConfiguration
+	Show-SandboxConfiguration
 
 	# @() because a function returning a one-element array returns the element, and Count on a bare string is not a
 	# property Set-StrictMode allows.
@@ -484,6 +500,24 @@ function Test-Preconditions
 	{
 		Write-Host ("      note: a {0}x Dataphor is already installed ({1}); step 3 installs over it and step 8 removes it" -f $ProductVersionPrefix, (($ours | ForEach-Object { $_.DisplayVersion }) -join ', ')) -ForegroundColor Yellow
 	}
+
+	<#
+		A service already holding the name is a precondition rather than something to discover in step 3b, because the
+		package's answer to it is to install no service at all. installer/msi/Service.wxs drops the service feature to
+		level 0 where one does - its condition is DATAPHORSERVICEFOUND AND NOT DATAPHOR4FOUND AND NOT Installed - on
+		the rule that this package never takes over a registration it did not make. A first install on such a machine
+		then correctly installs no bin\DAEService.exe, registers no service and adds no firewall rule, and steps 3b
+		to 7 would report a dozen failures for designed behaviour.
+
+		A 3.x installation is the case that matters, and it is not hypothetical: it registers this very name, and the
+		README sends the 3.x side-by-side question to a virtual machine, which is exactly a machine where this
+		happens. Our own 4.x installation is a different matter and no bar: the Upgrade element sets DATAPHOR4FOUND,
+		so step 3 installs over it as an upgrade and the feature stays.
+	#>
+	$serviceHoldingTheName = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+	$nameIsOursToTake = (($null -eq $serviceHoldingTheName) -or ($ours.Count -gt 0))
+	$whatToDo = 'installer/msi/Service.wxs drops the service feature to level 0 where a service of that name already exists, so a first install here would register nothing - correctly - and every service check of the main sequence would then fail for that reason rather than for a defect. Remove that service (typically a 3.x installation) and try again, or use -Validate only.'
+	Test-Check "no service outside this package holds the name $ServiceName" $nameIsOursToTake $whatToDo
 }
 
 function Test-LogDirectoryWritable
@@ -506,19 +540,23 @@ function Test-LogDirectoryWritable
 }
 
 <#
-	The sandbox configuration beside this script: that it is well-formed XML, and that the folder it maps into the
-	sandbox exists on this host.
+	The sandbox configuration beside this script: that it is well-formed XML, and where it maps.
 
-	The mapped folder is where the packages and this script are read from inside the sandbox, so a configuration whose
-	host folder is absent starts a sandbox with nothing to run. The path is a literal rather than an environment
-	variable because Windows Sandbox's own support for variables in HostFolder varies by Windows build; the README
-	says to create the folder and what to put in it.
+	Only the XML is a check; the rest is reported. A MappedFolder's HostFolder is a path on the *host* that starts the
+	sandbox, and this script runs on the machine under test - inside the sandbox, where that path does not exist, or on
+	a throwaway virtual machine, which the README does not ask for a copy of this configuration at all. Measured
+	2026-12-01: as failing checks, the absent host folder and the absent configuration each turned both of the
+	documented runs into "Preconditions failed; nothing was installed", because preconditions gate the whole run.
+
+	The host folder is a literal path in the configuration rather than one built from an environment variable, because
+	Windows Sandbox's own support for variables in HostFolder varies by Windows build; the README says to create it and
+	what to put in it, and the line below says so again where this does run on a host.
 #>
-function Test-SandboxConfiguration
+function Show-SandboxConfiguration
 {
 	if (-not (Test-Path -LiteralPath $SandboxConfigurationFile -PathType Leaf))
 	{
-		Test-Check "the sandbox configuration exists: $SandboxConfigurationFile" $false 'Dataphor.wsb should be beside this script'
+		Write-Host "      (no Dataphor.wsb beside this script, which a virtual-machine run does not need: a sandbox run reads it on the host)"
 		return
 	}
 
@@ -543,7 +581,14 @@ function Test-SandboxConfiguration
 			continue
 		}
 		$hostFolder = [Environment]::ExpandEnvironmentVariables($folder.HostFolder)
-		Test-Check "the sandbox's mapped host folder exists: $hostFolder" (Test-Path -LiteralPath $hostFolder -PathType Container) 'create it and copy this script, Dataphor.wsb and the MSIs into it; the README says so too'
+		if (Test-Path -LiteralPath $hostFolder -PathType Container)
+		{
+			Write-Host ("      the sandbox configuration maps {0} to {1}, and that folder is on this machine" -f $hostFolder, $folder.SandboxFolder)
+		}
+		else
+		{
+			Write-Host ("      the sandbox configuration maps {0} to {1}, and {0} is not on this machine - which is how it looks from inside the sandbox, and on a host that has not prepared it yet. To start a sandbox: create it on the host and copy this script, Dataphor.wsb and the MSIs into it." -f $hostFolder, $folder.SandboxFolder)
+		}
 	}
 }
 
