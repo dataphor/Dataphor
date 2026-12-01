@@ -1,6 +1,6 @@
 # Command-Line Tools
 
-`dataphor` is the command-line tool for hosting and managing Dataphor instances and for running D4 against one — against a server that is already running, or against an engine it starts inside itself. It is in the same folder as the server, beside `DAEServer.exe`.
+`dataphor` is the command-line tool for hosting and managing Dataphor instances, for running D4 against one, and for rebuilding, exporting and checking an instance's catalog — against a server that is already running, or against an engine it starts inside itself. It is in the same folder as the server, beside `DAEServer.exe`.
 
 **The older programs are unchanged.** `D4Runner.exe`, `DAEServer.exe`, `DAEService.exe` and `DAEConfigUtil.exe` keep their names, their switches and their behaviour, so an existing script, shortcut or service registration needs no change. `dataphor` is a new program beside them, and more commands will be added to it.
 
@@ -16,6 +16,10 @@ dataphor server uninstall  [--instance <name>]
 dataphor server start      [--instance <name>] [--timeout <seconds>]
 dataphor server stop       [--instance <name>] [--timeout <seconds>]
 dataphor server list                           [--output text|json]
+
+dataphor catalog rebuild  [--fresh [--yes]] [--register <library>…] [--script <file>…] [--stop-on-error] [connection options]
+dataphor catalog export   [--library <name> | --server-state] [--output-file <path>]                      [connection options]
+dataphor catalog verify                                        [--output text|json]                       [connection options]
 ```
 
 `dataphor --help`, `dataphor d4 --help` and `dataphor d4 run --help` print the full syntax. `dataphor --version` prints the product version.
@@ -45,7 +49,7 @@ Give the expression itself; a leading `select` is accepted and makes no differen
 
 ## Connection options
 
-The same switches on every `dataphor d4` command. The `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone.
+The same switches on every `dataphor d4` and `dataphor catalog` command. The `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone.
 
 | Option | Meaning |
 |---|---|
@@ -155,6 +159,115 @@ Two of an instance's settings are deliberately left out of both output formats: 
 
 `DATAPHOR_INSTANCE_DIRECTORY` redirects which instance list all six commands read, as it does for every other Dataphor program; see [Instance Configuration](dataphor-service.md#where-the-file-is).
 
+## Rebuilding, exporting and checking a catalog
+
+Dataphor 4.0 does not convert a 3.x catalog. A deployment **rebuilds** its catalog from its own scripts — the libraries it registers and the D4 that creates its roles, rights, users, device users, tables and views — which is the same thing an installation has always done as routine maintenance. `dataphor catalog` is that workflow from a command line: `rebuild` runs it, `export` writes parts of a catalog back out as D4, and `verify` asks the server for every object it holds so that one that no longer loads is found now rather than when a user opens a form.
+
+### `dataphor catalog rebuild`
+
+Registers the libraries an application needs and runs its scripts against an instance's catalog, in the order given:
+
+```
+dataphor catalog rebuild --in-process --instance Production ^
+  --library-directory D:\Deploy\Libraries --instance-directory D:\Deploy\Instance ^
+  --fresh --yes ^
+  --register MyApplication ^
+  --script D:\Deploy\Scripts\security.d4 ^
+  --script D:\Deploy\Scripts\schema.d4 ^
+  --script D:\Deploy\Scripts\views.d4
+```
+
+Each step is reported as it finishes, with how long it took:
+
+```
+--fresh will delete the catalog store of instance "Production": "D:\Deploy\Instance\Catalog\DAECatalog.sqlite".
+Deleted DAECatalog.sqlite.
+Registered library "MyApplication" (1203 ms).
+Current library set back to "General" for the scripts; registering a library leaves it set to that library.
+Ran "D:\Deploy\Scripts\security.d4" (84 ms).
+Ran "D:\Deploy\Scripts\schema.d4" (1420 ms).
+Ran "D:\Deploy\Scripts\views.d4" (260 ms).
+Rebuild finished: 1 libraries registered, 3 scripts ran.
+```
+
+Five things decide what a rebuild does.
+
+- **`--register <library>`, repeatable.** The server registers a library's requisites for it, so naming the application's top library is normally enough. A library that is already registered is reported as a step that **did nothing**, which is what an operator re-running a rebuild needs to see. A library the server cannot find stops the run before any script is run, and the message names the library directories that were searched.
+- **`--script <file>`, repeatable.** Each file is run as one D4 script, exactly as `dataphor d4 run` would run it: a byte-order mark is detected rather than compiled, and an empty file is a success with nothing in it. **Every file is read before anything else happens** — before a library is registered and before `--fresh` deletes anything — so a mistyped file name stops the run rather than leaving the instance half rebuilt.
+- **Where a script's objects go.** Registering a library leaves the connection's **current library** set to that library, so without care `--register MyApp --script tables.d4` would create the tables in `MyApp` and the same `--script tables.d4` on its own would create them in `General`. A rebuild has to be reproducible, so it puts the current library back after the registrations and says so; every script then runs with the current library the connection started with, normally `General`. A script that must create objects somewhere else says `SetLibrary('<name>')` itself — and that, being the operator's own doing, still carries to the scripts after it, exactly as it does across one connection in the development environment.
+- **`--fresh` deletes the instance's catalog, which destroys every object, user, role, right and device user in it.** See the warning below.
+- **`--stop-on-error`** stops at the first script that fails. Without it every script is run and the command then exits 1, because a rebuild script set is usually independent enough that an operator wants the whole list of failures. A library that could not be registered always stops the run, because the scripts after it would all fail for the same reason.
+- **Where it runs.** The connection options above apply, so a rebuild can run against a server that is already running. In practice it runs with `--in-process` against a stopped deployment, which is also the only shape `--fresh` works in.
+
+#### `--fresh` destroys the catalog
+
+`--fresh` deletes the instance's catalog store file — the catalog itself, and with it every user, role, right and device user, which live only in that file and in no script unless the application's own scripts create them. There is no undo. The command prints the exact path before it deletes anything; read it.
+
+The confirmation depends on where standard input comes from. At a console the command asks, and only the word `yes` goes ahead. In a script — anywhere standard input is redirected — there is nobody to ask, so the command is refused unless `--yes` is given.
+
+Three refusals are worth knowing:
+
+- `--fresh` **needs `--in-process`**, because it deletes a file on this machine. To rebuild an instance that is being served, stop its server (or its service) first and run the rebuild with `--in-process`.
+- `--fresh` **only works where the catalog is a file**, which is the default SQLite store. The SQL Server and PostgreSQL stores keep the catalog in a database on a server, where emptying it means dropping tables on that server; the command says so and exits 2. Empty that database by hand, or point the instance at a fresh one, and run the rebuild without `--fresh`.
+- A catalog store **that is still open cannot be deleted**. If a server is running on the instance the command says so and names the file; stop it first.
+
+#### Two things to do around a rebuild
+
+- **Point `--library-directory` at a copy of the library folders, never at the installation's own `Libraries`.** A running server writes into its library directory: it creates a `General` folder there and may rewrite library descriptors. This is true of every Dataphor program that starts a server, and a rebuild starts one.
+- **Clients must reconnect afterwards.** A rebuilt catalog numbers its objects again from the beginning, so a client that was connected across the rebuild is holding a cached catalog whose object identifiers now mean something else. Restart the Windows client, the development environment and any application that was connected.
+
+Rebuild scripts that create users and device users carry passwords, in plain text in the script and in the form the catalog store keeps. `rebuild` only runs the scripts, so whatever the release settles about how a password is stored applies to a rebuild unchanged; treat a rebuild script set that creates users as a secret.
+
+### `dataphor catalog export`
+
+Writes part of a catalog as D4, in the form `dataphor catalog rebuild` runs. There are three selections and they are alternatives; giving two of them is an error.
+
+```
+dataphor catalog export --host appserver --instance Production --output-file D:\Deploy\libraries.d4
+dataphor catalog export --host appserver --instance Production --library General --output-file D:\Deploy\general.d4
+dataphor catalog export --host appserver --instance Production --server-state --output-file D:\Deploy\state.d4
+```
+
+**With no selection** it writes a `LoadLibrary` statement for each library the server has registered, and nothing else:
+
+```
+LoadLibrary('SimpleDevice');
+LoadLibrary('Frontend');
+LoadLibrary('General');
+LoadLibrary('MyApplication');
+```
+
+That is what recreates a catalog whose objects all come from libraries, because registering a library runs the library's own `Register.d4`, which creates its objects — restating them here would create everything twice. **So this selection says nothing about the objects created outside a library's registration**, which for a rebuilt catalog is most of what an application's own scripts made: by default those go into `General` (see *Where a script's objects go* above). Do not mistake this file for a backup of the catalog.
+
+**`--library <name>`** writes one registered library's objects as they are now — its tables, views, roles, operators and the rights on them. This is the selection that carries an application's own objects, and `--library General` is how to get the ones a rebuild's scripts created. A library the server has not registered is an error, not an empty file: `export` never writes an empty script and calls it a success.
+
+**`--server-state`** writes the server's own state: its settings, its device settings, and its users, roles, rights and device users — the things that live only in the catalog store and in no library.
+
+A complete picture of a catalog is therefore the no-selection export, plus one `--library` export per registered library, plus `--server-state`. `dataphor d4 eval "LoadedLibraries"` lists the libraries to ask for.
+
+With no `--output-file` the script goes to standard output. With one, the directory is created if it is not there and an existing file is replaced, both without asking, because this verb is for scripts; the command says which it did. The file is **UTF-8 with no byte-order mark and the line endings the server emitted**, so it reads correctly in the development environment and can be fed straight back to `dataphor catalog rebuild --script`.
+
+`export` takes no `--output`: its result is one D4 script rather than a table, so there is nothing for a `text`-or-`json` choice to decide. Giving it is an error that says so.
+
+### `dataphor catalog verify`
+
+Asks the server for every object in its catalog and reports the ones that could not be loaded:
+
+```
+> dataphor catalog verify --host appserver --instance Production
+Checked 250 of 4318 objects.
+…
+MyApplication.OrderSummary (library MyApplication, object 3471)
+  Runtime error: Errors occurred while attempting to deserialize catalog object id (3471).
+    caused by: Object "MyApplication.Customer" not found.
+
+Checked 4318 objects in 19204 ms: 1 could not be loaded.
+```
+
+This is worth running after a rebuild, after a library upgrade and before handing an installation over. **A server that starts proves almost nothing about the objects in its catalog**: the catalog is loaded a piece at a time, as something asks for each object, so an object whose stored definition is damaged or whose dependency has gone is discovered only when a user opens the form that uses it. `verify` asks for all of them, collects every failure instead of stopping at the first, and exits 0 when every object loaded and 1 when any did not.
+
+**Run it as an administrator.** The engine's rights checks apply: an account that may not read the catalog at all is refused with the name of the right it is missing, and an account that may read the catalog but not every object in it reports those objects as failures, which they are not.
+
 ## Machine-readable output
 
 `--output json` writes **one JSON document on standard output and nothing else on standard output**. Errors and warnings still go to standard error.
@@ -174,6 +287,26 @@ Two of an instance's settings are deliberately left out of both output formats: 
 ```
 
 A setting the instance leaves empty is `null` rather than an empty string, so that *not set* can be told from *set to nothing*; `overrideListenerPortNumber` is `0` for the standard listener port. `serviceState` carries the same words the text listing shows.
+
+### A catalog check
+
+`dataphor catalog verify --output json` writes one object, and no progress lines:
+
+```json
+{
+  "succeeded": false,
+  "objectsChecked": 4318,
+  "elapsedMilliseconds": 19204.3,
+  "failureCount": 1,
+  "failures": [
+    { "id": 3471, "name": "MyApplication.OrderSummary", "library": "MyApplication", "message": "Runtime error: …" }
+  ]
+}
+```
+
+`succeeded` is what the exit code says. `objectsChecked` counts every object asked for, failures included, and `elapsedMilliseconds` is the time the walk took and not the time the command took — starting an engine with `--in-process` costs seconds of its own before the walk begins. A `message` carries the error and the causes under it, separated by line breaks.
+
+The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step report and `export`'s is a D4 script, so neither takes `--output`.
 
 ### A script result
 
@@ -210,4 +343,4 @@ A setting the instance leaves empty is `null` rather than an empty string, so th
 
 **Read the exit code, not the streams,** to decide whether a command worked. Results are written to standard output and every error and warning to standard error, with one exception: where the command line itself is wrong, part of the explanation and the help text go to standard output and part to standard error. That is the argument parser's own behaviour and it is left as it is.
 
-A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, or a `--timeout` of zero or less.
+A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, a `--timeout` of zero or less, `--library` beside `--server-state` on an export, `--output` on an export at all, a `--yes` with no `--fresh`, a `--fresh` without `--in-process`, or a rebuild with nothing to do. Two of the catalog refusals are code 2 although they are decided after the command line is read, because what is wrong is still the command line: a `--fresh` against an instance whose catalog is not a file, and a `--fresh` against an instance whose catalog store connection string names no file at all.

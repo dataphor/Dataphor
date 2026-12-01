@@ -70,6 +70,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="CatalogCommands.cs" />
     <Compile Include="CommandLine.cs" />
     <Compile Include="ConnectionOptions.cs" />
     <Compile Include="D4Commands.cs" />

@@ -23,6 +23,7 @@
     <Compile Include="CatalogStoreTest.cs" />
     <Compile Include="CatalogStoreConcurrencyTest.cs" />
     <Compile Include="ClientStackTestFixture.cs" />
+    <Compile Include="CliCatalogCommandTest.cs" />
     <Compile Include="CliCommandLineTest.cs" />
     <Compile Include="CliD4CommandTest.cs" />
     <Compile Include="CliServerCommandTest.cs" />

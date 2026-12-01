@@ -165,14 +165,23 @@ namespace Alphora.Dataphor.Cli
 		/// <summary>Opens a session over whichever of the two connection shapes the command line asked for.</summary>
 		public ConnectedSession Connect(ParseResult parseResult)
 		{
-			string instanceName = parseResult.GetValue(Instance);
-			if (String.IsNullOrEmpty(instanceName))
-				instanceName = Engine.DefaultServerName;
-
+			string instanceName = InstanceNameOf(parseResult);
 			return
 				parseResult.GetValue(InProcess)
 					? ConnectInProcess(parseResult, instanceName)
 					: ConnectRemotely(parseResult, instanceName);
+		}
+
+		/// <summary>The instance the command line names, or the default instance where it names none.</summary>
+		/// <remarks>
+		/// Public because a command may need the name before it connects: <c>catalog rebuild --fresh</c> resolves the
+		/// instance's catalog store and deletes it before any engine is started, and names the instance when it reports
+		/// what it did.
+		/// </remarks>
+		public string InstanceNameOf(ParseResult parseResult)
+		{
+			string result = parseResult.GetValue(Instance);
+			return String.IsNullOrEmpty(result) ? Engine.DefaultServerName : result;
 		}
 
 		private ConnectedSession ConnectRemotely(ParseResult parseResult, string instanceName)
@@ -269,6 +278,16 @@ namespace Alphora.Dataphor.Cli
 				engine.Stop();
 				throw;
 			}
+		}
+
+		/// <summary>The configuration the engine that --in-process starts is built from, for the instance the command line names.</summary>
+		/// <remarks>
+		/// Public for the same reason as <see cref="InstanceNameOf"/>: <c>catalog rebuild --fresh</c> has to know which
+		/// catalog store the engine it is about to start would open, before it starts it.
+		/// </remarks>
+		public ServerConfiguration InProcessConfiguration(ParseResult parseResult)
+		{
+			return InProcessConfiguration(parseResult, InstanceNameOf(parseResult));
 		}
 
 		/// <summary>The configuration the engine that --in-process starts is built from.</summary>
