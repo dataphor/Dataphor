@@ -100,6 +100,13 @@ The key is a hash rather than a position because the record is appended to const
 
 **A second level appears only where measurement needs one.** A page over the limit below is split by the ticket that fills it — a child page under a folder named after the parent, the shape `docs/architecture/` already has — and the child is recorded in `pages.tsv` like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured total needs one.
 
+**The children that exist today.** `d4-language.md` passed the limit when the second half of the `D4, catalog and libraries` section was keyed - 6,568 words over the entries then assigned to it, cells filled - so it has two children, and three entries the first half had put on the parent moved onto the first of them.
+
+| Child | The entries it covers |
+|---|---|
+| `d4-language/printed-and-scripted-d4.md` | the D4 text the server writes out rather than runs: a stored create script, `ScriptCatalog()` and `Script` output, the emitter's spelling and its tag order. An application that compares emitted D4 as text, or that rebuilds a catalog from scripts, is the reader |
+| `d4-language/defaults-checks-and-handlers.md` | a column's or a table's default, check and event handler, and what a client outside the server - a form, in practice - is told about them while it is running |
+
 ## The limit, and why it is not 1,500
 
 The architecture pages are capped at 1,500 words by [`tools/docs-size-check`](../docs-size-check/README.md). **The record's pages get their own limit of 4,000 words**, `LIMIT` in `check_notes.py`.
