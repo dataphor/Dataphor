@@ -25,13 +25,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// machinery rather than a second copy of it, so each script still gets a server of its own copied from one template.
 	/// </para>
 	/// <para>
-	/// Each script in <see cref="Scripts"/> is here for a reason: IntegerLibrary, BooleanLibrary, Operators and Conditionals
-	/// are the operators the prototype compiles; NilLibrary and _3VLProofs are nil at every arity and three-valued logic,
-	/// which a compiled form that let a null reach an unboxing cast would get wrong; Tables, Views and ScanTable are
-	/// restriction predicates and extend expressions over real rows; NodeOptimization asserts device support through
-	/// CheckSupported, which is the contract that a subtree a device will execute is never compiled; ApplicationTransactions
-	/// is the pass the prototype's visitor runs after; Exceptions is error handling, and so the locator-coarsening this
-	/// approach costs; and ScalarAllocation and RowAllocation are the corpus's named ownership scripts.
+	/// Each script in <see cref="Scripts"/> is here for a reason, and the reasons are not all of one kind. ScanTable, Tables
+	/// and Views are restriction predicates and extend expressions over real rows, and ScanTable is where the great majority
+	/// of the compiling happens; IntegerLibrary, BooleanLibrary and Operators are the operators themselves; _3VLProofs is
+	/// three-valued logic, which a compiled form that let a null reach an unboxing cast would get wrong; NodeOptimization
+	/// asserts device support through CheckSupported, which is the contract that a subtree a device will execute is never
+	/// compiled; and ApplicationTransactions is the pass the prototype's visitor runs after.
+	/// </para>
+	/// <para>
+	/// Conditionals, NilLibrary and Exceptions compile nothing, measured, and are kept for the weaker claim they do support:
+	/// that a prepare with the switch on does not break a script built almost entirely of nodes the set excludes - casts, if
+	/// expressions, IsNil and string comparisons - which is most D4. They are not evidence about the compiled path, and in
+	/// particular NilLibrary is not the nil case: every nil in it arrives through a cast, which ends a subtree. That case is
+	/// <see cref="NilPropagatesThroughACompiledSubtreeTheWayItDoesThroughTheInterpreter"/>.
+	/// </para>
+	/// <para>
+	/// Value ownership is not covered from here, deliberately. ScalarAllocation and RowAllocation were in this subset and are
+	/// gone from it: both are four-line files holding only comments, so running them with the prototype on asserted nothing
+	/// and cost a server start each. The suite's real ownership guards are C# fixtures - AssignmentValueOwnershipTest,
+	/// ContainerValueOwnershipTest, BufferedOperatorColumnOwnershipTest, OperandOwnershipShapeTest and
+	/// StreamBackedRepresentationWriteTest - which cannot be driven from this fixture because the prototype's switch is
+	/// process-wide; they are run with DATAPHOR_COMPILE_SCALAR_EXPRESSIONS set instead, and this ticket's review notes record
+	/// that they pass that way.
 	/// </para>
 	/// <para>
 	/// It also asserts that something was compiled. A fixture that passed because the switch did nothing would be worse than
@@ -57,8 +72,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"NilLibrary",
 			"NodeOptimization",
 			"Operators",
-			"RowAllocation",
-			"ScalarAllocation",
 			"ScanTable",
 			"Tables",
 			"Views",
@@ -202,32 +215,85 @@ end;
 			if (_templateError != null)
 				Assert.Fail("The coverage template instance could not be built: " + _templateError);
 
-			long interpreted = RunNilScript(false);
+			long interpreted = RunOnOwnServer("CompiledScalarNil", false, NilScript)[0];
 			Assert.That(interpreted, Is.Zero, "The control arm compiled a subtree, so it was not the interpreted arm.");
 
-			long compiled = RunNilScript(true);
+			long compiled = RunOnOwnServer("CompiledScalarNil", true, NilScript)[0];
 			Assert.That(compiled, Is.GreaterThan(0), "The prototype compiled nothing, so this case proves nothing about nil in a compiled subtree.");
 			TestContext.Progress.WriteLine("Nil script: {0} subtree(s) compiled with the prototype on, {1} with it off.", compiled, interpreted);
 		}
 
-		/// <summary>Runs <see cref="NilScript"/> on a server of its own and returns how many subtrees it compiled.</summary>
-		private long RunNilScript(bool enabled)
+		/// <summary>The same restriction shape over a table the catalog device restricts in its own SQL, and over one the engine restricts itself.</summary>
+		private const string DeviceRestrictionSetup = @"create table TEngineRestriction { ID : Integer, key { ID } };";
+		private const string DeviceRestrictionInsert = @"insert table { row { 1 ID } } into TEngineRestriction;";
+		private const string DeviceSideRestriction = @"select Objects where ID > 0;";
+		private const string EngineSideRestriction = @"select TEngineRestriction where ID > 0;";
+
+		/// <summary>
+		/// That nothing under a device-supported node is compiled, which is a correctness condition rather than an optimization.
+		/// </summary>
+		/// <remarks>
+		/// DeviceSupported is set per node, so a device-supported RestrictNode's own condition is <em>not</em> device-supported
+		/// and the per-node eligibility check does not stop it; <c>CompileScalarExpressionVisitor</c> skips the whole region
+		/// under such a node instead, and says there what reading a wrapped condition does to a device's own translation. Both
+		/// arms are the same shape - an integer column against a literal - over <c>Objects</c>, a catalog store table whose
+		/// restriction the catalog device translates into SQL, and over a table in the memory device, whose restriction the
+		/// engine runs itself. The engine-side arm is what makes the device-side zero mean anything: on its own a zero could as
+		/// easily mean the shape was never eligible. Nothing in the corpus covers this pair - the one script that asserts device
+		/// support, NodeOptimization, asserts it only for orderings, which hold no scalar expression under them at all.
+		/// </remarks>
+		[Test]
+		[Order(2)]
+		public void NothingUnderADeviceSupportedNodeIsCompiled()
 		{
-			using (TestServerInstance instance = new TestServerInstance("CompiledScalarNil", _template))
+			if (_templateError != null)
+				Assert.Fail("The coverage template instance could not be built: " + _templateError);
+
+			long[] compiled =
+				RunOnOwnServer
+				(
+					"CompiledScalarDevice",
+					true,
+					DeviceRestrictionSetup,
+					DeviceRestrictionInsert,
+					DeviceSideRestriction,
+					EngineSideRestriction
+				);
+			TestContext.Progress.WriteLine("Device-supported restriction: compiled {0} subtree(s); the engine's own: {1}.", compiled[2], compiled[3]);
+
+			Assert.That(compiled[3], Is.GreaterThan(0), "The engine-side restriction compiled nothing, so the device-side zero below proves nothing - the shape is not eligible at all.");
+			Assert.That(compiled[2], Is.Zero, "A subtree under a device-supported restriction was compiled; the device will never execute it, and its own re-translation reads the wrapper as unsupported.");
+		}
+
+		/// <summary>
+		/// Runs each script in turn on one server of its own, with the switch as given, and returns what each one compiled.
+		/// </summary>
+		/// <remarks>
+		/// The count is taken per script and after the server has started, so that neither the catalog load nor an earlier
+		/// script in the list is attributed to a later one.
+		/// </remarks>
+		private long[] RunOnOwnServer(string name, bool enabled, params string[] scripts)
+		{
+			long[] compiled = new long[scripts.Length];
+			using (TestServerInstance instance = new TestServerInstance(name, _template))
 			{
-				long before = Prototype.CompiledSubtreeCount;
 				Prototype.Enabled = enabled;
 				try
 				{
 					instance.Server.Start();
-					instance.ExecuteScript(NilScript);
+					for (int index = 0; index < scripts.Length; index++)
+					{
+						long before = Prototype.CompiledSubtreeCount;
+						instance.ExecuteScript(scripts[index]);
+						compiled[index] = Prototype.CompiledSubtreeCount - before;
+					}
 				}
 				finally
 				{
 					Prototype.Enabled = false;
 				}
-				return Prototype.CompiledSubtreeCount - before;
 			}
+			return compiled;
 		}
 
 		/// <summary>

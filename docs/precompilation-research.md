@@ -4,6 +4,8 @@
 
 The workstream has two halves and this page holds them both as they are measured. The first half — **how much time is there to win?** — is below, measured by `research-catalog-load-profile`. The second — whether compiling scalar expression subtrees to delegates with `System.Linq.Expressions` pays — is `research-expression-compilation-spike`'s, and it will add its sections and the recommendation that covers all of WS14 to this page.
 
+The thing that second half measures already exists in the tree: `research-scalar-expression-compiler` built a prototype that replaces an eligible scalar expression subtree in a query plan with one plan node holding a compiled delegate (`CompiledScalarNode`, internal to the engine assembly). **It is off unless the `DATAPHOR_COMPILE_SCALAR_EXPRESSIONS` environment variable is set, nothing in the product sets it, and reverting it is one of the outcomes the recommendation may choose.** It is the only place the engine generates code at run time, and the class's own remarks carry what it compiles, what it deliberately does not, and the two behaviour changes it brings with it.
+
 Nothing here is a performance measurement of the product. These are the numbers a decision is being made against, taken on one machine class, and [perf-baseline.md](perf-baseline.md) is the document that records how fast the engine is in general.
 
 ## The question the load profile answers

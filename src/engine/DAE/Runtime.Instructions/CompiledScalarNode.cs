@@ -53,7 +53,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	/// of the Sessions table, SessionInfo, NativeSessionInfo and the catalog update path) and a session that sets it must
 	/// keep getting no behaviour change.
 	/// </para>
+	/// <para>
+	/// The locator coarsening is a cost of the <em>approach</em> and not yet one of this set: no error any of the sixteen can
+	/// raise carries a locator in either arm. The three checked arithmetic nodes can raise - on overflow, not on nil - and an
+	/// OverflowException is an ArithmeticException, which <see cref="PlanNode.Execute"/>'s handler turns into a
+	/// DataphorException of User severity carrying the framework message and <em>no</em> locator at all; every enclosing frame
+	/// then passes a User-severity DataphorException through untouched. Nothing else in the set raises. The coarsening becomes
+	/// observable the moment the set widens to a node that raises a RuntimeException, a CompilerException or a
+	/// NullReferenceException, because those are the three branches of that handler that call Program.GetLocation - which
+	/// reads the <em>caught</em> node's Line and LinePos, and with a wrapper in the way that node is this one. Widening the set
+	/// therefore owes a differential case on an error's reported line; widening it to division does not buy a locator back.
+	/// </para>
 	/// </remarks>
+	// NOTE: accepted tradeoff - docs/architecture/sessions-processes-plans.md says execution is interpretation of the
+	// plan-node tree and that there is no IL generation. That page describes the shipped engine and was left as it is:
+	// System.Linq.Expressions does emit IL, but only with this switch on, nothing in the product turns it on, ShouldEmitIL
+	// still reads nothing, and the page is 9 words under its 1,500-word cap so a sentence there would mean splitting it for
+	// text research-expression-compilation-spike may delete. docs/precompilation-research.md is the page that owns the
+	// subject and names this prototype. Revisit if the prototype is ever switched on by default, which is the point at
+	// which the architecture page's claim becomes wrong about the product rather than about a measurement switch.
 	internal sealed class CompiledScalarNode : PlanNode
 	{
 		#region The switch and the count
@@ -185,10 +203,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		/// <summary>
 		/// The closed set, keyed by exact type so that a subclass of one of these is never mistaken for it. Division, div and
-		/// mod are left out on purpose: they are the nodes that raise on nil-free arguments (divide by zero), and an error
-		/// raised inside a compiled subtree gets the coarser locator described on this class. Integer and Boolean only, also
-		/// on purpose: their runtime values are boxed int and bool that own nothing, which keeps the prototype out of the
-		/// value-ownership rules of docs/architecture/value-lifetime.md and docs/architecture/operand-ownership.md.
+		/// mod are left out to keep the set to operations that raise only on overflow, which is the one failure the locator
+		/// paragraph on this class shows to be indistinguishable between the two arms; a divide by zero would be too, so this
+		/// is a narrowness worth widening first if the set is ever widened at all. Integer and Boolean only, also on purpose:
+		/// their runtime values are boxed int and bool that own nothing, which keeps the prototype out of the value-ownership
+		/// rules of docs/architecture/value-lifetime.md and docs/architecture/operand-ownership.md.
 		/// </summary>
 		// Built once and never written again, so concurrent reads need no lock.
 		private static readonly Dictionary<Type, Eligibility> _eligibility = BuildEligibility();
@@ -249,6 +268,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		// define it, so no instruction node has one and no arity subclass runs one. A build that defined it would have to
 		// add the check here.
 
+		// NOTE: a compiled subtree also skips the CleanupOperand call the arity subclasses make per operand, and the set is
+		// safe only because of what its values are: an in or const operand's cleanup is DataValue.DisposeValue, which is a
+		// no-op on a boxed int or bool, and no operand of the sixteen is declared var, whose cleanup is a write-back to the
+		// caller's slot. Neither fact is checked here, because an operator's Signature is a property of the registered
+		// operator rather than of the node class and the set is closed to node classes the engine's own system library
+		// registers. Widening the set - to a node class a D4 library could bind to an operator of its own through
+		// "create operator ... class", or to any type whose values are not boxed primitives - has to check
+		// Operator.Signature's modifiers here and reproduce the cleanup in the emitter.
+
 		/// <summary>Whether the whole subtree rooted at this node can be compiled.</summary>
 		private static bool IsCompilable(PlanNode node)
 		{
@@ -259,10 +287,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (eligibility.OverridesBeforeExecute)
 				return false;
 
-			// A subtree a device will execute is not ours: DetermineDeviceVisitor has already set this flag on every node it
-			// prepared, and compiling a predicate the SQL Server device was about to translate into SQL would be both slower
-			// and wrong. A breakable node is a debugger stepping point that Execute yields at, and compiling one away would
-			// silently remove a breakpoint; instruction nodes are not breakable by default, but check rather than assume.
+			// A subtree a device will execute is not ours. CompileScalarExpressionVisitor skips the whole region under a
+			// device-supported node and says why; this is the per-node half of that condition, and it is the half that holds
+			// if this is ever called from anywhere else. A breakable node is a debugger stepping point that Execute yields
+			// at, and compiling one away would silently remove a breakpoint; instruction nodes are not breakable by default,
+			// but check rather than assume.
 			if (node.DeviceSupported || node.IsBreakable)
 				return false;
 
@@ -474,6 +503,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		// correctness. Keying on the row type rather than resolving the column at compile time is deliberate - the position
 		// a name resolves to is a property of the row that arrives, which is exactly what USECOLUMNLOCATIONBINDING assumed
 		// and is switched off for.
+		// NOTE: one entry, matched by reference, so the hoist pays only where the row type arriving at a site is the same
+		// instance row after row. It is for a scan - Schema.TableType.RowType caches its row type and the rows of a scan
+		// carry that one instance - but a site fed rows whose type is built per row would miss every time and cost a
+		// ColumnBinding allocation on top of the lookup it was meant to remove, which would make the compiled arm slower
+		// than the interpreter there. The hit rate is not measured. research-expression-compilation-spike has to measure it
+		// before it attributes any of its gain to this hoist; if it turns out to be site-dependent, key the memo on a small
+		// array or fall back to the plain lookup after a miss.
 		private sealed class ColumnBindingCache
 		{
 			public ColumnBinding Binding;

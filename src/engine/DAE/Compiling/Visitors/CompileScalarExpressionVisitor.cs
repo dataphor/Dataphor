@@ -30,23 +30,45 @@ namespace Alphora.Dataphor.DAE.Compiling.Visitors
 	/// </para>
 	/// <para>
 	/// Because the traversal then walks into the wrapper and on into the subtree it kept, the depth counter below is what
-	/// stops a subtree from being wrapped twice - once as a whole and again one operation at a time.
+	/// stops a subtree from being wrapped twice - once as a whole and again one operation at a time. The same counter skips
+	/// the whole subtree under a device-supported node, and that is a correctness condition rather than an optimization;
+	/// see <see cref="IsSkipped"/>.
 	/// </para>
 	/// </remarks>
 	internal class CompileScalarExpressionVisitor : PlanNodeVisitor
 	{
-		/// <summary>How many wrappers this traversal is currently inside; nothing below one is considered again.</summary>
-		private int _insideCompiled;
+		/// <summary>How many skipped nodes this traversal is currently inside; nothing below one is considered again.</summary>
+		private int _skipDepth;
+
+		/// <summary>Whether this node's whole subtree is off limits, so that the counter is raised for the length of it.</summary>
+		/// <remarks>
+		/// A wrapper, because the traversal walks on into the subtree it kept and that subtree is already compiled.
+		/// <para>
+		/// A device-supported node, because the device executes that whole subtree and the plan nodes under it are never
+		/// executed, so compiling one is wasted prepare time - and worse than wasted. DeviceSupported is set per node, and a
+		/// device-supported RestrictNode's own condition is <em>not</em> device-supported, so without this the condition of a
+		/// restriction the catalog or an SQL device runs would be replaced. Device translation type-tests those children -
+		/// <c>restrictNode.Nodes[1] is InstructionNodeBase</c> in ServerCatalogDevice.TranslateRestrictNode, and the two
+		/// sargability sites in RestrictNode - and a wrapper is not one, so a translation that read a wrapped condition would
+		/// report the node unsupported. That is not only slower: the re-translation path is Program.EnsurePrepared, which
+		/// re-prepares a device node whose DeviceNode a device-supported parent cleared, and it ignores the unsupported
+		/// result, leaving the node to be executed by the device with a null DeviceNode.
+		/// </para>
+		/// </remarks>
+		private static bool IsSkipped(PlanNode node)
+		{
+			return (node is CompiledScalarNode) || node.DeviceSupported;
+		}
 
 		public override void PreOrderVisit(Plan plan, PlanNode node)
 		{
-			if (node is CompiledScalarNode)
+			if (IsSkipped(node))
 			{
-				_insideCompiled++;
+				_skipDepth++;
 				return;
 			}
 
-			if (_insideCompiled > 0)
+			if (_skipDepth > 0)
 				return;
 
 			// Only children are replaced, so a plan whose root is itself an eligible expression compiles nothing. Deliberate:
@@ -61,8 +83,10 @@ namespace Alphora.Dataphor.DAE.Compiling.Visitors
 
 		public override void PostOrderVisit(Plan plan, PlanNode node)
 		{
-			if (node is CompiledScalarNode)
-				_insideCompiled--;
+			// Nothing in this pass changes DeviceSupported or a node's type, so this answers for the same nodes PreOrderVisit
+			// raised the counter for.
+			if (IsSkipped(node))
+				_skipDepth--;
 		}
 	}
 }
