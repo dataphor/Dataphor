@@ -332,11 +332,49 @@ namespace Alphora.Dataphor.DAE.Schema
 		}
 
 		/// <summary>Attaches the library given by ALibraryName from ALibraryDirectory. AIsAttached indicates whether this library is being attached as part of catalog startup.</summary>
+		/// <remarks>
+		/// Retained for extensions compiled against it; it is tolerant of a directory that holds no descriptor for the library, as it
+		/// always was. A new caller wants one of the two methods below instead: <see cref="AttachLibraryFromDirectory"/> where a missing
+		/// descriptor is an error the caller must hear about, <see cref="TryAttachLibrary"/> where it must not raise.
+		/// </remarks>
 		public static void AttachLibrary(Program program, string libraryName, string libraryDirectory, bool isAttached)
 		{
+			TryAttachLibrary(program, libraryName, libraryDirectory, isAttached);
+		}
+
+		/// <summary>Attaches the library named by libraryName from libraryDirectory, raising if that directory holds no descriptor for it. The operator path.</summary>
+		/// <remarks>
+		/// This is what the AttachLibrary operator - and an insert into the System.AttachLibrary catalog view, which calls it - does.
+		/// The descriptor's file name is built from the name asked for rather than from what the folder holds, so attaching a library
+		/// under a name that differs from its folder's looks for a file that is not there; naming the file in the error is what makes
+		/// that mistake legible. Nothing has been changed by the time this raises.
+		/// </remarks>
+		public static void AttachLibraryFromDirectory(Program program, string libraryName, string libraryDirectory)
+		{
+			if (!TryAttachLibrary(program, libraryName, libraryDirectory, false))
+				throw new Schema.SchemaException(Schema.SchemaException.Codes.LibraryDescriptorNotFound, libraryName, Path.Combine(libraryDirectory, GetFileName(libraryName)));
+		}
+
+		/// <summary>Attaches as above, answering false and attaching nothing where the directory holds no descriptor for the library. The start-up path, which must not raise.</summary>
+		/// <remarks>
+		/// Answers whether a descriptor was found, not whether a library was added: a library the catalog already has is a no-op and not
+		/// a failure. The start-up re-attach (ServerCatalogDeviceSession.AttachLibraries) runs inside Server.InternalInitializeCatalog,
+		/// where an error would stop the server from starting, so a recorded directory whose descriptor has gone has to leave the server
+		/// startable with the library simply absent.
+		/// </remarks>
+		public static bool TryAttachLibrary(Program program, string libraryName, string libraryDirectory, bool isAttached)
+		{
 			Schema.Library library = GetAvailableLibrary(((Server.Server)program.ServerProcess.ServerSession.Server).InstanceDirectory, libraryName, libraryDirectory);
-			if ((library != null) && !program.Catalog.Libraries.ContainsName(library.Name))
+			if (library == null)
+				return false;
+			// NOTE: accepted tradeoff - attaching a name the catalog already holds does nothing and says nothing, even when the directory
+			// given differs from the one recorded, so a deployment that re-points a library at a new folder is told it succeeded while the
+			// catalog keeps the old folder. Kept silent because the plural AttachLibraries operator relies on this skip, and because a
+			// deployment script may attach optimistically before registering; revisit if a deployment needs to re-point a library at a new
+			// folder, which today has to detach first.
+			if (!program.Catalog.Libraries.ContainsName(library.Name))
 				AttachLibrary(program, library, isAttached);
+			return true;
 		}
 
 		public static void AttachLibrary(Program program, Schema.Library library, bool isAttached)

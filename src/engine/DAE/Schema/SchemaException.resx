@@ -570,4 +570,7 @@
   <data name="113251" xml:space="preserve">
     <value>Library "{0}" cannot be dropped inside an explicit transaction, because dropping a library deletes its directory and a rollback cannot restore it.</value>
   </data>
+  <data name="113252" xml:space="preserve">
+    <value>Library "{0}" cannot be attached because the library descriptor "{1}" was not found.</value>
+  </data>
 </root>

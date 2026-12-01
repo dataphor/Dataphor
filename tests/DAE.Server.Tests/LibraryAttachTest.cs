@@ -87,12 +87,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// The constraint the two silent cases below have to be fixed around: the start-up re-attach
+		/// The constraint the raising cases below had to be fixed around: the start-up re-attach
 		/// (ServerCatalogDeviceSession.AttachLibraries) runs inside Server.InternalInitializeCatalog, so an error raised there
 		/// would stop the server from starting at all. A deployment folder that has been deleted or moved behind the server's
 		/// back must therefore leave the server startable - the library is simply not in the catalog - however loudly the
-		/// AttachLibrary operator comes to complain about the same missing descriptor. The recorded directory survives the
+		/// AttachLibrary operator now complains about the same missing descriptor. The recorded directory survives the
 		/// start that could not use it, so putting the folder back brings the library back.
+		///
+		/// The start does write one warning per library it could not re-attach, which this case deliberately does not assert:
+		/// the test server runs with logging off (TestServerInstance takes LoggingEnabled from TestEnvironment.LoggingEnabled)
+		/// and turning it on would have the fixture write the machine's event log.
 		/// </summary>
 		[Test]
 		public void AServerStartsWhenARecordedLibraryDirectoryHasGone()
@@ -145,41 +149,75 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// Pinned rather than fixed: attaching a name that has no descriptor in the given directory raises nothing and changes
-		/// nothing. AttachLibrary goes through GetAvailableLibrary, which returns null when the .d4l is absent, and the operator
-		/// then does nothing at all - so an administrator who points it at the wrong folder gets silence. The parent plan ticket
-		/// expected an error here; this records what the engine does.
+		/// A deployment pointed at a folder that holds no descriptor for the name it is attaching is told so, rather than being
+		/// told nothing: error 113252, naming the file the engine looked for. The silence this replaces let an installer go on to
+		/// its next step with the application not installed.
 		/// </summary>
 		[Test]
-		public void AttachingFromADirectoryWithNoDescriptorDoesNothing()
+		public void AttachingFromADirectoryWithNoDescriptorRaisesAndNamesTheDescriptor()
 		{
-			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingFromADirectoryWithNoDescriptorDoesNothing)))
+			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingFromADirectoryWithNoDescriptorRaisesAndNamesTheDescriptor)))
 			{
 				instance.Server.Start();
 				string empty = Path.Combine(DeploymentDirectory(instance), "AttachNothing");
 				Directory.CreateDirectory(empty);
 
-				Assert.DoesNotThrow(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachNothing"), Literal(empty))));
+				Exception exception = Assert.Catch(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachNothing"), Literal(empty))));
+
+				DataphorException error = FindError(exception, (int)Schema.SchemaException.Codes.LibraryDescriptorNotFound);
+				Assert.That(error, Is.Not.Null, exception.ToString());
+				Assert.That(error.Message, Does.Contain(Path.Combine(empty, "AttachNothing.d4l")));
 				Assert.That(IsAttached(instance, "AttachNothing"), Is.False);
 			}
 		}
 
 		/// <summary>
-		/// The same silence, reached by the mistake a deployment actually makes: GetAvailableLibrary builds the file name from
-		/// the library name it is asked for and not from what the folder holds, so AttachLibrary('A', '...\B') looks for
-		/// B\A.d4l. Neither the name asked for nor the name on disk is attached.
+		/// The same error, reached by the mistake a deployment actually makes: GetAvailableLibrary builds the file name from the
+		/// library name it is asked for and not from what the folder holds, so AttachLibrary('A', '...\B') looks for B\A.d4l.
+		/// The message must name that file - the one built from the name asked for - because seeing a descriptor the folder does
+		/// not hold beside the descriptor it does is what tells an administrator the two names differ.
 		/// </summary>
 		[Test]
-		public void AttachingALibraryUnderTheWrongNameDoesNothing()
+		public void AttachingALibraryUnderTheWrongNameNamesTheDescriptorItLookedFor()
 		{
-			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingALibraryUnderTheWrongNameDoesNothing)))
+			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingALibraryUnderTheWrongNameNamesTheDescriptorItLookedFor)))
 			{
 				instance.Server.Start();
 				string folder = DeployLibraryFolder(instance, "AttachNamed");
 
-				Assert.DoesNotThrow(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachMisnamed"), Literal(folder))));
+				Exception exception = Assert.Catch(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachMisnamed"), Literal(folder))));
+
+				DataphorException error = FindError(exception, (int)Schema.SchemaException.Codes.LibraryDescriptorNotFound);
+				Assert.That(error, Is.Not.Null, exception.ToString());
+				Assert.That(error.Message, Does.Contain(Path.Combine(folder, "AttachMisnamed.d4l")));
 				Assert.That(IsAttached(instance, "AttachMisnamed"), Is.False);
 				Assert.That(IsAttached(instance, "AttachNamed"), Is.False);
+			}
+		}
+
+		/// <summary>
+		/// Pinned rather than fixed, and the one silence this fixture still holds: attaching a name the catalog already has does
+		/// nothing and raises nothing, even when the directory given is a different folder that does hold a descriptor for it -
+		/// so a deployment that re-points a library at a new folder is told it succeeded while the catalog keeps the old folder.
+		/// Kept silent because the plural AttachLibraries operator relies on the same skip and because a deployment script may
+		/// attach optimistically before registering; see the NOTE at the ContainsName branch in LibraryUtility.TryAttachLibrary.
+		/// </summary>
+		[Test]
+		public void AttachingAnAlreadyAttachedLibraryFromAnotherFolderIsSilentAndKeepsTheFirstFolder()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingAnAlreadyAttachedLibraryFromAnotherFolderIsSilentAndKeepsTheFirstFolder)))
+			{
+				instance.Server.Start();
+				string first = DeployLibraryFolder(instance, "AttachRepoint");
+				instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachRepoint"), Literal(first)));
+
+				// A second, equally valid deployment of the same library: the same descriptor under the same name, elsewhere.
+				string second = Path.Combine(DeploymentDirectory(instance), "AttachRepoint-v2");
+				Directory.CreateDirectory(second);
+				File.Copy(Path.Combine(first, "AttachRepoint.d4l"), Path.Combine(second, "AttachRepoint.d4l"));
+
+				Assert.DoesNotThrow(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachRepoint"), Literal(second))));
+				Assert.That(AttachedDirectory(instance, "AttachRepoint"), Is.EqualTo(first), "The attach of an already-attached library moved the recorded directory.");
 			}
 		}
 

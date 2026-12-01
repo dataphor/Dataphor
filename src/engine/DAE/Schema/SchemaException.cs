@@ -463,7 +463,10 @@ namespace Alphora.Dataphor.DAE.Schema
 			
 			/// <summary>Error code 113251: "Library "{0}" cannot be dropped inside an explicit transaction, because dropping a library deletes its directory and a rollback cannot restore it."</summary>
 			CannotDropLibraryInExplicitTransaction = 113251,
-		}		
+
+			/// <summary>Error code 113252: "Library "{0}" cannot be attached because the library descriptor "{1}" was not found."</summary>
+			LibraryDescriptorNotFound = 113252,
+		}
 
 		// Resource manager for this exception class
 		private static ResourceManager _resourceManager = new ResourceManager("Alphora.Dataphor.DAE.Schema.SchemaException", typeof(SchemaException).Assembly);

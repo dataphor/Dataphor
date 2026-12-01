@@ -255,7 +255,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			string libraryName = (string)arguments[0];
 			string libraryDirectory = (string)arguments[1];
 			
-			LibraryUtility.AttachLibrary(program, libraryName, libraryDirectory, false);
+			LibraryUtility.AttachLibraryFromDirectory(program, libraryName, libraryDirectory);
 			
 			return null;
 		}

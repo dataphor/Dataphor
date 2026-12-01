@@ -980,7 +980,8 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				try
 				{
 					foreach (KeyValuePair<string, string> libraryDirectory in libraryDirectories)
-						LibraryUtility.AttachLibrary(program, libraryDirectory.Key, libraryDirectory.Value, true);
+						if (!LibraryUtility.TryAttachLibrary(program, libraryDirectory.Key, libraryDirectory.Value, true))
+							LogMissingLibraryDescriptor(libraryDirectory.Key, libraryDirectory.Value);
 				}
 				finally
 				{
@@ -991,6 +992,26 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			{
 				ReleaseCatalogStoreConnection();
 			}
+		}
+
+		/// <summary>
+		/// Says in the instance log that a recorded library directory could not be used. The start-up re-attach cannot raise - it runs
+		/// inside Server.InternalInitializeCatalog - so this is the only trace an administrator gets of a deployment folder that has
+		/// been moved or emptied behind the server's back. A server with logging off writes nothing, as with every other log line.
+		/// </summary>
+		private void LogMissingLibraryDescriptor(string libraryName, string libraryDirectory)
+		{
+			ServerProcess.ServerSession.Server.LogMessage
+			(
+				LogEntryType.Warning,
+				String.Format
+				(
+					"Library \"{0}\" was not attached from its recorded directory \"{1}\" because the library descriptor \"{2}\" was not found. The library is not in the catalog for this run; the recorded directory is kept, so restoring the descriptor and restarting the server will attach it again.",
+					libraryName,
+					libraryDirectory,
+					System.IO.Path.Combine(libraryDirectory, LibraryUtility.GetFileName(libraryName))
+				)
+			);
 		}
 
 		public void SetLibraryDirectory(string libraryName, string libraryDirectory)
