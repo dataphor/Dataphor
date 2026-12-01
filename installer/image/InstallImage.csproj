@@ -75,13 +75,24 @@
     glob, never by a file list, so a page added under docs\users-guide\ reaches the image without anyone remembering.
     docs\architecture\, docs\contributing\, docs\migration-notes* and docs\modernization-plan* are left out, and so is any
     folder added to docs\ later until it is named here: those are this repository's documents, not the product's.
+
+    docs\README.md is left out for that same reason, although in the repository it is the index of this set. It indexes
+    *every* document under docs\, and 44 of its links point at the repository documents just excluded, so in the image it
+    would be a contents page most of whose entries lead nowhere (measured 2026-12-01 by resolving every relative link in the
+    shipped pages against the shipped set). Each of the three guides keeps its own README.md, which is what the installed
+    folder is read through until installer-msi gives the Documentation feature an index written for the image.
+
+    Ten links in six of the shipped pages do still leave the set, to seven targets: five into docs\architecture\, three to
+    AGENTS.md, one to docs\migration-notes.md and one to the plan's appendix B. installer-msi carries the arm that resolves
+    them and turns that measurement into a check over the built image's docs\ folder, so the next page added here cannot
+    quietly bring a dead link back.
   -->
   <ItemGroup>
     <DataphorImageDocFolder Include="users-guide" />
     <DataphorImageDocFolder Include="developers-guide" />
     <DataphorImageDocFolder Include="reference" />
     <DataphorImageDocFolder Include="images" />
-    <DataphorImageDocFile Include="$(_DataphorRepositoryRoot)docs\README.md;$(_DataphorRepositoryRoot)docs\glossary.md;$(_DataphorRepositoryRoot)docs\bibliography.md" />
+    <DataphorImageDocFile Include="$(_DataphorRepositoryRoot)docs\glossary.md;$(_DataphorRepositoryRoot)docs\bibliography.md" />
   </ItemGroup>
 
   <!-- Every write and delete below goes through _DataphorImageDirFull, which this target confines to artifacts\image\<something>\. -->
@@ -169,6 +180,12 @@
         a machine with all three shared frameworks installed binds to the Desktop copy - and keeping the base framework's
         facade instead would leave the three Windows programs unable to load WPF at all. Anything still colliding after the
         ranking is a real disagreement, and the error below fails the build on it.
+
+        NOTE: only the Desktop-over-base half of that ranking is load-bearing, and it is the measured one. The
+        Desktop-over-ASP.NET-Core half is arbitrary: for the four files those two frameworks both ship the assembly version
+        and the file version are equal and only build metadata differs, so either copy works. If a future runtime ever ships
+        different versions of one of them, the rank prefers Desktop silently rather than failing. If that matters, compare
+        the AssemblyVersion metadata that ResolvedFileToPublish carries and keep the highest, instead of trusting the rank.
       -->
       <_DataphorImageDesktopFile Include="@(_DataphorImageProgramFile)" Condition="'%(_DataphorImageProgramFile.NuGetPackageId)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
       <_DataphorImageAspNetFile Include="@(_DataphorImageProgramFile)" Condition="'%(_DataphorImageProgramFile.NuGetPackageId)' == 'Microsoft.AspNetCore.App.Runtime.win-x64'" />
@@ -255,7 +272,7 @@
           RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
 
     <!-- Mirror: delete what the build did not put there, as Layout.csproj does for the runtime layout. -->
-    <!-- NOTE: empty folders left behind (a library dropped from the layout, a docs page deleted) are not removed, the same gap Layout.csproj records for itself; the server loads only a folder that holds <Name>.d4l, and the installer harvests files. If that stops being true, remove empty folders here too. -->
+    <!-- NOTE: empty folders left behind are not removed, in two cases that differ. A docs page or a package file deleted leaves its folder, which is the gap Layout.csproj records for itself. A library dropped from the layout leaves Libraries\<Name>\ behind *here*, where Layout.csproj does remove that one folder - it has the library list to compare against and this project has only the layout's files. Harmless while every reader of the image is either the server, which loads only a folder holding <Name>.d4l, or a harvest that walks files; installer-msi is the first such harvest, which is the revisit condition Layout.csproj's own NOTE names, so confirm there that WiX's <Files Include="...\**" /> yields no component for a folder with no files in it, and remove empty folders here if it does not. -->
     <ItemGroup>
       <_DataphorImageExisting Include="$(_DataphorImageDirFull)**" />
       <_DataphorImageStale Include="@(_DataphorImageExisting)" Exclude="@(_DataphorImageTarget)" />

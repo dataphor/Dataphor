@@ -33,6 +33,14 @@
     Only installer/image/InstallImage.csproj asks for the identifier on a build, and only it publishes self-contained.
     A library needs nothing here: a self-contained publish does not pass its runtime identifier down to a referenced
     project, so only the programs' own assets files are asked for a win-x64 target.
+
+    The condition is OutputType and not a list of the seven shipped programs, because OutputType is the only signal this
+    file has: Directory.Build.props is evaluated before a project body sets it, and nothing here can see the image's program
+    list. So four executables the image does not ship are asked for the identifier too - tests\Dataphor.Benchmarks,
+    tests\TestHarness, tests\Frontend.Client.WPF.Tests and tools\net-spike\EngineCheck - and all it costs each of them is
+    one more target in its assets file. The alternative is the property in seven project files plus a checklist line to keep
+    them in step, which is worse. The projects `dotnet test` runs are unaffected - Common.Tests, DAE.Server.Tests and
+    UI.Tests set no OutputType at all, so they stay Library.
   -->
   <PropertyGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
