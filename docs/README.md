@@ -131,7 +131,25 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [What is alive](architecture/what-is-alive.md): which projects are in use, which are parked, and what the port removed.
   - [Third-party code in the tree](architecture/third-party-code.md): the third-party libraries and binaries the tree carries.
 - [Modernization plan](modernization-plan.md): the plan for moving Dataphor to .NET 10, with its workstreams, decisions and sequencing.
-- [Migration notes](migration-notes.md): the changes that an application, a deployment script or a custom extension will notice.
+- [Migration notes](migration-notes.md): the changes that an application, a deployment script or a custom extension will notice. The index; the entries are on one page per kind of thing an application contains, under `migration-notes/`:
+  - [D4 language](migration-notes/d4-language.md): statements, expressions, operator signatures, registered D4 class names, error codes.
+    - [Printed and scripted D4](migration-notes/d4-language/printed-and-scripted-d4.md): the D4 the server writes out rather than runs.
+    - [Defaults, checks and handlers](migration-notes/d4-language/defaults-checks-and-handlers.md): a column's or a table's default, check and handler, and what a running form is told about them.
+  - [D4 transactions and rights](migration-notes/d4-transactions.md): transactions, application transactions, isolation levels, rights, ownership.
+  - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
+  - [Catalog and libraries](migration-notes/catalog-and-libraries.md): the catalog store, `.d4l` descriptors, library registration and upgrade, library assemblies.
+  - [Devices and connections](migration-notes/devices-and-connections.md): the SQL Server, PostgreSQL and ODBC devices, the parked ones, what reaches a back end differently.
+  - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.
+  - [Extensions: the engine](migration-notes/extensions-engine.md): engine, compiler and runtime types a custom extension builds against.
+    - [Value ownership](migration-notes/extensions-engine/value-ownership.md): who owns a value a plan node is handed or hands back.
+  - [Extensions: the catalog](migration-notes/extensions-catalog.md): the catalog device session, the store abstraction, schema object identity.
+  - [Extensions: protocol and hosting](migration-notes/extensions-client-and-protocol.md): what a program that *hosts* a server contains.
+    - [Client and provider](migration-notes/extensions-client-and-protocol/client-and-provider.md): what a program that *connects* to one contains, the ADO.NET provider included.
+  - [Extensions: the user interface](migration-notes/extensions-user-interface.md): the controls, the Frontend client, the development environment's public surface.
+  - [Extensions: assemblies and the platform](migration-notes/extensions-platform.md): assembly names and versions, .NET APIs that are gone or throw, package versions.
+  - [Deployment and hosting](migration-notes/deployment-and-hosting.md): the host executables and the Windows service, instance folders and settings, ports.
+  - [Command-line tools](migration-notes/command-line-tools.md): the `dataphor` tool's commands and the five 3.1 executables.
+  - [Building from source](migration-notes/building-from-source.md): the repository layout, the projects, the packages.
 - [Test coverage report](coverage-report.md): what the test suite reaches in the engine and what it does not, measured on one full run with the coverage collector switched on.
 - [Performance baseline](perf-baseline.md): how fast the engine is, recorded by the test suite and by the benchmark program so that a large slowdown is visible, and the procedure for the one-off comparison with 3.1.
 - [Contributing](contributing/README.md): how to build, test and document the project - what you need installed, which solution to open, where the build puts things, and the conventions the documentation under `docs/` follows.

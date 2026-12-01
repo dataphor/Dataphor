@@ -1,244 +1,244 @@
-section	key	page	first_words
-Building from source	a029e47621ce	docs/migration-notes/building-from-source.md	The repository is reorganized: the product code is
-Building from source	bd1b20f3230e	docs/migration-notes/building-from-source.md	The repository builds with `dotnet build`; the old
-Building from source	fd25d7a952ad	docs/migration-notes/building-from-source.md	The data-access client (`Alphora.Dataphor.DAE.Client`), the ADO.NET provider (`Alphora.Dataphor.DAE.Client.Provider`)
-Building from source	92d6f39aa70b	docs/migration-notes/building-from-source.md	The engine (Base, Base.Windows, DAE), the server and
-Building from source	01f79af644b1	docs/migration-notes/building-from-source.md	The client-neutral Frontend user-interface layer (`Alphora.Dataphor.Frontend.Client`) and the
-Building from source	c8ad748ea2f9	docs/migration-notes/building-from-source.md	The Windows implementation of the Frontend user-interface layer
-Building from source	649add4346fe	docs/migration-notes/building-from-source.md	The Windows client program is an SDK-style `net10.0-windows`
-Building from source	a48eaf709702	docs/migration-notes/building-from-source.md	The tray configuration utility is an SDK-style `net10.0-windows`
-Building from source	89d30efd94ae	docs/migration-notes/building-from-source.md	The development environment ships in the runtime layout's
-Building from source	13ba68f87406	docs/migration-notes/building-from-source.md	The development environment's docking window library is the
-Building from source	ecd09ab5d4d2	docs/migration-notes/building-from-source.md	The script editor's five syntax-highlighting definitions (`CS-Mode.xshd`, `D4-Mode.xshd`,
-Platform and deployment	62f8e7c0d032	docs/migration-notes/command-line-tools.md	A new command-line program ships beside the existing
-Platform and deployment	fdb14d1d6bba	docs/migration-notes/command-line-tools.md	The `dataphor` command-line program gained a second group
-Platform and deployment	176b1ac615b9	docs/migration-notes/command-line-tools.md	The `dataphor` command-line program gained a third group
-Platform and deployment	472be63b9580	docs/migration-notes/command-line-tools.md	The `dataphor` command-line program gained a fourth group
-Platform and deployment	2a7689d34f1c	docs/migration-notes/command-line-tools.md	The `dataphor` command-line program gained an interactive D4
-Platform and deployment	1883943b5abb	docs/migration-notes/extensions-client-and-protocol.md	`ServiceUtility` (assembly `Alphora.Dataphor.DAE.Host`) gained one member: `bool TryGetServiceStatus(string
-Platform and deployment	e391d092112e	docs/migration-notes/command-line-tools.md	`D4Runner.exe` is unchanged in everything a script can
-Platform and deployment	b07e11dc77e6	docs/migration-notes/extensions-platform.md	Everything runs on .NET 10; nothing runs on
-Platform and deployment	5f51b75df6c3	docs/migration-notes/deployment-and-hosting.md	Clients and server must be the same major
-Platform and deployment	50ad09fa7120	docs/migration-notes/catalog-and-libraries.md	The embedded catalog store is SQLite; SQL Server
-Platform and deployment	52d410816c07	docs/migration-notes/deployment-and-hosting.md	The Windows service is registered by the service
-Platform and deployment	047284e44dc4	docs/migration-notes/extensions-platform.md	The ASP.NET WebForms web client is removed.
-Platform and deployment	f80090b25a9e	docs/migration-notes/extensions-platform.md	The Silverlight client is removed.
-Platform and deployment	251ea3bc210f	docs/migration-notes/deployment-and-hosting.md	The `AllowSilverlightClients` instance setting is removed. It only
-Platform and deployment	aefe66acb699	docs/migration-notes/deployment-and-hosting.md	The `UseServiceConfiguration` instance setting is removed, and with
-Platform and deployment	5b480d023b96	docs/migration-notes/deployment-and-hosting.md	ClickOnce deployment of the Windows client moves to
-Platform and deployment	deddf806b5c9	docs/migration-notes/extensions-platform.md	String comparison and culture behaviour are pinned to
-Platform and deployment	6a1ceede7060	docs/migration-notes/catalog-and-libraries.md	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
-Platform and deployment	3b66410934f7	docs/migration-notes/catalog-and-libraries.md	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
-Platform and deployment	5dfb5c2cc872	docs/migration-notes/catalog-and-libraries.md	The `PGSQLConnection` library is built and shipped again,
-Platform and deployment	63de13ecf582	docs/migration-notes/extensions-platform.md	The SQLite catalog store uses `System.Data.SQLite.Core` 1.0.119 (3.1
-Platform and deployment	eb8c4b8e326e	docs/migration-notes/deployment-and-hosting.md	The SQLite catalog store always runs in write-ahead-logging
-Platform and deployment	cc1f63d5a961	docs/migration-notes/deployment-and-hosting.md	A session waits at most `BusyTimeout` milliseconds for
-Platform and deployment	324616eba447	docs/migration-notes/deployment-and-hosting.md	Installing and uninstalling the Windows service no longer
-Platform and deployment	64c63380dff1	docs/migration-notes/extensions-client-and-protocol.md	`ServiceUtility` and the `ServiceStatus` enum moved out of
-Platform and deployment	6c8c25a97896	docs/migration-notes/deployment-and-hosting.md	`DAEServer.exe` (the console host) and `DAEService.exe` (the Windows
-Platform and deployment	f632895f711c	docs/migration-notes/deployment-and-hosting.md	A console host is stopped with Ctrl+C, or
-Platform and deployment	2611ba7013d1	docs/migration-notes/command-line-tools.md	`DAEServer.exe` rejects a command line it does not
-Platform and deployment	26514b22865f	docs/migration-notes/deployment-and-hosting.md	Neither host executable has an application configuration file
-Platform and deployment	40dafa600191	docs/migration-notes/deployment-and-hosting.md	Both host executables run with server, non-concurrent garbage
-Platform and deployment	4ce3012f36ce	docs/migration-notes/deployment-and-hosting.md	The machine's list of server instances carries the
-Platform and deployment	c2f5376946c2	docs/migration-notes/deployment-and-hosting.md	An instance configured to require a secured connection
-Platform and deployment	e3f8112db66d	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	A client connection whose security mode is `Transport`
-Platform and deployment	fe11733cd06e	docs/migration-notes/deployment-and-hosting.md	A process can be pointed at a different
-Platform and deployment	dba328cb6903	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	A client process can be pointed at an
-Platform and deployment	6baf75f01456	docs/migration-notes/deployment-and-hosting.md	A connection whose client has stopped sending its
-D4, catalog and libraries	a48757e80bc0	docs/migration-notes/devices-and-connections.md	The D4 class `Connection.SQLCEConnection` no longer exists; the
-D4, catalog and libraries	57dcc478884b	docs/migration-notes/d4-transactions.md	Distributed (DTC) transactions are not supported: setting `UseDTC`
-D4, catalog and libraries	7cf87608eef6	docs/migration-notes/d4-language.md	An update of `System.Processes` that reaches the end
-D4, catalog and libraries	39442bf6c220	docs/migration-notes/d4-transactions.md	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
-D4, catalog and libraries	1925d78940b4	docs/migration-notes/d4-transactions.md	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with
-D4, catalog and libraries	9de2f79e0989	docs/migration-notes/d4-language.md	The FHIR, CQF and PHINVADS libraries are parked
-D4, catalog and libraries	c9b83acef4ed	docs/migration-notes/devices-and-connections.md	The MySQL, DB2, DB2/400, InterSystems Caché, Linter and
-D4, catalog and libraries	eda4091b86ab	docs/migration-notes/devices-and-connections.md	Devices and connections for Oracle (through the Microsoft
-D4, catalog and libraries	db3657ef17b6	docs/migration-notes/devices-and-connections.md	The `ODBCConnection` library ships again, so the D4
-D4, catalog and libraries	21802845c4a6	docs/migration-notes/devices-and-connections.md	The `PGSQLDevice` library is built and shipped again,
-D4, catalog and libraries	b82aca0dd7eb	docs/migration-notes/devices-and-connections.md	What an application can see in the PostgreSQL
-D4, catalog and libraries	13962dce8aab	docs/migration-notes/devices-and-connections.md	The SQL Server device and the SQL Server
-D4, catalog and libraries	b84a58c9af3c	docs/migration-notes/devices-and-connections.md	**SQL Server 2022 is the supported minimum** for
-D4, catalog and libraries	d80da66e13f3	docs/migration-notes/devices-and-connections.md	Text written to SQL Server through the SQL
-D4, catalog and libraries	23495360e85f	docs/migration-notes/catalog-and-libraries.md	The `TestFramework` test library no longer requires `MSSQLDevice`
-D4, catalog and libraries	56d432b6ae6b	docs/migration-notes/catalog-and-libraries.md	No test library creates a SQL Server device
-D4, catalog and libraries	20a448cb9f57	docs/migration-notes/d4-language/printed-and-scripted-d4.md	The source text kept for an operator written
-D4, catalog and libraries	3ce77419b60c	docs/migration-notes/d4-language.md	New error 130103, "The catalog store is locked
-D4, catalog and libraries	ce5fcb570327	docs/migration-notes/catalog-and-libraries.md	A transaction holds the catalog store's write lock
-D4, catalog and libraries	8d3c2cf91525	docs/migration-notes/d4-transactions.md	Rolling back a transaction begun at isolation level
-D4, catalog and libraries	8631b8bdee68	docs/migration-notes/d4-transactions.md	`SetObjectOwner` on a name that resolves to no
-D4, catalog and libraries	5a604073936c	docs/migration-notes/d4-transactions.md	`SetObjectOwner` and `SetRightOwner` take the rights away from
-D4, catalog and libraries	c9306aac0c0b	docs/migration-notes/d4-transactions.md	A change to who may use a right
-D4, catalog and libraries	96aa0f4835ca	docs/migration-notes/d4-transactions.md	Inside a joined application transaction, reading a table
-D4, catalog and libraries	e59cc597491c	docs/migration-notes/d4-transactions.md	Statements that change a table on the in-memory
-D4, catalog and libraries	da2f659d74f4	docs/migration-notes/catalog-and-libraries.md	The D4 `System` library is version 4.0.0.0 (it
-D4, catalog and libraries	ad111829829b	docs/migration-notes/catalog-and-libraries.md	A library's assembly gets its private managed and
-D4, catalog and libraries	9972e59cb96c	docs/migration-notes/d4-language.md	A D4 server link whose metadata asks for
-D4, catalog and libraries	66fe09f29298	docs/migration-notes/d4-language/printed-and-scripted-d4.md	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
-D4, catalog and libraries	acfac7bd64af	docs/migration-notes/extensions-engine.md	The parse tree the D4 parser builds for
-D4, catalog and libraries	14f2e4396037	docs/migration-notes/d4-language/printed-and-scripted-d4.md	Printed D4 keeps the metadata tags in the
-D4, catalog and libraries	f3c7d4eb6b86	docs/migration-notes/d4-language.md	`drop server <name>`, `alter server <name>` and the
-D4, catalog and libraries	f7686be0a82b	docs/migration-notes/d4-transactions.md	A transaction that rolls back an `alter server
-D4, catalog and libraries	982022d2d625	docs/migration-notes/d4-language.md	An `insert`, `update` or `delete` whose target narrows
-D4, catalog and libraries	52493536092b	docs/migration-notes/d4-values.md	A table assignment (`MyTable := <expression>`) evaluates its
-D4, catalog and libraries	64d15d36b2f4	docs/migration-notes/d4-language.md	Reading JSON through the `System.Internet` library fails if
-D4, catalog and libraries	cb5d05067ded	docs/migration-notes/d4-language.md	A statement no longer fails because the connection
-D4, catalog and libraries	e2fb114121ac	docs/migration-notes/d4-transactions.md	A read of another Dataphor server inside a
-D4, catalog and libraries	c7f44eb08714	docs/migration-notes/d4-language.md	A `System.Internet` `Dynamic` (JSON) value can now be
-D4, catalog and libraries	50f30ccd16f6	docs/migration-notes/d4-transactions.md	A transaction reaches a back-end database, or another
-D4, catalog and libraries	5d4c296b4f9e	docs/migration-notes/d4-transactions.md	A commit that fails after part of a
-D4, catalog and libraries	99b8a9714054	docs/migration-notes/d4-transactions.md	A session may do no further work in
-D4, catalog and libraries	37b374204d60	docs/migration-notes/d4-transactions.md	A rolled-back change to the settings of a
-D4, catalog and libraries	7ba0c4425ef3	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	A rolled-back change to a column's default or
-D4, catalog and libraries	1acabed3b617	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	A constraint on a whole row created by
-D4, catalog and libraries	f532c40f299a	docs/migration-notes/d4-transactions.md	Rolling back the creation of a session operator
-D4, catalog and libraries	5034a857d4ec	docs/migration-notes/d4-language.md	Changing the expression of a constraint on a
-D4, catalog and libraries	7f0c885892bb	docs/migration-notes/d4-language.md	Running the same `alter ... alter class {
-D4, catalog and libraries	d4502b494c9c	docs/migration-notes/d4-language.md	`drop device`, `alter device`, `drop server`, `drop role`,
-D4, catalog and libraries	c2a3c2946e4f	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	A change to a data type's checks, default
-D4, catalog and libraries	31931bfb74ea	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	When a form running outside the server asks
-D4, catalog and libraries	3ebae266cac2	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	Attaching a change, default or validate handler to
-D4, catalog and libraries	89946d0eb8d4	docs/migration-notes/d4-language/defaults-checks-and-handlers.md	A form already open outside the server now
-D4, catalog and libraries	bfa37b29f77b	docs/migration-notes/d4-language/printed-and-scripted-d4.md	Printed D4 parenthesizes a qualifier that stands to
-D4, catalog and libraries	9ab241ff4f22	docs/migration-notes/d4-language.md	Stopping a process straight after running something on
-D4, catalog and libraries	7f7e2b1c5d6c	docs/migration-notes/d4-values.md	Assigning to a variable of a type the
-D4, catalog and libraries	1480d34c7b81	docs/migration-notes/d4-values.md	An operator that returns a result and whose
-D4, catalog and libraries	abd07e3ba777	docs/migration-notes/d4-values.md	Writing a picture or document value through its
-D4, catalog and libraries	849f40980db0	docs/migration-notes/d4-values.md	A copy of a picture or document value
-D4, catalog and libraries	7de1942f57a7	docs/migration-notes/d4-values.md	A list of a type the engine keeps
-D4, catalog and libraries	032b355ed7f8	docs/migration-notes/d4-language.md	The D4 operators `iRedefine(row)` and `iRedefine(table)` no longer
-D4, catalog and libraries	6379fffe736d	docs/migration-notes/catalog-and-libraries.md	`DropLibrary` - and a `delete` against the `System.Libraries`
-D4, catalog and libraries	8bb1ade126ce	docs/migration-notes/d4-language.md	A statement plan the caller compiled once with
-D4, catalog and libraries	32823bbfa22c	docs/migration-notes/d4-language/printed-and-scripted-d4.md	A statement that creates a D4 object and
-D4, catalog and libraries	1e272077bd32	docs/migration-notes/d4-language/printed-and-scripted-d4.md	A view that gives itself a tag its
-D4, catalog and libraries	b64fbd068c6c	docs/migration-notes/d4-language/printed-and-scripted-d4.md	`Script` now returns the declaration of a scalar
-D4, catalog and libraries	6d02d3c525c1	docs/migration-notes/catalog-and-libraries.md	A catalog built from scripts has one client
-D4, catalog and libraries	982373f1682f	docs/migration-notes/catalog-and-libraries.md	`AttachLibrary(name, directory)` raises error 113252, "Library "{0}" cannot
-D4, catalog and libraries	e6fff9a980e1	docs/migration-notes/d4-language.md	A client program can read a `System.Error` value
-Custom C# extensions	30d86b4171b4	docs/migration-notes/extensions-platform.md	Extensions must be recompiled for .NET 10 against
-Custom C# extensions	ac26479d546b	docs/migration-notes/extensions-platform.md	The Dataphor assemblies are version 4.0.0.0 (file version
-Custom C# extensions	b4bb0dc2ecd3	docs/migration-notes/extensions-platform.md	Third-party components used by an extension need versions
-Custom C# extensions	2e8bf8237b8a	docs/migration-notes/extensions-client-and-protocol.md	Removed public members tied to .NET Remoting: `RemoteServer`
-Custom C# extensions	2ea15e341dcc	docs/migration-notes/extensions-engine.md	The interface `Alphora.Dataphor.DAE.Server.IServerDTCTransaction` and the class `ServerDTCTransaction` are
-Custom C# extensions	71597e5c379f	docs/migration-notes/extensions-platform.md	`PathUtility.GetInstallationDirectory()` returns the folder one level above the
-Custom C# extensions	82016960dd30	docs/migration-notes/extensions-client-and-protocol.md	The two host classes `DataphorServiceHost` and `ListenerServiceHost` are
-Custom C# extensions	8130e3fd1331	docs/migration-notes/extensions-client-and-protocol.md	`InstanceManager` (assembly `AlphoraDataphorServer`) gained the settable static property
-Custom C# extensions	5d416e6530bf	docs/migration-notes/extensions-platform.md	`PathUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor.Windows`) gained the overload
-Custom C# extensions	eb3254b8630d	docs/migration-notes/deployment-and-hosting.md	Anything that references the server assembly (`AlphoraDataphorServer`) needs
-Custom C# extensions	0c372b4a3e0e	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	`NativeCLIClient`'s and `NativeSessionCLIClient`'s four-argument constructor `(hostName, instanceName, overridePortNumber,
-Custom C# extensions	4d8695afc3b8	docs/migration-notes/extensions-client-and-protocol.md	`ListenerServiceHost`'s constructor is now `ListenerServiceHost(string hostName, int overridePortNumber)`.
-Custom C# extensions	a27d32eca039	docs/migration-notes/extensions-client-and-protocol.md	`DataphorServiceHost` has three new properties and one new
-Custom C# extensions	538e331e2af8	docs/migration-notes/extensions-client-and-protocol.md	`DataphorServiceHost` has the new property `ConnectionIdleTimeInSeconds` (settable while
-Custom C# extensions	e1e80de807e3	docs/migration-notes/extensions-client-and-protocol.md	The binding the server's endpoints are served on
-Custom C# extensions	c42aaf3726cc	docs/migration-notes/extensions-client-and-protocol.md	`DataphorServiceUtility.RevertHooksToDefault()` also discards the binding the client memoized
-Custom C# extensions	126e4f0a0ad4	docs/migration-notes/extensions-client-and-protocol.md	`DataphorServiceHost.Stop()` waits up to ten seconds for open
-Custom C# extensions	3f2441f93257	docs/migration-notes/extensions-catalog.md	`Alphora.Dataphor.DAE.Device.Catalog.ClassLoader` gained the static method `TryGetProperty(object, string, out
-Custom C# extensions	f0cc3e1c951d	docs/migration-notes/deployment-and-hosting.md	A server whose listener port (8060 by default)
-Custom C# extensions	93e26e20fe13	docs/migration-notes/extensions-client-and-protocol.md	`DataphorService`, `ListenerService` and `NativeCLIService` throw `CoreWCF.FaultException<T>` and carry
-Custom C# extensions	12d950e39921	docs/migration-notes/extensions-client-and-protocol.md	`DataphorService`'s parameterless constructor is removed; the only constructor
-Custom C# extensions	e3431b9caf79	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	A parameterized statement run through `IServerProcess.Execute(statement, params)` over
-Custom C# extensions	80053c33604c	docs/migration-notes/extensions-platform.md	.NET APIs that no longer exist or throw
-Custom C# extensions	31be894857b9	docs/migration-notes/extensions-user-interface.md	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
-Custom C# extensions	f1bb641d1c9c	docs/migration-notes/extensions-platform.md	Code that reaches through a Dataphor connection to
-Custom C# extensions	a67c620101b2	docs/migration-notes/extensions-engine.md	Disposing a bare `Engine` no longer clears the
-Custom C# extensions	3199cbd7d58a	docs/migration-notes/extensions-platform.md	Dataphor references Newtonsoft.Json 13 instead of 9 (the
-Custom C# extensions	0a6ff7724ce4	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	The WCF client constructors that take an endpoint
-Custom C# extensions	2abeb1e42826	docs/migration-notes/extensions-engine.md	The D4 parser's end position (`Statement.EndLine`, `Statement.EndLinePos`) of
-Custom C# extensions	8452a1c2dce0	docs/migration-notes/extensions-catalog.md	`SQLStoreConnection.BeginTransaction` calls the protected virtual `InternalBeginTransaction` for the
-Custom C# extensions	8675527533a5	docs/migration-notes/extensions-catalog.md	Catalog store transactions begin when a process transaction
-Custom C# extensions	2df9e5389e3c	docs/migration-notes/extensions-catalog.md	A catalog store cursor (`SQLStoreCursor`) changes exactly the
-Custom C# extensions	84f9b1c569da	docs/migration-notes/extensions-catalog.md	A catalog store's generated insert, update and delete
-Custom C# extensions	2a9914c84fb8	docs/migration-notes/extensions-engine.md	`TableNode.DeterminePotentialDevice` is sealed. A table node subclass that
-Custom C# extensions	72e8e43ecadf	docs/migration-notes/extensions-catalog.md	`ServerCatalogDeviceSession.SetCatalogObjectOwner(int catalogObjectID, string userID)` is replaced by `SetCatalogObjectOwner(Schema.CatalogObject
-Custom C# extensions	b3bf58ba70e2	docs/migration-notes/extensions-catalog.md	New public members of `CatalogDeviceSession` for changing a
-Custom C# extensions	94c7e29a2a19	docs/migration-notes/extensions-catalog.md	New protected members of `CatalogDeviceSession`: `RightsChanged(params string[] rightNames)`,
-Custom C# extensions	702ad2a18415	docs/migration-notes/extensions-engine.md	When a device session's `InternalBeginTransaction` throws, `DeviceSession.BeginTransaction` removes
-Custom C# extensions	a9d131feca35	docs/migration-notes/extensions-engine.md	Enumerating a `ServerChildObjects` list (`Server.Sessions`, a session's `Processes`,
-Custom C# extensions	133bdd97c80c	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	`ClientServer.Start()`, `ClientServer.Stop()` and the `ClientServer.State` getter raise the
-Custom C# extensions	ec3fac11e7ee	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	The client's keep-alive ping belongs to the connection,
-Custom C# extensions	e7e46d65fe2e	docs/migration-notes/extensions-client-and-protocol.md	Relinquishing a server connection twice does nothing the
-Custom C# extensions	6a59d4b61724	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	`NativeCLISession` (assembly `Alphora.Dataphor.DAE.NativeCLI`) pings the far server every
-Custom C# extensions	dcf0774907cb	docs/migration-notes/extensions-client-and-protocol.md	A native CLI session that nothing calls for
-Custom C# extensions	72ec4059a1f0	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	New member `DataphorServiceUtility.ListenerPortNumber`, a settable process-wide default for
-Custom C# extensions	56b231028f71	docs/migration-notes/extensions-engine.md	`Alphora.Dataphor.DAE.Runtime.Data.Table.CopyNativeAs` no longer calls `Reset()` on a cursor
-Custom C# extensions	5ea1a697881b	docs/migration-notes/extensions-catalog.md	Catalog object identifiers come from an identifier generator
-Custom C# extensions	09abf7e16b46	docs/migration-notes/extensions-catalog.md	`Schema.Key` and `Schema.Order` constructed without an identifier no
-Custom C# extensions	19ee39cf897a	docs/migration-notes/extensions-catalog.md	A `Schema.Object` subclass constructed from a name alone
-Custom C# extensions	e01bd572e0f1	docs/migration-notes/extensions-catalog.md	Every engine in a program numbers its own
-Custom C# extensions	5c05f107847f	docs/migration-notes/extensions-catalog.md	A repository engine - an `Engine` that is
-Custom C# extensions	3a6ad151961d	docs/migration-notes/extensions-client-and-protocol.md	`RemoteServerConnection.LastActivityTime`, a `DateTime` of when the connection was
-Custom C# extensions	244abe2c10d7	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	New public class `Alphora.Common.WCF.ChannelHolder<T>` (assembly `AlphoraDataphorCommon`): `ChannelHolder(Func<T> createChannel)`,
-Custom C# extensions	44ad51f29b34	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	`Alphora.Common.WCF.ServiceClient<T>` has the type constraint `where T :
-Custom C# extensions	9ee0810149a4	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	An `Alphora.Dataphor.DAE.Client.ClientServer` whose `Open()` throws is now left
-Custom C# extensions	126d9cafa039	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	A client holds fewer sockets open. A WCF
-Custom C# extensions	b2a7f87e0e8a	docs/migration-notes/extensions-client-and-protocol.md	`Alphora.Dataphor.DAE.Server.RemoteSession.TransactionCount` reports the transaction levels the local process
-Custom C# extensions	fcdb19f9f3f2	docs/migration-notes/extensions-catalog.md	New public members for the summary each table
-Custom C# extensions	37a64d2195d2	docs/migration-notes/extensions-engine/value-ownership.md	New public member `Alphora.Dataphor.DAE.Runtime.Stack.PokeOwned(int offset, object value, IValueManager
-Custom C# extensions	cd5aa7a5a1fd	docs/migration-notes/extensions-engine/value-ownership.md	New public member `Alphora.Dataphor.DAE.Runtime.Stack.ReleaseAbove(int depth, IValueManager manager)`: it
-Custom C# extensions	a4e9c13dbcb4	docs/migration-notes/extensions-engine/value-ownership.md	Removed public members: the plan node `Alphora.Dataphor.DAE.Runtime.Instructions.DeallocateVariableNode` and
-Custom C# extensions	7de142bb5c72	docs/migration-notes/extensions-engine/value-ownership.md	`InstructionNodeBase.CleanupOperand` now releases the value of a `const`
-Custom C# extensions	2ae4e83aaa74	docs/migration-notes/extensions-engine/value-ownership.md	`Alphora.Dataphor.DAE.Runtime.Data.ListValue` now honours `DataValue.ValuesOwned` as `Row` does: it
-Custom C# extensions	75745e6b676a	docs/migration-notes/extensions-engine/value-ownership.md	A call whose argument raises now releases the
-Custom C# extensions	2a10e76ae095	docs/migration-notes/extensions-engine/value-ownership.md	A `foreach` over a variable the enclosing block
-Custom C# extensions	230115a18568	docs/migration-notes/extensions-engine/value-ownership.md	Passing a `foreach` loop variable to an operator's
-Custom C# extensions	727613fc5b0d	docs/migration-notes/extensions-engine/value-ownership.md	`IfNil` now gives back the value it was
-Custom C# extensions	df95ff5407dc	docs/migration-notes/extensions-engine/value-ownership.md	A D4 cursor left open is now closed
-Custom C# extensions	46e72fb35342	docs/migration-notes/extensions-engine/value-ownership.md	Row equality now gives back the rows it
-Custom C# extensions	edbfb091ddfe	docs/migration-notes/d4-language.md	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
-Custom C# extensions	c9ae1824a757	docs/migration-notes/extensions-engine.md	The public types `Alphora.Dataphor.DAE.REST.RESTResult` (assembly `Alphora.Dataphor.DAE`) and `Alphora.Dataphor.DAE.REST.RESTMarshal`
-Custom C# extensions	f5bbe551be0c	docs/migration-notes/extensions-engine.md	Five public types that nothing in the product
-Custom C# extensions	d3f9a672b475	docs/migration-notes/extensions-client-and-protocol.md	A non-embedded in-process connection alias - an alias
-Custom C# extensions	2d7c80476d36	docs/migration-notes/extensions-user-interface.md	`Alphora.Dataphor.DAE.Client.Design.ColumnNameEditor` moved from assembly `Alphora.Dataphor.DAE.Client` to `Alphora.Dataphor.DAE.Client.Controls`. Its
-Custom C# extensions	0170101be3be	docs/migration-notes/extensions-user-interface.md	Design-time-only types are removed from the two client
-Custom C# extensions	6922585f5c70	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	The internal delegate `DAEDataSet.StopProcessHandler` and the dead asynchronous
-Custom C# extensions	c9d317ae9470	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	The ADO.NET provider's `DAEDataReader.GetSchemaTable()` returns a schema table
-Custom C# extensions	2631265e4c66	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	Posting a change through a remote cursor works.
-Custom C# extensions	9d2e3d2e3267	docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	The ADO.NET provider opens a connection over a
-Custom C# extensions	ec8e1d32c7a2	docs/migration-notes/extensions-engine.md	A native value wrapped for a slot whose
-Custom C# extensions	9f214bf84be4	docs/migration-notes/extensions-user-interface.md	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
-Custom C# extensions	75b2b8089f43	docs/migration-notes/extensions-user-interface.md	A new public member on the same class,
-Custom C# extensions	aa8cf615fc80	docs/migration-notes/extensions-user-interface.md	The three drag-and-drop menus of the development environment
-Custom C# extensions	be2db316aaad	docs/migration-notes/extensions-user-interface.md	The development environment's `app.config` and application manifest are
-Custom C# extensions	cff411203291	docs/migration-notes/extensions-client-and-protocol.md	A host program that stops an in-process server
-Custom C# extensions	27e08ebfeb6f	docs/migration-notes/extensions-user-interface.md	`ListInDesignerAttribute.IsListed` (assembly `Alphora.Dataphor.Frontend.Client`) can be set. Its setter
-Custom C# extensions	60ef16e32ff3	docs/migration-notes/extensions-user-interface.md	Four Win32 interop structures of the development environment
-Custom C# extensions	9b8e1ee9a4a9	docs/migration-notes/extensions-platform.md	The code editor the development environment and the
-Custom C# extensions	6c12bbe0c48e	docs/migration-notes/extensions-user-interface.md	Five Windows Forms classes now reach `Control.Dispose(bool)` when
-Custom C# extensions	809eba0278a7	docs/migration-notes/extensions-user-interface.md	The development environment's debugger no longer holds a
-Forms and the Windows client	02b9f2e2b35a	docs/migration-notes/deployment-and-hosting.md	Settings folders that include the version move with
-Forms and the Windows client	e1aac86594b7	docs/migration-notes/forms-and-the-windows-client.md	Form documents (`.dfd`, `.dfdx`), node type tables (`.dnt`)
-Forms and the Windows client	b2ca31c3c2a4	docs/migration-notes/deployment-and-hosting.md	A connection alias with the `ClientConfigurationName` setting ("Config
-Forms and the Windows client	481645291ad5	docs/migration-notes/forms-and-the-windows-client.md	The order chooser of a derived browse form
-Forms and the Windows client	cc3668c40c50	docs/migration-notes/extensions-user-interface.md	`DBGrid.HeaderContextMenu` (assembly `Alphora.Dataphor.DAE.Client.Controls`) is a `System.Windows.Forms.ContextMenuStrip`; it was
-Forms and the Windows client	e6878a78e828	docs/migration-notes/extensions-user-interface.md	`DBFileMenuItem` and `DBImageAspectMenuItem` (same assembly) derive from `System.Windows.Forms.ToolStripMenuItem`;
-Forms and the Windows client	463877fecb31	docs/migration-notes/extensions-user-interface.md	`DBFile.BuildContextMenu()` and `DBImageAspect.BuildContextMenu()` are `protected`; they were `private`.
-Forms and the Windows client	5f6aa12b3161	docs/migration-notes/extensions-user-interface.md	`DBFile` and `DBImageAspect` dispose the `ContextMenuStrip` they created,
-Forms and the Windows client	93108f524eb6	docs/migration-notes/extensions-user-interface.md	A subclass of `DBFile` declared in another assembly
-Forms and the Windows client	de0e0180ef95	docs/migration-notes/forms-and-the-windows-client.md	Opening a file held in a `DBFile` control
-Forms and the Windows client	1a60b221b677	docs/migration-notes/forms-and-the-windows-client.md	A form's script actions are compiled by the
-Forms and the Windows client	decf45a2e47e	docs/migration-notes/forms-and-the-windows-client.md	A script action no longer shares a compiled
-Forms and the Windows client	97b3fd0ffdcc	docs/migration-notes/extensions-user-interface.md	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
-Forms and the Windows client	4521c70e00ac	docs/migration-notes/extensions-user-interface.md	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
-Forms and the Windows client	f6ccc5b41866	docs/migration-notes/forms-and-the-windows-client.md	A `showlinkaction` node opens its URL again. `ShowLinkAction.InternalExecute`
-Forms and the Windows client	75377a0d9a76	docs/migration-notes/extensions-user-interface.md	`Frame.Filter` and `NotebookFramePage.Filter` (same assembly) show the multi-line
-Forms and the Windows client	3d3cab341c5f	docs/migration-notes/extensions-platform.md	The two assembly-level code-access-security attributes in `Alphora.Dataphor.Frontend.Client.Windows` are
-Forms and the Windows client	44b3ceb6c755	docs/migration-notes/forms-and-the-windows-client.md	`WindowsClient.exe` is a .NET 10 program. Its `app.config`
-Forms and the Windows client	3269e91f888e	docs/migration-notes/deployment-and-hosting.md	A connection alias that starts a server **in
-Forms and the Windows client	7e277e1fba41	docs/migration-notes/deployment-and-hosting.md	The Windows client needs the **ASP.NET Core shared
-Forms and the Windows client	8c1132ae1555	docs/migration-notes/forms-and-the-windows-client.md	**The Windows client draws at the display's real
-Forms and the Windows client	2842787a37d4	docs/migration-notes/deployment-and-hosting.md	The tray configuration utility (`DAEConfigUtil.exe`) is a .NET
-Forms and the Windows client	9789098f9b00	docs/migration-notes/deployment-and-hosting.md	The configuration utility registers, starts, stops and unregisters
-Forms and the Windows client	add3b8f75f5e	docs/migration-notes/deployment-and-hosting.md	The configuration utility's `app.config` is gone - it
-Forms and the Windows client	c4f788b3c799	docs/migration-notes/deployment-and-hosting.md	The instance editor's **catalog store class name** box
-Forms and the Windows client	8f5adef7a1f9	docs/migration-notes/forms-and-the-windows-client.md	A **detail source can start an application transaction
-Forms and the Windows client	3f1598b7b090	docs/migration-notes/forms-and-the-windows-client.md	A form that holds a `texteditor` element can
-Forms and the Windows client	5272d514b5bc	docs/migration-notes/forms-and-the-windows-client.md	A form's `copyaction` and `pasteaction` can move a
-Forms and the Windows client	194ebed1201c	docs/migration-notes/forms-and-the-windows-client.md	**A fixed number of dots in a form
-Forms and the Windows client	c5c458e156c8	docs/migration-notes/extensions-user-interface.md	Two public members of the control library (`Alphora.Dataphor.DAE.Client.Controls`)
-Forms and the Windows client	3c50ab848b0a	docs/migration-notes/extensions-user-interface.md	The development environment's **Help** and **About** menu items
-Forms and the Windows client	57a5d95b7879	docs/migration-notes/extensions-user-interface.md	**The development environment draws at the display's real
-Forms and the Windows client	5e2d66c9824c	docs/migration-notes/extensions-user-interface.md	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
-Forms and the Windows client	e9f5180b7f0b	docs/migration-notes/extensions-user-interface.md	**The development environment's icons, panes and tree indentation
-Forms and the Windows client	a3716a486e5a	docs/migration-notes/forms-and-the-windows-client.md	**A data-bound tree indents one level further on
-Forms and the Windows client	3852c78fae37	docs/migration-notes/extensions-user-interface.md	**The query analyzer's plan diagram follows the display's
-Forms and the Windows client	2777a4fcdae3	docs/migration-notes/extensions-user-interface.md	**The order and key definition editors open again.**
+page	key	first_words
+docs/migration-notes/d4-language.md	7cf87608eef6	An update of `System.Processes` that reaches the end
+docs/migration-notes/d4-language.md	9de2f79e0989	The FHIR, CQF and PHINVADS libraries are parked
+docs/migration-notes/d4-language.md	3ce77419b60c	New error 130103, "The catalog store is locked
+docs/migration-notes/d4-language.md	9972e59cb96c	A D4 server link whose metadata asks for
+docs/migration-notes/d4-language.md	f3c7d4eb6b86	`drop server <name>`, `alter server <name>` and the
+docs/migration-notes/d4-language.md	32c92d0d9052	An `insert`, `update` or `delete` whose target narrows
+docs/migration-notes/d4-language.md	64d15d36b2f4	Reading JSON through the `System.Internet` library fails if
+docs/migration-notes/d4-language.md	cb5d05067ded	A statement no longer fails because the connection
+docs/migration-notes/d4-language.md	c7f44eb08714	A `System.Internet` `Dynamic` (JSON) value can now be
+docs/migration-notes/d4-language.md	5034a857d4ec	Changing the expression of a constraint on a
+docs/migration-notes/d4-language.md	7f0c885892bb	Running the same `alter ... alter class {
+docs/migration-notes/d4-language.md	d4502b494c9c	`drop device`, `alter device`, `drop server`, `drop role`,
+docs/migration-notes/d4-language.md	9ab241ff4f22	Stopping a process straight after running something on
+docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row)` and `iRedefine(table)` no longer
+docs/migration-notes/d4-language.md	8bb1ade126ce	A statement plan the caller compiled once with
+docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
+docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	bfa37b29f77b	Printed D4 parenthesizes a qualifier that stands to
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	32823bbfa22c	A statement that creates a D4 object and
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	1e272077bd32	A view that gives itself a tag its
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	b64fbd068c6c	`Script` now returns the declaration of a scalar
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	7ba0c4425ef3	A rolled-back change to a column's default or
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	1acabed3b617	A constraint on a whole row created by
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	c2a3c2946e4f	A change to a data type's checks, default
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	31931bfb74ea	When a form running outside the server asks
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	3ebae266cac2	Attaching a change, default or validate handler to
+docs/migration-notes/d4-language/defaults-checks-and-handlers.md	89946d0eb8d4	A form already open outside the server now
+docs/migration-notes/d4-transactions.md	57dcc478884b	Distributed (DTC) transactions are not supported: setting `UseDTC`
+docs/migration-notes/d4-transactions.md	39442bf6c220	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
+docs/migration-notes/d4-transactions.md	1925d78940b4	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with
+docs/migration-notes/d4-transactions.md	8d3c2cf91525	Rolling back a transaction begun at isolation level
+docs/migration-notes/d4-transactions.md	8631b8bdee68	`SetObjectOwner` on a name that resolves to no
+docs/migration-notes/d4-transactions.md	5a604073936c	`SetObjectOwner` and `SetRightOwner` take the rights away from
+docs/migration-notes/d4-transactions.md	c9306aac0c0b	A change to who may use a right
+docs/migration-notes/d4-transactions.md	96aa0f4835ca	Inside a joined application transaction, reading a table
+docs/migration-notes/d4-transactions.md	e59cc597491c	Statements that change a table on the in-memory
+docs/migration-notes/d4-transactions.md	f7686be0a82b	A transaction that rolls back an `alter server
+docs/migration-notes/d4-transactions.md	e2fb114121ac	A read of another Dataphor server inside a
+docs/migration-notes/d4-transactions.md	50f30ccd16f6	A transaction reaches a back-end database, or another
+docs/migration-notes/d4-transactions.md	5d4c296b4f9e	A commit that fails after part of a
+docs/migration-notes/d4-transactions.md	99b8a9714054	A session may do no further work in
+docs/migration-notes/d4-transactions.md	37b374204d60	A rolled-back change to the settings of a
+docs/migration-notes/d4-transactions.md	f532c40f299a	Rolling back the creation of a session operator
+docs/migration-notes/d4-values.md	52493536092b	A table assignment (`MyTable := <expression>`) evaluates its
+docs/migration-notes/d4-values.md	7f7e2b1c5d6c	Assigning to a variable of a type the
+docs/migration-notes/d4-values.md	1480d34c7b81	An operator that returns a result and whose
+docs/migration-notes/d4-values.md	abd07e3ba777	Writing a picture or document value through its
+docs/migration-notes/d4-values.md	849f40980db0	A copy of a picture or document value
+docs/migration-notes/d4-values.md	7de1942f57a7	A list of a type the engine keeps
+docs/migration-notes/catalog-and-libraries.md	50ad09fa7120	The embedded catalog store is SQLite; SQL Server
+docs/migration-notes/catalog-and-libraries.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
+docs/migration-notes/catalog-and-libraries.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
+docs/migration-notes/catalog-and-libraries.md	6543ac104c22	The `PGSQLConnection` library is built and shipped again,
+docs/migration-notes/catalog-and-libraries.md	23495360e85f	The `TestFramework` test library no longer requires `MSSQLDevice`
+docs/migration-notes/catalog-and-libraries.md	56d432b6ae6b	No test library creates a SQL Server device
+docs/migration-notes/catalog-and-libraries.md	ce5fcb570327	A transaction holds the catalog store's write lock
+docs/migration-notes/catalog-and-libraries.md	da2f659d74f4	The D4 `System` library is version 4.0.0.0 (it
+docs/migration-notes/catalog-and-libraries.md	ad111829829b	A library's assembly gets its private managed and
+docs/migration-notes/catalog-and-libraries.md	12d50afb6428	`DropLibrary` - and a `delete` against the `System.Libraries`
+docs/migration-notes/catalog-and-libraries.md	6d02d3c525c1	A catalog built from scripts has one client
+docs/migration-notes/catalog-and-libraries.md	982373f1682f	`AttachLibrary(name, directory)` raises error 113252, "Library "{0}" cannot
+docs/migration-notes/devices-and-connections.md	a48757e80bc0	The D4 class `Connection.SQLCEConnection` no longer exists; the
+docs/migration-notes/devices-and-connections.md	c9b83acef4ed	The MySQL, DB2, DB2/400, InterSystems Caché, Linter and
+docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connections for Oracle (through the Microsoft
+docs/migration-notes/devices-and-connections.md	db3657ef17b6	The `ODBCConnection` library ships again, so the D4
+docs/migration-notes/devices-and-connections.md	08865fc5f2d5	The `PGSQLDevice` library is built and shipped again,
+docs/migration-notes/devices-and-connections.md	b82aca0dd7eb	What an application can see in the PostgreSQL
+docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
+docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
+docs/migration-notes/devices-and-connections.md	d80da66e13f3	Text written to SQL Server through the SQL
+docs/migration-notes/forms-and-the-windows-client.md	e1aac86594b7	Form documents (`.dfd`, `.dfdx`), node type tables (`.dnt`)
+docs/migration-notes/forms-and-the-windows-client.md	481645291ad5	The order chooser of a derived browse form
+docs/migration-notes/forms-and-the-windows-client.md	de0e0180ef95	Opening a file held in a `DBFile` control
+docs/migration-notes/forms-and-the-windows-client.md	1a60b221b677	A form's script actions are compiled by the
+docs/migration-notes/forms-and-the-windows-client.md	decf45a2e47e	A script action no longer shares a compiled
+docs/migration-notes/forms-and-the-windows-client.md	f6ccc5b41866	A `showlinkaction` node opens its URL again. `ShowLinkAction.InternalExecute`
+docs/migration-notes/forms-and-the-windows-client.md	44b3ceb6c755	`WindowsClient.exe` is a .NET 10 program. Its `app.config`
+docs/migration-notes/forms-and-the-windows-client.md	b2a7a382d0aa	**The Windows client draws at the display's real
+docs/migration-notes/forms-and-the-windows-client.md	8f5adef7a1f9	A **detail source can start an application transaction
+docs/migration-notes/forms-and-the-windows-client.md	3f1598b7b090	A form that holds a `texteditor` element can
+docs/migration-notes/forms-and-the-windows-client.md	5272d514b5bc	A form's `copyaction` and `pasteaction` can move a
+docs/migration-notes/forms-and-the-windows-client.md	194ebed1201c	**A fixed number of dots in a form
+docs/migration-notes/forms-and-the-windows-client.md	a3716a486e5a	**A data-bound tree indents one level further on
+docs/migration-notes/extensions-engine.md	acfac7bd64af	The parse tree the D4 parser builds for
+docs/migration-notes/extensions-engine.md	2ea15e341dcc	The interface `Alphora.Dataphor.DAE.Server.IServerDTCTransaction` and the class `ServerDTCTransaction` are
+docs/migration-notes/extensions-engine.md	a67c620101b2	Disposing a bare `Engine` no longer clears the
+docs/migration-notes/extensions-engine.md	2abeb1e42826	The D4 parser's end position (`Statement.EndLine`, `Statement.EndLinePos`) of
+docs/migration-notes/extensions-engine.md	2a9914c84fb8	`TableNode.DeterminePotentialDevice` is sealed. A table node subclass that
+docs/migration-notes/extensions-engine.md	702ad2a18415	When a device session's `InternalBeginTransaction` throws, `DeviceSession.BeginTransaction` removes
+docs/migration-notes/extensions-engine.md	a9d131feca35	Enumerating a `ServerChildObjects` list (`Server.Sessions`, a session's `Processes`,
+docs/migration-notes/extensions-engine.md	0cfbabe77d4b	`Alphora.Dataphor.DAE.Runtime.Data.Table.CopyNativeAs` no longer calls `Reset()` on a cursor
+docs/migration-notes/extensions-engine.md	c9ae1824a757	The public types `Alphora.Dataphor.DAE.REST.RESTResult` (assembly `Alphora.Dataphor.DAE`) and `Alphora.Dataphor.DAE.REST.RESTMarshal`
+docs/migration-notes/extensions-engine.md	f5bbe551be0c	Five public types that nothing in the product
+docs/migration-notes/extensions-engine.md	ec8e1d32c7a2	A native value wrapped for a slot whose
+docs/migration-notes/extensions-engine/value-ownership.md	37a64d2195d2	New public member `Alphora.Dataphor.DAE.Runtime.Stack.PokeOwned(int offset, object value, IValueManager
+docs/migration-notes/extensions-engine/value-ownership.md	cd5aa7a5a1fd	New public member `Alphora.Dataphor.DAE.Runtime.Stack.ReleaseAbove(int depth, IValueManager manager)`: it
+docs/migration-notes/extensions-engine/value-ownership.md	a4e9c13dbcb4	Removed public members: the plan node `Alphora.Dataphor.DAE.Runtime.Instructions.DeallocateVariableNode` and
+docs/migration-notes/extensions-engine/value-ownership.md	74d2505b7586	`InstructionNodeBase.CleanupOperand` now releases the value of a `const`
+docs/migration-notes/extensions-engine/value-ownership.md	2ae4e83aaa74	`Alphora.Dataphor.DAE.Runtime.Data.ListValue` now honours `DataValue.ValuesOwned` as `Row` does: it
+docs/migration-notes/extensions-engine/value-ownership.md	75745e6b676a	A call whose argument raises now releases the
+docs/migration-notes/extensions-engine/value-ownership.md	2a10e76ae095	A `foreach` over a variable the enclosing block
+docs/migration-notes/extensions-engine/value-ownership.md	230115a18568	Passing a `foreach` loop variable to an operator's
+docs/migration-notes/extensions-engine/value-ownership.md	727613fc5b0d	`IfNil` now gives back the value it was
+docs/migration-notes/extensions-engine/value-ownership.md	df95ff5407dc	A D4 cursor left open is now closed
+docs/migration-notes/extensions-engine/value-ownership.md	e23d6de520ff	Row equality now gives back the rows it
+docs/migration-notes/extensions-catalog.md	3f2441f93257	`Alphora.Dataphor.DAE.Device.Catalog.ClassLoader` gained the static method `TryGetProperty(object, string, out
+docs/migration-notes/extensions-catalog.md	8452a1c2dce0	`SQLStoreConnection.BeginTransaction` calls the protected virtual `InternalBeginTransaction` for the
+docs/migration-notes/extensions-catalog.md	8675527533a5	Catalog store transactions begin when a process transaction
+docs/migration-notes/extensions-catalog.md	2df9e5389e3c	A catalog store cursor (`SQLStoreCursor`) changes exactly the
+docs/migration-notes/extensions-catalog.md	84f9b1c569da	A catalog store's generated insert, update and delete
+docs/migration-notes/extensions-catalog.md	72e8e43ecadf	`ServerCatalogDeviceSession.SetCatalogObjectOwner(int catalogObjectID, string userID)` is replaced by `SetCatalogObjectOwner(Schema.CatalogObject
+docs/migration-notes/extensions-catalog.md	b3bf58ba70e2	New public members of `CatalogDeviceSession` for changing a
+docs/migration-notes/extensions-catalog.md	94c7e29a2a19	New protected members of `CatalogDeviceSession`: `RightsChanged(params string[] rightNames)`,
+docs/migration-notes/extensions-catalog.md	5ea1a697881b	Catalog object identifiers come from an identifier generator
+docs/migration-notes/extensions-catalog.md	09abf7e16b46	`Schema.Key` and `Schema.Order` constructed without an identifier no
+docs/migration-notes/extensions-catalog.md	19ee39cf897a	A `Schema.Object` subclass constructed from a name alone
+docs/migration-notes/extensions-catalog.md	e01bd572e0f1	Every engine in a program numbers its own
+docs/migration-notes/extensions-catalog.md	5c05f107847f	A repository engine - an `Engine` that is
+docs/migration-notes/extensions-catalog.md	fcdb19f9f3f2	New public members for the summary each table
+docs/migration-notes/extensions-client-and-protocol.md	1883943b5abb	`ServiceUtility` (assembly `Alphora.Dataphor.DAE.Host`) gained one member: `bool TryGetServiceStatus(string
+docs/migration-notes/extensions-client-and-protocol.md	64c63380dff1	`ServiceUtility` and the `ServiceStatus` enum moved out of
+docs/migration-notes/extensions-client-and-protocol.md	2e8bf8237b8a	Removed public members tied to .NET Remoting: `RemoteServer`
+docs/migration-notes/extensions-client-and-protocol.md	b89eaf705ac1	The two host classes `DataphorServiceHost` and `ListenerServiceHost` are
+docs/migration-notes/extensions-client-and-protocol.md	8130e3fd1331	`InstanceManager` (assembly `AlphoraDataphorServer`) gained the settable static property
+docs/migration-notes/extensions-client-and-protocol.md	03d9c3811eb1	`ListenerServiceHost`'s constructor is now `ListenerServiceHost(string hostName, int overridePortNumber)`.
+docs/migration-notes/extensions-client-and-protocol.md	a27d32eca039	`DataphorServiceHost` has three new properties and one new
+docs/migration-notes/extensions-client-and-protocol.md	538e331e2af8	`DataphorServiceHost` has the new property `ConnectionIdleTimeInSeconds` (settable while
+docs/migration-notes/extensions-client-and-protocol.md	e1e80de807e3	The binding the server's endpoints are served on
+docs/migration-notes/extensions-client-and-protocol.md	c42aaf3726cc	`DataphorServiceUtility.RevertHooksToDefault()` also discards the binding the client memoized
+docs/migration-notes/extensions-client-and-protocol.md	126e4f0a0ad4	`DataphorServiceHost.Stop()` waits up to ten seconds for open
+docs/migration-notes/extensions-client-and-protocol.md	93e26e20fe13	`DataphorService`, `ListenerService` and `NativeCLIService` throw `CoreWCF.FaultException<T>` and carry
+docs/migration-notes/extensions-client-and-protocol.md	12d950e39921	`DataphorService`'s parameterless constructor is removed; the only constructor
+docs/migration-notes/extensions-client-and-protocol.md	e7e46d65fe2e	Relinquishing a server connection twice does nothing the
+docs/migration-notes/extensions-client-and-protocol.md	dcf0774907cb	A native CLI session that nothing calls for
+docs/migration-notes/extensions-client-and-protocol.md	3a6ad151961d	`RemoteServerConnection.LastActivityTime`, a `DateTime` of when the connection was
+docs/migration-notes/extensions-client-and-protocol.md	b2a7f87e0e8a	`Alphora.Dataphor.DAE.Server.RemoteSession.TransactionCount` reports the transaction levels the local process
+docs/migration-notes/extensions-client-and-protocol.md	d3f9a672b475	A non-embedded in-process connection alias - an alias
+docs/migration-notes/extensions-client-and-protocol.md	cff411203291	A host program that stops an in-process server
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e3f8112db66d	A client connection whose security mode is `Transport`
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e39ae94b801d	A client process can be pointed at an
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	0c372b4a3e0e	`NativeCLIClient`'s and `NativeSessionCLIClient`'s four-argument constructor `(hostName, instanceName, overridePortNumber,
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e3431b9caf79	A parameterized statement run through `IServerProcess.Execute(statement, params)` over
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	0a6ff7724ce4	The WCF client constructors that take an endpoint
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	133bdd97c80c	`ClientServer.Start()`, `ClientServer.Stop()` and the `ClientServer.State` getter raise the
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	ec3fac11e7ee	The client's keep-alive ping belongs to the connection,
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	6a59d4b61724	`NativeCLISession` (assembly `Alphora.Dataphor.DAE.NativeCLI`) pings the far server every
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	72ec4059a1f0	New member `DataphorServiceUtility.ListenerPortNumber`, a settable process-wide default for
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	244abe2c10d7	New public class `Alphora.Common.WCF.ChannelHolder<T>` (assembly `AlphoraDataphorCommon`): `ChannelHolder(Func<T> createChannel)`,
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	44ad51f29b34	`Alphora.Common.WCF.ServiceClient<T>` has the type constraint `where T :
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9ee0810149a4	An `Alphora.Dataphor.DAE.Client.ClientServer` whose `Open()` throws is now left
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	126d9cafa039	A client holds fewer sockets open. A WCF
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	6922585f5c70	The internal delegate `DAEDataSet.StopProcessHandler` and the dead asynchronous
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	c9d317ae9470	The ADO.NET provider's `DAEDataReader.GetSchemaTable()` returns a schema table
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	2631265e4c66	Posting a change through a remote cursor works.
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9d2e3d2e3267	The ADO.NET provider opens a connection over a
+docs/migration-notes/extensions-user-interface.md	31be894857b9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
+docs/migration-notes/extensions-user-interface.md	2d7c80476d36	`Alphora.Dataphor.DAE.Client.Design.ColumnNameEditor` moved from assembly `Alphora.Dataphor.DAE.Client` to `Alphora.Dataphor.DAE.Client.Controls`. Its
+docs/migration-notes/extensions-user-interface.md	0170101be3be	Design-time-only types are removed from the two client
+docs/migration-notes/extensions-user-interface.md	9f214bf84be4	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
+docs/migration-notes/extensions-user-interface.md	75b2b8089f43	A new public member on the same class,
+docs/migration-notes/extensions-user-interface.md	aa8cf615fc80	The three drag-and-drop menus of the development environment
+docs/migration-notes/extensions-user-interface.md	51d367e25849	The development environment's `app.config` and application manifest are
+docs/migration-notes/extensions-user-interface.md	27e08ebfeb6f	`ListInDesignerAttribute.IsListed` (assembly `Alphora.Dataphor.Frontend.Client`) can be set. Its setter
+docs/migration-notes/extensions-user-interface.md	60ef16e32ff3	Four Win32 interop structures of the development environment
+docs/migration-notes/extensions-user-interface.md	6c12bbe0c48e	Five Windows Forms classes now reach `Control.Dispose(bool)` when
+docs/migration-notes/extensions-user-interface.md	809eba0278a7	The development environment's debugger no longer holds a
+docs/migration-notes/extensions-user-interface.md	cc3668c40c50	`DBGrid.HeaderContextMenu` (assembly `Alphora.Dataphor.DAE.Client.Controls`) is a `System.Windows.Forms.ContextMenuStrip`; it was
+docs/migration-notes/extensions-user-interface.md	e6878a78e828	`DBFileMenuItem` and `DBImageAspectMenuItem` (same assembly) derive from `System.Windows.Forms.ToolStripMenuItem`;
+docs/migration-notes/extensions-user-interface.md	463877fecb31	`DBFile.BuildContextMenu()` and `DBImageAspect.BuildContextMenu()` are `protected`; they were `private`.
+docs/migration-notes/extensions-user-interface.md	5f6aa12b3161	`DBFile` and `DBImageAspect` dispose the `ContextMenuStrip` they created,
+docs/migration-notes/extensions-user-interface.md	93108f524eb6	A subclass of `DBFile` declared in another assembly
+docs/migration-notes/extensions-user-interface.md	97b3fd0ffdcc	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
+docs/migration-notes/extensions-user-interface.md	4521c70e00ac	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
+docs/migration-notes/extensions-user-interface.md	75377a0d9a76	`Frame.Filter` and `NotebookFramePage.Filter` (same assembly) show the multi-line
+docs/migration-notes/extensions-user-interface.md	c5c458e156c8	Two public members of the control library (`Alphora.Dataphor.DAE.Client.Controls`)
+docs/migration-notes/extensions-user-interface.md	3c50ab848b0a	The development environment's **Help** and **About** menu items
+docs/migration-notes/extensions-user-interface.md	57a5d95b7879	**The development environment draws at the display's real
+docs/migration-notes/extensions-user-interface.md	5e2d66c9824c	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
+docs/migration-notes/extensions-user-interface.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
+docs/migration-notes/extensions-user-interface.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
+docs/migration-notes/extensions-user-interface.md	2777a4fcdae3	**The order and key definition editors open again.**
+docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
+docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
+docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.
+docs/migration-notes/extensions-platform.md	deddf806b5c9	String comparison and culture behaviour are pinned to
+docs/migration-notes/extensions-platform.md	63de13ecf582	The SQLite catalog store uses `System.Data.SQLite.Core` 1.0.119 (3.1
+docs/migration-notes/extensions-platform.md	30d86b4171b4	Extensions must be recompiled for .NET 10 against
+docs/migration-notes/extensions-platform.md	58affc6d7504	The Dataphor assemblies are version 4.0.0.0 (file version
+docs/migration-notes/extensions-platform.md	b4bb0dc2ecd3	Third-party components used by an extension need versions
+docs/migration-notes/extensions-platform.md	71597e5c379f	`PathUtility.GetInstallationDirectory()` returns the folder one level above the
+docs/migration-notes/extensions-platform.md	5d416e6530bf	`PathUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor.Windows`) gained the overload
+docs/migration-notes/extensions-platform.md	80053c33604c	.NET APIs that no longer exist or throw
+docs/migration-notes/extensions-platform.md	f1bb641d1c9c	Code that reaches through a Dataphor connection to
+docs/migration-notes/extensions-platform.md	2256298e8bd3	Dataphor references Newtonsoft.Json 13 instead of 9 (the
+docs/migration-notes/extensions-platform.md	9b8e1ee9a4a9	The code editor the development environment and the
+docs/migration-notes/extensions-platform.md	3d3cab341c5f	The two assembly-level code-access-security attributes in `Alphora.Dataphor.Frontend.Client.Windows` are
+docs/migration-notes/deployment-and-hosting.md	5f51b75df6c3	Clients and server must be the same major
+docs/migration-notes/deployment-and-hosting.md	52d410816c07	The Windows service is registered by the service
+docs/migration-notes/deployment-and-hosting.md	251ea3bc210f	The `AllowSilverlightClients` instance setting is removed. It only
+docs/migration-notes/deployment-and-hosting.md	aefe66acb699	The `UseServiceConfiguration` instance setting is removed, and with
+docs/migration-notes/deployment-and-hosting.md	5b480d023b96	ClickOnce deployment of the Windows client moves to
+docs/migration-notes/deployment-and-hosting.md	eb8c4b8e326e	The SQLite catalog store always runs in write-ahead-logging
+docs/migration-notes/deployment-and-hosting.md	e0e678183237	A session waits at most `BusyTimeout` milliseconds for
+docs/migration-notes/deployment-and-hosting.md	324616eba447	Installing and uninstalling the Windows service no longer
+docs/migration-notes/deployment-and-hosting.md	6c8c25a97896	`DAEServer.exe` (the console host) and `DAEService.exe` (the Windows
+docs/migration-notes/deployment-and-hosting.md	f632895f711c	A console host is stopped with Ctrl+C, or
+docs/migration-notes/deployment-and-hosting.md	26514b22865f	Neither host executable has an application configuration file
+docs/migration-notes/deployment-and-hosting.md	40dafa600191	Both host executables run with server, non-concurrent garbage
+docs/migration-notes/deployment-and-hosting.md	4ce3012f36ce	The machine's list of server instances carries the
+docs/migration-notes/deployment-and-hosting.md	c2f5376946c2	An instance configured to require a secured connection
+docs/migration-notes/deployment-and-hosting.md	fe11733cd06e	A process can be pointed at a different
+docs/migration-notes/deployment-and-hosting.md	6baf75f01456	A connection whose client has stopped sending its
+docs/migration-notes/deployment-and-hosting.md	eb3254b8630d	Anything that references the server assembly (`AlphoraDataphorServer`) needs
+docs/migration-notes/deployment-and-hosting.md	f0cc3e1c951d	A server whose listener port (8060 by default)
+docs/migration-notes/deployment-and-hosting.md	48565e474bcf	Settings folders that include the version move with
+docs/migration-notes/deployment-and-hosting.md	b2ca31c3c2a4	A connection alias with the `ClientConfigurationName` setting ("Config
+docs/migration-notes/deployment-and-hosting.md	3269e91f888e	A connection alias that starts a server **in
+docs/migration-notes/deployment-and-hosting.md	7e277e1fba41	The Windows client needs the **ASP.NET Core shared
+docs/migration-notes/deployment-and-hosting.md	2842787a37d4	The tray configuration utility (`DAEConfigUtil.exe`) is a .NET
+docs/migration-notes/deployment-and-hosting.md	9789098f9b00	The configuration utility registers, starts, stops and unregisters
+docs/migration-notes/deployment-and-hosting.md	add3b8f75f5e	The configuration utility's `app.config` is gone - it
+docs/migration-notes/deployment-and-hosting.md	c4f788b3c799	The instance editor's **catalog store class name** box
+docs/migration-notes/command-line-tools.md	62f8e7c0d032	A new command-line program ships beside the existing
+docs/migration-notes/command-line-tools.md	fdb14d1d6bba	The `dataphor` command-line program gained a second group
+docs/migration-notes/command-line-tools.md	176b1ac615b9	The `dataphor` command-line program gained a third group
+docs/migration-notes/command-line-tools.md	472be63b9580	The `dataphor` command-line program gained a fourth group
+docs/migration-notes/command-line-tools.md	2a7689d34f1c	The `dataphor` command-line program gained an interactive D4
+docs/migration-notes/command-line-tools.md	e391d092112e	`D4Runner.exe` is unchanged in everything a script can
+docs/migration-notes/command-line-tools.md	2611ba7013d1	`DAEServer.exe` rejects a command line it does not
+docs/migration-notes/building-from-source.md	a029e47621ce	The repository is reorganized: the product code is
+docs/migration-notes/building-from-source.md	bd1b20f3230e	The repository builds with `dotnet build`; the old
+docs/migration-notes/building-from-source.md	fd25d7a952ad	The data-access client (`Alphora.Dataphor.DAE.Client`), the ADO.NET provider (`Alphora.Dataphor.DAE.Client.Provider`)
+docs/migration-notes/building-from-source.md	92d6f39aa70b	The engine (Base, Base.Windows, DAE), the server and
+docs/migration-notes/building-from-source.md	01f79af644b1	The client-neutral Frontend user-interface layer (`Alphora.Dataphor.Frontend.Client`) and the
+docs/migration-notes/building-from-source.md	c8ad748ea2f9	The Windows implementation of the Frontend user-interface layer
+docs/migration-notes/building-from-source.md	649add4346fe	The Windows client program is an SDK-style `net10.0-windows`
+docs/migration-notes/building-from-source.md	a48eaf709702	The tray configuration utility is an SDK-style `net10.0-windows`
+docs/migration-notes/building-from-source.md	89d30efd94ae	The development environment ships in the runtime layout's
+docs/migration-notes/building-from-source.md	13ba68f87406	The development environment's docking window library is the
+docs/migration-notes/building-from-source.md	ecd09ab5d4d2	The script editor's five syntax-highlighting definitions (`CS-Mode.xshd`, `D4-Mode.xshd`,

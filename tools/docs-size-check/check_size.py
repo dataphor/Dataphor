@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that no architecture documentation page has grown past its word limit.
+"""Check that no gated documentation page has grown past its set's word limit.
 
 Python 3 standard library only, no network. See README.md in this folder for the
 rules and for what to do when the check fails: split the page, do not raise the
@@ -7,6 +7,7 @@ limit.
 """
 
 import argparse
+import collections
 import re
 import sys
 from pathlib import Path
@@ -14,21 +15,34 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # Configuration. Each of these values lives here and nowhere else.
 
-# Words of prose one page of the checked set may hold. Three documents state the
-# rule and name this number - AGENTS.md, which names this symbol and file as well,
-# tickets/rules/10-dataphor.md and WS8 of docs/modernization-plan.md - so a change
-# here has to be made in all three. Each names this folder, so `grep -rn
-# docs-size-check` finds them.
-LIMIT = 1500
+# One checked set per limit: a name for the finding lines, the words of prose one
+# of its pages may hold, and the pages it covers as repository-relative glob
+# patterns with forward slashes. A pattern with no glob character must exist, so
+# that a page renamed without updating a set cannot drop out of the gate
+# unnoticed. A page matched by two sets is measured once, against the first set
+# that matches it. Nothing else under docs/ is gated; README.md lists the
+# documents that are deliberately outside every set and why.
+#
+# The architecture set's 1,500 is stated in four documents as well - AGENTS.md,
+# which names this file too, tickets/rules/10-dataphor.md, WS8 of
+# docs/modernization-plan.md and docs/contributing/writing-docs.md - so a change
+# to it has to be made in all four. Each names this folder, so `grep -rn
+# docs-size-check` finds them. The migration notes' 4,000 is stated in
+# tools/docs-migration-notes/README.md, which is where the reasoning for a limit
+# of its own lives: those pages are a lookup table a reader greps rather than
+# prose a reader navigates, and 1,500 would force twice as many leaf pages as the
+# taxonomy they are named for has members.
+CheckedSet = collections.namedtuple("CheckedSet", "name limit patterns")
 
-# The pages that are checked, as repository-relative glob patterns with forward
-# slashes. A pattern with no glob character must exist, so that a page renamed
-# without updating this list cannot drop out of the gate unnoticed. Nothing else
-# under docs/ is in the set; README.md lists the documents that are deliberately
-# outside it and why.
 CHECKED = (
-    "docs/architecture.md",
-    "docs/architecture/**/*.md",
+    CheckedSet("architecture pages", 1500, (
+        "docs/architecture.md",
+        "docs/architecture/**/*.md",
+    )),
+    CheckedSet("migration notes", 4000, (
+        "docs/migration-notes.md",
+        "docs/migration-notes/**/*.md",
+    )),
 )
 
 # Pages allowed over the limit, each mapped to the reason it is allowed. Meant to
@@ -144,6 +158,7 @@ class Report:
     def __init__(self):
         self.findings = []
         self.files = 0
+        self.sets = []          # (set name, pages measured, limit applied)
 
     def count(self, kind):
         return sum(1 for finding in self.findings if finding.kind == kind)
@@ -171,55 +186,69 @@ def _read_or_none(path):
         return None
 
 
-def check(root=None, limit=LIMIT, checked=CHECKED, exceptions=None):
-    """Check every page of `checked` below `root`; returns a Report of the findings."""
+def check(root=None, limit=None, checked=CHECKED, exceptions=None):
+    """Check every page of every set of `checked` below `root`.
+
+    `limit` applies one limit to every set instead of each set's own, which is
+    what `--limit` is for. Returns a Report of the findings.
+    """
     root = Path(root) if root is not None else repo_root()
     exceptions = EXCEPTIONS if exceptions is None else exceptions
     report = Report()
-    pages = {}
-    for pattern in checked:
-        if any(ch in pattern for ch in "*?["):
-            for path in root.glob(pattern):
-                if path.is_file():
-                    pages.setdefault(path.relative_to(root).as_posix(), path)
-        else:
-            path = root.joinpath(*pattern.split("/"))
-            if path.is_file():
-                pages.setdefault(pattern, path)
+    claimed = set()
+    for checked_set in checked:
+        pages = {}
+        for pattern in checked_set.patterns:
+            if any(ch in pattern for ch in "*?["):
+                for path in root.glob(pattern):
+                    if path.is_file():
+                        pages.setdefault(path.relative_to(root).as_posix(), path)
             else:
-                report.findings.append(Finding(pattern, "missing", "missing"))
-    for shown in sorted(pages):
-        report.files += 1
-        text = _read_or_none(pages[shown])
-        if text is None:
-            report.findings.append(Finding(shown, "unreadable", "cannot read as UTF-8"))
-            continue
-        words = prose_words(text)
-        if words <= limit:
-            continue
-        reason = exceptions.get(shown)
-        if reason:
-            report.findings.append(Finding(shown, "exception", "%d words (exception: %s)" % (words, reason)))
-        else:
-            report.findings.append(Finding(shown, "over", "%d words (limit %d)" % (words, limit)))
+                path = root.joinpath(*pattern.split("/"))
+                if path.is_file():
+                    pages.setdefault(pattern, path)
+                else:
+                    report.findings.append(Finding(pattern, "missing", "missing"))
+        pages = {shown: path for shown, path in pages.items() if shown not in claimed}
+        claimed.update(pages)
+        applied = checked_set.limit if limit is None else limit
+        report.sets.append((checked_set.name, len(pages), applied))
+        if not pages:
+            report.findings.append(Finding("", "empty", "%s matched no files" % checked_set.name))
+        for shown in sorted(pages):
+            report.files += 1
+            text = _read_or_none(pages[shown])
+            if text is None:
+                report.findings.append(Finding(shown, "unreadable", "cannot read as UTF-8"))
+                continue
+            words = prose_words(text)
+            if words <= applied:
+                continue
+            reason = exceptions.get(shown)
+            if reason:
+                report.findings.append(Finding(shown, "exception", "%d words (exception: %s)" % (words, reason)))
+            else:
+                # The limit is named on the line: with more than one set, a word
+                # count alone does not say what it was measured against.
+                report.findings.append(Finding(shown, "over", "%d words (limit %d: %s)" % (words, applied, checked_set.name)))
     report.findings.sort(key=lambda finding: finding.path)
-    if not report.files:
-        report.findings.append(Finding("", "empty", "checked set matched no files"))
     return report
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Check the word count of the architecture documentation pages.")
-    parser.add_argument("--root", metavar="DIR", help="resolve the checked set against DIR instead of the repository root")
-    parser.add_argument("--limit", type=int, metavar="N", help="word limit to apply instead of %d (a what-if; the gate uses the default)" % LIMIT)
+    parser = argparse.ArgumentParser(description="Check the word count of the gated documentation pages.")
+    parser.add_argument("--root", metavar="DIR", help="resolve the checked sets against DIR instead of the repository root")
+    parser.add_argument("--limit", type=int, metavar="N", help="apply this limit to every set instead of each set's own (a what-if; the gate uses the configured limits)")
     args = parser.parse_args(argv)
     if args.root is not None and not Path(args.root).is_dir():
         parser.error("not a directory: %s" % args.root)
     if args.limit is not None and args.limit < 0:
         parser.error("--limit must not be negative: %d" % args.limit)
-    report = check(root=args.root, limit=LIMIT if args.limit is None else args.limit)
+    report = check(root=args.root, limit=args.limit)
     for finding in report.findings:
         print(finding)
+    for name, pages, limit in report.sets:
+        print("%s: %d files, limit %d" % (name, pages, limit))
     print("%d files checked, %d over the limit, %d excepted" % (report.files, report.count("over"), report.count("exception")))
     return 1 if report.errors else 0
 

@@ -1,8 +1,10 @@
-# Gates the documentation under docs/. Two checks: no architecture page may grow past the word limit in
-# tools/docs-size-check/check_size.py, so that the architecture documentation stays a short root page plus
-# one page per subsystem (the rule is in AGENTS.md, under "Rules that are easy to break"); and no link or
-# image reference under docs/ may point at nothing. A separate workflow from build.yml because that one
-# ignores docs/** on purpose, so a docs job in it would be skipped for exactly the changes it checks.
+# Gates the documentation under docs/. Two checks: no gated page may grow past its set's word limit in
+# tools/docs-size-check/check_size.py - the architecture pages, so that the architecture documentation
+# stays a short root page plus one page per subsystem (the rule is in AGENTS.md, under "Rules that are
+# easy to break"), and the migration-notes pages, so that the record stays an index plus one page per
+# kind of thing an application contains; and no link or image reference under docs/ may point at nothing.
+# A separate workflow from build.yml because that one ignores docs/** on purpose, so a docs job in it
+# would be skipped for exactly the changes it checks.
 name: Docs
 
 on:
@@ -46,10 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Architecture page size
+      - name: Documentation page size
         run: python3 tools/docs-size-check/check_size.py
 
-      - name: Architecture page size checker tests
+      - name: Documentation page size checker tests
         run: python3 -m unittest discover -s tools/docs-size-check
 
       # Every link under docs/ is gated, with no exemptions: the reference conversion has landed, so the

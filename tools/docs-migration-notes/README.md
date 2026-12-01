@@ -1,23 +1,25 @@
 # docs-migration-notes — the search field and page assignment of the migration notes
 
-[docs/migration-notes.md](../../docs/migration-notes.md) is the running record of every change an existing application, a deployment script or a custom C# extension can notice in the move from 3.1 to 4.0. It is 41,215 words in 243 entries (measured 2026-12-01, with every `Look for` cell filled), and it grows by the project's rules, which make every change that an application could notice add an entry in the same commit. Re-measure rather than quoting the figure; the entry count is the stable one.
+The migration notes are the running record of every change an existing application, a deployment script or a custom C# extension can notice in the move from 3.1 to 4.0. [docs/migration-notes.md](../../docs/migration-notes.md) is the index; the entries are on the pages under `docs/migration-notes/`, one page per kind of thing an application contains. The record is 243 entries over 18 pages, 41,215 words when it was one file (measured 2026-12-01), and it grows by the project's rules, which make every change that an application could notice add an entry in the same commit. Re-measure rather than quoting a word count; the entry count is the stable one.
 
-Someone holding an application — D4 libraries, form documents, extension source, a deployment script — has to find out which of those changes touch *their* application. Reading 40,000 words to answer that is not a checklist, it is an investigation. So **every entry says what to search for**, in a `Look for` cell, and the answer becomes: grep the application for the terms, read the entries that matched.
+Someone holding an application — D4 libraries, form documents, extension source, a deployment script — has to find out which of those changes touch *their* application. Reading the whole record to answer that is not a checklist, it is an investigation. So **every entry says what to search for**, in a `Look for` cell, and the answer becomes: grep the application for the terms, read the entries that matched.
 
 These tools build and guard that field. Standard library Python 3, one file per job, no network.
 
 ## Run them
 
 ```
-python tools/docs-migration-notes/check_notes.py                        # the invariants, and what is left to fill
-python tools/docs-migration-notes/check_notes.py --section "Forms and the Windows client"
-python tools/docs-migration-notes/look_for_candidates.py                # the sections, with how many are left
-python tools/docs-migration-notes/look_for_candidates.py forms          # one section's candidate terms
+python tools/docs-migration-notes/check_notes.py                        # the invariants of the index and every page
+python tools/docs-migration-notes/look_for_candidates.py                # the pages, with their entry counts
+python tools/docs-migration-notes/look_for_candidates.py forms          # one page's candidate terms, for a new entry
 python tools/docs-migration-notes/look_for_candidates.py forms --unfilled
-python -m unittest discover -s tools/docs-migration-notes               # its tests
+python -m unittest discover -s tools/docs-migration-notes               # their tests
+python tools/docs-migration-notes/split_record.py --dry-run             # re-verify the split (see below)
 ```
 
-Both take `--root DIR` to read a record somewhere other than the repository root, which is what lets the tests exercise the real configuration without writing into `docs/`. The root is otherwise derived from the script's own path, so either tool runs from any working directory and needs no `.git`.
+Each takes `--root DIR` to read a record somewhere other than the repository root, which is what lets the tests exercise the real configuration without writing into `docs/`. The root is otherwise derived from the script's own path, so each tool runs from any working directory and needs no `.git`.
+
+**The word limit is not here.** [`tools/docs-size-check`](../docs-size-check/README.md) gates every page at 4,000 words as its second checked set, run by `.github/workflows/docs.yml`; nothing in this folder counts words.
 
 ## The `Look for` cell
 
@@ -43,7 +45,7 @@ Each table of the record is `| Status | Change | Look for | What to do |`. The f
 nothing literal - <how to tell instead>
 ```
 
-An entry saying every assembly is now version 4.0.0.0 has no string an application contains; the way to tell is that the application references a Dataphor assembly at all. Sixteen entries of the record were expected to need this form, and with every cell filled sixteen use it, which is a line of `check_notes.py`'s output rather than a figure to hand-count - `grep -c "nothing literal"` over the record returns one more, because the record's own maintenance paragraph names the form. The two numbers agreeing is a coincidence and not a budget spent to the penny: treat the figure as the scale a new entry's cell should be judged against, and never as a reason a cell is owed a symbol. Do not invent a plausible-looking symbol to fill a cell — a wrong search term is worse than an honest "nothing literal", because a reader who greps for it and misses concludes the change does not affect them.
+An entry saying every assembly is now version 4.0.0.0 has no string an application contains; the way to tell is that the application references a Dataphor assembly at all. Sixteen entries of the record were expected to need this form, and with every cell filled sixteen use it, which is a line of `check_notes.py`'s output rather than a figure to hand-count - a `grep -c "nothing literal"` over the pages and the index returns two more, because the index's maintenance paragraph and its how-to-check steps each name the form. The two numbers agreeing is a coincidence and not a budget spent to the penny: treat the figure as the scale a new entry's cell should be judged against, and never as a reason a cell is owed a symbol. Do not invent a plausible-looking symbol to fill a cell — a wrong search term is worse than an honest "nothing literal", because a reader who greps for it and misses concludes the change does not affect them.
 
 `check_notes.py` reports a filled cell that holds neither a backtick nor `nothing literal` as a `form` finding. That is a prompt to look, not an error: whether a cell's terms are the *right* terms is a judgement for a reader, and no script makes it.
 
@@ -53,7 +55,9 @@ One mechanical cross-check helps that reader, and is **not** in `check_notes.py`
 python - <<'EOF'
 import re, sys; sys.path.insert(0, 'tools/docs-migration-notes')
 import check_notes as cn
-entries, _ = cn.parse(cn.read_text(cn.Path('.') / cn.RECORD))
+entries = []
+for page in cn.find_pages(cn.Path('.')):
+    entries += cn.parse(cn.read_text(cn.Path('.') / page), page)[0]
 for e in entries:
     row = e.change + ' ' + e.cell('What to do')
     absent = [t for t in re.findall(r'`([^`]+)`', e.look_for) if t not in row]
@@ -66,20 +70,23 @@ Most hits are **correct**: a cell may name a related artifact the entry's prose 
 
 ## The page assignment, and `pages.tsv`
 
-The record is being split into one page per **kind of thing an application contains** — not per subsystem that changed, because the reader this record serves walks an application's artifacts. `tools/docs-migration-notes/pages.tsv` records, for each entry, the page it will move to when the split lands (the `debt-split-the-migration-notes` ticket). It is written in the same pass as the `Look for` cell on purpose: one read of an entry decides both, so nothing is read twice.
+The record is split into one page per **kind of thing an application contains** — not per subsystem that changed, because the reader this record serves walks an application's artifacts. `tools/docs-migration-notes/pages.tsv` records, for each entry, the page it is on. It was written in the same pass as the `Look for` cell — one read of an entry decided both — and it survives the split as the ledger of that decision: `check_notes.py` checks that each entry is on the page its line names, which is what makes an entry quietly moved, dropped or reworded a reported error rather than a diff nobody reads.
 
 | Column | What |
 |---|---|
-| `section` | the `##` heading the entry is under today, verbatim |
+| `page` | the page the entry is on, repository-relative under `docs/migration-notes/` |
 | `key` | the first 12 hex digits of the SHA-1 of the entry's `Change` cell |
-| `page` | the target page, repository-relative under `docs/migration-notes/` |
 | `first_words` | the first eight words of the `Change` cell, so a human can read the file |
 
-The key is a hash rather than a position because the record is appended to constantly: a positional key would renumber every later entry's assignment on each append, and an *edited* entry would silently inherit another entry's page. With a hash, an append renumbers nothing and an edit is **reported** — `entry text has changed under key …`, naming the new key. The fix is to update the key, not to re-decide the page.
+The lines are ordered by page, and within a page in the page's own order. The file had a fourth column, `section`, naming the `##` heading the entry sat under in the single-file record; the split retired it, because the page column is what there now is to check an entry against.
+
+The key is a hash rather than a position because each page is appended to: a positional key would renumber every later entry's line on each append, and an *edited* entry would silently inherit another entry's line. With a hash, an append renumbers nothing and an edit is **reported** — `entry text has changed under key …`, naming the new key. The fix is to update the key, not to re-decide the page.
+
+**A new entry needs a line here too.** Add the row to its page, run `check_notes.py`, and copy the key from the `Look for cell is filled but no … line assigns it a page` finding into a new line. The check is what keeps the step from being forgotten.
 
 ### The declared pages
 
-`PAGES` in `check_notes.py`, under `docs/migration-notes/`. The set is fixed for the back-fill: an entry that fits none of them is a finding to raise in a handoff, not a page to add quietly.
+`PAGES` in `check_notes.py`, under `docs/migration-notes/`. An entry that fits none of them is a finding to raise in a handoff, not a page to add quietly; `check_notes.py` reports a page on disk that the list does not declare, and a page that neither the index nor `docs/README.md` links.
 
 | Page | The artifacts it covers |
 |---|---|
@@ -102,7 +109,7 @@ The key is a hash rather than a position because the record is appended to const
 
 **The in-memory device has no page named for it.** `devices-and-connections.md` covers the back-end devices and what reaches a back end differently, and the in-memory device (`System.Temp`, class `System.MemoryDevice`) has no back end, so entries about it land on the D4 pages by what their advice is about - transaction isolation on `d4-transactions.md`, statement behaviour and cost on `d4-language.md`. That is a split, not a home: if the rest of the back-fill adds enough of them that a reader cannot find them from the index, the answer is to widen `devices-and-connections.md`'s stated scope to all devices, not to add a fifteenth page.
 
-**A second level appears only where measurement needs one.** A page over the limit below is split by the ticket that fills it — a child page under a folder named after the parent, the shape `docs/architecture/` already has — and the child is recorded in `pages.tsv` like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured total needs one.
+**A second level appears only where measurement needs one.** A page that outgrows the limit is split into a child page under a folder named after the parent, the shape `docs/architecture/` already has, and the child is recorded in `pages.tsv` and linked from both indexes like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured size needs one.
 
 **The children that exist today.** Three pages have passed the limit so far, each while the section that filled it was being keyed. `d4-language.md` passed it on the second half of the `D4, catalog and libraries` section - 6,568 words over the entries then assigned to it, cells filled - so it has two children, and three entries the first half had put on the parent moved onto the first of them. `extensions-client-and-protocol.md` and `extensions-engine.md` passed it on the second half of the `Custom C# extensions` section, and each has one child.
 
@@ -115,19 +122,19 @@ The key is a hash rather than a position because the record is appended to const
 
 **The two `Custom C# extensions` splits cut by side of the wire, and by subject.** `extensions-client-and-protocol.md` holds what a program that *hosts* a server contains - the host classes, the WCF service classes, the binding hooks, service control, and the server-side connection and session surface - and the child holds the client side; nine entries the first half had put on the parent moved onto the child, because a cut that left `ClientServer.Start()` on one page and `ClientServer.Open()` on another would not be one. `extensions-engine.md` keeps the engine surface an extension builds against generally, and the child takes the value-ownership rules, which arrived as one set of changes and are read as one.
 
-**`d4-language.md` is the page that will want the next child, and `extensions-user-interface.md` is behind it.** With every entry keyed, those two are the fullest pages of the record - 3,541 and 3,513 words - and nothing is over the limit, so the split lands with the pages named above and no more. `d4-language.md` already has the two children listed above, so what it will want next is a third child of the same parent; `extensions-user-interface.md` has none yet. Both are within a few hundred words of the cap, and the record only grows, so the appends after the split are what will push one over: an entry about a D4 class name a removed extension type was registered under belongs to `d4-language.md` however the entry is worded, which is how the second half of the `Custom C# extensions` section came to add the removed `redefine` plan nodes to it. When one passes the limit the answer is another child, not a reassignment of entries that already belong there. `check_notes.py` prints every page's running total, so take the number from a run rather than from this file.
+**`d4-language.md` is the page that will want the next child, and `extensions-user-interface.md` is behind it.** Measured as files after the split, those two are the fullest pages of the record - 3,597 and 3,565 words - and nothing is over the limit, so the split landed with the pages named above and no more. `d4-language.md` already has the two children listed above, so what it will want next is a third child of the same parent; `extensions-user-interface.md` has none yet. Both are within a few hundred words of the cap, and the record only grows, so the appends after the split are what will push one over: an entry about a D4 class name a removed extension type was registered under belongs to `d4-language.md` however the entry is worded, which is how the second half of the `Custom C# extensions` section came to add the removed `redefine` plan nodes to it. When one passes the limit the answer is another child, not a reassignment of entries that already belong there. `check_notes.py` prints every page's running total, so take the number from a run rather than from this file.
 
 ## The limit, and why it is not 1,500
 
-The architecture pages are capped at 1,500 words by [`tools/docs-size-check`](../docs-size-check/README.md). **The record's pages get their own limit of 4,000 words**, `LIMIT` in `check_notes.py`.
+The architecture pages are capped at 1,500 words by [`tools/docs-size-check`](../docs-size-check/README.md). **The record's pages have their own limit of 4,000 words**, the `migration notes` set's limit in that tool's `CHECKED`. This file is where the number is reasoned out; that tool enforces it.
 
 The reasoning behind 1,500 does not transfer. The architecture pages are prose a reader navigates; this is a lookup table a reader greps. At roughly 40,000 words a 1,500-word cap forces about twenty-seven leaf pages, and since the artifact taxonomy above has fourteen members the extra splits would have to be made **by subsystem** — the producer's taxonomy that this record's whole criterion rejects. It would also multiply the one failure mode that hurts a later reader most: an entry filed on the wrong page when it lands. "Which artifact did I change" is a question a landing agent answers correctly against fourteen artifact-named pages; it is not one it answers correctly against twenty-seven subsystem-named ones.
 
-4,000 words is about 5,300 tokens, so a page stays cheap to read whole in order to use one entry, and it leaves today's content at eighteen pages averaging about 2,300 words, room to grow by roughly half again on the average page - though the two fullest are within a few hundred words of the cap and are the ones that split first. If a dozen pages later proves too coarse, **lowering** this limit splits them further without moving anything else, because the taxonomy is unchanged and only leaf boundaries move. Climbing back out of twenty-seven subsystem pages is the expensive direction, which is why this is the way round to start.
+4,000 words is about 5,300 tokens, so a page stays cheap to read whole in order to use one entry, and it leaves today's content at eighteen pages averaging about 2,350 words, room to grow by roughly half again on the average page - though the two fullest are within 450 words of the cap and are the ones that split first. If a dozen pages later proves too coarse, **lowering** this limit splits them further without moving anything else, because the taxonomy is unchanged and only leaf boundaries move. Climbing back out of twenty-seven subsystem pages is the expensive direction, which is why this is the way round to start.
 
 The response to a page over its limit is the architecture set's: **split it. Do not raise the limit, and do not add an exception.**
 
-`check_notes.py` reports each page's running total, counted over the entries assigned to it. Each page will also carry a heading, a sentence saying which artifacts it covers and a table header — a few dozen words on top of the entry totals — so a page measured near 4,000 is already at it. The totals are counted the way `check_size.py` counts, `wc -w` over the whole row — **the row's own pipes included, because they are words to `wc -w`** and so to the gate that will measure these pages. It needs none of that tool's fenced-code machinery: an entry is one line and can hold no fenced code block.
+**One tool counts the words, and it is not this one.** Before the split `check_notes.py` predicted each page's total from the entries assigned to it, because the pages were a plan rather than files. They are files now, so `check_size.py` measures them directly and `check_notes.py` counts entries only: two tools printing two word counts for the same page is a way to be wrong twice. `python tools/docs-size-check/check_size.py --limit 0` prints every page with its count, which is how to see what each page has left.
 
 ## What `check_notes.py` reports
 
@@ -139,20 +146,24 @@ It exits 1 on anything that would silently break the record, and 0 otherwise.
 | `cells` | yes | a row whose cell count differs from its table's own header row |
 | `header` | yes | a table's header is not `Status / Change / Look for / What to do` |
 | `duplicate` | yes | two entries whose `Change` text is identical, and so whose keys are |
-| `section` | yes | a `--section` name that matches no `##` heading of the record |
 | `unkeyed` | yes | an entry whose cell is filled but which no `pages.tsv` line assigns a page |
-| `changed` | yes | a `pages.tsv` key whose entry text has since been edited, or whose section has moved |
+| `changed` | yes | a `pages.tsv` key whose entry text has since been edited, or whose entry is on another page |
 | `stray` | yes | a `pages.tsv` key that matches no entry of the record |
 | `malformed` | yes | a `pages.tsv` line that is not four tab-separated fields, or a duplicate key |
 | `page` | yes | a `page` value that is not a declared page or a child of one |
 | `unreadable` | yes | the record or `pages.tsv` is missing, or is not valid UTF-8 |
-| `pending` | no | an entry whose `Look for` cell is still empty — the back-fill's remaining work |
+| `unfilled` | yes | an entry that landed with no `Look for` cell |
+| `index` | yes | a table row on the index, where entries do not belong |
+| `unlinked` | yes | a page the index does not link |
+| `unlisted` | yes | a page `docs/README.md` does not link |
+| `empty` | yes | no pages at all under `docs/migration-notes/` |
 | `form` | no | a filled cell that is neither backtick-quoted terms nor the `nothing literal` form |
-| `over` | no | a planned page whose entries exceed the limit |
 
-**`pending` was how each back-fill ticket found its work**, which is why an empty cell is reported rather than failed; `--section` narrows the list to one heading — and to the exact heading, because a mistyped name is a `section` error rather than an empty list that reads like finished work. The back-fill is finished - all 243 entries are filled and keyed - so a `pending` finding now is a new entry that skipped the project's rule, and the finding becomes an error with the split. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
+**An empty `Look for` cell is an error now.** It was a report while the back-fill ran, because the list of them was how each back-fill ticket found its work. All 243 entries are filled, so an empty cell is a new entry that skipped the project's rule — an entry no `grep` of an application will ever find, which is the whole point of the column. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
 
-**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 40,000-word file.
+**`unlinked` and `unlisted` are the checks the link check cannot make.** It reports a link that points at nothing and says nothing about a page that nothing points at, which is how a page drops out of a reader's pass over an application: they pick pages off the index, so a page the index does not name does not exist to them.
+
+**An entry refers to another entry by name, never by position.** `the entry below` and `see the next section` named something a reader could follow while the record was one file; across pages they name nothing. So name the target - a symbol, a setting, an error code - and link the page holding it where that is another page. The split rewrote the thirteen references that broke this way and left the positional ones whose target is on the same page, where order is preserved and `above` still means above.
 
 ### The pipe rule, which is the one that bites
 
@@ -160,6 +171,12 @@ GitHub splits a table row on its pipes **before** it parses the inline markup, s
 
 Everything here therefore counts cells by **unescaped** pipes only. Five rows of the record need the escape, and a split on every pipe would find phantom cells in exactly the rows that are hardest to check by eye.
 
+## Re-verifying the split
+
+`split_record.py` is the one-shot that turned the single-file record into these pages, kept so that the move can be checked rather than taken on trust. `--dry-run` reads the record and `pages.tsv` at a revision (`--revision`, default `HEAD`), applies the split, and proves that the multiset of rows written out equals the multiset of the record's rows with two declared transforms applied: a relative link repointed for the page's depth under `docs/`, and a cross-reference the split broke rewritten. It fails rather than guessing if any of its thirteen rewrites does not match exactly once, or if a row's page has moved.
+
+So to check that nothing was lost or reworded in the move, run it against the commit before it with `--revision <sha> --out <dir>` and diff that folder against `docs/migration-notes/`.
+
 ## Not gated by CI
 
-Neither script runs in `.github/workflows/docs.yml` yet, and nor do these tests. `tickets/backlog/debt-tool-tests-not-run-by-ci.md` tracks that gap for the repository's Python tools as a set; the record's own gate arrives with the split. Run `check_notes.py` by hand after editing the record until then.
+`check_notes.py` does not run in `.github/workflows/docs.yml`, and nor do these tests; `tickets/backlog/debt-tool-tests-not-run-by-ci.md` tracks that gap for the repository's Python tools as a set. Run it by hand after editing a page. The *word limit* over these pages is gated, by `tools/docs-size-check` in that workflow.
