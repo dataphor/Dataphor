@@ -245,10 +245,17 @@ namespace Alphora.Dataphor.DAE.Service
 
 		/// <summary>Logs to the event log the server already uses, if its source is there; a host whose event log is unavailable must still start.</summary>
 		/// <remarks>
-		/// The source is created by the server's own StartLog, which runs elevated in a service, so the first start of a
-		/// new installation writes no host lifecycle lines to the event log and later ones do. Adding the provider
-		/// regardless would be worse: writing to a source that does not exist creates it, under this program's name
-		/// rather than the server's, splitting a deployment's event log entries between two sources.
+		/// <para>
+		/// An installed product has the source already - the MSI creates it (installer\msi\Service.wxs) - so the first
+		/// start of a fresh installation logs its host lifecycle lines like any later one. Where the product was not
+		/// installed by that package (a copy of the build's layout, or a test run) the source is created by the server's
+		/// own StartLog, which only creates it from an elevated process, so the first such start writes no host lifecycle
+		/// lines to the event log and later ones do.
+		/// </para>
+		/// <para>
+		/// Adding the provider regardless would be worse: writing to a source that does not exist creates it, under this
+		/// program's name rather than the server's, splitting a deployment's event log entries between two sources.
+		/// </para>
 		/// </remarks>
 		private static void AddEventLog(ILoggingBuilder logging)
 		{

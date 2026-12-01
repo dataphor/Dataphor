@@ -80,16 +80,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return XDocument.Load(path);
 		}
 
-		/// <summary>The one ServiceInstall element in the installer's service source.</summary>
+		/// <summary>The one element of the given name in the installer's service source.</summary>
 		/// <remarks>
-		/// There is exactly one, because the package registers exactly one service - the default instance's. A second one
-		/// would mean this fixture is checking an arbitrary half of the registration, so the count is asserted rather than
-		/// assumed.
+		/// The count is asserted rather than assumed, and that is what the assertion is for in both directions. The package
+		/// registers exactly one service - the default instance's - so a second ServiceInstall or EventSource would mean
+		/// this fixture is checking an arbitrary half of the registration; and a fixture that only checked the elements it
+		/// happened to find would pass with ServiceControl deleted, leaving a package that registers a service it never
+		/// starts and never removes on uninstall.
 		/// </remarks>
-		private static XElement ServiceInstall(XDocument document)
+		private static XElement TheOne(XDocument document, XName name)
 		{
-			List<XElement> elements = document.Descendants(WixNamespace + "ServiceInstall").ToList();
-			Assert.That(elements, Has.Count.EqualTo(1), "The installer's service source does not declare exactly one ServiceInstall element");
+			List<XElement> elements = document.Descendants(name).ToList();
+			Assert.That(elements, Has.Count.EqualTo(1), String.Format("The installer's service source does not declare exactly one {0} element", name.LocalName));
 			return elements[0];
 		}
 
@@ -118,7 +120,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public void TheRegistrationMatchesServiceUtility()
 		{
 			XDocument document = LoadServiceWxs();
-			XElement serviceInstall = ServiceInstall(document);
+			XElement serviceInstall = TheOne(document, WixNamespace + "ServiceInstall");
+			XElement serviceControl = TheOne(document, WixNamespace + "ServiceControl");
 			string serviceName = ServiceUtility.GetServiceName(Engine.DefaultServerName);
 
 			Assert.Multiple
@@ -139,8 +142,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(Attribute(serviceInstall, "Account"), Is.Null, "account: the ServiceInstall element must leave StartName unset, as ServiceUtility passes null");
 
 					// The service control element names the same service, or the installer starts and removes nothing.
-					foreach (XElement serviceControl in document.Descendants(WixNamespace + "ServiceControl"))
-						Assert.That(Attribute(serviceControl, "Name"), Is.EqualTo(serviceName), "service control name");
+					Assert.That(Attribute(serviceControl, "Name"), Is.EqualTo(serviceName), "service control name");
 				}
 			);
 		}
@@ -159,7 +161,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			string arguments = imagePath.Substring(closingQuote + 1).Trim();
 
 			XDocument document = LoadServiceWxs();
-			XElement serviceInstall = ServiceInstall(document);
+			XElement serviceInstall = TheOne(document, WixNamespace + "ServiceInstall");
 			XElement component = serviceInstall.Parent;
 			Assert.That(component.Name, Is.EqualTo(WixNamespace + "Component"), "the ServiceInstall element is no longer inside a Component");
 
@@ -185,15 +187,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// The installer creates the source the server writes to, so that a fresh installation's first start logs its host
 			// lifecycle lines rather than skipping them (DataphorHost.AddEventLog skips the provider when the source is
 			// missing). Two more copies of two engine constants, in a file the compiler never reads.
-			List<XElement> eventSources = LoadServiceWxs().Descendants(UtilNamespace + "EventSource").ToList();
-			Assert.That(eventSources, Has.Count.EqualTo(1), "The installer's service source does not declare exactly one event source");
+			XElement eventSource = TheOne(LoadServiceWxs(), UtilNamespace + "EventSource");
 
 			Assert.Multiple
 			(
 				delegate
 				{
-					Assert.That(Attribute(eventSources[0], "Name"), Is.EqualTo(Engine.ServerSourceName), "event source name");
-					Assert.That(Attribute(eventSources[0], "Log"), Is.EqualTo(Engine.ServerLogName), "event log name");
+					Assert.That(Attribute(eventSource, "Name"), Is.EqualTo(Engine.ServerSourceName), "event source name");
+					Assert.That(Attribute(eventSource, "Log"), Is.EqualTo(Engine.ServerLogName), "event log name");
 				}
 			);
 		}

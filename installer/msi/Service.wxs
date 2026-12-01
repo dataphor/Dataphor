@@ -79,6 +79,15 @@
       operator is upgrading. NOT Installed keeps a repair or a modify from doing the same. Without those two terms
       this search turns every upgrade into a silent service removal.
 
+      NOTE: one case the condition does not decide on its own, and does not have to. Where a 3.x service holds the
+      name, a first 4.0 install leaves this feature at level 0 - and an *upgrade* of that installation, with the 3.x
+      service still there, sets both properties and so puts the feature back at level 1. What keeps the upgrade from
+      then handing InstallServices a name somebody else holds is MigrateFeatureStates, which carries the old
+      product's absent state forward (the Upgrade element in Package.wxs asks for it with MigrateFeatures). That was
+      not provable without an elevated machine. If it turns out not to hold, the symptom is a *failed* upgrade and
+      not a stolen registration, because Vital below makes a registration failure fail the install - and the answer
+      is then a term that tells our own service from a 3.x one, which the found ImagePath can support.
+
       Why decline rather than fight for the name: 3.1 and 4.0 collide three ways - the same service name, the same
       default instance port 8061 (ServerConfiguration.DefaultPortNumber) and the same listener port 8060
       (ListenerServiceHost) - so the two cannot both run a *default* instance whatever the installer does. Files and
@@ -209,9 +218,11 @@
       source does not exist - writing to a missing source would create one under the host program's name and split a
       deployment's entries between two sources - so on a fresh installation the first service start writes none of
       its host lifecycle lines to the event log and later ones do. Creating the source at install time closes that
-      gap, and it is also what lets a server hosted by an unelevated session log at all. The names are
-      Engine.ServerSourceName and Engine.ServerLogName, which ServiceUtility.EventLogSource copies and
-      ServiceUtilityTest already pins.
+      gap, and it also lets an unelevated host's own lifecycle lines reach the event log, which no unelevated session
+      could produce before: writing to an existing source needs no elevation, only creating one does. The *server's*
+      own log lines are a separate matter and are not changed by this - Server.LogMessage writes to the event log
+      only from an elevated process, whoever created the source. The names are Engine.ServerSourceName and
+      Engine.ServerLogName, which ServiceUtility.EventLogSource copies and ServiceUtilityTest already pins.
 
       EventMessageFile is the message table Event Viewer renders an entry through, and this choice is measured, not
       inherited: a source whose message table has no entry for an event's id shows "The description for Event ID ...

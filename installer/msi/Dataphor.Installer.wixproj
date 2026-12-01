@@ -150,6 +150,24 @@
   <Target Name="DataphorCheckInstallImage" AfterTargets="DataphorBuildInstallImage">
     <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)bin\System.Diagnostics.EventLog.Messages.dll') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
            Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, bin\System.Diagnostics.EventLog.Messages.dll, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
+
+    <!--
+      The one failure mode of the service component's arrangement that nothing else catches. Files.wxs excludes
+      bin\DAEService.* from its harvest so that Service.wxs can declare those files itself, because Windows Installer
+      takes a service's binary path from the key path of the component its ServiceInstall row belongs to; the exclude
+      is a pattern and the declarations are four named files. A *missing* one of the four already fails the build,
+      because WiX cannot find its File/@Source - but a fifth DAEService.* file in the image would be excluded from
+      the harvest, declared nowhere, and simply absent from the package, with no warning anywhere. So the set is
+      counted here, beside the other check this target makes for the same class of silent omission.
+    -->
+    <ItemGroup>
+      <_DataphorServiceFile Include="$(DataphorImageDir)bin\DAEService.*" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_DataphorServiceFileCount>@(_DataphorServiceFile->Count())</_DataphorServiceFileCount>
+    </PropertyGroup>
+    <Error Condition="'$(_DataphorServiceFileCount)' != '4'"
+           Text="The install image at '$(DataphorImageDir)' holds $(_DataphorServiceFileCount) bin\DAEService.* files (@(_DataphorServiceFile->'%(Filename)%(Extension)', ', ')), not the four installer/msi/Service.wxs declares. installer/msi/Files.wxs excludes that pattern from its harvest, so a file here that Service.wxs does not declare is silently left out of the package: declare it there in a component of its own, or keep it out of the image." />
   </Target>
 
 </Project>

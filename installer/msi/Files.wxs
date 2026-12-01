@@ -36,8 +36,10 @@
       in a component of its own because Windows Installer builds a service's binary path from the key path of the
       component its ServiceInstall row belongs to, and a harvested component has no room for one. Excluding them
       here is what lets that component own the key path. Nothing else in bin\ is named individually, and the exclude
-      covers the apphost, its managed assembly and the two .NET configuration files it reads, so the set cannot
-      drift apart.
+      covers the apphost, its managed assembly and the two .NET configuration files it reads. The exclude is a
+      pattern and Service.wxs names four files, so a fifth DAEService.* file in the image would be excluded here and
+      declared nowhere - absent from the package with no warning: the wixproj's DataphorCheckInstallImage target
+      counts them and fails the build instead.
     -->
     <ComponentGroup Id="BinFiles" Directory="BINFOLDER">
       <Files Include="$(ImageDir)bin\**">
