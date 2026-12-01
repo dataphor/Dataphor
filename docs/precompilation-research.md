@@ -47,13 +47,13 @@ This is `EngineBenchmarks.CatalogStoreWarm` with a real catalog in place of one 
 
 | Groups | Warm start | The same, empty catalog ([perf-baseline.md](perf-baseline.md)) |
 |---|---|---|
-| 10 | 966.7 ms | about 250 ms |
+| 10 | 966.7 ms | 300.6 ms |
 | 40 | 949.1 ms | |
 | 120 | 954.6 ms | |
 
 **It does not move with catalog size at all** — the three figures differ by less than their own standard deviations, and the second run gave 975.8, 958.0 and 944.1 ms, moving in the other direction. That is the lazy load showing: a start reads the store's headers and the registered-library list and loads no object, so trebling the number of objects in the catalog changes nothing.
 
-What it *does* cost is about 700 ms more than the empty-catalog case, and that is the nine library folders: attaching each library, loading the assemblies three of them carry, and the device and class-loader setup that goes with them. That cost is a function of how many libraries a deployment registers, not of how large their catalogs are, and a catalog assembly would not touch it.
+What it *does* cost is about 650 to 700 ms more than the empty-catalog case — a range rather than a figure because that case moves too: `perf-baseline.md` records 300.6 ms for it and reruns of the same build have given 250 to 300 ms. The difference is the nine library folders: attaching each library, loading the assemblies three of them carry, and the device and class-loader setup that goes with them. That cost is a function of how many libraries a deployment registers, not of how large their catalogs are, and a catalog assembly would not touch it.
 
 ## First use of every object
 
@@ -65,7 +65,7 @@ On a warm-started server that has loaded nothing, `select Script(<name>)` was ev
 | 40 | 1,286.9 ms | 16.9 ms | 1,270.0 ms | 0.71 ms |
 | 120 | 2,130.0 ms | 22.8 ms | 2,107.2 ms | 0.97 ms |
 
-The second sweep is sixty to ninety times cheaper than the first, so the handle is doing what it is meant to. What the second sweep costs — 15 to 23 ms — is the resolution and the emit, which the first sweep pays as well; subtracting it leaves the load.
+The second sweep is sixty to a hundred times cheaper than the first, so the handle is doing what it is meant to. What the second sweep costs — 15 to 23 ms — is the resolution and the emit, which the first sweep pays as well; subtracting it leaves the load.
 
 **Loading a whole realistic catalog costs one to two seconds, and the cost per object is about 0.6 to 1.0 ms.** The rise across the three rows is not the catalog getting dearer per object as it grows; it is the mix changing. The marginal cost of the generated objects is flat: the step from 10 to 40 groups adds 150 objects and 303 ms of load, and the step from 40 to 120 adds 400 objects and 837 ms, which is **10.1 and 10.5 ms per group, or about 2.0 ms per application object** either way. Working backwards, the 1,577 shipped and System objects at the smallest size cost about 0.55 ms each. An application's table, view, reference and operator each cost roughly four times what one of the System library's operator declarations costs, and both are flat in the size of the catalog they sit in.
 
@@ -93,7 +93,7 @@ A fixed set of six statements — a base table select, a restriction, a view wit
 | 40 | 4.85 ms | 0.085 ms |
 | 120 | 5.73 ms | 0.072 ms |
 
-That is **about 0.9 ms to prepare a statement and about 14 µs to get one from the cache — a factor of sixty-five**, and neither figure moves with catalog size. The engine's own view of the same six, from `IServerPlan.PlanStatistics` at the largest size, is finer grained:
+That is **about 0.9 ms to prepare a statement and about 14 µs to get one from the cache — a factor of sixty-five**, and neither figure moves with catalog size. The engine's own view of the same six, from `IServerPlan.PlanStatistics` at the largest size with the cache off, is finer grained:
 
 | Statement | CompileTime | OptimizeTime | PrepareTime |
 |---|---|---|---|
@@ -106,7 +106,7 @@ That is **about 0.9 ms to prepare a statement and about 14 µs to get one from t
 
 No `BindingTime` column: that statistic is documented as no longer used and all of it is reported as `OptimizeTime`.
 
-Two things to read carefully here. The six `PrepareTime` figures add up to 0.78 ms, against 5.73 ms of wall clock for the same six prepare-and-unprepare cycles, so **what the engine counts as preparing a plan is about a seventh of what a client waits for**; the rest is the plan object, the program, the security context and the unprepare. And **`PlanStatistics` is the record of the compile that produced the plan, so a plan served from the cache carries the statistics of that compile**: the two arms' per-statement figures are the same numbers, and only the wall clock above shows the cache working.
+Two things to read carefully here. The six `PrepareTime` figures add up to 0.78 ms, against 5.73 ms of wall clock for the same six prepare-and-unprepare cycles, so **what the engine counts as preparing a plan is about a seventh of what a client waits for**; the rest is the plan object, the program, the security context and the unprepare. And **`PlanStatistics` is the record of the compile that produced the plan**, so the figures the cache-on arm prints are not a cache hit at all: they are the compile that filled the cache. The two arms are therefore two independent compiles of the same six statements, and their figures come out the same size rather than sixty-five times apart — re-measured 2026-12-01, the six `PrepareTime` figures total 0.770 ms in both arms at the largest size, while one statement at the middle size came out 0.176 ms in one arm against 0.069 ms in the other, which is the spread of one compile against another and not an effect of the cache. **Only the wall clock above shows the cache working.**
 
 ## Could a catalog assembly buy anything?
 
@@ -130,6 +130,8 @@ No. The whole wall clock of preparing a statement is about 0.9 ms, the engine's 
 
 **They are one machine class.** Four runs of the same build were taken within the hour, three of the whole program and one with this class filtered. The two long measurements moved by at most 11 % across them — warm start by 2–4 % at the two smaller sizes and 11 % at the largest, first use by 0.5–6 % — and the second sweep by at most 6 %. The three short ones are noisier in relative terms, as a measurement of twenty or fewer milliseconds on this machine class is: the parse moved by up to 24 %, the cache-off prepare by up to 16 % and the cached one by up to 23 %. That is why the conclusions above turn on these numbers' order of magnitude and not on their third digit. Across machine classes nothing here transfers at all.
 
+**BenchmarkDotNet says the four short measurements are below the time it likes to measure.** It warns, once per case, that the minimum observed iteration is “very small” and recommends raising it to at least 100 ms — against 49 to 77 µs for the cached prepare, 4.4 to 4.7 ms for the uncached one, and 11 to 20 ms for the parse and the second sweep. That warning cannot be answered here and is not a defect: the job runs one invocation per iteration on purpose, so that an iteration is exactly one engine's life or one sweep of the whole catalog, and BenchmarkDotNet's own remedy — batching more operations into an iteration — would change what is being measured. It is the same fact as the spreads above, said by the tool, and it is why the conclusions here turn on factors of sixty and a hundred rather than on the third digit of anything.
+
 **The sweeps are a ceiling, not a workload.** Touching every object in the catalog is not what an application does; it is the measurement that bounds what a catalog assembly could win.
 
 **`Script()` emits an object together with what the in-memory catalog holds about it.** Two consequences worth knowing if these numbers are re-measured: the sweep is the handle that forces a load, but its own emit work is in both sweeps' numbers (which is why the pair is subtracted rather than read separately), and the text it returns can grow as the rest of the catalog comes into memory — compiling the statement set gives `BenchData1` a generated order, and every sweep after that emits 34 characters more for that one object. The benchmark's self-check is a floor plus equality between a case's own iterations for that reason, and `CatalogLoadBenchmarks` says so where it checks.
@@ -143,6 +145,6 @@ dotnet build Dataphor.slnx -c Release
 artifacts/bin/DAE.Benchmarks/release/DAE.Benchmarks.exe --filter '*CatalogLoadBenchmarks*'
 ```
 
-Release, not Debug — the program says so on standard error if it was built in Debug. The filtered run takes about three and three-quarter minutes (220 s measured); with no arguments the whole program takes about five and a half and measures `EngineBenchmarks` as well, whose numbers go into [perf-baseline.md](perf-baseline.md) instead. A filter that matches only one of the two classes makes BenchmarkDotNet print "no benchmarks found" and list the other class's cases; the run is still a success and exits zero.
+Release, not Debug — the program says so on standard error if it was built in Debug. The filtered run takes about three and three-quarter minutes (220 s measured); with no arguments the whole program takes about five and a half and measures `EngineBenchmarks` as well, whose numbers go into [perf-baseline.md](perf-baseline.md) instead. A filter that matches only one of the two classes makes BenchmarkDotNet print `The filter '<the one given>' that you have provided returned 0 benchmarks.` and list the other class's cases; the run is still a success and exits zero.
 
 The run writes `artifacts/benchmarks/results/DAE.Benchmarks.CatalogLoadBenchmarks-report-github.md`, which is the markdown table carried into this document by hand, the way [coverage-report.md](coverage-report.md) carries the coverage tool's output in by hand. The tables above are not that export verbatim: they are the export's means with the derived columns — the load, the cost per object, the parse's share — worked out beside them, and with the object counts, the template build cost and the per-statement plan statistics taken from the lines the program prints to standard output during its setup. Leave BenchmarkDotNet's environment header out, as above. [tests/Dataphor.Benchmarks/README.md](../tests/Dataphor.Benchmarks/README.md) says what each benchmark does and why the program is configured as it is.

@@ -432,7 +432,6 @@ RegisterLibrary('Sample.Forms');
 			Report(catalog, "characters emitted", characters.ToString("N0", CultureInfo.InvariantCulture));
 			if (refused.Count > 0)
 				Report(catalog, "objects the emitter refused", String.Join("; ", refused));
-
 		}
 
 		/// <summary>
@@ -695,14 +694,14 @@ RegisterLibrary('Sample.Forms');
 			_instance = null;
 			try
 			{
-				if (process != null)
+				if ((session != null) && (process != null))
 					session.StopProcess(process);
 			}
 			finally
 			{
 				try
 				{
-					if (session != null)
+					if ((instance != null) && (session != null))
 						instance.Server.Disconnect(session);
 				}
 				finally

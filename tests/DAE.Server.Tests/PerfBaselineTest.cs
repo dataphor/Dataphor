@@ -155,8 +155,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The scenarios this pass measures, in order. A script contributes its own elapsed time under its name and one
 		/// number per expression batch under "name#ordinal" - the ordinal, not the line number, which would move if a script
-		/// were ever reformatted. A scenario added later (research-catalog-load-profile is the next one) is one row here,
-		/// not a second fixture.
+		/// were ever reformatted. A scenario added later is one row here, not a second fixture.
 		/// </summary>
 		/// <remarks>
 		/// Timings is the one scenario whose numbers can be read against a figure from outside this project: its own 2008

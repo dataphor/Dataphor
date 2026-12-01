@@ -47,7 +47,7 @@ namespace DAE.Benchmarks
 		/// </remarks>
 		public const int WarmupCount = 1;
 
-		// NOTE: this class's four benchmarks at ten iterations cost about 100 seconds of wall clock on the slow machine
+		// NOTE: EngineBenchmarks' four benchmarks at ten iterations cost about 100 seconds of wall clock on the slow machine
 		// class, and CatalogLoadBenchmarks' eighteen cases at its own lower count cost most of the rest of the run
 		// README.md records. The cost is proportional in both directions: if benchmarks are added or a count is raised and
 		// a run grows past about ten minutes, it stops being agent-runnable and becomes a by-hand step, which
@@ -68,18 +68,18 @@ namespace DAE.Benchmarks
 		/// <summary>What a run with no arguments does: every benchmark. BenchmarkDotNet would otherwise ask interactively, which a scripted or agent-driven run cannot answer.</summary>
 		private static readonly string[] EveryBenchmark = ["--filter", "*"];
 
-		/// <summary>Every benchmark class, in the order a run measures them, each run under its own configuration.</summary>
+		/// <summary>Every benchmark class, in the order a run measures them, each with the measured iteration count it runs under.</summary>
 		/// <remarks>
-		/// Named rather than discovered from the assembly, because each class's iteration count is named here too and a
-		/// class added to the assembly and not to this list would run under no configuration at all - which a reader of
-		/// IterationCountOf would see, and a reader of a BenchmarkSwitcher.FromAssembly call would not.
+		/// Named rather than discovered from the assembly, and paired with its count here rather than in a second place:
+		/// a class added to the assembly and not to this list would run under no configuration at all, and a class added
+		/// to a list of classes alone would silently inherit another class's count. A reader of a
+		/// BenchmarkSwitcher.FromAssembly call would see neither.
 		/// </remarks>
-		private static readonly Type[] EveryBenchmarkClass = [typeof(EngineBenchmarks), typeof(CatalogLoadBenchmarks)];
-
-		private static int IterationCountOf(Type benchmarkClass)
-		{
-			return benchmarkClass == typeof(CatalogLoadBenchmarks) ? CatalogLoadBenchmarks.IterationCount : IterationCount;
-		}
+		private static readonly (Type BenchmarkClass, int IterationCount)[] EveryBenchmarkClass =
+			[
+				(typeof(EngineBenchmarks), IterationCount),
+				(typeof(CatalogLoadBenchmarks), CatalogLoadBenchmarks.IterationCount)
+			];
 
 		public static int Main(string[] args)
 		{
@@ -96,13 +96,13 @@ namespace DAE.Benchmarks
 			{
 				if (PrintsSomethingInsteadOfRunning(arguments))
 					// One switcher over both classes, so that --list and --help print one answer rather than one per class.
-					summaries.AddRange(BenchmarkSwitcher.FromTypes(EveryBenchmarkClass).Run(arguments, Configuration(IterationCount)));
+					summaries.AddRange(BenchmarkSwitcher.FromTypes(Array.ConvertAll(EveryBenchmarkClass, entry => entry.BenchmarkClass)).Run(arguments, Configuration(IterationCount)));
 				else
 					// One switcher per class, because a configuration's job applies to every class the switcher is given
-					// and CatalogLoadBenchmarks runs fewer iterations than this class does; it says why. A filter that
-					// matches nothing in one of the two is not a failure - the check below counts what both measured.
-					foreach (Type benchmarkClass in EveryBenchmarkClass)
-						summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(IterationCountOf(benchmarkClass))));
+					// and the two classes run different counts; each states its own. A filter that matches nothing in one of
+					// the two is not a failure - the check below counts what both measured.
+					foreach ((Type benchmarkClass, int iterationCount) in EveryBenchmarkClass)
+						summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(iterationCount)));
 			}
 			finally
 			{

@@ -193,7 +193,8 @@ drop table {0};
 
 		/// <summary>
 		/// The catalog store's read path: a server started on an instance directory a previous start already populated,
-		/// then stopped. This is the number research-catalog-load-profile extends to realistic catalogs.
+		/// then stopped. The catalog it reads holds only the System library;
+		/// <see cref="CatalogLoadBenchmarks.RealisticCatalogWarmStart"/> is the same measurement on a realistic one.
 		/// </summary>
 		[Benchmark]
 		public void CatalogStoreWarm()
