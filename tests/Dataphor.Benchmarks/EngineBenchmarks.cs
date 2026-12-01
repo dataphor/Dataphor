@@ -46,9 +46,11 @@ namespace DAE.Benchmarks
 		/// Lifts the in-memory device's row cap, so that <see cref="MixRowCount"/> is a free choice rather than one
 		/// bounded by a device setting. System.Temp holds at most Engine.TempDeviceMaxRowCount (1,000) rows per table by
 		/// default, which is fewer than the mix inserts: without this the mix fails with error 114113 rather than
-		/// measuring. Run once per instance, outside the measured region.
+		/// measuring. Run once per instance, outside the measured region. Shared with
+		/// <see cref="ExpressionCompilationBenchmarks"/>, which fills a larger table for the same reason: one statement for
+		/// a device setting, in one place, rather than a copy per class that could drift from this reasoning.
 		/// </summary>
-		private const string LiftTheMemoryDeviceRowCapScript = "alter device System.Temp alter class { alter \"MaxRowCount\" = \"-1\" };";
+		public const string LiftTheMemoryDeviceRowCapScript = "alter device System.Temp alter class { alter \"MaxRowCount\" = \"-1\" };";
 
 		/// <summary>
 		/// The D4 the mix runs, in one place so that the next person to change it can see what the published numbers were

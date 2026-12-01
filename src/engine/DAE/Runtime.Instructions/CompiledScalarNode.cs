@@ -99,6 +99,67 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return String.Equals(setting, "1", StringComparison.Ordinal) || String.Equals(setting, "true", StringComparison.OrdinalIgnoreCase);
 		}
 
+		private static volatile bool _hoistColumnIndex = true;
+
+		/// <summary>
+		/// Whether an emitted column read memoizes the column index it resolved, or resolves it by name on every row the way the
+		/// interpreter does. On by default, because the memo is part of the prototype as it was built; off is the third arm of
+		/// research-expression-compilation-spike's measurement, and it is what separates the hoist from the dispatch saving. With
+		/// it off a compiled subtree does exactly the per-row work the interpreter does, so the only difference left is the
+		/// per-node Execute frame.
+		/// </summary>
+		/// <remarks>
+		/// Read at emit time rather than per row, so that neither arm pays a branch for the other's form: a delegate compiled
+		/// while this was off keeps the plain lookup for its whole life. That is the same rule <see cref="Enabled"/> follows - a
+		/// cached plan keeps whichever arm compiled it - so a measurement must set both before the plans it measures are
+		/// prepared. In-process only, with no environment variable of its own: nothing outside that measurement has any reason
+		/// to choose.
+		/// </remarks>
+		internal static bool HoistColumnIndex
+		{
+			get { return _hoistColumnIndex; }
+			set { _hoistColumnIndex = value; }
+		}
+
+		private static volatile bool _countColumnBindings;
+
+		/// <summary>
+		/// Whether a memoized column read counts its hits and misses. Off by default, and off while anything is being measured:
+		/// it is read once per row, so a measured arm would be timing the counting as well.
+		/// </summary>
+		/// <remarks>
+		/// It exists for the question the NOTE on <see cref="ColumnBindingCache"/> asks: the memo holds one entry matched by
+		/// reference, so it pays only where the row type arriving at a site is the same instance row after row, and a site fed
+		/// rows whose type is built per row would miss every time. A diagnostic run with this on, outside every measured region,
+		/// is how research-expression-compilation-spike answered it.
+		/// </remarks>
+		internal static bool CountColumnBindings
+		{
+			get { return _countColumnBindings; }
+			set { _countColumnBindings = value; }
+		}
+
+		private static long _columnBindingHits;
+		private static long _columnBindingMisses;
+
+		/// <summary>How many memoized column reads since the last reset found the row type the site had already resolved against, while <see cref="CountColumnBindings"/> was on.</summary>
+		internal static long ColumnBindingHits
+		{
+			get { return Interlocked.Read(ref _columnBindingHits); }
+		}
+
+		/// <summary>How many had to resolve the column index by name again - a site's first row, or a row whose type is a different instance.</summary>
+		internal static long ColumnBindingMisses
+		{
+			get { return Interlocked.Read(ref _columnBindingMisses); }
+		}
+
+		internal static void ResetColumnBindingStatistics()
+		{
+			Interlocked.Exchange(ref _columnBindingHits, 0);
+			Interlocked.Exchange(ref _columnBindingMisses, 0);
+		}
+
 		private static long _compiledSubtreeCount;
 
 		/// <summary>
@@ -347,6 +408,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		private static readonly MethodInfo _booleanAnd = Member(typeof(BooleanUtility).GetMethod("And", new Type[] { typeof(object), typeof(object) }), "BooleanUtility.And");
 		private static readonly MethodInfo _booleanOr = Member(typeof(BooleanUtility).GetMethod("Or", new Type[] { typeof(object), typeof(object) }), "BooleanUtility.Or");
 		private static readonly MethodInfo _readColumn = Member(typeof(CompiledScalarNode).GetMethod("ReadColumn", BindingFlags.Static | BindingFlags.NonPublic), "CompiledScalarNode.ReadColumn");
+		private static readonly MethodInfo _readColumnMemoized = Member(typeof(CompiledScalarNode).GetMethod("ReadColumnMemoized", BindingFlags.Static | BindingFlags.NonPublic), "CompiledScalarNode.ReadColumnMemoized");
 
 		private static T Member<T>(T member, string name) where T : class
 		{
@@ -442,24 +504,34 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
 
 		/// <summary>
-		/// StackColumnReferenceNode.InternalExecute, with the column-name lookup hoisted out of the per-row path - the one
-		/// honest optimization this prototype takes, and a finding in itself.
+		/// StackColumnReferenceNode.InternalExecute, with the column-name lookup hoisted out of the per-row path unless
+		/// <see cref="HoistColumnIndex"/> is off - the one honest optimization this prototype takes, and a finding in itself.
 		/// </summary>
 		/// <remarks>
 		/// That node resolves its column by name on every execution, because the USECOLUMNLOCATIONBINDING branch that would
 		/// have bound a column position is compiled out. The lookup is not cheap: Columns.IndexOf takes a lock on the column
-		/// list and allocates a List&lt;string&gt; for the ambiguity report, per row. So part of any measured gain is this
-		/// hoist rather than the dispatch saving, and the report has to separate the two.
+		/// list, allocates a List&lt;string&gt; for the ambiguity report and an IntegerList for the matches, and does a
+		/// dictionary lookup per namespace depth - a lock and some four allocations per column read per row, measured at 0.28
+		/// to 0.36 microseconds a read in docs/precompilation-research.md. So part of any measured gain is this
+		/// hoist rather than the dispatch saving, which is why the switch exists: the measurement's middle arm compiles with
+		/// the hoist off, leaving the dispatch saving on its own, and the difference between the two compiled arms is the
+		/// hoist. Which form is emitted is decided here, once per compiled site, so neither arm pays a per-row branch for the
+		/// other.
 		/// </remarks>
 		private static Expression EmitStackColumnReference(StackColumnReferenceNode node, ParameterExpression program)
 		{
+			Expression reference = Expression.Constant(node, typeof(StackColumnReferenceNode));
+			Expression resolvingIdentifier = Expression.Constant(ResolvingIdentifier(node), typeof(string));
+			if (!HoistColumnIndex)
+				return Expression.Call(_readColumn, program, reference, resolvingIdentifier);
+
 			return
 				Expression.Call
 				(
-					_readColumn,
+					_readColumnMemoized,
 					program,
-					Expression.Constant(node, typeof(StackColumnReferenceNode)),
-					Expression.Constant(ResolvingIdentifier(node), typeof(string)),
+					reference,
+					resolvingIdentifier,
 					Expression.Constant(new ColumnBindingCache(), typeof(ColumnBindingCache))
 				);
 		}
@@ -505,22 +577,44 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		// and is switched off for.
 		// NOTE: one entry, matched by reference, so the hoist pays only where the row type arriving at a site is the same
 		// instance row after row. It is for a scan - Schema.TableType.RowType caches its row type and the rows of a scan
-		// carry that one instance - but a site fed rows whose type is built per row would miss every time and cost a
-		// ColumnBinding allocation on top of the lookup it was meant to remove, which would make the compiled arm slower
-		// than the interpreter there. The hit rate is not measured. research-expression-compilation-spike has to measure it
-		// before it attributes any of its gain to this hoist; if it turns out to be site-dependent, key the memo on a small
-		// array or fall back to the plain lookup after a miss.
+		// carry that one instance - and research-expression-compilation-spike measured that case: 388,922 hits against 13
+		// misses on one scan, which is one miss per compiled site and a hit on every row after it, and the hoist was worth
+		// 108 to 139 ms of a 393 ms scan (docs/precompilation-research.md). Still open, and the reason this NOTE stays: a
+		// site fed rows whose type is built per row would miss every time and cost a ColumnBinding allocation on top of the
+		// lookup it was meant to remove, making the compiled arm slower than the interpreter there, and that case is
+		// unmeasured. Whoever takes this hoist on its own - which is what that report recommends - owes it a measurement, or
+		// a memo keyed on a small array, or a fall back to the plain lookup after a miss.
 		private sealed class ColumnBindingCache
 		{
 			public ColumnBinding Binding;
 		}
 
 		/// <summary>
-		/// The body of StackColumnReferenceNode.InternalExecute, copied, with the column index memoized on the row type.
-		/// Written as a method rather than emitted inline because it is the one leaf whose interpreted form is long enough
-		/// that a thirty-node expression tree could not be read against it.
+		/// The body of StackColumnReferenceNode.InternalExecute, copied: the column index resolved by name on every row. This
+		/// is what a compiled subtree reads a column with when <see cref="HoistColumnIndex"/> is off, and it is deliberately
+		/// the interpreter's own lines, so that the arm measured that way differs from the interpreter in nothing but the
+		/// per-node Execute frame.
 		/// </summary>
-		private static object ReadColumn(Program program, StackColumnReferenceNode node, string resolvingIdentifier, ColumnBindingCache cache)
+		/// <remarks>
+		/// Written as methods rather than emitted inline because this is the one leaf whose interpreted form is long enough
+		/// that a thirty-node expression tree could not be read against it.
+		/// </remarks>
+		private static object ReadColumn(Program program, StackColumnReferenceNode node, string resolvingIdentifier)
+		{
+			IRow row = (IRow)program.Stack[node.Location];
+			if ((row == null) || row.IsNil)
+				return null;
+
+			return ColumnValue(program, node, row, row.DataType.Columns.IndexOf(resolvingIdentifier), resolvingIdentifier);
+		}
+
+		/// <summary>The same with the column index memoized on the row type it was resolved in; see <see cref="ColumnBindingCache"/>.</summary>
+		/// <remarks>
+		/// The <see cref="CountColumnBindings"/> test is a static read and a predictable branch per row, against a per-row cost
+		/// three orders of magnitude larger, and both measured arms were taken with counting off; a third emitted form to avoid
+		/// it would be a third copy of this method to keep in step with the interpreter.
+		/// </remarks>
+		private static object ReadColumnMemoized(Program program, StackColumnReferenceNode node, string resolvingIdentifier, ColumnBindingCache cache)
 		{
 			IRow row = (IRow)program.Stack[node.Location];
 			if ((row == null) || row.IsNil)
@@ -531,13 +625,23 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			{
 				binding = new ColumnBinding(row.DataType, row.DataType.Columns.IndexOf(resolvingIdentifier));
 				cache.Binding = binding;
+				if (_countColumnBindings)
+					Interlocked.Increment(ref _columnBindingMisses);
 			}
+			else if (_countColumnBindings)
+				Interlocked.Increment(ref _columnBindingHits);
 
-			if (binding.ColumnIndex < 0)
+			return ColumnValue(program, node, row, binding.ColumnIndex, resolvingIdentifier);
+		}
+
+		/// <summary>The tail the two forms share: the column's value, lent or copied, or nil - and the error the interpreter raises for a name the row does not carry.</summary>
+		private static object ColumnValue(Program program, StackColumnReferenceNode node, IRow row, int columnIndex, string resolvingIdentifier)
+		{
+			if (columnIndex < 0)
 				throw new CompilerException(CompilerException.Codes.UnknownIdentifier, resolvingIdentifier);
 
-			if (row.HasValue(binding.ColumnIndex))
-				return node.ByReference ? row[binding.ColumnIndex] : DataValue.CopyValue(program.ValueManager, row[binding.ColumnIndex]);
+			if (row.HasValue(columnIndex))
+				return node.ByReference ? row[columnIndex] : DataValue.CopyValue(program.ValueManager, row[columnIndex]);
 
 			return null;
 		}

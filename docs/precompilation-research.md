@@ -2,7 +2,7 @@
 
 [WS14 of the modernization plan](modernization-plan.md#ws14-research-compiled-catalog-and-precompilation) asks one question: would compiling catalogs or query plans into .NET assemblies be worth building? It is a research workstream, so its output is numbers and a recommendation rather than code, and this page is where both go.
 
-The workstream has two halves and this page holds them both as they are measured. The first half — **how much time is there to win?** — is below, measured by `research-catalog-load-profile`. The second — whether compiling scalar expression subtrees to delegates with `System.Linq.Expressions` pays — is `research-expression-compilation-spike`'s, and it will add its sections and the recommendation that covers all of WS14 to this page.
+The workstream has two halves and this page holds them both. The first — **how much time is there to win?** — was measured by `research-catalog-load-profile` and is the first half of this page. The second — whether compiling scalar expression subtrees to delegates with `System.Linq.Expressions` pays — was measured by `research-expression-compilation-spike` and is the second. [The recommendation](#the-recommendation), which covers all four of WS14's questions, is at the end.
 
 The thing that second half measures already exists in the tree: `research-scalar-expression-compiler` built a prototype that replaces an eligible scalar expression subtree in a query plan with one plan node holding a compiled delegate (`CompiledScalarNode`, internal to the engine assembly). **It is off unless the `DATAPHOR_COMPILE_SCALAR_EXPRESSIONS` environment variable is set, nothing in the product sets it, and reverting it is one of the outcomes the recommendation may choose.** It is the only place the engine generates code at run time, and the class's own remarks carry what it compiles, what it deliberately does not, and the two behaviour changes it brings with it.
 
@@ -120,11 +120,123 @@ Against that, the plan's own WS14 section already lists what building it would c
 
 **The measurement does not support building it.** A second or two of lazily paid, one-off work, against a second source of truth for the catalog and an invalidation story for every DDL statement, is not a trade this codebase should make. If the question is reopened, the thing to re-measure first is the *marginal* figure — about 2.0 ms per application object — because that is what would grow if a deployment's own libraries ever became much larger than the shipped set is.
 
-This page states the answer and files no decision ticket. One decision ticket covers all of WS14, and `research-expression-compilation-spike` files it.
+This page states the answer and files no decision ticket of its own: one ticket covers all of WS14, and it is the one [the recommendation](#the-recommendation) names.
+
+## What compiling scalar expressions buys
+
+This is the second half of the workstream: what the prototype described at the top of this page is worth. It is measured by `ExpressionCompilationBenchmarks` in the same benchmark program, and all of it is prototype numbers — nothing in the product turns the prototype on.
+
+### What was measured, and the three arms
+
+One table of 30,000 rows on the in-memory device, with an integer key and three other integer columns, scanned once to the last row through a cursor, with two expressions in the plan:
+
+- a restriction whose predicate is 25 plan nodes — `(X > 10) and (Y <> Z) and ((X + Y) > Z) and not (Z > (X * 2)) and ((-Z) <= Y)`, which uses nine of the prototype's sixteen eligible node types and reads a column ten times per row — and
+- an `extend` whose column expression is 7 nodes of arithmetic over three columns.
+
+29,645 of the 30,000 rows pass the predicate, so one iteration of the measurement evaluates 957,515 plan nodes and reads 388,935 columns. The benchmark counts the rows it reads and sums the extend's column, and fails unless both match what the benchmark works out in C# from the same arithmetic, so an iteration that did less work, or an evaluation path that answered differently, fails rather than publishing a number.
+
+Three arms, each with a server, a catalog and plans of its own compiled while that arm's switches were set, and each checked against the prototype's compiled-subtree count — nought in the first arm and two in the other two, which is what stops two arms from quietly being one measurement published twice:
+
+| Arm | What it is |
+|---|---|
+| Interpreted | The shipped engine. The prototype's switch is off, so every one of those 957,515 nodes goes through `PlanNode.Execute`. |
+| Compiled, without the hoist | The prototype, with its compiled column read doing the same by-name column lookup the interpreter does on every row. What this removes, and all it removes, is the per-node `Execute` frame. |
+| Compiled | The prototype as it stands: the same delegates, with the column index memoized on the row type it was resolved in. |
+
+And a **bare scan** of the same table — no restriction, no extend — measured in each arm, which is what the cursor, the device and the row marshalling cost with no expression in the plan. It compiles nothing in any arm, so the three figures are a control, and subtracting it is what turns a scan's wall clock into the expressions' share of it.
+
+| | |
+|---|---|
+| Label | `dev-slow` |
+| Date | 2026-12-01 |
+| Configuration | **Release**, .NET 10, Windows x64 |
+| Machine | the same machine class as the first half of this page: one slow development laptop, nothing deliberately competing |
+| Measured by | `ExpressionCompilationBenchmarks`, six cases, one warmup and fifteen measured iterations each, one invocation per iteration |
+| Wall clock of the run | about 32 seconds for this class on its own; about six minutes for the whole benchmark program |
+
+The export, with the arm names spelled out (BenchmarkDotNet abbreviates the longest to `Compi(...)Hoist [23]`) and its environment header left out, for the reason the first half of this page states:
+
+| Case | Arm | Mean | Error | StdDev |
+|---|---|---:|---:|---:|
+| the scan with a restriction and an extend | Interpreted | 392.8 ms | 56.59 ms | 52.94 ms |
+| the bare scan | Interpreted | 131.8 ms | 10.87 ms | 10.17 ms |
+| the scan with a restriction and an extend | Compiled, without the hoist | 324.6 ms | 23.53 ms | 22.01 ms |
+| the bare scan | Compiled, without the hoist | 118.6 ms | 11.71 ms | 10.95 ms |
+| the scan with a restriction and an extend | Compiled | 216.4 ms | 22.40 ms | 20.96 ms |
+| the bare scan | Compiled | 122.9 ms | 11.05 ms | 10.34 ms |
+
+`Error` is half of BenchmarkDotNet's 99.9 % confidence interval and `StdDev` the standard deviation of the fifteen iterations; under `RunStrategy.Monitoring` outliers are reported and not removed, so they are inside the means. The three bare scans agree inside their own spread, which is the control doing its job.
+
+**So the prototype makes this scan about 1.8 times faster** — 216 ms against 393 — and the three bare scans put the cursor's own cost at about 124 ms of either figure. Subtracting it:
+
+| Arm | The whole scan | The expressions' share | What it removed |
+|---|---|---|---|
+| Interpreted | 392.8 ms | 268 ms | |
+| Compiled, without the hoist | 324.6 ms | 200 ms | 68 ms — the per-node `Execute` frame |
+| Compiled | 216.4 ms | 92 ms | a further 108 ms — the column-index memo |
+
+**The prototype removes about two thirds of the expression time, and most of what it removes is the memo rather than the compilation.** Seven runs were taken, five of this class alone and two inside a whole-program run (the first three of them before the class was changed to share one server between its cases, which is setup work and outside every measured region). The total saving came out between 160 and 178 ms every time, but its split moved: the memo was worth 108 to 139 ms and the dispatch saving 28 to 68 ms, which is the memo taking between 61 and 83 per cent of the gain. The dispatch saving is the part to read carefully — at 28 to 68 ms against an interpreted arm whose own standard deviation is 21 to 55 ms, **compiling the expressions to delegates is, on its own, at the edge of what this measurement can resolve.** The memo is not: 108 ms is well outside any run's spread.
+
+### Why the memo is worth that much, and whether it hits
+
+The memo's hit rate was the open question `research-scalar-expression-compiler`'s review parked at the site, because the memo holds **one** entry per compiled column reference, matched by reference on the row type: a site fed rows whose type is built per row would miss every time and pay an allocation on top of the lookup it was meant to remove. Measured here, on one scan with counting on and outside every measured region: **388,922 hits and 13 misses**. Thirteen is exactly the number of compiled column-reference sites in the two expressions, so every site misses once and hits on every row after that. For a scan the memo is as good as it can be; that says nothing about a site fed a row type built per row, and the follow-up the recommendation names still owes that case.
+
+What one miss saves is worth stating, because it is why half the expression time is here at all. `StackColumnReferenceNode` resolves its column by name on every execution — the branch that would have bound a column position is compiled out of this engine — and `Columns.IndexOf(string)` is not a dictionary probe: it takes `lock (this)` on the column list, allocates a `List<string>` for the ambiguity report and an `IntegerList` for the matches, does a dictionary lookup per namespace depth and adds the matched name to the list. That is a lock and some four allocations **per column read per row**, and the measurement puts it at 0.28 to 0.36 µs a read. The memo replaces all of it with a reference comparison.
+
+### What it costs at prepare time
+
+Building the delegates lands in `PlanStatistics.OptimizeTime`, which is where the prototype's cost is paid — once per plan, on every plan-cache miss. Each arm prepared each statement twenty times with the plan cache off and reported the mean:
+
+| Arm | `OptimizeTime`, the scan with the expressions | `OptimizeTime`, the bare scan |
+|---|---|---|
+| Interpreted | 0.108 ms | 0.003 ms |
+| Compiled, without the hoist | 4.203 ms | 0.003 ms |
+| Compiled | 2.583 ms | 0.003 ms |
+
+**Compiling the two subtrees of this one statement costs about 2.5 to 6 ms**, against about a tenth of a millisecond without it. Over seven runs the two compiled arms gave 2.58 to 6.06 ms and the spread *inside* one arm was as wide as the difference between them, so read that as one figure with a range and not as two: the arms compile the same two subtrees, and which of them ran first in the process is worth more than the hoist is. The bare scan's figures are the control again — nothing is compiled there in any arm.
+
+Put beside the per-row gain, that is the whole case for and against in one line. This plan saves 5.9 µs a row, so **the compile pays for itself somewhere around 400 to 1,000 rows.** A plan prepared once and run over a large table is far past that; a plan prepared on a cache miss and run over three rows is far short of it, and loses by a couple of milliseconds. A server with a 100-plan cache and an application that prepares constantly sits nearer the losing end than the winning one. Nothing here measures how often a real application is on which side of that line, and this repository has no corpus that would say.
+
+### Against the interpreter's own floor
+
+[perf-baseline.md](perf-baseline.md) records the `Timing` coverage script — a ten-million-iteration counting loop, which is the interpreter's per-node cost and nothing else — at 17,764 ms in **Debug**, which is 1.78 µs per loop iteration. An iteration is an assignment, an addition and two leaves, so four node executions at least: at most about 0.45 µs per node execution, in Debug.
+
+This measurement's own arithmetic, in **Release**: 268 ms of expression time over 957,515 node executions is at most **0.28 µs per node execution** — at most, because some of that difference is the restriction and the extend nodes' own per-row work rather than the scalar nodes'. Of that 0.28 µs, the prototype removes about 0.08 µs per node by taking away the `Execute` frame (30 to 80 nanoseconds across the runs), and the memo removes about 0.3 µs per *column read*, of which this plan does 13 per row.
+
+The two figures are not comparable as a ratio — one is Debug and one is Release, and the node mixes differ — and the point of putting them beside each other is the order of magnitude: **the interpreter costs a few tenths of a microsecond per plan node, and what compiling a subtree to a delegate takes off that is tens of nanoseconds.** The rest of what looks like a win for code generation here is a name lookup that no code generation is needed to remove.
+
+### What it would cost to have
+
+The measurement is one half of the ledger. The other half, stated plainly, is what a deployment would be taking on if this were switched on:
+
+- **A second evaluation path over sixteen node types.** Every future change to any of them — `ValueNode`, the two stack references, six integer comparisons, four integer arithmetic operations and the three Boolean connectives — has to be made twice and kept in step, in the node and in the emitter that mirrors it. The emitter already has to know that `IntegerNegateNode` is unchecked where the other three arithmetic nodes are checked, and that the Boolean nodes must call `BooleanUtility` rather than `AndAlso`/`OrElse`, which would both skip an evaluation D4 does not skip and get nil wrong.
+- **A seam with device translation that is a correctness condition, not a tuning choice.** `research-scalar-expression-compiler`'s review found and fixed the one real defect of the prototype there: `DeviceSupported` is set per node, so the *condition* of a restriction that the catalog device or an SQL device will execute is not itself marked, and compiling it both wasted the work and broke the device's own translation, which type-tests those children. A second evaluation path meets device translation at every such node, and that is the worked example of what the first bullet costs.
+- **A prepare-time cost on every plan-cache miss**, measured above, and the break-even in rows that comes with it.
+- **A coarser error locator as soon as the node set is widened.** With the current sixteen it is not observable — the only error any of them can raise is an overflow, which `PlanNode.Execute`'s handler turns into a message with no locator in either arm — but the wrapper is the node a handler sees, so the moment the set includes anything that raises a `RuntimeException`, a `CompilerException` or a `NullReferenceException`, an error reports the subtree's position instead of the failing child's. Widening the set owes a differential test on an error's reported line.
+- **A narrow set, so a narrow benefit.** The zeros in the previous ticket's measurements say where it stops: a cast, a conversion, a string or decimal comparison, an `IsNil`, an `if` expression and `div`, `mod` or `/` all end a subtree. `ScanTable` compiled 520 subtrees and `Conditionals`, `Exceptions` and `NilLibrary` compiled none. Most D4 is not in the set, and widening it is where the costs above grow.
+- **A measurement only as trustworthy as its equivalence fixture.** `CompiledScalarExpressionTest` runs twelve coverage scripts with the prototype on and holds each to its recorded result: `ApplicationTransactions`, `BooleanLibrary`, `Conditionals`, `Exceptions`, `IntegerLibrary`, `NilLibrary`, `NodeOptimization`, `Operators`, `ScanTable`, `Tables`, `Views` and `_3VLProofs`, plus a nil case and the device-support case, and 66 cases of the suite's ownership, cursor and application-transaction fixtures were run with the switch set by hand. **The rest of the corpus has not been run with the prototype on** — the whole of the device, frontend, debugger and store coverage, and every script outside that list — so "it answers the same" is a claim about those scripts and not about the product.
+- **Unreachable from outside the engine assembly, by design.** The node and its switches are `internal`; the equivalence fixture and this benchmark reach them by reflection. That is deliberate — no custom C# extension can build against something this report may delete — but it means productionizing it would also mean deciding what it looks like from outside, starting with a supported setting in place of an environment variable.
 
 ## Does ahead-of-time compilation of whole operators deserve more than a paragraph?
 
-No. The whole wall clock of preparing a statement is about 0.9 ms, the engine's own compile time for one is between 0.007 and 0.28 ms, and the plan cache already takes a repeat prepare down to 14 µs. There is no room in those numbers for precompiling whole operators to be worth a build step; the final recommendation should say so in a sentence and spend its length on expression compilation instead, which `research-expression-compilation-spike` measures.
+No. The whole wall clock of preparing a statement is about 0.9 ms, the engine's own compile time for one is between 0.007 and 0.28 ms, and the plan cache already takes a repeat prepare down to 14 µs. There is no room in those numbers for precompiling whole operators to be worth a build step.
+
+The plan's own position was that this idea is attractive only if expression compilation shows a large gain, and the section above says what that gain turned out to be: large for a long scan, but mostly from removing a name lookup rather than from generating code — and bought with a prepare-time cost of its own, which is the quantity ahead-of-time compilation would have to remove. So this is where the idea stops. Nothing in WS14 found a cost that precompiling an operator ahead of time would take away: the catalog's `create` scripts are parsed and compiled lazily for a second or two per deployment, a statement compiles in under a millisecond, and the plan cache already removes the repeat of that.
+
+## The recommendation
+
+**Revert the prototype, and take the column-index memo on its own.**
+
+For a newcomer, the whole of WS14 in five sentences. Compiling the catalog into an assembly would remove one to two seconds of lazily paid, one-off work per deployment, against a second source of truth for the catalog and an invalidation story for every DDL statement; the measurement does not support building it. Precompiling whole operators ahead of time would remove a cost that is already under a millisecond and already cached; there is nothing there either. Compiling small scalar expressions into .NET delegates **does** make a long scan nearly twice as fast, which is a real result — but most of that gain — between three fifths and four fifths of it, run to run — is one small thing inside it: the engine looks a column up by name, taking a lock and making four allocations, once per column per row, and the prototype remembers the answer instead. The part that actually needs generated code is worth tens of nanoseconds a node, which on this machine class is inside the noise of the measurement that found it. So the thing to keep is the idea, not the code.
+
+What that means concretely:
+
+- **The prototype is reverted** — `CompiledScalarNode`, `CompileScalarExpressionVisitor`, the gated call in `Compiler.OptimizeNode`, the two project-file lines, the equivalence fixture and the benchmark class of this report. One commit. The numbers above are the part worth keeping, and this page keeps them; the implementation stays in the branch's history (`ticket(implement): research-scalar-expression-compiler` and the two commits after it) for anyone who wants to resurrect it.
+- **A follow-up ticket memoizes the column index in `StackColumnReferenceNode` itself**, which needs no code generation, no second evaluation path, no prepare-time cost and no wrapper between an error and its locator. It is not filed: the owner decides first. What it would have to cover: the memo is per node instance and a plan node is shared by every execution of a cached plan, including concurrent ones, so it has to be a single reference assignment whose benign race recomputes the same answer (the prototype's own memo is written that way for the same reason); a site fed rows whose type is built per row would miss every time and pay an allocation, so it owes either a measurement of that case or a fallback after a miss; the saving measured here was measured *inside* the compiled path, so the ticket owes its own before-and-after on the interpreter, which the benchmark program is the place for; and it changes a per-row path of the shipped engine in a public class, so it owes a characterization test for a column read whose row type changes between executions.
+
+If the prototype is kept instead, keeping it **switched off** is the only defensible form of that — it is a measurement artifact, and this page is its record. What productionizing it would have to cover, if the owner would rather go that way: a supported setting in place of the `DATAPHOR_COMPILE_SCALAR_EXPRESSIONS` environment variable, and a decision about what `ShouldEmitIL` — a column of the `Sessions` table, and today inert — means then; a deliberate widening of the node set, starting with the conversion nodes so that a cast does not end a subtree, and the `Long`, `Decimal` and `String` comparison families; the locator question settled, with the differential test it owes; the equivalence fixture widened from twelve coverage scripts to the whole corpus; and an answer to the prepare-time cost for an application that prepares constantly and reads few rows.
+
+The decision is one decision for all of WS14, and it is the owner's: `tickets/blocked/ws14-precompilation-decision.md` carries this recommendation as a proposal to accept or edit.
 
 ## What these numbers do not mean
 
@@ -136,6 +248,10 @@ No. The whole wall clock of preparing a statement is about 0.9 ms, the engine's 
 
 **The sweeps are a ceiling, not a workload.** Touching every object in the catalog is not what an application does; it is the measurement that bounds what a catalog assembly could win.
 
+**The expression measurement is one plan shape, and a favourable one.** A 25-node predicate and a 7-node extend over 30,000 rows of an in-memory table is the shape that shows a per-row evaluation cost most clearly, which is why it was chosen; a statement that touches three rows, or one whose expressions a device translates into SQL, compiles nothing or gains nothing and pays the prepare cost either way. The per-node and per-column figures derived from it are divisions of two measured means, not measurements of their own, and the per-node one is an upper bound: some of the difference between the two scans is the restriction and extend nodes' own per-row work.
+
+**The dispatch saving is inside the noise and the memo is not.** That asymmetry is the reading that matters, and it is why this page quotes the split as a range over seven runs rather than as a ratio from one.
+
 **`Script()` emits an object together with what the in-memory catalog holds about it.** Two consequences worth knowing if these numbers are re-measured: the sweep is the handle that forces a load, but its own emit work is in both sweeps' numbers (which is why the pair is subtracted rather than read separately), and the text it returns can grow as the rest of the catalog comes into memory — compiling the statement set gives `BenchData1` a generated order, and every sweep after that emits 34 characters more for that one object. The benchmark's self-check is a floor plus equality between a case's own iterations for that reason, and `CatalogLoadBenchmarks` says so where it checks.
 
 **Nothing here gates.** Like the benchmark numbers in `perf-baseline.md`, these have no machine-readable copy and no comparison step. They are a decision record, not a tripwire.
@@ -145,8 +261,9 @@ No. The whole wall clock of preparing a statement is about 0.9 ms, the engine's 
 ```
 dotnet build Dataphor.slnx -c Release
 artifacts/bin/DAE.Benchmarks/release/DAE.Benchmarks.exe --filter '*CatalogLoadBenchmarks*'
+artifacts/bin/DAE.Benchmarks/release/DAE.Benchmarks.exe --filter '*ExpressionCompilationBenchmarks*'
 ```
 
-Release, not Debug — the program says so on standard error if it was built in Debug. The filtered run takes about three and three-quarter minutes (220 s measured); with no arguments the whole program takes about five and a half and measures `EngineBenchmarks` as well, whose numbers go into [perf-baseline.md](perf-baseline.md) instead. A filter that matches only one of the two classes makes BenchmarkDotNet print `The filter '<the one given>' that you have provided returned 0 benchmarks.` and list the other class's cases; the run is still a success and exits zero.
+Release, not Debug — the program says so on standard error if it was built in Debug. The catalog-load run takes about three and a half minutes (210 to 220 s measured) and the expression-compilation one about 32 seconds; with no arguments the whole program takes about six minutes and measures `EngineBenchmarks` as well, whose numbers go into [perf-baseline.md](perf-baseline.md) instead. A filter that matches only one of the three classes makes BenchmarkDotNet print `The filter '<the one given>' that you have provided returned 0 benchmarks.` and list the other classes' cases; the run is still a success and exits zero.
 
-The run writes `artifacts/benchmarks/results/DAE.Benchmarks.CatalogLoadBenchmarks-report-github.md`, which is the markdown table carried into this document by hand, the way [coverage-report.md](coverage-report.md) carries the coverage tool's output in by hand. The tables above are not that export verbatim: they are the export's means with the derived columns — the load, the cost per object, the parse's share — worked out beside them, and with the object counts, the template build cost and the per-statement plan statistics taken from the lines the program prints to standard output during its setup. Leave BenchmarkDotNet's environment header out, as above. [tests/Dataphor.Benchmarks/README.md](../tests/Dataphor.Benchmarks/README.md) says what each benchmark does and why the program is configured as it is.
+Each run writes an export per class under `artifacts/benchmarks/results/` — `DAE.Benchmarks.CatalogLoadBenchmarks-report-github.md` and `DAE.Benchmarks.ExpressionCompilationBenchmarks-report-github.md` — and those are the markdown tables carried into this document by hand, the way [coverage-report.md](coverage-report.md) carries the coverage tool's output in by hand. The tables above are not those exports verbatim: they are the exports' means with the derived columns — the load, the cost per object, the parse's share, the expressions' share of a scan — worked out beside them, and with the object counts, the template build cost, the per-statement plan statistics, the compiled-subtree counts and the memo's hit rate taken from the lines the program prints to standard output during its setup. Leave BenchmarkDotNet's environment header out, as above. [tests/Dataphor.Benchmarks/README.md](../tests/Dataphor.Benchmarks/README.md) says what each benchmark does, what a run costs and why the program is configured as it is — including why the expression-compilation class is measured before the catalog-load one.
