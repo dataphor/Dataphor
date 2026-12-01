@@ -225,6 +225,9 @@ docs/migration-notes/deployment-and-hosting.md	2842787a37d4	The tray configurati
 docs/migration-notes/deployment-and-hosting.md	9789098f9b00	The configuration utility registers, starts, stops and unregisters
 docs/migration-notes/deployment-and-hosting.md	add3b8f75f5e	The configuration utility's `app.config` is gone - it
 docs/migration-notes/deployment-and-hosting.md	c4f788b3c799	The instance editor's **catalog store class name** box
+docs/migration-notes/deployment-and-hosting.md	c065143886e1	The installer registers the Windows service for the
+docs/migration-notes/deployment-and-hosting.md	44aaf2534076	The installer adds one inbound Windows Firewall rule,
+docs/migration-notes/deployment-and-hosting.md	072b15b9b620	The installer creates the Windows event-log source `Dataphor
 docs/migration-notes/command-line-tools.md	62f8e7c0d032	A new command-line program ships beside the existing
 docs/migration-notes/command-line-tools.md	fdb14d1d6bba	The `dataphor` command-line program gained a second group
 docs/migration-notes/command-line-tools.md	176b1ac615b9	The `dataphor` command-line program gained a third group

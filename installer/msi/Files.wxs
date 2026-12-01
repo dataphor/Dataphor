@@ -31,9 +31,18 @@
       working out which framework file belongs to which program - the per-file bookkeeping that makes an installer
       fragile. So each program feature carries its shortcut and nothing else, and every file here belongs to Server.
       createdump.exe comes with the self-contained runtime and deliberately gets no shortcut.
+
+      The four DAEService.* files are the one exception, and it is not a feature decision: Service.wxs declares them
+      in a component of its own because Windows Installer builds a service's binary path from the key path of the
+      component its ServiceInstall row belongs to, and a harvested component has no room for one. Excluding them
+      here is what lets that component own the key path. Nothing else in bin\ is named individually, and the exclude
+      covers the apphost, its managed assembly and the two .NET configuration files it reads, so the set cannot
+      drift apart.
     -->
     <ComponentGroup Id="BinFiles" Directory="BINFOLDER">
-      <Files Include="$(ImageDir)bin\**" />
+      <Files Include="$(ImageDir)bin\**">
+        <Exclude Files="$(ImageDir)bin\DAEService.*" />
+      </Files>
     </ComponentGroup>
 
     <!--

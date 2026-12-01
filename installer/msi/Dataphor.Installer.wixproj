@@ -62,16 +62,22 @@
   <ItemGroup>
     <Compile Include="Package.wxs" />
     <Compile Include="Files.wxs" />
+    <Compile Include="Service.wxs" />
   </ItemGroup>
 
   <!--
-    WixUI, for the WixUI_FeatureTree dialog set. Versionless: central package management supplies the version, and a
-    Version attribute here fails restore with NU1008. WixToolset.Util.wixext and WixToolset.Firewall.wixext are
-    declared in Directory.Packages.props at the same version and referenced by no project yet: they are what
-    installer-service-and-firewall adds, and an extension referenced for nothing would only slow this build.
+    The three toolset extensions. Versionless: central package management supplies the version, and a Version
+    attribute here fails restore with NU1008. Keep them on the toolset's own version, which is pinned in the Sdk
+    attribute above; Directory.Packages.props records why the 5.x line is the one this repository uses.
+
+      WixToolset.UI       the WixUI_FeatureTree dialog set (Package.wxs).
+      WixToolset.Firewall the firewall exception for the service executable (Service.wxs).
+      WixToolset.Util     the Windows event-log source (Service.wxs).
   -->
   <ItemGroup>
     <PackageReference Include="WixToolset.UI.wixext" />
+    <PackageReference Include="WixToolset.Firewall.wixext" />
+    <PackageReference Include="WixToolset.Util.wixext" />
   </ItemGroup>
 
   <!--
@@ -127,8 +133,11 @@
 
     The check that follows it is the answer to an image folder that is absent or half-built: a <Files> harvest of a
     missing folder matches nothing, and WiX would happily produce an MSI with no files in it rather than fail. Four
-    files stand for the four things the package installs. It is a target of its own so that it can be run - and
-    therefore tested - without building a 231 MB image first:
+    files stand for the four things the package installs. The fifth is named for a different reason:
+    System.Diagnostics.EventLog.Messages.dll is the message table the event-log source in Service.wxs points at,
+    through a formatted path rather than a file identifier, so an image that stopped carrying it would produce a
+    package that installs and an event log that renders "The description for Event ID ... cannot be found". It is a
+    target of its own so that it can be run - and therefore tested - without building a 231 MB image first:
 
       dotnet msbuild installer/msi/Dataphor.Installer.wixproj -t:DataphorCheckInstallImage -p:DataphorImageDir=<a folder>
   -->
@@ -139,8 +148,8 @@
   </Target>
 
   <Target Name="DataphorCheckInstallImage" AfterTargets="DataphorBuildInstallImage">
-    <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
-           Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
+    <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)bin\System.Diagnostics.EventLog.Messages.dll') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
+           Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, bin\System.Diagnostics.EventLog.Messages.dll, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
   </Target>
 
 </Project>

@@ -103,7 +103,7 @@
     <!--
       Features. Server is the root and cannot be deselected: everything else needs the assemblies and the .NET
       runtime that live in bin\, so a Dataphoria-without-Server selection would install a program that cannot start.
-      Making the three program features children of it says that in the one place a user sees.
+      Making the four child features children of it says that in the one place a user sees.
 
       bin\ and Libraries\ are deliberately not split per program; the comments in Files.wxs say why, and what it
       would take to make the sample libraries optional later. Each program feature therefore carries its Start-menu
@@ -123,6 +123,18 @@
       <ComponentRef Id="LicenseFile" />
       <ComponentRef Id="InstallFolderRegistration" />
       <ComponentRef Id="ShortcutServiceConfigurationUtility" />
+      <!-- The Windows event-log source every host writes to, which is why it is here and not in the service feature below; installer\msi\Service.wxs says what it carries and why. -->
+      <ComponentRef Id="DataphorEventLogSource" />
+
+      <!--
+        The Windows service for the default instance, with its firewall exception and the service executable, in
+        installer\msi\Service.wxs. It is a feature group rather than a Feature written out here because its own
+        condition, the registry search behind that condition and the component all belong together with the comments
+        that explain them; a reader looking for anything about the service finds all of it in one file. Note that
+        this one carries bin\DAEService.exe, so declining it leaves no service host executable - that file says why
+        Windows Installer leaves no choice about it.
+      -->
+      <FeatureGroupRef Id="ServerServiceFeature" />
 
       <Feature Id="Dataphoria"
                Title="Dataphoria"

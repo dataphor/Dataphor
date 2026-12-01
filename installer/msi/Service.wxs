@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <!--
+    The machine state this package registers besides files: the Windows service for the default instance, a firewall
+    exception for the server executable, and the Windows event-log source the server writes to.
+
+    All three are declarative, so Windows Installer owns the rollback: a failed install undoes them and an uninstall
+    removes them. A custom action calling ServiceUtility.Install would have to reimplement both, and would also have
+    to be sequenced after the self-contained .NET runtime it needs is already on disk.
+
+    WHAT THE SERVICE REGISTRATION HAS TO MATCH. ServiceUtility (src\hosts\Host\ServiceUtility.cs, assembly
+    Alphora.Dataphor.DAE.Host) stays the definition of what a Dataphor service registration looks like: it is what
+    `DAEService.exe -i`, `dataphor server install` and the tray configuration utility write, and it is what 3.1
+    wrote. An operator may re-register with any of them after installing, and the tray utility reads the
+    registration, so the two cannot be allowed to drift:
+
+      service name and display name  Alphora Dataphor (Dataphor)                      ServiceUtility.GetServiceName
+      description                    Provides platform services for Dataphor appl..   ServiceUtility.ServiceDescriptionText
+      type                           own process                                      SERVICE_WIN32_OWN_PROCESS
+      start                          automatic                                        SERVICE_AUTO_START
+      error control                  normal                                           SERVICE_ERROR_NORMAL
+      account                        LocalSystem, as a null service start name        CreateService's serviceStartName
+      command line                   "<install>\bin\DAEService.exe" -name "Dataphor"  ServiceUtility.GetDefaultImagePath
+
+    Nothing in the build connects those two, so InstallerServiceRegistrationTest (tests\DAE.Server.Tests) reads this
+    file and holds it to that table, the way ServiceUtilityTest holds ServiceUtility.EventLogSource to
+    Engine.ServerSourceName.
+
+    NO INSTANCE IS CREATED HERE, and nothing under %ProgramData% is written or removed. A host started for an
+    instance the machine's list does not carry adds it with ServerConfiguration.DefaultInstance - library directory
+    <install>\Libraries, port 8061 - so the first start of the registered service creates the instance, its empty
+    catalog and its log under %ProgramData%\Alphora\Dataphor\4\Instances\Dataphor\, ready for an application's
+    rebuild scripts. That is what makes "instance data is never removed on upgrade or uninstall" true by
+    construction rather than by a careful uninstall sequence.
+  -->
+  <Fragment>
+
+    <!--
+      Is a service already registered under the name this package would use? Read as the existence of that service's
+      own ImagePath value; no custom action, and no elevation.
+
+      Secure so that the property can be set on the command line of an elevated per-machine install: without it
+      msiexec drops a public property given on the command line when it hands the install to the service that runs
+      the execute sequence, and the feature condition below would never see it. That is how the three cases of that
+      condition are exercised without a real service, and it is also how an operator forces the service feature off
+      in a silent install. A value the search itself finds needs none of this, because AppSearch runs in both
+      sequences.
+    -->
+    <Property Id="DATAPHORSERVICEFOUND" Secure="yes">
+      <RegistrySearch Id="DataphorServiceSearch" Root="HKLM"
+                      Key="SYSTEM\CurrentControlSet\Services\Alphora Dataphor (Dataphor)"
+                      Name="ImagePath" Type="raw" />
+    </Property>
+
+    <!--
+      The service feature, nested under Server by the FeatureGroupRef in Package.wxs.
+
+      It carries bin\DAEService.exe itself and not only the registration, and that is forced rather than chosen:
+      Windows Installer builds a service's binary path from the key path of the component the ServiceInstall row
+      belongs to - "to install this service using the InstallService table, the KeyPath for this component must be
+      the executable file for the service", from the ServiceInstall table's Component_ column. There is no
+      image-path column and no WiX attribute for one, so the service executable and its registration are one
+      component, and a component installs or does not as a whole. The cost is stated in the feature description and
+      in docs\migration-notes\deployment-and-hosting.md: with this feature off there is no bin\DAEService.exe, so
+      `dataphor server install` has no binary to name. DAEServer.exe - the same program under its other name - is in
+      the Server feature either way, so the instance can still be hosted from a console, or registered by hand by
+      giving `dataphor server install` its image switch and naming DAEServer.exe.
+
+      THE SUPPRESSION, and the two extra terms that keep it from being a disaster. The rule is that this package
+      never takes over a service registration it did not make: where a service already holds the name, the feature
+      drops to level 0 and the operator is told why, instead of the install reconfiguring somebody else's service.
+      The case that matters is a 3.1 server, which registers this very name.
+
+      DATAPHOR4FOUND is the property the Upgrade element in Package.wxs sets when a 4.x product is being upgraded.
+      On an upgrade the service found is *our own*, and suppressing the feature then would unregister the service the
+      operator is upgrading. NOT Installed keeps a repair or a modify from doing the same. Without those two terms
+      this search turns every upgrade into a silent service removal.
+
+      Why decline rather than fight for the name: 3.1 and 4.0 collide three ways - the same service name, the same
+      default instance port 8061 (ServerConfiguration.DefaultPortNumber) and the same listener port 8060
+      (ListenerServiceHost) - so the two cannot both run a *default* instance whatever the installer does. Files and
+      instance folders are already separate (%ProgramData%\Alphora\Dataphor\3\... against ...\4\...), which is what
+      "side by side" can mean here.
+    -->
+    <FeatureGroup Id="ServerServiceFeature">
+      <!-- Description is capped at 255 characters by the Feature table's own column width, which ICE03 enforces: the rest of the story is in this file's comments and in the migration note, not here. -->
+      <Feature Id="ServerService"
+               Title="Windows Service"
+               Description="Runs the default instance as the Windows service Alphora Dataphor (Dataphor), opens the firewall for it and installs the service program. Unavailable where a service of that name already exists, typically a 3.x installation; remove it to get this back."
+               Level="1">
+        <Level Value="0" Condition="DATAPHORSERVICEFOUND AND NOT DATAPHOR4FOUND AND NOT Installed" />
+        <ComponentRef Id="ServiceExecutable" />
+        <ComponentRef Id="ServiceAssembly" />
+        <ComponentRef Id="ServiceDependencies" />
+        <ComponentRef Id="ServiceRuntimeConfiguration" />
+      </Feature>
+    </FeatureGroup>
+
+    <!--
+      The service program: the apphost, its managed assembly and the two .NET configuration files it reads, which
+      Files.wxs excludes from its bin\ harvest so that a component here can own the key path (the feature comment
+      above says why it has to). One component per file, as the harvest does - and here it is required rather than
+      tidy: WiX refuses an automatically generated component GUID for a component holding more than one *versioned*
+      file, and DAEService.dll is versioned. The registration below therefore sits in the executable's component,
+      which is the one whose key path Windows Installer reads.
+    -->
+    <Component Id="ServiceExecutable" Directory="BINFOLDER">
+      <File Id="DAEService.exe" Source="$(ImageDir)bin\DAEService.exe" KeyPath="yes" />
+
+      <!--
+        The registration, against the table at the top of this file. Account is deliberately absent: an omitted
+        Account leaves the ServiceInstall row's StartName null, which is the null ServiceUtility passes to
+        CreateService and which the service control manager reads as LocalSystem. LocalSystem is what 3.1 registered
+        and what lets the first start create %ProgramData%\Alphora\Dataphor\4\ and write the catalog; running the
+        service under another account is out of scope and would need that folder's permissions handled.
+
+        NOTE: the quoting of the image path is not decoration. ServiceUtility writes the path quoted, because an
+        unquoted path is split at the first space and the default install folder has two; an unquoted path with
+        arguments is also the classic "unquoted service path" weakness that security scanners flag. Windows
+        Installer builds the path itself - the component's key path, then this Arguments column - and documents
+        nothing about quoting it. Measured instead, 2026-12-01, from the development machine's own cached MSI
+        databases (%WINDIR%\Installer) read against its live service registry: of 17 MSI-registered services, every
+        one whose key path contains a space has a quoted ImagePath, and the one whose path has none (KinectMonitor)
+        is unquoted - so Windows Installer quotes the key path when it needs quoting and appends the arguments after
+        it. No service on that machine had a non-empty Arguments column, so the arguments case is inferred from
+        those two facts rather than observed. installer-test reads the registered ImagePath on a real machine; if it
+        turns out unquoted, the fix is not in this file - there is no image-path attribute to correct - but a ticket.
+
+        Vital is written out rather than left to a default, because this toolset's default reads as *not* vital:
+        built without the attribute the row's ErrorControl is 1, with it 32769, and the difference is the
+        msidbServiceInstallErrorControlVital bit that makes a failed registration fail the install. Without it an
+        install reports success and silently leaves no service behind, for a feature the operator chose on purpose.
+      -->
+      <ServiceInstall Id="DataphorServerService"
+                      Name="Alphora Dataphor (Dataphor)"
+                      DisplayName="Alphora Dataphor (Dataphor)"
+                      Description="Provides platform services for Dataphor applications."
+                      Type="ownProcess"
+                      Start="auto"
+                      ErrorControl="normal"
+                      Vital="yes"
+                      Arguments="-name &quot;Dataphor&quot;" />
+
+      <!--
+        Start on install and wait for it: a service that cannot start must fail the install visibly rather than
+        leave a registered service that never ran.
+
+        Stop is "both" rather than only on uninstall, and the reason is the no-reboot requirement: on a repair or a
+        modify the installer replaces DAEService.exe in place, and a running service holding that file produces a
+        FilesInUse prompt or a pending reboot. Stopping on install as well is what makes the file replaceable. On a
+        major upgrade the old product's own uninstall stops it, so the service is briefly absent across an upgrade -
+        see the migration note.
+      -->
+      <ServiceControl Id="DataphorServerServiceControl"
+                      Name="Alphora Dataphor (Dataphor)"
+                      Start="install"
+                      Stop="both"
+                      Remove="uninstall"
+                      Wait="yes" />
+
+      <!--
+        One program-based firewall rule rather than two port rules, although the plan's bullet names the ports. The
+        listener (8060) and the instance endpoint (8061) are served by the same process, so one program rule covers
+        both - and keeps covering them after an operator changes the instance's port, where a port rule would
+        silently stop matching and leave a server nothing can reach.
+
+        What it costs: the rule covers only this executable. The console host DAEServer.exe, `dataphor server run`
+        and a client or IDE hosting a non-embedded in-process alias get Windows's own prompt, as they do today.
+
+        Name is the label an operator sees in Windows Defender Firewall. It reads the same as the event-log source
+        below by coincidence, not through any shared constant.
+
+        IgnoreFailure keeps the install from failing on a machine whose Windows Firewall service is disabled or
+        replaced by a third-party one, where the extension's custom action cannot reach the firewall policy at all.
+        It buys that at the price of silence about a genuine failure, which is the right trade for a rule that is a
+        convenience: a machine with no Windows firewall needs no exception from one. installer-test is where that
+        case is proved on a real machine.
+      -->
+      <fw:FirewallException Id="DataphorServer"
+                            Name="Dataphor Server"
+                            Program="[#DAEService.exe]"
+                            Scope="any"
+                            Profile="all"
+                            Protocol="tcp"
+                            IgnoreFailure="yes" />
+    </Component>
+
+    <Component Id="ServiceAssembly" Directory="BINFOLDER">
+      <File Id="DAEService.dll" Source="$(ImageDir)bin\DAEService.dll" KeyPath="yes" />
+    </Component>
+
+    <Component Id="ServiceDependencies" Directory="BINFOLDER">
+      <File Id="DAEService.deps.json" Source="$(ImageDir)bin\DAEService.deps.json" KeyPath="yes" />
+    </Component>
+
+    <Component Id="ServiceRuntimeConfiguration" Directory="BINFOLDER">
+      <File Id="DAEService.runtimeconfig.json" Source="$(ImageDir)bin\DAEService.runtimeconfig.json" KeyPath="yes" />
+    </Component>
+
+    <!--
+      The event-log source, in the Server feature rather than the service feature: every host writes to it, not only
+      the service - the console host, `dataphor server run`, and a client or IDE hosting a server in process.
+
+      Why install it at all, when Server.StartLog creates it itself? Because of what happens before that.
+      DataphorHost.AddEventLog (src\hosts\Host\DataphorHost.cs) deliberately *skips* the event-log provider when the
+      source does not exist - writing to a missing source would create one under the host program's name and split a
+      deployment's entries between two sources - so on a fresh installation the first service start writes none of
+      its host lifecycle lines to the event log and later ones do. Creating the source at install time closes that
+      gap, and it is also what lets a server hosted by an unelevated session log at all. The names are
+      Engine.ServerSourceName and Engine.ServerLogName, which ServiceUtility.EventLogSource copies and
+      ServiceUtilityTest already pins.
+
+      EventMessageFile is the message table Event Viewer renders an entry through, and this choice is measured, not
+      inherited: a source whose message table has no entry for an event's id shows "The description for Event ID ...
+      cannot be found" instead of the text. Both the server (EventLog.WriteEntry with no event id) and the host's
+      Microsoft.Extensions.Logging.EventLog provider (an ILogger call with no EventId) write event id **0**.
+      Measured 2026-12-01 with FormatMessage against each candidate: the shipped
+      System.Diagnostics.EventLog.Messages.dll renders ids 0, 1, 1000 and 65535 as the entry's own text, as does the
+      .NET Framework's EventLogMessages.dll that System.Diagnostics.EventLog.GetDllPath names where .NET Framework 4
+      is installed - but %SystemRoot%\System32\EventCreate.exe, the usual installer-created-source choice, FAILS for
+      id 0 with ERROR_MR_MID_NOT_FOUND and carries only ids 1 to 1000. EventCreate.exe would therefore produce
+      exactly the symptom it is meant to avoid. The file named here is the one .NET itself falls back to and the one
+      this package ships, so nothing outside the install folder has to exist for an entry to render.
+
+      It is named through BINFOLDER rather than as [#fileid] because the <Files> harvest in Files.wxs gives its
+      files hash-derived identifiers (fls...), so there is no identifier to name - and a formatted path built from a
+      directory is also what keeps ICE69 quiet, the same move the Start-menu shortcuts make. The wixproj's
+      DataphorCheckInstallImage target fails the build if the image stops carrying the file.
+
+      NOTE: a 3.1 server that has run elevated has already created this same source under this same log, with the
+      .NET Framework message file - the names are unchanged from 3.1. Installing 4.0 beside it rewrites
+      EventMessageFile (to a table that renders the same text) and uninstalling 4.0 removes the source; the 3.1
+      server recreates it on its next elevated start, because Server.StartLog creates the source when it is
+      missing, so the loss lasts one restart. If that ever has to stop happening, the answer is a Permanent
+      component, not a different source name.
+    -->
+    <Component Id="DataphorEventLogSource" Directory="INSTALLFOLDER">
+      <util:EventSource Name="Dataphor Server"
+                        Log="Dataphor"
+                        EventMessageFile="[BINFOLDER]System.Diagnostics.EventLog.Messages.dll"
+                        SupportsErrors="yes"
+                        SupportsWarnings="yes"
+                        SupportsInformationals="yes"
+                        KeyPath="yes" />
+    </Component>
+
+  </Fragment>
+</Wix>

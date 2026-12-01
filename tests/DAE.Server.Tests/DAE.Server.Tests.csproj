@@ -65,6 +65,7 @@
     <Compile Include="HostProgramTest.cs" />
     <Compile Include="HostStopSynchronizationContextTest.cs" />
     <Compile Include="InProcessTestFixture.cs" />
+    <Compile Include="InstallerServiceRegistrationTest.cs" />
     <Compile Include="InstanceConfigurationTest.cs" />
     <Compile Include="InstanceManagerTest.cs" />
     <Compile Include="InternalCoverageTests.cs" />
