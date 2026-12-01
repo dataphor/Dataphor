@@ -205,3 +205,40 @@ Custom C# extensions	60ef16e32ff3	docs/migration-notes/extensions-user-interface
 Custom C# extensions	9b8e1ee9a4a9	docs/migration-notes/extensions-platform.md	The code editor the development environment and the
 Custom C# extensions	6c12bbe0c48e	docs/migration-notes/extensions-user-interface.md	Five Windows Forms classes now reach `Control.Dispose(bool)` when
 Custom C# extensions	809eba0278a7	docs/migration-notes/extensions-user-interface.md	The development environment's debugger no longer holds a
+Forms and the Windows client	02b9f2e2b35a	docs/migration-notes/deployment-and-hosting.md	Settings folders that include the version move with
+Forms and the Windows client	e1aac86594b7	docs/migration-notes/forms-and-the-windows-client.md	Form documents (`.dfd`, `.dfdx`), node type tables (`.dnt`)
+Forms and the Windows client	b2ca31c3c2a4	docs/migration-notes/deployment-and-hosting.md	A connection alias with the `ClientConfigurationName` setting ("Config
+Forms and the Windows client	481645291ad5	docs/migration-notes/forms-and-the-windows-client.md	The order chooser of a derived browse form
+Forms and the Windows client	cc3668c40c50	docs/migration-notes/extensions-user-interface.md	`DBGrid.HeaderContextMenu` (assembly `Alphora.Dataphor.DAE.Client.Controls`) is a `System.Windows.Forms.ContextMenuStrip`; it was
+Forms and the Windows client	e6878a78e828	docs/migration-notes/extensions-user-interface.md	`DBFileMenuItem` and `DBImageAspectMenuItem` (same assembly) derive from `System.Windows.Forms.ToolStripMenuItem`;
+Forms and the Windows client	463877fecb31	docs/migration-notes/extensions-user-interface.md	`DBFile.BuildContextMenu()` and `DBImageAspect.BuildContextMenu()` are `protected`; they were `private`.
+Forms and the Windows client	5f6aa12b3161	docs/migration-notes/extensions-user-interface.md	`DBFile` and `DBImageAspect` dispose the `ContextMenuStrip` they created,
+Forms and the Windows client	93108f524eb6	docs/migration-notes/extensions-user-interface.md	A subclass of `DBFile` declared in another assembly
+Forms and the Windows client	de0e0180ef95	docs/migration-notes/forms-and-the-windows-client.md	Opening a file held in a `DBFile` control
+Forms and the Windows client	1a60b221b677	docs/migration-notes/forms-and-the-windows-client.md	A form's script actions are compiled by the
+Forms and the Windows client	decf45a2e47e	docs/migration-notes/forms-and-the-windows-client.md	A script action no longer shares a compiled
+Forms and the Windows client	97b3fd0ffdcc	docs/migration-notes/extensions-user-interface.md	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
+Forms and the Windows client	4521c70e00ac	docs/migration-notes/extensions-user-interface.md	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
+Forms and the Windows client	f6ccc5b41866	docs/migration-notes/forms-and-the-windows-client.md	A `showlinkaction` node opens its URL again. `ShowLinkAction.InternalExecute`
+Forms and the Windows client	75377a0d9a76	docs/migration-notes/extensions-user-interface.md	`Frame.Filter` and `NotebookFramePage.Filter` (same assembly) show the multi-line
+Forms and the Windows client	3d3cab341c5f	docs/migration-notes/extensions-platform.md	The two assembly-level code-access-security attributes in `Alphora.Dataphor.Frontend.Client.Windows` are
+Forms and the Windows client	44b3ceb6c755	docs/migration-notes/forms-and-the-windows-client.md	`WindowsClient.exe` is a .NET 10 program. Its `app.config`
+Forms and the Windows client	3269e91f888e	docs/migration-notes/deployment-and-hosting.md	A connection alias that starts a server **in
+Forms and the Windows client	7e277e1fba41	docs/migration-notes/deployment-and-hosting.md	The Windows client needs the **ASP.NET Core shared
+Forms and the Windows client	8c1132ae1555	docs/migration-notes/forms-and-the-windows-client.md	**The Windows client draws at the display's real
+Forms and the Windows client	2842787a37d4	docs/migration-notes/deployment-and-hosting.md	The tray configuration utility (`DAEConfigUtil.exe`) is a .NET
+Forms and the Windows client	9789098f9b00	docs/migration-notes/deployment-and-hosting.md	The configuration utility registers, starts, stops and unregisters
+Forms and the Windows client	add3b8f75f5e	docs/migration-notes/deployment-and-hosting.md	The configuration utility's `app.config` is gone - it
+Forms and the Windows client	c4f788b3c799	docs/migration-notes/deployment-and-hosting.md	The instance editor's **catalog store class name** box
+Forms and the Windows client	8f5adef7a1f9	docs/migration-notes/forms-and-the-windows-client.md	A **detail source can start an application transaction
+Forms and the Windows client	3f1598b7b090	docs/migration-notes/forms-and-the-windows-client.md	A form that holds a `texteditor` element can
+Forms and the Windows client	5272d514b5bc	docs/migration-notes/forms-and-the-windows-client.md	A form's `copyaction` and `pasteaction` can move a
+Forms and the Windows client	194ebed1201c	docs/migration-notes/forms-and-the-windows-client.md	**A fixed number of dots in a form
+Forms and the Windows client	c5c458e156c8	docs/migration-notes/extensions-user-interface.md	Two public members of the control library (`Alphora.Dataphor.DAE.Client.Controls`)
+Forms and the Windows client	3c50ab848b0a	docs/migration-notes/extensions-user-interface.md	The development environment's **Help** and **About** menu items
+Forms and the Windows client	57a5d95b7879	docs/migration-notes/extensions-user-interface.md	**The development environment draws at the display's real
+Forms and the Windows client	5e2d66c9824c	docs/migration-notes/extensions-user-interface.md	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
+Forms and the Windows client	e9f5180b7f0b	docs/migration-notes/extensions-user-interface.md	**The development environment's icons, panes and tree indentation
+Forms and the Windows client	a3716a486e5a	docs/migration-notes/forms-and-the-windows-client.md	**A data-bound tree indents one level further on
+Forms and the Windows client	3852c78fae37	docs/migration-notes/extensions-user-interface.md	**The query analyzer's plan diagram follows the display's
+Forms and the Windows client	2777a4fcdae3	docs/migration-notes/extensions-user-interface.md	**The order and key definition editors open again.**
