@@ -206,12 +206,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Stopwatch watch = Stopwatch.StartNew();
 			try
 			{
-				_template = new TestServerInstance("Template", Libraries);
-				_template.Server.Start();
-				RegisterInTemplate("Frontend");
-				RegisterInTemplate("TestFramework.Coverage.Base");
-				CheckNoExternalDevice();
-				_template.Server.Stop();
+				_template = BuildTemplateInstance();
 			}
 			catch (Exception exception)
 			{
@@ -220,11 +215,35 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			TestContext.Progress.WriteLine("Coverage template instance {0} in {1:F1} s.", _templateError == null ? "built" : "failed: " + _templateError, watch.Elapsed.TotalSeconds);
 		}
 
-		private void RegisterInTemplate(string library)
+		/// <summary>
+		/// The stopped template instance every script's server is copied from: the library folders of <see cref="Libraries"/>
+		/// with Frontend and the helper library registered. Shared with <see cref="CompiledScalarExpressionTest"/>, which runs
+		/// a named subset of the same corpus, so that there is one copy of this and of <see cref="RunScript"/>.
+		/// </summary>
+		internal static TestServerInstance BuildTemplateInstance()
+		{
+			TestServerInstance template = new TestServerInstance("Template", Libraries);
+			try
+			{
+				template.Server.Start();
+				RegisterInTemplate(template, "Frontend");
+				RegisterInTemplate(template, "TestFramework.Coverage.Base");
+				CheckNoExternalDevice(template);
+				template.Server.Stop();
+				return template;
+			}
+			catch
+			{
+				template.Dispose();
+				throw;
+			}
+		}
+
+		private static void RegisterInTemplate(TestServerInstance template, string library)
 		{
 			try
 			{
-				_template.ExecuteScript(String.Format("EnsureLibraryRegistered('{0}');", library));
+				template.ExecuteScript(String.Format("EnsureLibraryRegistered('{0}');", library));
 			}
 			catch (Exception exception)
 			{
@@ -238,11 +257,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// create the SQL Server device TestingDevice, which now belongs to TestFramework.Coverage.Devices; this fails the run if
 		/// an edit brings either back into the template.
 		/// </summary>
-		private void CheckNoExternalDevice()
+		private static void CheckNoExternalDevice(TestServerInstance template)
 		{
-			if ((bool)_template.Evaluate("exists (LoadedLibraries where Name = 'MSSQLDevice')"))
+			if ((bool)template.Evaluate("exists (LoadedLibraries where Name = 'MSSQLDevice')"))
 				throw new InvalidOperationException("Registering TestFramework.Coverage.Base loaded MSSQLDevice; it must register with no external DBMS.");
-			if ((bool)_template.Evaluate("exists (Devices where Name like '%TestingDevice')"))
+			if ((bool)template.Evaluate("exists (Devices where Name like '%TestingDevice')"))
 				throw new InvalidOperationException("Registering TestFramework.Coverage.Base created a device named TestingDevice; it must register with no external DBMS.");
 		}
 
@@ -302,14 +321,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				TestEnvironment.EmptyMSSQLDatabase(LiveDeviceDatabase);
 			}
 
-			Evaluate(coverageCase.Entry, Execute(coverageCase.Entry));
+			Evaluate(coverageCase.Entry, Execute(_template, coverageCase.Entry));
 		}
 
 		/// <summary>Runs the script, with the second Dataphor server its entry asks for; returns null if it succeeded, else its error text.</summary>
-		private string Execute(CoverageEntry entry)
+		internal static string Execute(TestServerInstance template, CoverageEntry entry)
 		{
 			if (entry.LinkedServer != true)
-				return RunScript(entry);
+				return RunScript(template, entry);
 
 			// Process-wide, which is why it is restored at the end rather than left for the next case to find: nothing else
 			// in the suite resolves through a listener without naming its port, so a leak would break the first case that
@@ -326,7 +345,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				using (OutOfProcessInstance linkedServer = new OutOfProcessInstance(LinkedServerInstanceName, OutOfProcessInstance.ServerDefaultConnectionIdleTime, true))
 				{
 					DataphorServiceUtility.ListenerPortNumber = linkedServer.ListenerPortNumber;
-					return RunScript(entry);
+					return RunScript(template, entry);
 				}
 			}
 			finally
@@ -341,9 +360,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>Runs the script on a server copied from the template; returns null if it succeeded, else its error text.</summary>
-		private string RunScript(CoverageEntry entry)
+		private static string RunScript(TestServerInstance template, CoverageEntry entry)
 		{
-			TestServerInstance instance = new TestServerInstance(entry.Script, _template);
+			TestServerInstance instance = new TestServerInstance(entry.Script, template);
 			bool abandoned = false;
 			try
 			{

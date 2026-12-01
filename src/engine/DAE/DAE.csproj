@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Compile Include="Compiling\Normalizer.cs" />
+    <Compile Include="Compiling\Visitors\CompileScalarExpressionVisitor.cs" />
     <Compile Include="Compiling\Visitors\DetermineAccessPathVisitor.cs" />
     <Compile Include="Compiling\Visitors\DetermineDeviceVisitor.cs" />
     <Compile Include="Compiling\Visitors\NormalizeRestrictionVisitor.cs" />
@@ -155,6 +156,7 @@
     <Compile Include="Runtime.Instructions\BooleanNodes.cs" />
     <Compile Include="Runtime.Instructions\CatalogNodes.cs" />
     <Compile Include="Runtime.Instructions\ComparisonNodes.cs" />
+    <Compile Include="Runtime.Instructions\CompiledScalarNode.cs" />
     <Compile Include="Runtime.Instructions\ConversionNodes.cs" />
     <Compile Include="Runtime.Instructions\CursorNodes.cs" />
     <Compile Include="Runtime.Instructions\DateTimeNodes.cs" />

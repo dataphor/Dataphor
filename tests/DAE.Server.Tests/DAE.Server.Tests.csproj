@@ -31,6 +31,7 @@
     <Compile Include="CliReplTest.cs" />
     <Compile Include="CliServerCommandTest.cs" />
     <Compile Include="ColumnChangeRollbackTest.cs" />
+    <Compile Include="CompiledScalarExpressionTest.cs" />
     <Compile Include="ConcurrentDDLTest.cs" />
     <Compile Include="ConnectionKeepAliveTest.cs" />
     <Compile Include="ConnectionSecurityModeTest.cs" />

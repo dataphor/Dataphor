@@ -769,6 +769,20 @@ namespace Alphora.Dataphor.DAE.Compiling
 					#else
 					BindingTraversal(plan, planNode, new DetermineAccessPathVisitor());
 					#endif
+
+					// WS14 research prototype: compile eligible scalar expression subtrees into delegates. Default off, and
+					// the switch is read here rather than inside the visitor so that a switched-off prepare does not even
+					// walk the tree - with the prototype off, this phase costs nothing and changes nothing, the plan XML
+					// included. Last of the five passes on purpose; see CompileScalarExpressionVisitor for why. The cost of
+					// compiling the delegates lands in Statistics.OptimizeTime, which already times this method.
+					if (CompiledScalarNode.Enabled)
+					{
+						#if USEVISIT
+						planNode = BindingTraversal(plan, planNode, new CompileScalarExpressionVisitor());
+						#else
+						BindingTraversal(plan, planNode, new CompileScalarExpressionVisitor());
+						#endif
+					}
 				}
 			}
 			catch (Exception exception)
