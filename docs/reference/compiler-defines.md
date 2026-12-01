@@ -5,13 +5,13 @@
 Dataphor carries a set of named *behaviour switches*: C# preprocessor symbols that pick between two implementations of something, or turn a diagnostic on. There are two kinds, and this page is the index to the first.
 
 - **Per-file `#define`s** — a `#define` at the top of one source file, in effect for that file only. Most of the 58 names below are of this kind: the 51 the inherited index listed, and seven it never did (one of those seven, `TRACEFOCUS`, is a project constant instead). Several appear in more than one file, because the code they guard does.
-- **Project-level constants** — each project file sets `DefineConstants` outright, so the symbol is in effect for every file the project compiles. The engine's set is `USENATIVE;NATIVEROW;USEOBJECTVALIDATE;NILPROPOGATION`, with `DEBUG;TRACE` added in Debug; the Frontend server's is `USEINCLUDETAG`. The paragraph *Non-default compiler constants to preserve* in [Appendix B of the modernization plan](https://github.com/dataphor/Dataphor/blob/master/docs/modernization-plan/appendix-b-inventory.md) records that set, which 3.1 configuration each constant came from, and why the 4.0 build uses the set it does.
+- **Project-level constants** — each project file sets `DefineConstants` outright, so the symbol is in effect for every file the project compiles. The engine's set is `USENATIVE;NATIVEROW;USEOBJECTVALIDATE;NILPROPOGATION`, with `DEBUG;TRACE` added in Debug; the Frontend server's is `USEINCLUDETAG`. The paragraph *Non-default compiler constants to preserve* in Appendix B of the modernization plan (`docs/modernization-plan/appendix-b-inventory.md` in the source repository) records that set, which 3.1 configuration each constant came from, and why the 4.0 build uses the set it does.
 
 `NILPROPOGATION` is of both kinds: it is an engine project constant *and* a `#define` in the engine files that test it. The misspelling is deliberate here — it is the identifier in the source, and renaming it would change behaviour.
 
 Two things to know before changing any of these:
 
-- **They are load-bearing.** Several select between two different query results, not between two ways of reaching the same one; `NILPROPOGATION` decides whether `1 + nil` is `nil` or an error. Turning one on or off is a change to D4 semantics, which is a compatibility surface — see *Compatibility surfaces* under [Rules that are easy to break](https://github.com/dataphor/Dataphor/blob/master/AGENTS.md#rules-that-are-easy-to-break) in `AGENTS.md`.
+- **They are load-bearing.** Several select between two different query results, not between two ways of reaching the same one; `NILPROPOGATION` decides whether `1 + nil` is `nil` or an error. Turning one on or off is a change to D4 semantics, which is a compatibility surface — see *Compatibility surfaces* under *Rules that are easy to break* in `AGENTS.md`, in the source repository.
 - **A per-file `#define` reaches only its own file.** Where a switch is tested in several files, turning it on means adding the line to each of them. In at least one case below, the switch's commented-out line and the code that tests it are in different assemblies, so uncommenting the line alone would change nothing.
 
 ## The switches
@@ -108,4 +108,4 @@ The inherited index carried a longer comment on four entries. They are the origi
 
 ## Where the project-level constants are set
 
-Each project file sets `DefineConstants` outright rather than appending to it, so that the SDK's own default `TRACE` is not added; `Directory.Build.props` records why, and `src/engine/DAE/DAE.csproj` records the reasoning for the engine's set. *Converting another project* under [Build and test](https://github.com/dataphor/Dataphor/blob/master/AGENTS.md#build-and-test) in `AGENTS.md` gives the rule a newly converted project follows.
+Each project file sets `DefineConstants` outright rather than appending to it, so that the SDK's own default `TRACE` is not added; `Directory.Build.props` records why, and `src/engine/DAE/DAE.csproj` records the reasoning for the engine's set. *Converting another project* under *Build and test* in `AGENTS.md`, in the source repository, gives the rule a newly converted project follows.

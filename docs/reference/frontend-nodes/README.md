@@ -17,7 +17,7 @@ What the client's interfaces still carry is the material it was generated from: 
 | What the elements look like to a user - forms, grids, navigation, searching | [Using Dataphor Forms](../../users-guide/using-dataphor-forms.md) |
 | How documents and customizations are stored, and how the designer edits them | [Documents and Designers](../../users-guide/documents-and-designers.md) |
 | The D4 operators that load, save, derive and customize documents | [the Frontend library reference](../libraries/Frontend.md) |
-| How the pieces fit in this repository | [Frontend: from schema to screen](https://github.com/dataphor/Dataphor/blob/master/docs/architecture/frontend.md) |
+| How the pieces fit in this repository | *Frontend: from schema to screen* (`docs/architecture/frontend.md` in the source repository) |
 | The elements themselves, with their properties | the node interfaces in `src/client/Frontend.Client/` - `ElementInterfaces.cs`, `ActionInterfaces.cs`, `DataInterfaces.cs` and `Interfaces.cs`, the last of which holds the menu, toolbar, timer and grid-column nodes - and the Windows client's implementations of them in `src/windows/Frontend.Client.Windows/` |
 
 ## What a document looks like

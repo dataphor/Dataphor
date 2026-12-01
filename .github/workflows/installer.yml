@@ -64,8 +64,11 @@ jobs:
             nuget-${{ runner.os }}-
 
       # Release only: a Debug MSI builds and is deliberately not what ships, so nothing is proved by
-      # producing one here. The build number gives each CI-built MSI a version of its own; without it every
-      # build is 4.0.0.0 (Directory.Build.props records why that matters to an upgrade).
+      # producing one here. The build number gives each CI-built MSI its own displayed version and its own
+      # assembly file versions; without it every build is 4.0.0.0 (Directory.Build.props records why that
+      # matters to an upgrade). It does *not* give the package a distinct version as far as upgrade logic is
+      # concerned - Windows Installer reads only the first three fields of a product version - and the
+      # NOTE at the Upgrade element in installer/msi/Package.wxs says what follows from that.
       #
       # The solution is built first because the image's publish needs every project restored and built; the
       # wixproj then builds the image itself, so the second command alone would also work from a clean

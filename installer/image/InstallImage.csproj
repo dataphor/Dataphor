@@ -86,9 +86,18 @@
     Every link in the shipped set resolves inside it, and that is now checked rather than asserted: the installer's CI job
     runs tools\docs-link-check\check_links.py over the built image's docs\ folder (installer-msi, which also resolved the ten
     links in six pages that used to leave the set - five into docs\architecture\, three to AGENTS.md, one to
-    docs\migration-notes.md and one to the plan's appendix B - by citing those documents in the source repository by absolute
-    URL). So a page added to a folder below, or a link added to a page already in one, cannot quietly reintroduce a link that
-    leads nowhere in an installed Dataphor.
+    docs\migration-notes.md and one to the plan's appendix B). So a page added to a folder below, or a link added to a page
+    already in one, cannot quietly reintroduce a link that leads nowhere in an installed Dataphor.
+
+    How to resolve such a link, because the obvious answer is wrong: **name the document and its repository-relative path in
+    prose, in a code span, and do not make it a link.** installer-msi first wrote those ten as absolute
+    https://github.com/dataphor/Dataphor/blob/master/... URLs and its review replaced them, for three reasons. The URLs did
+    not resolve: master is still the 3.x tree, with no docs\ folder and no AGENTS.md, so all ten were dead the moment they
+    were written and would stay dead until this branch merges. check_links.py counts an external link and does not fetch it,
+    so nothing would have reported that - the repository's "0 errors" covered every link except those ten. And master is the
+    wrong thing for a *shipped* page to cite even after the merge: documentation installed with 4.0 would point at whatever
+    master becomes later. The shipped index (docs-README.md) carries the repository's address once, for a reader who wants
+    the source; a page that needs one of these documents cites its path and lets that index supply the address.
   -->
   <ItemGroup>
     <DataphorImageDocFolder Include="users-guide" />

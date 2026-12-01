@@ -66,4 +66,4 @@ create device PGSQLTestDevice
 
 **See Also**
 
-[SQLDevice](SQLDevice.md) | [PGSQLConnection](PGSQLConnection.md) | [Devices](../../developers-guide/devices.md) | [Devices (architecture)](https://github.com/dataphor/Dataphor/blob/master/docs/architecture/devices.md)
+[SQLDevice](SQLDevice.md) | [PGSQLConnection](PGSQLConnection.md) | [Devices](../../developers-guide/devices.md) | *Devices (architecture)* (`docs/architecture/devices.md` in the source repository)

@@ -43,7 +43,9 @@
       same-version removal written by accident; this one is deliberate, and WiX's own MajorUpgrade element needs the
       same suppression for its AllowSameVersionUpgrades attribute.
 
-      Revisit when every build carries a distinct version: then IncludeMaximum can go and so can this.
+      Revisit when every build carries a distinct version *that Windows Installer can see* - which means the third
+      field of ProductVersion, not the fourth one DataphorBuildNumber occupies today; the NOTE at the Upgrade element
+      in Package.wxs says why. Then IncludeMaximum can go and so can this.
     -->
     <SuppressIces>ICE61</SuppressIces>
   </PropertyGroup>

@@ -4,7 +4,7 @@
 
 The call-level interface, or CLI, is the lowest level at which a program talks to a Dataphor Server: a small set of .NET interfaces for connecting, preparing a statement or expression, executing it and reading a result. Everything else that reaches the server - the [Data Access Components](data-access-components.md), the ADO.NET provider, the Frontend clients, the IDE - is built on it. A program that only needs to run D4 and read rows can use it directly.
 
-**This is an overview, not an API reference.** The 3.x documentation had a generated .NET API reference here, produced from the source comments by a tool that no longer exists, against a surface that has since moved; the published help file's chapter for it is a one-entry table of contents. Rather than publish a stale or empty reference, this page names the few types a caller starts from and says where they are, so that the source itself - which carries the documentation comments - can be read in the right place. For the shape of the objects and the rules they follow, [Sessions, processes, plans](https://github.com/dataphor/Dataphor/blob/master/docs/architecture/sessions-processes-plans.md) is the current description.
+**This is an overview, not an API reference.** The 3.x documentation had a generated .NET API reference here, produced from the source comments by a tool that no longer exists, against a surface that has since moved; the published help file's chapter for it is a one-entry table of contents. Rather than publish a stale or empty reference, this page names the few types a caller starts from and says where they are, so that the source itself - which carries the documentation comments - can be read in the right place. For the shape of the objects and the rules they follow, *Sessions, processes, plans* (`docs/architecture/sessions-processes-plans.md` in the source repository) is the current description.
 
 ## The interfaces
 
@@ -27,7 +27,7 @@ There is a second, simpler entry point for callers that do not want the engine's
 
 ## Where it is explained
 
-- [Sessions, processes, plans](https://github.com/dataphor/Dataphor/blob/master/docs/architecture/sessions-processes-plans.md) - what a session, process, plan and cursor are in this engine, what the remote counterparts are, and the transaction rules a caller has to know.
+- *Sessions, processes, plans* (`docs/architecture/sessions-processes-plans.md` in the source repository) - what a session, process, plan and cursor are in this engine, what the remote counterparts are, and the transaction rules a caller has to know.
 - [Dataphor Server](../users-guide/dataphor-server.md#data-access-layer-dal) - where the CLI sits in the product, in the User's Guide.
 - [Dataphor Product Anatomy](../developers-guide/dataphor-product-anatomy.md) - the same, from the Developer's Guide.
-- [Hosting, protocol, discovery](https://github.com/dataphor/Dataphor/blob/master/docs/architecture/hosting-protocol-discovery.md) - what serves the interface on the network and on which addresses.
+- *Hosting, protocol, discovery* (`docs/architecture/hosting-protocol-discovery.md` in the source repository) - what serves the interface on the network and on which addresses.

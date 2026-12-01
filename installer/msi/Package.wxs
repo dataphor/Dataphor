@@ -35,6 +35,18 @@
 
       IncludeMaximum with MigrateFeatures is the other half of the equal-version answer: reinstalling the same
       version behaves as an upgrade, keeping the feature selection, rather than leaving two products installed.
+
+      NOTE: Windows Installer compares only the *first three* fields of a product version, and ProductVersion here
+      is $(VersionPrefix).$(DataphorBuildNumber) - so the build number sits in the fourth field and takes no part in
+      any version comparison. 4.0.0.0 and 4.0.0.142 are one and the same version to the installer (the full string is
+      still what Add/Remove Programs displays, and file versions are compared in full, so the build number is not
+      useless - it is just invisible here). Two consequences. The equal-version arrangement above is doing the real
+      work for every build of one VersionPrefix, which is why it is not a local-build convenience. And the downgrade
+      launch condition below cannot order two such builds: install an older 4.0.0.x over a newer one and
+      FindRelatedProducts calls it an upgrade. That is harmless while a release bumps VersionPrefix - which is what
+      the release checklist (release-checklist-and-changelog) says it does - and it stops being harmless the day
+      4.0.0 is serviced by builds that differ only in the fourth field. If that day comes, move the servicing number
+      into the third field rather than widening this range.
     -->
     <Upgrade Id="B08DF609-D4F8-48CF-9620-A7F65D080EAB">
       <UpgradeVersion Minimum="4.0.0.0" IncludeMinimum="yes"
