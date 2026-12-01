@@ -6,7 +6,10 @@ Run once, by `debt-split-the-migration-notes`. It reads the committed record and
 `pages.tsv` without its now-meaningless `section` column. It is kept rather than
 thrown away so that the move can be *re-verified*: `--revision` names the revision
 to read the record from, so a reviewer can regenerate the pages from the
-pre-split commit and diff them against what landed.
+pre-split commit and diff them against what landed. It has no default, because the
+only revision it can read is the one *before* the split: at and after it
+`docs/migration-notes.md` is the index rather than the record, and `pages.tsv` has
+lost the `section` column this reads.
 
 Two edits are made to an entry's text, and no others:
 
@@ -229,7 +232,9 @@ def build(revision):
             continue
         fields = line.split("\t")
         if len(fields) != 4:
-            raise SystemExit("%s:%d: %d fields, expected 4" % (PAGES_TSV, number, len(fields)))
+            raise SystemExit("%s:%d: %d tab-separated fields, expected 4 - section, key, page, first_words. "
+                             "Three of them means --revision names a commit at or after the split, which retired the "
+                             "section column; pass the commit before it." % (PAGES_TSV, number, len(fields)))
         _, key, page, first_words = fields
         if not page.startswith(PAGE_ROOT + "/"):
             raise SystemExit("%s:%d: %s is not under %s/" % (PAGES_TSV, number, page, PAGE_ROOT))
@@ -329,8 +334,8 @@ def build(revision):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Split the migration-notes record into one page per artifact kind.")
-    parser.add_argument("--revision", metavar="REV", default="HEAD",
-                        help="read the record and pages.tsv at this revision (default HEAD); --revision '' reads the working copy")
+    parser.add_argument("--revision", metavar="REV", required=True,
+                        help="read the record and pages.tsv at this revision, which has to be the commit before the split (no default; see this script's docstring). --revision '' reads the working copy, for a worktree checked out there")
     parser.add_argument("--out", metavar="DIR",
                         help="write the pages below DIR instead of the repository (for re-verification)")
     parser.add_argument("--dry-run", action="store_true", help="verify and report, write nothing")

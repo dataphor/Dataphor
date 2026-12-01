@@ -14,10 +14,10 @@ python tools/docs-migration-notes/look_for_candidates.py                # the pa
 python tools/docs-migration-notes/look_for_candidates.py forms          # one page's candidate terms, for a new entry
 python tools/docs-migration-notes/look_for_candidates.py forms --unfilled
 python -m unittest discover -s tools/docs-migration-notes               # their tests
-python tools/docs-migration-notes/split_record.py --dry-run             # re-verify the split (see below)
+python tools/docs-migration-notes/split_record.py --revision <pre-split commit> --dry-run    # re-verify the split (see below)
 ```
 
-Each takes `--root DIR` to read a record somewhere other than the repository root, which is what lets the tests exercise the real configuration without writing into `docs/`. The root is otherwise derived from the script's own path, so each tool runs from any working directory and needs no `.git`.
+The two checkers take `--root DIR` to read a record somewhere other than the repository root, which is what lets the tests exercise the real configuration without writing into `docs/`; `split_record.py` reads a *revision* instead and writes with `--out DIR`. The root is otherwise derived from each script's own path, so they run from any working directory and need no `.git` - except `split_record.py`, which reads through `git show`.
 
 **The word limit is not here.** [`tools/docs-size-check`](../docs-size-check/README.md) gates every page at 4,000 words as its second checked set, run by `.github/workflows/docs.yml`; nothing in this folder counts words.
 
@@ -62,7 +62,7 @@ for e in entries:
     row = e.change + ' ' + e.cell('What to do')
     absent = [t for t in re.findall(r'`([^`]+)`', e.look_for) if t not in row]
     if absent:
-        print(e.line, absent)
+        print('%s:%d' % (e.page, e.line), absent)
 EOF
 ```
 
@@ -111,6 +111,8 @@ The key is a hash rather than a position because each page is appended to: a pos
 
 **A second level appears only where measurement needs one.** A page that outgrows the limit is split into a child page under a folder named after the parent, the shape `docs/architecture/` already has, and the child is recorded in `pages.tsv` and linked from both indexes like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured size needs one.
 
+NOTE: a parent page does not link its own children - the nesting is on the two indexes only, and each page carries a back-link to the index instead. That holds while a parent has one or two children and readers arrive from an index; if a parent grows a third child, or if arriving mid-record from a cross-page link becomes the common way in, give each parent a line listing its children. Doing it now would cost the empty `split_record.py --out` re-verification diff for no reader a page's back-link does not already serve.
+
 **The children that exist today.** Three pages have passed the limit so far, each while the section that filled it was being keyed. `d4-language.md` passed it on the second half of the `D4, catalog and libraries` section - 6,568 words over the entries then assigned to it, cells filled - so it has two children, and three entries the first half had put on the parent moved onto the first of them. `extensions-client-and-protocol.md` and `extensions-engine.md` passed it on the second half of the `Custom C# extensions` section, and each has one child.
 
 | Child | The entries it covers |
@@ -149,9 +151,9 @@ It exits 1 on anything that would silently break the record, and 0 otherwise.
 | `unkeyed` | yes | an entry whose cell is filled but which no `pages.tsv` line assigns a page |
 | `changed` | yes | a `pages.tsv` key whose entry text has since been edited, or whose entry is on another page |
 | `stray` | yes | a `pages.tsv` key that matches no entry of the record |
-| `malformed` | yes | a `pages.tsv` line that is not four tab-separated fields, or a duplicate key |
+| `malformed` | yes | a `pages.tsv` line that is not three tab-separated fields, or a duplicate key |
 | `page` | yes | a `page` value that is not a declared page or a child of one |
-| `unreadable` | yes | the record or `pages.tsv` is missing, or is not valid UTF-8 |
+| `unreadable` | yes | the index, `docs/README.md`, a page or `pages.tsv` is missing, or is not valid UTF-8 |
 | `unfilled` | yes | an entry that landed with no `Look for` cell |
 | `index` | yes | a table row on the index, where entries do not belong |
 | `unlinked` | yes | a page the index does not link |
@@ -173,9 +175,19 @@ Everything here therefore counts cells by **unescaped** pipes only. Five rows of
 
 ## Re-verifying the split
 
-`split_record.py` is the one-shot that turned the single-file record into these pages, kept so that the move can be checked rather than taken on trust. `--dry-run` reads the record and `pages.tsv` at a revision (`--revision`, default `HEAD`), applies the split, and proves that the multiset of rows written out equals the multiset of the record's rows with two declared transforms applied: a relative link repointed for the page's depth under `docs/`, and a cross-reference the split broke rewritten. It fails rather than guessing if any of its thirteen rewrites does not match exactly once, or if a row's page has moved.
+`split_record.py` is the one-shot that turned the single-file record into these pages, kept so that the move can be checked rather than taken on trust. `--dry-run` reads the record and `pages.tsv` at a revision, applies the split, and proves that the multiset of rows written out equals the multiset of the record's rows with two declared transforms applied: a relative link repointed for the page's depth under `docs/`, and a cross-reference the split broke rewritten. It fails rather than guessing if any of its thirteen rewrites does not match exactly once, or if a row's page has moved.
 
-So to check that nothing was lost or reworded in the move, run it against the commit before it with `--revision <sha> --out <dir>` and diff that folder against `docs/migration-notes/`.
+**`--revision` has no default, and the revision has to be the commit before the split.** That is the last one where `docs/migration-notes.md` is the record rather than the index and where `pages.tsv` still has the `section` column this script reads; pointed at anything later it stops on the field count.
+
+So to check that nothing was lost or reworded in the move, regenerate the pages from that commit and diff them against what landed:
+
+```
+SPLIT=$(git log --grep='ticket(implement): debt-split-the-migration-notes' -1 --format=%H)
+python tools/docs-migration-notes/split_record.py --revision "$SPLIT^" --out <a scratch folder>
+diff -r <a scratch folder>/docs/migration-notes docs/migration-notes
+```
+
+An empty diff is the proof. `--out` also rewrites `pages.tsv` below that folder, so the real one is left alone and can be diffed the same way.
 
 ## Not gated by CI
 
