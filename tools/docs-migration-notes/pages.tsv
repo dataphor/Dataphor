@@ -46,3 +46,38 @@ Platform and deployment	e3f8112db66d	docs/migration-notes/extensions-client-and-
 Platform and deployment	fe11733cd06e	docs/migration-notes/deployment-and-hosting.md	A process can be pointed at a different
 Platform and deployment	dba328cb6903	docs/migration-notes/extensions-client-and-protocol.md	A client process can be pointed at an
 Platform and deployment	6baf75f01456	docs/migration-notes/deployment-and-hosting.md	A connection whose client has stopped sending its
+D4, catalog and libraries	a48757e80bc0	docs/migration-notes/devices-and-connections.md	The D4 class `Connection.SQLCEConnection` no longer exists; the
+D4, catalog and libraries	57dcc478884b	docs/migration-notes/d4-transactions.md	Distributed (DTC) transactions are not supported: setting `UseDTC`
+D4, catalog and libraries	7cf87608eef6	docs/migration-notes/d4-language.md	An update of `System.Processes` that reaches the end
+D4, catalog and libraries	39442bf6c220	docs/migration-notes/d4-transactions.md	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
+D4, catalog and libraries	1925d78940b4	docs/migration-notes/d4-transactions.md	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with
+D4, catalog and libraries	9de2f79e0989	docs/migration-notes/d4-language.md	The FHIR, CQF and PHINVADS libraries are parked
+D4, catalog and libraries	c9b83acef4ed	docs/migration-notes/devices-and-connections.md	The MySQL, DB2, DB2/400, InterSystems Caché, Linter and
+D4, catalog and libraries	eda4091b86ab	docs/migration-notes/devices-and-connections.md	Devices and connections for Oracle (through the Microsoft
+D4, catalog and libraries	db3657ef17b6	docs/migration-notes/devices-and-connections.md	The `ODBCConnection` library ships again, so the D4
+D4, catalog and libraries	21802845c4a6	docs/migration-notes/devices-and-connections.md	The `PGSQLDevice` library is built and shipped again,
+D4, catalog and libraries	b82aca0dd7eb	docs/migration-notes/devices-and-connections.md	What an application can see in the PostgreSQL
+D4, catalog and libraries	13962dce8aab	docs/migration-notes/devices-and-connections.md	The SQL Server device and the SQL Server
+D4, catalog and libraries	b84a58c9af3c	docs/migration-notes/devices-and-connections.md	**SQL Server 2022 is the supported minimum** for
+D4, catalog and libraries	d80da66e13f3	docs/migration-notes/devices-and-connections.md	Text written to SQL Server through the SQL
+D4, catalog and libraries	23495360e85f	docs/migration-notes/catalog-and-libraries.md	The `TestFramework` test library no longer requires `MSSQLDevice`
+D4, catalog and libraries	56d432b6ae6b	docs/migration-notes/catalog-and-libraries.md	No test library creates a SQL Server device
+D4, catalog and libraries	20a448cb9f57	docs/migration-notes/d4-language.md	The source text kept for an operator written
+D4, catalog and libraries	3ce77419b60c	docs/migration-notes/d4-language.md	New error 130103, "The catalog store is locked
+D4, catalog and libraries	ce5fcb570327	docs/migration-notes/catalog-and-libraries.md	A transaction holds the catalog store's write lock
+D4, catalog and libraries	8d3c2cf91525	docs/migration-notes/d4-transactions.md	Rolling back a transaction begun at isolation level
+D4, catalog and libraries	8631b8bdee68	docs/migration-notes/d4-transactions.md	`SetObjectOwner` on a name that resolves to no
+D4, catalog and libraries	5a604073936c	docs/migration-notes/d4-transactions.md	`SetObjectOwner` and `SetRightOwner` take the rights away from
+D4, catalog and libraries	c9306aac0c0b	docs/migration-notes/d4-transactions.md	A change to who may use a right
+D4, catalog and libraries	96aa0f4835ca	docs/migration-notes/d4-transactions.md	Inside a joined application transaction, reading a table
+D4, catalog and libraries	e59cc597491c	docs/migration-notes/d4-transactions.md	Statements that change a table on the in-memory
+D4, catalog and libraries	da2f659d74f4	docs/migration-notes/catalog-and-libraries.md	The D4 `System` library is version 4.0.0.0 (it
+D4, catalog and libraries	ad111829829b	docs/migration-notes/catalog-and-libraries.md	A library's assembly gets its private managed and
+D4, catalog and libraries	9972e59cb96c	docs/migration-notes/d4-language.md	A D4 server link whose metadata asks for
+D4, catalog and libraries	66fe09f29298	docs/migration-notes/d4-language.md	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
+D4, catalog and libraries	acfac7bd64af	docs/migration-notes/extensions-engine.md	The parse tree the D4 parser builds for
+D4, catalog and libraries	14f2e4396037	docs/migration-notes/d4-language.md	Printed D4 keeps the metadata tags in the
+D4, catalog and libraries	f3c7d4eb6b86	docs/migration-notes/d4-language.md	`drop server <name>`, `alter server <name>` and the
+D4, catalog and libraries	f7686be0a82b	docs/migration-notes/d4-transactions.md	A transaction that rolls back an `alter server
+D4, catalog and libraries	982022d2d625	docs/migration-notes/d4-language.md	An `insert`, `update` or `delete` whose target narrows
+D4, catalog and libraries	52493536092b	docs/migration-notes/d4-values.md	A table assignment (`MyTable := <expression>`) evaluates its
