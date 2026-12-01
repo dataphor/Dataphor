@@ -6,18 +6,20 @@ tradeoffs: Nothing here ships to a user and every one of these helpers is run by
 ----
 ## What is missing
 
-Four small standard-library Python programs live under `tools/`, and each one has a unit-test file beside it:
+Four small standard-library Python programs under `tools/` have a unit-test file beside them. Re-checked 2026-11-30: `tools/docs-convert/` has since been deleted along with the sources it converted, exactly as the last section predicted, and `tools/docs-migration-notes/` has arrived with tests of its own - so the count is unchanged and the folders are not.
 
 | Tool | Its tests | Run automatically today |
 |---|---|---|
 | `tools/docs-size-check/` | `test_check_size.py` | yes, by `.github/workflows/docs.yml` |
 | `tools/coverage-report/` | `test_coverage_report.py` (14 cases) | no |
 | `tools/docs-link-check/` | `test_check_links.py` | no |
-| `tools/docs-convert/` | `test_convert.py` | no |
+| `tools/docs-migration-notes/` | `test_check_notes.py` | no |
 
 The two automated-build workflows are `build.yml`, which restores, builds and tests the .NET solution and has no Python step at all, and `docs.yml`, which runs the architecture-page size check and that one checker's own tests. So three of the four test files are run only when a person remembers to, which is the state the fourth was in before `docs.yml` existed.
 
 That is the whole finding: the guard exists, it is written, and nothing pulls the trigger.
+
+`tools/docs-migration-notes/` is the tool beyond the four this ticket first listed - the case its last section foresaw - landed 2026-11-30 by `debt-migration-notes-look-for-column`. It brings a second instance of the same gap, one step further out: its `check_notes.py` guards the shape of `docs/migration-notes.md` itself and nothing runs **that** either, which is the gate half rather than the tests half - the distinction the last section draws between this ticket and `docs-link-check-ci`. Both halves of that tool are waiting on the same workflow step.
 
 ## Why it is worth closing
 

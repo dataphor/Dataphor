@@ -45,9 +45,9 @@ Files are read as UTF-8 with or without a byte-order mark, and CRLF is handled. 
 **Split the page. Do not raise the limit, and do not add an exception.** The shape to split into is the one `docs/architecture.md` already has: a parent page beside a folder of the same name holding its children, with the parent keeping the overview and linking to each child. So a `docs/architecture/catalog-and-store.md` that outgrows the limit becomes a shorter `docs/architecture/catalog-and-store.md` beside `docs/architecture/catalog-and-store/` holding one page per part. The point of the limit is that the hierarchy keeps forming on its own; a raised limit or a new exception is the one change that stops it.
 
 ```
-NOTE: catalog-and-store.md (~1,025 words) and hosting-protocol-discovery.md (~985) are the pages nearest
-the limit and the two that grow; when one trips the check, split that page into a parent page beside a
-folder of the same name rather than raising the limit.
+NOTE: hosting-protocol-discovery.md (~1,453 words) and catalog-and-store.md (~1,451) are the pages nearest
+the limit and the two that grow - re-measured 2026-11-30, each now within 50 words of it; when one trips
+the check, split that page into a parent page beside a folder of the same name rather than raising it.
 ```
 
 `EXCEPTIONS` maps a page to the reason it is allowed over the limit. **It is empty, and is meant to stay empty.** It exists for a page whose length is not a choice — generated content, say — and an entry in it is a decision for a human to make, not a way past a red gate.
@@ -58,13 +58,13 @@ These documents are long and are not in `CHECKED`. Do not add them: the reasons 
 
 | Document | Words | Why it is outside |
 |---|---|---|
-| `docs/modernization-plan.md` | 36,895 | It is the anchor every ticket names; splitting it moves those anchors, which is a decision of its own. Its own split is ticket `debt-split-the-modernization-plan`. |
-| `docs/migration-notes.md` | 18,573 | A running append-only record, not a hierarchy. Its own split is ticket `debt-split-the-migration-notes`. |
+| `docs/modernization-plan.md` | 70,655 | It is the anchor every ticket names; splitting it moves those anchors, which is a decision of its own. Its own split is ticket `debt-split-the-modernization-plan`. |
+| `docs/migration-notes.md` | 40,011 | A running append-only record, not a hierarchy. Its own split is ticket `debt-split-the-migration-notes`. |
 | `docs/perf-baseline.md` | 3,565 | A record of measurements with the procedure that produced them, not architecture prose. |
-| `docs/coverage-report.md` | 3,270 | The same: the output of one measured run. |
+| `docs/coverage-report.md` | 3,567 | The same: the output of one measured run. |
 | the converted user, developer and reference documentation | — | Its structure comes from the books it was converted from. |
 
-Counts measured 2026-11-23 with this tool's own rule (`--limit 0` against a set holding them).
+Counts measured 2026-11-30 with this tool's own rule (`--limit 0` against a set holding them).
 
 ## CI
 

@@ -1,0 +1,12 @@
+section	key	page	first_words
+Building from source	a029e47621ce	docs/migration-notes/building-from-source.md	The repository is reorganized: the product code is
+Building from source	bd1b20f3230e	docs/migration-notes/building-from-source.md	The repository builds with `dotnet build`; the old
+Building from source	fd25d7a952ad	docs/migration-notes/building-from-source.md	The data-access client (`Alphora.Dataphor.DAE.Client`), the ADO.NET provider (`Alphora.Dataphor.DAE.Client.Provider`)
+Building from source	92d6f39aa70b	docs/migration-notes/building-from-source.md	The engine (Base, Base.Windows, DAE), the server and
+Building from source	01f79af644b1	docs/migration-notes/building-from-source.md	The client-neutral Frontend user-interface layer (`Alphora.Dataphor.Frontend.Client`) and the
+Building from source	c8ad748ea2f9	docs/migration-notes/building-from-source.md	The Windows implementation of the Frontend user-interface layer
+Building from source	649add4346fe	docs/migration-notes/building-from-source.md	The Windows client program is an SDK-style `net10.0-windows`
+Building from source	a48eaf709702	docs/migration-notes/building-from-source.md	The tray configuration utility is an SDK-style `net10.0-windows`
+Building from source	89d30efd94ae	docs/migration-notes/building-from-source.md	The development environment ships in the runtime layout's
+Building from source	13ba68f87406	docs/migration-notes/building-from-source.md	The development environment's docking window library is the
+Building from source	ecd09ab5d4d2	docs/migration-notes/building-from-source.md	The script editor's five syntax-highlighting definitions (`CS-Mode.xshd`, `D4-Mode.xshd`,

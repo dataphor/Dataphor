@@ -6,7 +6,7 @@ Dataphor is a relational application platform: a database engine with its own la
 
 - [docs/modernization-plan.md](docs/modernization-plan.md) — the master plan: workstreams, decisions, sequencing, known defects. Tickets anchor to its sections.
 - [docs/architecture.md](docs/architecture.md) — how the pieces fit, what talks to what, where things live on disk.
-- [docs/migration-notes.md](docs/migration-notes.md) — running list of changes an application or custom extension will notice. If your change is one, add it there in the same commit.
+- [docs/migration-notes.md](docs/migration-notes.md) — running list of changes an application or custom extension will notice. If your change is one, add it there in the same commit, with a `Look for` cell naming the literal strings an application would contain if the change affects it — or the `nothing literal - <how to tell instead>` form where it has none. `tools/docs-migration-notes/README.md` states the rule and `python tools/docs-migration-notes/check_notes.py` checks it.
 
 Settled direction (details in the plan): .NET 10 only, no .NET Framework build; SQLite catalog store, SQL CE deleted, catalogs rebuilt from scripts rather than migrated; SQL Server and PostgreSQL are the supported devices; WinForms client and IDE kept; web client, Silverlight removed; FHIR and web prototypes parked.
 

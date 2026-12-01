@@ -1,0 +1,123 @@
+# docs-migration-notes — the search field and page assignment of the migration notes
+
+[docs/migration-notes.md](../../docs/migration-notes.md) is the running record of every change an existing application, a deployment script or a custom C# extension can notice in the move from 3.1 to 4.0. It is 40,011 words in 243 entries (measured 2026-11-30), and it grows by design: the project's rules make every change that an application could notice add an entry in the same commit.
+
+Someone holding an application — D4 libraries, form documents, extension source, a deployment script — has to find out which of those changes touch *their* application. Reading 40,000 words to answer that is not a checklist, it is an investigation. So **every entry says what to search for**, in a `Look for` cell, and the answer becomes: grep the application for the terms, read the entries that matched.
+
+These tools build and guard that field. Standard library Python 3, one file per job, no network.
+
+## Run them
+
+```
+python tools/docs-migration-notes/check_notes.py                        # the invariants, and what is left to fill
+python tools/docs-migration-notes/check_notes.py --section "Forms and the Windows client"
+python tools/docs-migration-notes/look_for_candidates.py                # the sections, with how many are left
+python tools/docs-migration-notes/look_for_candidates.py forms          # one section's candidate terms
+python tools/docs-migration-notes/look_for_candidates.py forms --unfilled
+python -m unittest discover -s tools/docs-migration-notes               # its tests
+```
+
+Both take `--root DIR` to read a record somewhere other than the repository root, which is what lets the tests exercise the real configuration without writing into `docs/`. The root is otherwise derived from the script's own path, so either tool runs from any working directory and needs no `.git`.
+
+## The `Look for` cell
+
+Each table of the record is `| Status | Change | Look for | What to do |`. The field is third because it answers "does this touch me?", which a reader asks before "what do I do about it?".
+
+**What goes in the cell**: the literal strings an application would contain if the change affects it, backtick-quoted and comma-separated — a D4 operator, type, class or metadata tag name, a `.d4l` attribute, a setting name, an error code, a CLR type or member name, a file or assembly name. Not a description, not a subsystem name, not prose. An error code written as a bare number in the entry is a search word and goes in as the number.
+
+**Prefer the strings an application's *author* wrote** over the ones the product wrote: `ODBCConnection.ODBCConnection` appears in an application's D4, `System.Data.Odbc` does not.
+
+**Keep it short.** Three or four terms is normal. The point is a grep list, not a second copy of the entry.
+
+**An entry with nothing greppable says so**, in this form:
+
+```
+nothing literal - <how to tell instead>
+```
+
+An entry saying every assembly is now version 4.0.0.0 has no string an application contains; the way to tell is that the application references a Dataphor assembly at all. Sixteen entries of the record are expected to need this form. Do not invent a plausible-looking symbol to fill a cell — a wrong search term is worse than an honest "nothing literal", because a reader who greps for it and misses concludes the change does not affect them.
+
+`check_notes.py` reports a filled cell that holds neither a backtick nor `nothing literal` as a `form` finding. That is a prompt to look, not an error: whether a cell's terms are the *right* terms is a judgement for a reader, and no script makes it.
+
+## The page assignment, and `pages.tsv`
+
+The record is being split into one page per **kind of thing an application contains** — not per subsystem that changed, because the reader this record serves walks an application's artifacts. `tools/docs-migration-notes/pages.tsv` records, for each entry, the page it will move to when the split lands (the `debt-split-the-migration-notes` ticket). It is written in the same pass as the `Look for` cell on purpose: one read of an entry decides both, so nothing is read twice.
+
+| Column | What |
+|---|---|
+| `section` | the `##` heading the entry is under today, verbatim |
+| `key` | the first 12 hex digits of the SHA-1 of the entry's `Change` cell |
+| `page` | the target page, repository-relative under `docs/migration-notes/` |
+| `first_words` | the first eight words of the `Change` cell, so a human can read the file |
+
+The key is a hash rather than a position because the record is appended to constantly: a positional key would renumber every later entry's assignment on each append, and an *edited* entry would silently inherit another entry's page. With a hash, an append renumbers nothing and an edit is **reported** — `entry text has changed under key …`, naming the new key. The fix is to update the key, not to re-decide the page.
+
+### The declared pages
+
+`PAGES` in `check_notes.py`, under `docs/migration-notes/`. The set is fixed for the back-fill: an entry that fits none of them is a finding to raise in a handoff, not a page to add quietly.
+
+| Page | The artifacts it covers |
+|---|---|
+| `d4-language.md` | D4 statements, expressions and operator signatures; the D4 class names the shipped libraries register; printed and emitted D4; error codes an application's handlers test |
+| `d4-transactions.md` | transactions, application transactions, isolation levels, commit and rollback; rights and object ownership |
+| `d4-values.md` | what an application sees of value lifetime — binary and graphic values, lists, rows, cursors, assignment |
+| `catalog-and-libraries.md` | the catalog store; `.d4l` descriptors; registering, attaching, upgrading and dropping libraries; the System library's version; library assemblies and their dependencies |
+| `devices-and-connections.md` | the SQL Server, PostgreSQL and ODBC devices and connections; the ones that are parked; what reaches a back end differently |
+| `forms-and-the-windows-client.md` | form documents and node behaviour, script actions, the Windows client's own behaviour, drawing at the display's real resolution |
+| `extensions-engine.md` | public engine, compiler and runtime types a custom C# extension builds against |
+| `extensions-catalog.md` | the catalog device session, the store abstraction, schema object identity |
+| `extensions-client-and-protocol.md` | the WCF contracts and hosts, the client, the native CLI, the ADO.NET provider |
+| `extensions-user-interface.md` | the controls, the Frontend client and the development environment's public surface |
+| `extensions-platform.md` | assembly names, versions and strong names; .NET APIs that are gone or throw at run time; third-party package versions |
+| `deployment-and-hosting.md` | the host executables and the Windows service, instance folders and settings, ports and secured connections |
+| `command-line-tools.md` | the `dataphor` tool's commands and the five 3.1 executables |
+| `building-from-source.md` | the repository layout, the projects and the packages |
+
+**One entry, one page.** An entry touching two artifacts goes on the page of the artifact an application is most likely to be searched for; the root index tells a reader that a search may need more than one page's terms. Duplicating an entry onto two pages makes two things to maintain and is not done.
+
+**A second level appears only where measurement needs one.** A page over the limit below is split by the ticket that fills it — a child page under a folder named after the parent, the shape `docs/architecture/` already has — and the child is recorded in `pages.tsv` like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured total needs one.
+
+## The limit, and why it is not 1,500
+
+The architecture pages are capped at 1,500 words by [`tools/docs-size-check`](../docs-size-check/README.md). **The record's pages get their own limit of 4,000 words**, `LIMIT` in `check_notes.py`.
+
+The reasoning behind 1,500 does not transfer. The architecture pages are prose a reader navigates; this is a lookup table a reader greps. At 40,011 words a 1,500-word cap forces about twenty-seven leaf pages, and since the artifact taxonomy above has fourteen members the extra splits would have to be made **by subsystem** — the producer's taxonomy that this record's whole criterion rejects. It would also multiply the one failure mode that hurts a later reader most: an entry filed on the wrong page when it lands. "Which artifact did I change" is a question a landing agent answers correctly against fourteen artifact-named pages; it is not one it answers correctly against twenty-seven subsystem-named ones.
+
+4,000 words is about 5,300 tokens, so a page stays cheap to read whole in order to use one entry, and it leaves today's content at about a dozen pages with room to grow by roughly half again before any page splits. If a dozen pages later proves too coarse, **lowering** this limit splits them further without moving anything else, because the taxonomy is unchanged and only leaf boundaries move. Climbing back out of twenty-seven subsystem pages is the expensive direction, which is why this is the way round to start.
+
+The response to a page over its limit is the architecture set's: **split it. Do not raise the limit, and do not add an exception.**
+
+`check_notes.py` reports each page's running total, counted over the entries assigned to it. Each page will also carry a heading, a sentence saying which artifacts it covers and a table header — a few dozen words on top of the entry totals — so a page measured near 4,000 is already at it. The totals are counted the way `check_size.py` counts, `wc -w` over the row, which needs none of that tool's fenced-code machinery: an entry is one line and can hold no fenced code block.
+
+## What `check_notes.py` reports
+
+It exits 1 on anything that would silently break the record, and 0 otherwise.
+
+| Finding | Error? | What it means |
+|---|---|---|
+| `pipe` | yes | a bare pipe inside a code span of a row (see below) |
+| `cells` | yes | a row whose cell count differs from its table's own header row |
+| `header` | yes | a table's header is not `Status / Change / Look for / What to do` |
+| `unkeyed` | yes | an entry whose cell is filled but which no `pages.tsv` line assigns a page |
+| `changed` | yes | a `pages.tsv` key whose entry text has since been edited, or whose section has moved |
+| `stray` | yes | a `pages.tsv` key that matches no entry of the record |
+| `malformed` | yes | a `pages.tsv` line that is not four tab-separated fields, or a duplicate key |
+| `page` | yes | a `page` value that is not a declared page or a child of one |
+| `unreadable` | yes | the record or `pages.tsv` is not valid UTF-8 |
+| `pending` | no | an entry whose `Look for` cell is still empty — the back-fill's remaining work |
+| `form` | no | a filled cell that is neither backtick-quoted terms nor the `nothing literal` form |
+| `over` | no | a planned page whose entries exceed the limit |
+
+**`pending` is how each back-fill ticket finds its work**, which is why an empty cell is reported rather than failed; `--section` narrows the list to one heading. It becomes an error with the split, when the back-fill is finished and an empty cell can only be a new entry that skipped the rule. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
+
+**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 39,616-word file.
+
+### The pipe rule, which is the one that bites
+
+GitHub splits a table row on its pipes **before** it parses the inline markup, so a pipe inside a code span still ends the cell: the span renders in pieces and the row grows a column. Two entries of the record shipped that way, in `` `--logging on|off` `` and `` `\o text|json` ``, and nothing caught them — the link check does not read tables and the size check only counts words. Write the pipe as `` `\|` `` and the table parser puts it back inside the span.
+
+Everything here therefore counts cells by **unescaped** pipes only. Five rows of the record need the escape, and a split on every pipe would find phantom cells in exactly the rows that are hardest to check by eye.
+
+## Not gated by CI
+
+Neither script runs in `.github/workflows/docs.yml` yet, and nor do these tests. `tickets/backlog/debt-tool-tests-not-run-by-ci.md` tracks that gap for the repository's Python tools as a set; the record's own gate arrives with the split. Run `check_notes.py` by hand after editing the record until then.
