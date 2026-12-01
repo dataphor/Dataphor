@@ -87,6 +87,40 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// The constraint the two silent cases below have to be fixed around: the start-up re-attach
+		/// (ServerCatalogDeviceSession.AttachLibraries) runs inside Server.InternalInitializeCatalog, so an error raised there
+		/// would stop the server from starting at all. A deployment folder that has been deleted or moved behind the server's
+		/// back must therefore leave the server startable - the library is simply not in the catalog - however loudly the
+		/// AttachLibrary operator comes to complain about the same missing descriptor. The recorded directory survives the
+		/// start that could not use it, so putting the folder back brings the library back.
+		/// </summary>
+		[Test]
+		public void AServerStartsWhenARecordedLibraryDirectoryHasGone()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(AServerStartsWhenARecordedLibraryDirectoryHasGone)))
+			{
+				instance.Server.Start();
+				string folder = DeployLibraryFolder(instance, "AttachVanished");
+				instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachVanished"), Literal(folder)));
+				instance.Server.Stop();
+
+				// The descriptor goes rather than the folder, so that the same folder can be made whole again below.
+				string descriptor = Path.Combine(folder, "AttachVanished.d4l");
+				string setAside = Path.Combine(DeploymentDirectory(instance), "AttachVanished.d4l.setaside");
+				File.Move(descriptor, setAside);
+
+				Assert.DoesNotThrow(() => instance.Server.Start(), "A recorded library directory that no longer holds a descriptor stopped the server from starting.");
+				Assert.That(IsAttached(instance, "AttachVanished"), Is.False);
+
+				instance.Server.Stop();
+				File.Move(setAside, descriptor);
+				instance.Server.Start();
+
+				Assert.That(AttachedDirectory(instance, "AttachVanished"), Is.EqualTo(folder), "The start that could not find the descriptor forgot the recorded directory.");
+			}
+		}
+
+		/// <summary>
 		/// AttachLibraries scans a directory and attaches every library folder in it the catalog does not already have. The skip
 		/// is the branch an administrator hits on every re-run of a deployment script, so one of the two is attached - and
 		/// registered - before the scan.
