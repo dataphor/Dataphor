@@ -14,7 +14,43 @@ namespace Alphora.Dataphor.Cli
 	{
 		public static int Main(string[] args)
 		{
+			WriteOutputAsUtf8();
 			return Run(args, new System.CommandLine.InvocationConfiguration());
+		}
+
+		/// <summary>Makes this program's two output streams UTF-8 instead of the console's own code page.</summary>
+		/// <remarks>
+		/// <para>
+		/// Measured 2026-11-30, before this was set: with standard output redirected to a file,
+		/// <c>dataphor catalog export</c> wrote the emitted D4 in the console's code page, so an e-acute came out as the
+		/// single byte 0x82 and a euro sign as a question mark. The pipeline the user's guide documents -
+		/// <c>dataphor catalog export --library General &gt; general.d4</c>, read back by
+		/// <c>dataphor catalog rebuild --script</c> - therefore did not round-trip, and a character the code page has no
+		/// room for was lost outright rather than reported. <c>--output-file</c> never had the problem, writing UTF-8
+		/// itself, which is why the two routes disagreed on the same script. The loss was not the export's: every stream
+		/// this program writes went through the same encoding, a D4 string value <c>d4 run</c> printed and a path an
+		/// error message quoted included.
+		/// </para>
+		/// <para>
+		/// Set in <see cref="Main"/> rather than in <see cref="Run"/>, which is a fixture's entry point: the console's
+		/// code page belongs to the process, and a test driving the command line must not change the test host's. No
+		/// byte-order mark, because a mark at the head of a redirected stream is a byte the caller did not ask for; the
+		/// console wraps the encoding in one that reports an empty preamble, and the explicit <c>false</c> says so where
+		/// it is read. The setter reaches the real console's code page and raises where there is none to set - a
+		/// detached process, a closed handle - which is nothing to report and nothing to fail on: the streams then carry
+		/// what they would have carried before.
+		/// </para>
+		/// </remarks>
+		private static void WriteOutputAsUtf8()
+		{
+			try
+			{
+				// Standard error follows: setting this rebuilds both of Console's writers.
+				Console.OutputEncoding = new UTF8Encoding(false);
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		/// <summary>

@@ -26,6 +26,7 @@
     <Compile Include="CliCatalogCommandTest.cs" />
     <Compile Include="CliCommandLineTest.cs" />
     <Compile Include="CliD4CommandTest.cs" />
+    <Compile Include="CliOutputEncodingTest.cs" />
     <Compile Include="CliServerCommandTest.cs" />
     <Compile Include="ColumnChangeRollbackTest.cs" />
     <Compile Include="ConcurrentDDLTest.cs" />

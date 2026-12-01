@@ -190,7 +190,7 @@ Ran "D:\Deploy\Scripts\views.d4" (260 ms).
 Rebuild finished: 1 libraries registered, 3 scripts ran.
 ```
 
-Five things decide what a rebuild does.
+Six things decide what a rebuild does.
 
 - **`--register <library>`, repeatable.** The server registers a library's requisites for it, so naming the application's top library is normally enough. A library that is already registered is reported as a step that **did nothing**, which is what an operator re-running a rebuild needs to see. A library the server cannot find stops the run before any script is run, and the message names the library directories that were searched.
 - **`--script <file>`, repeatable.** Each file is run as one D4 script, exactly as `dataphor d4 run` would run it: a byte-order mark is detected rather than compiled, and an empty file is a success with nothing in it. **Every file is read before anything else happens** — before a library is registered and before `--fresh` deletes anything — so a mistyped file name stops the run rather than leaving the instance half rebuilt.
@@ -239,13 +239,13 @@ LoadLibrary('MyApplication');
 
 That is what recreates a catalog whose objects all come from libraries, because registering a library runs the library's own `Register.d4`, which creates its objects — restating them here would create everything twice. **So this selection says nothing about the objects created outside a library's registration**, which for a rebuilt catalog is most of what an application's own scripts made: by default those go into `General` (see *Where a script's objects go* above). Do not mistake this file for a backup of the catalog.
 
-**`--library <name>`** writes one registered library's objects as they are now — its tables, views, roles, operators and the rights on them. This is the selection that carries an application's own objects, and `--library General` is how to get the ones a rebuild's scripts created. A library the server has not registered is an error, not an empty file: `export` never writes an empty script and calls it a success.
+**`--library <name>`** writes one registered library's objects as they are now — its tables, views, roles, operators and the rights on them. This is the selection that carries an application's own objects, and `--library General` is how to get the ones a rebuild's scripts created. A library the server has not registered is an error, not an empty file: `export` never writes an empty script and calls it a success. Nor does it take a selection given nothing - `--library ""`, which is what a deployment script whose variable was not set passes - as a request for the default; that is a command-line error (code 2).
 
 **`--server-state`** writes the server's own state: its settings, its device settings, and its users, roles, rights and device users — the things that live only in the catalog store and in no library.
 
 A complete picture of a catalog is therefore the no-selection export, plus one `--library` export per registered library, plus `--server-state`. `dataphor d4 eval "LoadedLibraries"` lists the libraries to ask for.
 
-With no `--output-file` the script goes to standard output. With one, the directory is created if it is not there and an existing file is replaced, both without asking, because this verb is for scripts; the command says which it did. The file is **UTF-8 with no byte-order mark and the line endings the server emitted**, so it reads correctly in the development environment and can be fed straight back to `dataphor catalog rebuild --script`.
+With no `--output-file` the script goes to standard output. With one, the directory is created if it is not there and an existing file is replaced, both without asking, because this verb is for scripts; the command says which it did. Either way the script is **UTF-8 with no byte-order mark and the line endings the server emitted**, so it reads correctly in the development environment and can be fed straight back to `dataphor catalog rebuild --script`. The two routes write the same bytes, so `dataphor catalog export --library General > general.d4` is as good as `--output-file general.d4`.
 
 `export` takes no `--output`: its result is one D4 script rather than a table, so there is nothing for a `text`-or-`json` choice to decide. Giving it is an error that says so.
 
@@ -267,6 +267,12 @@ Checked 4318 objects in 19204 ms: 1 could not be loaded.
 This is worth running after a rebuild, after a library upgrade and before handing an installation over. **A server that starts proves almost nothing about the objects in its catalog**: the catalog is loaded a piece at a time, as something asks for each object, so an object whose stored definition is damaged or whose dependency has gone is discovered only when a user opens the form that uses it. `verify` asks for all of them, collects every failure instead of stopping at the first, and exits 0 when every object loaded and 1 when any did not.
 
 **Run it as an administrator.** The engine's rights checks apply: an account that may not read the catalog at all is refused with the name of the right it is missing, and an account that may read the catalog but not every object in it reports those objects as failures, which they are not.
+
+## The encoding of what the program writes
+
+Both of the program's output streams are **UTF-8 with no byte-order mark**, whether they go to a console, a file or a pipe. That is what makes a redirected script or report readable by anything that reads UTF-8, and it is why an exported D4 script keeps every character an application's own names, titles and descriptions use. Standard input is read as the console gives it; the only thing the program ever reads from it is the word `yes`.
+
+A console that is still configured for a legacy raster font may show a box or a blank where a non-ASCII character should be. That is the font and not the output: redirect the same command to a file and the bytes are there.
 
 ## Machine-readable output
 
@@ -343,4 +349,4 @@ The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step 
 
 **Read the exit code, not the streams,** to decide whether a command worked. Results are written to standard output and every error and warning to standard error, with one exception: where the command line itself is wrong, part of the explanation and the help text go to standard output and part to standard error. That is the argument parser's own behaviour and it is left as it is.
 
-A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, a `--timeout` of zero or less, `--library` beside `--server-state` on an export, `--output` on an export at all, a `--yes` with no `--fresh`, a `--fresh` without `--in-process`, or a rebuild with nothing to do. Two of the catalog refusals are code 2 although they are decided after the command line is read, because what is wrong is still the command line: a `--fresh` against an instance whose catalog is not a file, and a `--fresh` against an instance whose catalog store connection string names no file at all.
+A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, a `--timeout` of zero or less, `--library` beside `--server-state` on an export, `--output` on an export at all, an export's `--library` or `--output-file` given no value, a `--yes` with no `--fresh`, a `--fresh` without `--in-process`, or a rebuild with nothing to do. Two of the catalog refusals are code 2 although they are decided after the command line is read, because what is wrong is still the command line: a `--fresh` against an instance whose catalog is not a file, and a `--fresh` against an instance whose catalog store connection string names no file at all.

@@ -131,7 +131,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Refused(new string[] { "catalog", "export", "--output", "json" }, "--output does not apply"),
 
 				// verify does take --output, and takes only the two formats the rest of the program takes.
-				new Refused(new string[] { "catalog", "verify", "--output", "xml" }, "text")
+				new Refused(new string[] { "catalog", "verify", "--output", "xml" }, "text"),
+
+				// A selection given nothing, which is a deployment script whose variable was not set. Refused rather
+				// than taken as "no selection": an export that wrote the library loads under a command line that asked
+				// for one library's objects, and exited 0, is the same silent success as an empty script for an
+				// unregistered library.
+				new Refused(new string[] { "catalog", "export", "--library", "" }, "no library name"),
+				new Refused(new string[] { "catalog", "export", "--output-file", "" }, "no path")
 			};
 
 		[Test]
@@ -497,6 +504,61 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(ran.ExitCode, Is.EqualTo(ExitCode.Success), ran.Diagnosis);
 				Assert.That(ran.Output, Does.Contain("Ran"), ran.Diagnosis);
 				Assert.That(ran.Error, Is.Empty, ran.Diagnosis);
+			}
+			finally
+			{
+				TestEnvironment.TryDeleteDirectory(directory);
+			}
+		}
+
+		[Test]
+		public void AScriptThatFailsIsReportedAndOnlyStopOnErrorStopsTheRun()
+		{
+			// What an operator reads when a rebuild of a real application goes wrong, which is the path this verb exists
+			// for and the one where a wrong report costs the most: a rebuild that exited 1 saying "1 failed" and nothing
+			// about which of the scripts after it ran would leave an operator guessing what state the catalog is in. Both
+			// arms are here because the default and --stop-on-error disagree on exactly that, and the summary line is how
+			// they say so.
+			string directory = NewRunDirectory("CliCatalogFailingScript");
+			try
+			{
+				string first = Path.Combine(directory, "first.d4");
+				File.WriteAllText(first, "create table FirstWidget { ID : Integer, key { ID } };\r\n");
+				// A type that is not there: a compile error rather than a run-time one, so the script fails whole and the
+				// catalog is left as it was.
+				string failing = Path.Combine(directory, "failing.d4");
+				File.WriteAllText(failing, "create table FailingWidget { ID : NoSuchType, key { ID } };\r\n");
+				string last = Path.Combine(directory, "last.d4");
+				File.WriteAllText(last, "create table LastWidget { ID : Integer, key { ID } };\r\n");
+
+				Invocation ran = Invoke(InProcess(directory, "CliCatalogFailingScript", "catalog", "rebuild", "--script", first, "--script", failing, "--script", last));
+
+				Assert.That(ran.ExitCode, Is.EqualTo(ExitCode.Failure), ran.Diagnosis);
+				Assert.That(ran.Output, Does.Contain("FAILED \"" + failing + "\""), ran.Diagnosis);
+				Assert.That(ran.Error, Does.Contain("NoSuchType"), ran.Diagnosis);
+				// The scripts on either side of the failure ran, and the summary says how many of how many did: "1 of 3
+				// failed" alone would read as though the other two had been skipped.
+				Assert.That(ran.Output, Does.Contain("Ran \"" + last + "\""), ran.Diagnosis);
+				Assert.That(ran.Output, Does.Contain("3 of 3 scripts ran, 1 failed"), ran.Diagnosis);
+
+				// The other arm, over the catalog the first run left: the failing script stops the run, so the one after
+				// it is not reported at all and the summary says what stopped there.
+				Invocation stopped =
+					Invoke
+					(
+						InProcess
+						(
+							directory,
+							"CliCatalogFailingScript",
+							"catalog", "rebuild", "--stop-on-error",
+							"--script", failing,
+							"--script", last
+						)
+					);
+
+				Assert.That(stopped.ExitCode, Is.EqualTo(ExitCode.Failure), stopped.Diagnosis);
+				Assert.That(stopped.Output, Does.Contain("1 of 2 scripts ran, 1 failed; --stop-on-error stopped the run there"), stopped.Diagnosis);
+				Assert.That(stopped.Output, Does.Not.Contain(last), stopped.Diagnosis);
 			}
 			finally
 			{

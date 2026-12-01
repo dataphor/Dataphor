@@ -122,16 +122,29 @@ namespace Alphora.Dataphor.Cli
 			result.Options.Add(outputFile);
 			result.Options.Add(output);
 			connection.AddTo(result);
-			result.Validators.Add(delegate(CommandResult commandResult) { ValidateExportSelection(commandResult, library, serverState); });
+			result.Validators.Add(delegate(CommandResult commandResult) { ValidateExportSelection(commandResult, library, serverState, outputFile); });
 			result.SetAction(delegate(ParseResult parseResult) { return Export(parseResult, connection, library, serverState, outputFile); });
 			return result;
 		}
 
-		/// <summary>At most one of the three selections, so that neither of the two switches is silently ignored.</summary>
-		private static void ValidateExportSelection(CommandResult result, Option<string> library, Option<bool> serverState)
+		/// <summary>At most one of the three selections, and neither switch given as nothing.</summary>
+		/// <remarks>
+		/// An empty value is refused for the reason an unregistered library is refused below: a deployment that wrote
+		/// <c>--library "%APP_LIBRARY%"</c> with that variable unset would otherwise get the library loads, exit 0, and
+		/// carry a file forward as its application's catalog that names none of its objects (measured 2026-11-30, before
+		/// this was refused). A switch given nothing is a command line that lost its value, not a request for the
+		/// default.
+		/// </remarks>
+		private static void ValidateExportSelection(CommandResult result, Option<string> library, Option<bool> serverState, Option<string> outputFile)
 		{
 			if ((result.GetResult(library) != null) && (result.GetResult(serverState) != null))
 				result.AddError("--library writes one library's objects and --server-state writes the server's own state; these are two different scripts, so give one of them, or neither for the library loads.");
+
+			if ((result.GetResult(library) != null) && String.IsNullOrEmpty(result.GetValue(library)))
+				result.AddError("--library was given no library name. Name the library whose objects to write, or leave --library out to write the library loads.");
+
+			if ((result.GetResult(outputFile) != null) && String.IsNullOrEmpty(result.GetValue(outputFile)))
+				result.AddError("--output-file was given no path. Name the file to write, or leave --output-file out to write the script to standard output.");
 		}
 
 		private static int Export(ParseResult parseResult, ConnectionOptions connection, Option<string> library, Option<bool> serverState, Option<string> outputFile)
@@ -355,35 +368,32 @@ namespace Alphora.Dataphor.Cli
 		/// </remarks>
 		private static int Walk(IServerSession session, List<CatalogObjectEntry> failures, TextWriter progress)
 		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				List<CatalogObjectEntry> objects = ReadObjects(process);
-				for (int index = 0; index < objects.Count; index++)
-				{
-					CatalogObjectEntry current = objects[index];
-					try
-					{
-						// Evaluated and dropped. One process for the whole walk, because each Evaluate is its own prepare
-						// and execute - its own batch - and no transaction is open, so an object that raises leaves
-						// nothing behind on the process.
-						Discard(process.Evaluate(String.Format(VerifyObjectExpressionFormat, Quoted(current.Name)), null));
-					}
-					catch (Exception exception)
-					{
-						current.Message = Failure.Describe(exception);
-						failures.Add(current);
-					}
+			return OnAProcess(session, delegate(IServerProcess process) { return WalkOn(process, failures, progress); });
+		}
 
-					if ((progress != null) && (((index + 1) % VerifyProgressInterval) == 0) && ((index + 1) < objects.Count))
-						progress.WriteLine(String.Format("Checked {0} of {1} objects.", index + 1, objects.Count));
-				}
-				return objects.Count;
-			}
-			finally
+		private static int WalkOn(IServerProcess process, List<CatalogObjectEntry> failures, TextWriter progress)
+		{
+			List<CatalogObjectEntry> objects = ReadObjects(process);
+			for (int index = 0; index < objects.Count; index++)
 			{
-				session.StopProcess(process);
+				CatalogObjectEntry current = objects[index];
+				try
+				{
+					// Evaluated and dropped. One process for the whole walk, because each Evaluate is its own prepare
+					// and execute - its own batch - and no transaction is open, so an object that raises leaves
+					// nothing behind on the process.
+					Discard(process.Evaluate(String.Format(VerifyObjectExpressionFormat, Quoted(current.Name)), null));
+				}
+				catch (Exception exception)
+				{
+					current.Message = Failure.Describe(exception);
+					failures.Add(current);
+				}
+
+				if ((progress != null) && (((index + 1) % VerifyProgressInterval) == 0) && ((index + 1) < objects.Count))
+					progress.WriteLine(String.Format("Checked {0} of {1} objects.", index + 1, objects.Count));
 			}
+			return objects.Count;
 		}
 
 		/// <summary>The identifier, name and library of every object to ask for.</summary>
@@ -1082,21 +1092,18 @@ namespace Alphora.Dataphor.Cli
 			return (value ?? String.Empty).Replace("'", "''");
 		}
 
-		/// <summary>Evaluates an expression whose value is a string, on a process of its own.</summary>
-		private static string EvaluateString(IServerSession session, string expression)
+		/// <summary>Runs <paramref name="work"/> on a process of this session's, and stops that process however it ends.</summary>
+		/// <remarks>
+		/// The one place in this file that starts and stops a process. A process rather than a shared one per verb
+		/// because each of these is a batch of its own with no transaction open, so nothing of one is left on the process
+		/// for the next; the walk in <c>verify</c> is the exception and says why at its own site.
+		/// </remarks>
+		private static T OnAProcess<T>(IServerSession session, Func<IServerProcess, T> work)
 		{
 			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 			try
 			{
-				IDataValue value = process.Evaluate(expression, null);
-				try
-				{
-					return ((value == null) || value.IsNil) ? String.Empty : ((IScalar)value).AsString;
-				}
-				finally
-				{
-					Discard(value);
-				}
+				return work(process);
 			}
 			finally
 			{
@@ -1104,18 +1111,57 @@ namespace Alphora.Dataphor.Cli
 			}
 		}
 
+		/// <summary>Evaluates an expression on a process of its own and reads its value, or answers <paramref name="whereNil"/>.</summary>
+		/// <remarks>
+		/// The value is read and let go of inside the process that produced it: every D4 value is disposable, some of
+		/// them over a stream the process owns, so one that outlived its process would be read from a stream that has
+		/// gone. Only what <paramref name="read"/> took out of it leaves here.
+		/// </remarks>
+		private static T Evaluate<T>(IServerSession session, string expression, T whereNil, Func<IScalar, T> read)
+		{
+			return
+				OnAProcess
+				(
+					session,
+					delegate(IServerProcess process)
+					{
+						IDataValue value = process.Evaluate(expression, null);
+						try
+						{
+							return ((value == null) || value.IsNil) ? whereNil : read((IScalar)value);
+						}
+						finally
+						{
+							if (value != null)
+								value.Dispose();
+						}
+					}
+				);
+		}
+
+		/// <summary>Evaluates an expression whose value is a string, on a process of its own.</summary>
+		private static string EvaluateString(IServerSession session, string expression)
+		{
+			return Evaluate(session, expression, String.Empty, delegate(IScalar scalar) { return scalar.AsString; });
+		}
+
+		private static bool EvaluateBoolean(IServerSession session, string expression)
+		{
+			return Evaluate(session, expression, false, delegate(IScalar scalar) { return scalar.AsBoolean; });
+		}
+
 		/// <summary>Executes one statement on a process of its own.</summary>
 		private static void Execute(IServerSession session, string statement)
 		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				process.Execute(statement, null);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			OnAProcess
+			(
+				session,
+				delegate(IServerProcess process)
+				{
+					process.Execute(statement, null);
+					return true;
+				}
+			);
 		}
 
 		/// <summary>Whether the server has registered the named library, which is what makes its objects scriptable.</summary>
@@ -1128,27 +1174,6 @@ namespace Alphora.Dataphor.Cli
 		private static bool IsAvailable(IServerSession session, string library)
 		{
 			return EvaluateBoolean(session, String.Format("exists (Libraries where Name = '{0}')", Quoted(library)));
-		}
-
-		private static bool EvaluateBoolean(IServerSession session, string expression)
-		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				IDataValue value = process.Evaluate(expression, null);
-				try
-				{
-					return (value != null) && !value.IsNil && ((IScalar)value).AsBoolean;
-				}
-				finally
-				{
-					Discard(value);
-				}
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
 		}
 
 		/// <summary>Lets go of a value whose content is of no interest. Every D4 value is disposable, some of them over a stream.</summary>
