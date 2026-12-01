@@ -35,6 +35,19 @@ class HeadingSlugTest(unittest.TestCase):
         self.assertEqual(check_links.heading_slugs("# x\n\n## x\n\nx\n-\n"), ["x", "x-1", "x-2"])
 
 
+class CodeSpanTest(unittest.TestCase):
+    def test_a_code_span_ending_in_a_backslash_does_not_swallow_the_next_link(self):
+        # Backslash escapes do not work inside a code span, so the backtick after the trailing
+        # backslash closes it. Treating that backtick as escaped left the span open, and the link
+        # after it was neither checked nor reported. A Windows path in a table is how this arises.
+        links, _ = check_links.extract_links("A path `C:\\bin\\` and then [a link](target.md).\n")
+        self.assertEqual([(1, "target.md", "link")], links)
+
+    def test_an_escaped_backtick_does_not_open_a_code_span(self):
+        links, _ = check_links.extract_links("Literal \\` then [a link](target.md).\n")
+        self.assertEqual([(1, "target.md", "link")], links)
+
+
 FIXTURE = {
     "docs/guide/README.md": "# Guide\n",
     "docs/guide/a.md": (

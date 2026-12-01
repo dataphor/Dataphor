@@ -54,7 +54,7 @@ Every exception type above omits the namespace prefix `Alphora.Dataphor.`, which
 
 ## This table is a compatibility surface
 
-Error codes are one of the surfaces listed under *Compatibility surfaces* in [Rules that are easy to break](../../AGENTS.md#rules-that-are-easy-to-break): an existing application may test for a code, and a deployment's logs and support history are full of them. This page is the allocation record, so two rules follow from that:
+Error codes are one of the surfaces listed under *Compatibility surfaces* in [Rules that are easy to break](https://github.com/dataphor/Dataphor/blob/master/AGENTS.md#rules-that-are-easy-to-break): an existing application may test for a code, and a deployment's logs and support history are full of them. This page is the allocation record, so two rules follow from that:
 
 - **No prefix is renumbered.** A code that has shipped means one thing for ever.
 - **No row is deleted, even for a source that has been removed.** A deleted row is a prefix that gets allocated again, which makes one code mean two things. Mark it retired instead, as 204, 206 and 207 are above.

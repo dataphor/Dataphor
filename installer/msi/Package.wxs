@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <!--
+    The package: what it is, where it goes, how it upgrades, and which features a user can choose. The files
+    themselves are in Files.wxs.
+  -->
+  <Package Name="Dataphor"
+           Manufacturer="Alphora"
+           Version="$(ProductVersion)"
+           UpgradeCode="B08DF609-D4F8-48CF-9620-A7F65D080EAB"
+           Language="1033"
+           Scope="perMachine">
+
+    <SummaryInformation Description="Alphora Dataphor $(ProductVersion)" Manufacturer="Alphora" />
+
+    <!-- One cabinet, inside the MSI. Without EmbedCab a loose cab1.cab is written beside it, which is one more file a release has to carry and keep together with the MSI. -->
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!--
+      Upgrades, and the 3.x installation that must survive.
+
+      The upgrade code is 3.1's, unchanged, because it is what makes a 4.0 package recognise and replace a 4.0 one.
+      But 3.1's own MSI carries this same upgrade code at version 3.1.5779, and the plan requires that a customer's
+      working 3.x server is left alone and can stay installed side by side - so a bare <MajorUpgrade /> element,
+      which matches *every* product with this upgrade code at a lower version, would silently uninstall it. The
+      version range is therefore written out and starts at 4.0.0.0.
+
+      RemoveExistingProducts is scheduled early, right after InstallValidate, for two reasons. It makes an upgrade a
+      clean remove-then-install, which sidesteps the trap Directory.Build.props records: with DataphorBuildNumber
+      left at 0 every build produces FileVersion 4.0.0.0, and Windows Installer does not replace a file of equal
+      version during a late-scheduled upgrade. And it means a previous installation's service is stopped and
+      unregistered before the new files arrive, which is what installer-service-and-firewall needs.
+
+      IncludeMaximum with MigrateFeatures is the other half of the equal-version answer: reinstalling the same
+      version behaves as an upgrade, keeping the feature selection, rather than leaving two products installed.
+    -->
+    <Upgrade Id="B08DF609-D4F8-48CF-9620-A7F65D080EAB">
+      <UpgradeVersion Minimum="4.0.0.0" IncludeMinimum="yes"
+                      Maximum="$(ProductVersion)" IncludeMaximum="yes"
+                      MigrateFeatures="yes" Property="DATAPHOR4FOUND" />
+      <UpgradeVersion Minimum="$(ProductVersion)" IncludeMinimum="no"
+                      OnlyDetect="yes" Property="DATAPHOR4NEWERFOUND" />
+    </Upgrade>
+
+    <!--
+      A downgrade is refused with a message rather than allowed to install over a newer product or to do nothing at
+      all. The resequencing is load-bearing and not a style choice: in the standard sequences LaunchConditions runs
+      at 100 and FindRelatedProducts at 200, so a launch condition on a property FindRelatedProducts sets would be
+      evaluated before anything had set it. (This is the same move WiX's own MajorUpgrade element makes for its
+      DowngradeErrorMessage, which this package cannot use for the reason above.)
+    -->
+    <Launch Condition="NOT DATAPHOR4NEWERFOUND"
+            Message="A newer version of Dataphor is already installed. Remove it before installing this version." />
+    <InstallExecuteSequence>
+      <RemoveExistingProducts After="InstallValidate" />
+      <LaunchConditions After="FindRelatedProducts" />
+    </InstallExecuteSequence>
+    <InstallUISequence>
+      <LaunchConditions After="FindRelatedProducts" />
+    </InstallUISequence>
+
+    <!--
+      The installed tree. 64-bit Program Files (3.1 installed into the 32-bit one), and the folder carries the major
+      version, because a 3.x installation stays where it is and a 5.x one will want the same courtesy. Alphora\
+      groups it the way %ProgramData%\Alphora\Dataphor\4\ already does.
+
+      bin\ keeps the install image's own folder name, so that the installed tree and the build's image are the same
+      shape and the one can be tested as the other - and because the server requires bin\ and Libraries\ to be
+      siblings: ServerConfiguration.DefaultInstance gives a new instance a library directory of
+      PathUtility.GetInstallationDirectory() plus Libraries, and that is one level above the folder the running
+      program sits in. (The name itself is free - GetInstallationDirectory pops exactly one level whatever the folder
+      is called - but it used to pop two when the folder was named bin, which is why the name is worth stating.)
+    -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="ManufacturerFolder" Name="Alphora">
+        <Directory Id="INSTALLFOLDER" Name="Dataphor 4">
+          <Directory Id="BINFOLDER" Name="bin" />
+          <Directory Id="LIBRARIESFOLDER" Name="Libraries" />
+          <Directory Id="DOCSFOLDER" Name="docs" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- The menu folder's id is deliberately not all capitals; the comment at the shortcut components in Files.wxs says which ICE requires that and which require the rest of their shape. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="DataphorProgramsFolder" Name="Alphora Dataphor 4" />
+    </StandardDirectory>
+
+    <!--
+      Features. Server is the root and cannot be deselected: everything else needs the assemblies and the .NET
+      runtime that live in bin\, so a Dataphoria-without-Server selection would install a program that cannot start.
+      Making the three program features children of it says that in the one place a user sees.
+
+      bin\ and Libraries\ are deliberately not split per program; the comments in Files.wxs say why, and what it
+      would take to make the sample libraries optional later. Each program feature therefore carries its Start-menu
+      shortcut and nothing else. The consequence to know: deselecting Dataphoria removes its shortcut and leaves the
+      program installed, reachable from the install folder - the alternative is a per-program split of a shared
+      self-contained runtime, which nothing could keep correct.
+    -->
+    <Feature Id="Server"
+             Title="Server"
+             Description="The Dataphor server, its shipped D4 libraries and the Service Configuration Utility. Required."
+             Level="1"
+             Display="expand"
+             AllowAbsent="no"
+             ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentGroupRef Id="BinFiles" />
+      <ComponentGroupRef Id="LibraryFiles" />
+      <ComponentRef Id="LicenseFile" />
+      <ComponentRef Id="InstallFolderRegistration" />
+      <ComponentRef Id="ShortcutServiceConfigurationUtility" />
+
+      <Feature Id="Dataphoria"
+               Title="Dataphoria"
+               Description="A Start-menu shortcut for the Dataphor IDE: scripts, schema and form documents."
+               Level="1">
+        <ComponentRef Id="ShortcutDataphoria" />
+      </Feature>
+
+      <Feature Id="WindowsClient"
+               Title="Windows Client"
+               Description="A Start-menu shortcut for the Windows Frontend client, which renders an application's forms."
+               Level="1">
+        <ComponentRef Id="ShortcutWindowsClient" />
+      </Feature>
+
+      <Feature Id="Documentation"
+               Title="Documentation"
+               Description="The User's Guide, the Developer's Guide and the reference, as Markdown."
+               Level="1">
+        <ComponentGroupRef Id="DocFiles" />
+        <ComponentRef Id="ShortcutDocumentation" />
+      </Feature>
+    </Feature>
+
+    <!--
+      Add/Remove Programs. ARPNOMODIFY is deliberately *not* set: 3.1 set it while offering a feature tree, so the
+      Modify button it needed was the one button it suppressed.
+    -->
+    <Icon Id="Dataphor.ico" SourceFile="Dataphor.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Dataphor.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/dataphor/Dataphor" />
+
+    <!--
+      The stock WixUI_FeatureTree dialog set: welcome, licence, feature tree, confirm, with the FilesInUse and
+      MsiRMFilesInUse dialogs that let an upgrade offer to close a running Dataphoria or client instead of requiring a
+      reboot. 3.1 hand-built this flow out of WixUI_Common plus a copied-and-edited FeaturesDlg, 130 lines of dialog
+      XML that the stock set now provides; none of it is ported. InstallDirectory is what puts the install-folder
+      dialog in the flow and points it at INSTALLFOLDER.
+    -->
+    <ui:WixUI Id="WixUI_FeatureTree" InstallDirectory="INSTALLFOLDER" />
+
+    <!--
+      Branding. The licence RTF is generated from the repository's LICENSE on every build, by the
+      DataphorGenerateLicenseRtf target, so the two cannot drift apart.
+
+      The two bitmaps are 3.1's, moved here unchanged. WixUI's nominal sizes are 493x58 for the banner and 493x312
+      for the dialog image; these are 500x63 and 501x314, and the dialog scales a bitmap to fit, so the cost is a
+      1.4% stretch - not worth an image-processing dependency in this build, and not worth re-cutting artwork nobody
+      has the source for.
+    -->
+    <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
+    <WixVariable Id="WixUIBannerBmp" Value="dataphor-top.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="Dataphor-SideImage.bmp" />
+
+  </Package>
+</Wix>

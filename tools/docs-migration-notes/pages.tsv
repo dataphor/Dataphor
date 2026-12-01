@@ -211,6 +211,7 @@ docs/migration-notes/deployment-and-hosting.md	f632895f711c	A console host is st
 docs/migration-notes/deployment-and-hosting.md	26514b22865f	Neither host executable has an application configuration file
 docs/migration-notes/deployment-and-hosting.md	40dafa600191	Both host executables run with server, non-concurrent garbage
 docs/migration-notes/deployment-and-hosting.md	4ce3012f36ce	The machine's list of server instances carries the
+docs/migration-notes/deployment-and-hosting.md	140de03dfc1c	The installer puts the product in `%ProgramFiles%\Alphora\Dataphor 4\`,
 docs/migration-notes/deployment-and-hosting.md	c2f5376946c2	An instance configured to require a secured connection
 docs/migration-notes/deployment-and-hosting.md	fe11733cd06e	A process can be pointed at a different
 docs/migration-notes/deployment-and-hosting.md	6baf75f01456	A connection whose client has stopped sending its

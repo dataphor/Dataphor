@@ -16,4 +16,4 @@ The Windows Client is a Windows executable program that communicates with the Da
 
 ## Clients That Are No Longer Shipped
 
-Release 3.x also shipped two browser-hosted Frontend Clients: a Web Client, which was an ASP.NET web application rendering HTML pages, and a Silverlight client. Release 4.0 ships neither of them, and the Windows Client described above is the only client included in the product. See the [migration notes](../migration-notes.md) for what this means for an existing application.
+Release 3.x also shipped two browser-hosted Frontend Clients: a Web Client, which was an ASP.NET web application rendering HTML pages, and a Silverlight client. Release 4.0 ships neither of them, and the Windows Client described above is the only client included in the product. See the [migration notes](https://github.com/dataphor/Dataphor/blob/master/docs/migration-notes.md) for what this means for an existing application.

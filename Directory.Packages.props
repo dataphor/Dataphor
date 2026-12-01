@@ -113,6 +113,26 @@
     <PackageVersion Include="System.ServiceModel.NetTcp" Version="10.1.0" />
     <PackageVersion Include="System.ServiceModel.Primitives" Version="10.1.0" />
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
+    <!--
+      The three WiX extensions installer/msi/Dataphor.Installer.wixproj compiles against: Util (the service and
+      firewall elements installer-service-and-firewall needs, and RemoveFolderEx), UI (the WixUI_FeatureTree dialog
+      set) and Firewall (the listener and instance port rules, also installer-service-and-firewall's). The WiX
+      *toolset* version is pinned in the Sdk attribute of that project file, not here: an MSBuild project SDK is not a
+      PackageReference and central package management does not see it. The three must stay on the toolset's version.
+
+      Pinned to the 5.x line, which is the newest WiX major that does not require the Open Source Maintenance Fee
+      (plan decision Q11: Dataphor is open source and any commercial use of it, with whatever fee that attracts, is
+      downstream). Confirmed 2026-12-01 from WiX's own pages: the fee "was first introduced in WiX v6"
+      (docs.firegiant.com/wix/osmf/), the v7 README states "use of the WiX Toolset requires an Open Source
+      Maintenance Fee ... if you use this project to generate revenue, the Maintenance Fee is required", and neither
+      the 5.0.2 package page nor WiX 5's LICENSE.TXT mentions a fee at all - 5.0.2 is Microsoft Reciprocal License
+      (MS-RL) and nothing more. 5.0.2 (published 2024-10-05) is the newest 5.x of all four packages; 6.0.0 arrived
+      2025-04-07 with the fee. Raising this to 6 or 7 is a licensing decision, not a version bump: route it to a
+      ticket rather than taking it with a package update.
+    -->
+    <PackageVersion Include="WixToolset.Firewall.wixext" Version="5.0.2" />
+    <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageVersion Include="WixToolset.Util.wixext" Version="5.0.2" />
   </ItemGroup>
 
 </Project>

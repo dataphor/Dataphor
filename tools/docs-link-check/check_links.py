@@ -93,10 +93,20 @@ def _replace_code_spans(text, replace):
     """Replace each inline code span (backticks included) with replace(content)."""
     out = []
     pos = 0
-    runs = [m for m in _CODE_RUN.finditer(text) if not _is_escaped(text, m.start())]
+    runs = list(_CODE_RUN.finditer(text))
     i = 0
     while i < len(runs):
         opener = runs[i]
+        # A backslash-escaped backtick is a literal backtick and cannot *open* a code span. It can
+        # still close one: backslash escapes do not work inside a code span, so `C:\bin\` is a span
+        # whose content ends with the backslash, and the backtick after that backslash is its closer.
+        # Dropping every escaped run from the list - which is what this did - made such a closer
+        # invisible, so the span ran on to the next backtick and swallowed whatever lay between,
+        # a link included. That link was then never checked and never reported, which is the one
+        # failure this tool must not have. Met by installer-msi, writing a Windows path in a table.
+        if _is_escaped(text, opener.start()):
+            i += 1
+            continue
         closer = next((j for j in range(i + 1, len(runs)) if len(runs[j].group()) == len(opener.group())), None)
         if closer is None:
             i += 1

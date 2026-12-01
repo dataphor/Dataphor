@@ -1,0 +1,144 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    The Dataphor installer: one per-machine x64 MSI built from the install image, by `dotnet build` and nothing else
+    (plan decision D10). It replaced Setup\, which was WiX 3.5 driven by a 60 MB copy of the toolset checked into
+    Utilities\Wix, with a hard-coded version, no upgrade logic and a hand-written MSBuild task that regenerated every
+    component GUID on every build (plan K16); both trees are deleted.
+
+      dotnet build installer/msi/Dataphor.Installer.wixproj -c Release
+
+    That one command is enough: the target below builds installer\image\InstallImage.csproj first, which builds the
+    runtime layout and publishes the seven programs into it. The MSI lands in artifacts\installer\<debug|release>\.
+    A Debug MSI builds too, so that the installer can be tested without a Release build; it is not what ships.
+
+    The WiX toolset version is pinned in the Sdk attribute above, and it is pinned deliberately at 5. An MSBuild
+    project SDK is not a PackageReference, so central package management does not see it and the version cannot live
+    in Directory.Packages.props - but the three extensions can and do, and the comment there records why the 5.x line
+    is the one this repository uses (plan decision Q11: WiX 6 and later require the Open Source Maintenance Fee for
+    commercial use, WiX 5 does not). Keep this version and those PackageVersion entries in step.
+  -->
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <OutputType>Package</OutputType>
+    <OutputName>Dataphor</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!--
+      The MSI goes beside the rest of the build output. $(ArtifactsPath) is the repository's, from
+      Directory.Build.props; UseArtifactsOutput, which that file also sets, is ignored by the WiX SDK, which writes to
+      the project's own bin\ unless OutputPath says otherwise.
+    -->
+    <OutputPath>$(ArtifactsPath)\installer\$(Configuration.ToLowerInvariant())\</OutputPath>
+    <!-- The generated licence page (see DataphorGenerateLicenseRtf), under the repository's intermediate folder rather than this project's, so that nothing is written into the source tree. -->
+    <DataphorLicenseRtf>$(ArtifactsPath)\obj\Dataphor.Installer\$(Configuration.ToLowerInvariant())\license.rtf</DataphorLicenseRtf>
+    <!--
+      The whole ICE validation suite runs, and this is the only check suppressed. 3.1's project suppressed ICE45;
+      that one is gone with the harvest it was about.
+
+      ICE61 warns that "this product should remove only older versions of itself" because the Upgrade element in
+      Package.wxs has IncludeMaximum="yes" at the current version - which is exactly what is wanted here, and the
+      reason is in that element's comment: while DataphorBuildNumber is 0 every local build is 4.0.0.0, and without
+      the equal version in the range, installing one 4.0.0.0 MSI over another leaves *two* Dataphor entries in
+      Add/Remove Programs pointing at one folder (each build gets a fresh ProductCode). ICE61 exists to catch a
+      same-version removal written by accident; this one is deliberate, and WiX's own MajorUpgrade element needs the
+      same suppression for its AllowSameVersionUpgrades attribute.
+
+      Revisit when every build carries a distinct version: then IncludeMaximum can go and so can this.
+    -->
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <!--
+    Items are listed, not globbed. Directory.Build.props sets EnableDefaultItems=false for the whole repository -
+    every project here lists its own Compile items, because uncompiled files sit next to compiled ones - and that
+    property also suppresses the WiX SDK's own glob of *.wxs. A wixproj that relies on the glob therefore compiles
+    nothing and fails with a thoroughly misleading "MSB3030: Could not copy the file ... because it was not found",
+    naming the MSI that was never built. Measured 2026-12-01; the other properties that file sets are harmless here.
+    The alternative - a stub Directory.Build.props in this folder - also works and costs the installer the
+    repository's version properties and central package management, so listing two files is the cheaper answer.
+  -->
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+    <Compile Include="Files.wxs" />
+  </ItemGroup>
+
+  <!--
+    WixUI, for the WixUI_FeatureTree dialog set. Versionless: central package management supplies the version, and a
+    Version attribute here fails restore with NU1008. WixToolset.Util.wixext and WixToolset.Firewall.wixext are
+    declared in Directory.Packages.props at the same version and referenced by no project yet: they are what
+    installer-service-and-firewall adds, and an extension referenced for nothing would only slow this build.
+  -->
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" />
+  </ItemGroup>
+
+  <!--
+    The two preprocessor variables the .wxs files read, set in a target rather than above because DataphorImageDir is
+    defined in the repository's Directory.Build.targets, which MSBuild imports after this project's body: a property
+    in the body cannot see it (the same trap that file records for itself - read it in an item or a target).
+    ProductVersion carries the build number, so that a CI build (-p:DataphorBuildNumber=<run number>) gets a version
+    of its own while a local build is 4.0.0.0; LicenseRtf is the generated licence page.
+
+    BeforeTargets is CoreCompile, the WiX SDK target that reads $(DefineConstants) and runs the toolset.
+  -->
+  <Target Name="DataphorSetPreprocessorVariables" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);ProductVersion=$(VersionPrefix).$(DataphorBuildNumber);ImageDir=$(DataphorImageDir);LicenseRtf=$(DataphorLicenseRtf)</DefineConstants>
+    </PropertyGroup>
+  </Target>
+
+  <!--
+    The licence page's RTF, generated from the repository's LICENSE on every build so that the licence the installer
+    shows cannot drift from the licence in the repository. WiX's licence dialog reads RTF and LICENSE is plain text,
+    which is why there is a conversion at all - and why 3.1's project named a license.rtf that was never in the tree
+    (plan K16). The escaping is the minimum RTF needs: a backslash, an opening brace and a closing brace are control
+    characters, and every line break becomes \par.
+
+    Semicolons are the one subtlety. WriteLinesToFile takes items, so a semicolon in the text would split the body
+    into two lines and lose the character; %3B is MSBuild's escape for it, unescaped once when the item is created.
+    Measured 2026-12-01 against the current LICENSE, whose line 22 contains one. The three semicolons in the Lines
+    attribute itself are deliberate: they separate the RTF header, the paragraph style and the closing brace from the
+    body, each of which WriteLinesToFile then writes on a line of its own.
+  -->
+  <Target Name="DataphorGenerateLicenseRtf"
+          BeforeTargets="CoreCompile"
+          Inputs="$(MSBuildThisFileDirectory)..\..\LICENSE"
+          Outputs="$(DataphorLicenseRtf)">
+    <PropertyGroup>
+      <_DataphorLicenseText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\LICENSE'))</_DataphorLicenseText>
+      <_DataphorLicenseEscaped>$(_DataphorLicenseText.Replace('\','\\').Replace('{','\{').Replace('}','\}'))</_DataphorLicenseEscaped>
+      <_DataphorLicenseLf>$(_DataphorLicenseEscaped.Replace('%0D%0A','%0A').Replace('%0D','%0A'))</_DataphorLicenseLf>
+      <_DataphorLicenseBody>$(_DataphorLicenseLf.Replace('%0A','\par%0A').Replace(';','%3B'))</_DataphorLicenseBody>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(DataphorLicenseRtf)"
+                      Lines="{\rtf1\ansi\ansicpg1252\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset0 Tahoma%3B}};\pard\f0\fs16;$(_DataphorLicenseBody);}"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!--
+    The install image this package is made of. Built here rather than left to the caller so that one command produces
+    an MSI from a checkout, and with the same Configuration so that a Debug MSI packages the Debug image. It is an
+    MSBuild call and not a ProjectReference because this project compiles nothing that needs the image project's
+    output, and because the image project writes the folder a <Files> harvest then reads - an ordering a reference
+    would not express any better.
+
+    The check that follows it is the answer to an image folder that is absent or half-built: a <Files> harvest of a
+    missing folder matches nothing, and WiX would happily produce an MSI with no files in it rather than fail. Four
+    files stand for the four things the package installs. It is a target of its own so that it can be run - and
+    therefore tested - without building a 231 MB image first:
+
+      dotnet msbuild installer/msi/Dataphor.Installer.wixproj -t:DataphorCheckInstallImage -p:DataphorImageDir=<a folder>
+  -->
+  <Target Name="DataphorBuildInstallImage" BeforeTargets="CoreCompile">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\image\InstallImage.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration)" />
+  </Target>
+
+  <Target Name="DataphorCheckInstallImage" AfterTargets="DataphorBuildInstallImage">
+    <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
+           Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
+  </Target>
+
+</Project>

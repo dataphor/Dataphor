@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <!--
+    What the package installs: the three folders of the install image, harvested, plus the licence, one registry
+    value a deployment can read, and the four Start-menu shortcuts.
+
+    The harvest is WiX 5's own <Files> element, one ComponentGroup per folder of the image. That is what answers the
+    two worst complaints about the 3.5 installer at once (plan K16): one component per file instead of many files in
+    one component, and component identities WiX derives from the directory and the key path instead of a
+    hand-written MSBuild task regenerating every GUID on every build. Verified by building the MSI twice and
+    comparing the Component table's ComponentId column: identical, for every component in the package.
+
+    There is nothing to write per file and nothing to keep in step with the build. A file added to the image - a new
+    library, a new documentation page, a package file a project picks up - is in the next MSI with no edit here.
+
+    NOTE: the longest path in the image is 95 characters relative to its root (a coverage script's document under
+    Libraries\TestFramework.Coverage.Scripts\Documents\), so the default install folder - 36 characters - gives an
+    installed path of 131 and about 129 characters of headroom under the classic 260-character limit. That is
+    comfortable, and it is not unlimited: an install folder deeper than about 165 characters would make Windows
+    Installer fail with "Error 1304. Error writing to file", which is how this was measured (an administrative
+    install into a scratch folder 270 characters deep failed on exactly that path, and the same install into a
+    shorter one succeeded). If a documentation section or a library folder ever adds a much longer path, or a
+    customer installs somewhere deep, either enable long paths on the machine or shorten the name.
+  -->
+  <Fragment>
+
+    <!--
+      bin\ is one feature's, not split per program. The seven executables share one self-contained .NET runtime and
+      one set of assemblies, that shared part is the great majority of the 218 MB, and splitting it would mean
+      working out which framework file belongs to which program - the per-file bookkeeping that makes an installer
+      fragile. So each program feature carries its shortcut and nothing else, and every file here belongs to Server.
+      createdump.exe comes with the self-contained runtime and deliberately gets no shortcut.
+    -->
+    <ComponentGroup Id="BinFiles" Directory="BINFOLDER">
+      <Files Include="$(ImageDir)bin\**" />
+    </ComponentGroup>
+
+    <!--
+      Libraries\ is not split either, and that includes the Sample.* and TestFramework.* folders the install image
+      copies from the runtime layout. 3.1 shipped them as well (its Setup\Files.wxs named TestFramework 249 times
+      and Sample 166), so this matches the installed tree being replaced.
+      NOTE: if the sample and test libraries ever need to be optional, that is a feature of its own over this harvest
+      split in two by folder name, not a change to how bin\ is packaged; nothing else here has to move for it.
+    -->
+    <ComponentGroup Id="LibraryFiles" Directory="LIBRARIESFOLDER">
+      <Files Include="$(ImageDir)Libraries\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="DocFiles" Directory="DOCSFOLDER">
+      <Files Include="$(ImageDir)docs\**" />
+    </ComponentGroup>
+
+    <!-- The product licence, at the root of the install folder as it is at the root of the image. -->
+    <Component Id="LicenseFile" Directory="INSTALLFOLDER">
+      <File Id="LICENSE" Source="$(ImageDir)LICENSE" KeyPath="yes" />
+    </Component>
+
+    <!--
+      Where the product is installed, in one machine-wide value a deployment script or a later installer step can
+      read: HKLM\Software\Alphora\Dataphor\4, InstallFolder. 3.1's only registry value was a placeholder copied from
+      a tutorial (HKCU\Software\Microsoft\MyApplicationName, name "installed", value 1 - plan K16); this is the same
+      mechanism putting something useful under this product's own key, and never under Software\Microsoft.
+      installer-service-and-firewall reads it.
+    -->
+    <Component Id="InstallFolderRegistration" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="Software\Alphora\Dataphor\4" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+    </Component>
+
+    <!--
+      The four Start-menu shortcuts, one component each, so that a shortcut is installed and removed with its own
+      feature. Each component's key path is a value under this product's key in HKCU, and each shortcut's target is
+      a path built from a directory rather than a file id. Both of those are what the ICE validation suite requires
+      of a non-advertised Start-menu shortcut, and the package is built with no ICE suppression but one (see
+      SuppressIces in the project file), so they are requirements rather than preferences:
+
+        ICE43 and ICE57 refuse a non-advertised shortcut in a component whose key path is a file - the component
+        would then mix per-machine data (the file) with what the suite reads as per-user data (anything under
+        ProgramMenuFolder), and they are not satisfied by Scope="perMachine" setting ALLUSERS=1, which it does.
+        ICE38 refuses an HKLM key path in such a component for the same reason, so these four are HKCU where
+        InstallFolderRegistration above, which sits in the install folder, is HKLM.
+        ICE69 warns when a shortcut's target names a file in a different component, which [#Dataphoria.exe] would
+        be now that the executables are all in the harvest above; [BINFOLDER]Dataphoria.exe does not.
+        ICE64 requires the menu folder to be removed on uninstall, which the first component below does. One
+        RemoveFolder for the directory is enough, and it belongs to Server, the one feature that cannot be
+        deselected.
+        ICE90 refuses an all-capitals (and therefore public, overridable) directory id for a shortcut's directory,
+        which is why this folder's id is DataphorProgramsFolder while BINFOLDER and DOCSFOLDER are public: those two
+        are named in formatted strings, where a public property is available in every context without question.
+
+      WorkingDirectory is BINFOLDER, a directory this package actually defines - 3.1's shortcuts named
+      APPLICATIONROOTDIRECTORY, which was defined nowhere (plan K16). There is no uninstall shortcut: Windows has
+      one of its own in Add/Remove Programs, whose Modify button this package no longer suppresses.
+    -->
+    <Component Id="ShortcutServiceConfigurationUtility" Directory="DataphorProgramsFolder">
+      <Shortcut Id="ServiceConfigurationUtility"
+                Name="Service Configuration Utility"
+                Description="Configure Dataphor server instances and the Windows service."
+                Target="[BINFOLDER]DAEConfigUtil.exe"
+                WorkingDirectory="BINFOLDER" />
+      <RemoveFolder Id="RemoveDataphorProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\Alphora\Dataphor\4\Shortcuts" Name="ServiceConfigurationUtility" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="ShortcutDataphoria" Directory="DataphorProgramsFolder">
+      <Shortcut Id="Dataphoria"
+                Name="Dataphoria"
+                Description="The Dataphor IDE."
+                Target="[BINFOLDER]Dataphoria.exe"
+                WorkingDirectory="BINFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\Alphora\Dataphor\4\Shortcuts" Name="Dataphoria" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="ShortcutWindowsClient" Directory="DataphorProgramsFolder">
+      <Shortcut Id="WindowsClient"
+                Name="Dataphor Windows Client"
+                Description="The Dataphor Windows client."
+                Target="[BINFOLDER]WindowsClient.exe"
+                WorkingDirectory="BINFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\Alphora\Dataphor\4\Shortcuts" Name="WindowsClient" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!--
+      The Documentation shortcut opens the installed folder. What a reader meets there is docs\README.md, an index
+      written for the installed set - the three guides, the glossary and the bibliography, and nothing that is not
+      installed. It comes from installer\image\docs-README.md; the repository's own docs\README.md indexes every
+      document in the repository, most of which the image deliberately does not carry.
+    -->
+    <Component Id="ShortcutDocumentation" Directory="DataphorProgramsFolder">
+      <Shortcut Id="Documentation"
+                Name="Dataphor Documentation"
+                Description="The Dataphor documentation, as Markdown."
+                Target="[DOCSFOLDER]" />
+      <RegistryValue Root="HKCU" Key="Software\Alphora\Dataphor\4\Shortcuts" Name="Documentation" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+  </Fragment>
+</Wix>
