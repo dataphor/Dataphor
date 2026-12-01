@@ -220,6 +220,11 @@ class Entry:
     def filled(self):
         return bool(self.look_for)
 
+    @property
+    def nothing_literal(self):
+        """The cell says the entry has no string to search for, rather than naming terms."""
+        return self.look_for.lower().startswith(NOTHING_LITERAL)
+
 
 def parse(text, path=RECORD):
     """The record's entries, and a finding for any table whose shape is wrong.
@@ -349,6 +354,7 @@ class Report:
         self.findings = []
         self.entries = 0
         self.filled = 0
+        self.nothing_literal = 0    # filled cells that name no string to search for
         self.sections = []          # (section, entries, filled)
         self.page_totals = []       # (page, entries, words)
 
@@ -464,6 +470,7 @@ def check(root=None, record=RECORD, pages_tsv=PAGES_TSV, limit=LIMIT, pages=PAGE
             sections.append([entry.section, 1, 1 if entry.filled else 0])
         report.entries += 1
         report.filled += 1 if entry.filled else 0
+        report.nothing_literal += 1 if entry.nothing_literal else 0
         if section is not None and entry.section != section:
             continue
         if not entry.filled:
@@ -473,7 +480,7 @@ def check(root=None, record=RECORD, pages_tsv=PAGES_TSV, limit=LIMIT, pages=PAGE
             continue
         if entry.key not in assigned:
             report.findings.append(Finding(record, entry.line, "unkeyed", "%s cell is filled but no %s line assigns it a page (key %s)" % (LOOK_FOR, pages_tsv, entry.key)))
-        if "`" not in entry.look_for and not entry.look_for.lower().startswith(NOTHING_LITERAL):
+        if "`" not in entry.look_for and not entry.nothing_literal:
             report.findings.append(Finding(record, entry.line, "form", "%s cell is neither backtick-quoted terms nor the '%s - …' form: %s" % (LOOK_FOR, NOTHING_LITERAL, entry.look_for)))
     report.sections = [tuple(row) for row in sections]
 
@@ -506,6 +513,7 @@ def main(argv=None):
         print("%s: %d entries, %d filled, %d to fill" % (name, entries, filled, entries - filled))
     for page, entries, words in report.page_totals:
         print("%s: %d entries, %d words (limit %d)" % (page, entries, words, LIMIT))
+    print("%d of the filled cells use the '%s' form" % (report.nothing_literal, NOTHING_LITERAL))
     print("%d entries, %d filled, %d to fill, %d errors" % (report.entries, report.filled, report.entries - report.filled, report.errors))
     return 1 if report.errors else 0
 
