@@ -1,6 +1,6 @@
 # docs-migration-notes — the search field and page assignment of the migration notes
 
-[docs/migration-notes.md](../../docs/migration-notes.md) is the running record of every change an existing application, a deployment script or a custom C# extension can notice in the move from 3.1 to 4.0. It is 40,011 words in 243 entries (measured 2026-11-30), and it grows by design: the project's rules make every change that an application could notice add an entry in the same commit.
+[docs/migration-notes.md](../../docs/migration-notes.md) is the running record of every change an existing application, a deployment script or a custom C# extension can notice in the move from 3.1 to 4.0. It is 40,011 words in 243 entries (measured 2026-11-30, before any `Look for` cell was filled), and it grows two ways: the project's rules make every change that an application could notice add an entry in the same commit, and the back-fill below adds a few words to every entry it fills. Re-measure rather than quoting the figure; the entry count is the stable one.
 
 Someone holding an application — D4 libraries, form documents, extension source, a deployment script — has to find out which of those changes touch *their* application. Reading 40,000 words to answer that is not a checklist, it is an investigation. So **every entry says what to search for**, in a `Look for` cell, and the answer becomes: grep the application for the terms, read the entries that matched.
 
@@ -38,6 +38,23 @@ nothing literal - <how to tell instead>
 An entry saying every assembly is now version 4.0.0.0 has no string an application contains; the way to tell is that the application references a Dataphor assembly at all. Sixteen entries of the record are expected to need this form. Do not invent a plausible-looking symbol to fill a cell — a wrong search term is worse than an honest "nothing literal", because a reader who greps for it and misses concludes the change does not affect them.
 
 `check_notes.py` reports a filled cell that holds neither a backtick nor `nothing literal` as a `form` finding. That is a prompt to look, not an error: whether a cell's terms are the *right* terms is a judgement for a reader, and no script makes it.
+
+One mechanical cross-check helps that reader, and is **not** in `check_notes.py` because it cannot be made into a rule: list each cell's backtick-quoted terms that do not appear anywhere in the entry's own row.
+
+```
+python - <<'EOF'
+import re, sys; sys.path.insert(0, 'tools/docs-migration-notes')
+import check_notes as cn
+entries, _ = cn.parse(cn.read_text(cn.Path('.') / cn.RECORD))
+for e in entries:
+    row = e.change + ' ' + e.cell('What to do')
+    absent = [t for t in re.findall(r'`([^`]+)`', e.look_for) if t not in row]
+    if absent:
+        print(e.line, absent)
+EOF
+```
+
+Most hits are **correct**: a cell may name a related artifact the entry's prose never spells - the D4 operator a rebuild script contains, the descriptor extension a validate command reads, the assembly name of a deleted project. On the `Platform and deployment` section five of its six hits were that, and one needed the deleted project's `AssemblyName` read out of git history to confirm. So treat a hit as a row to read, and confirm the term exists somewhere real - the source tree, or git history for a removed one - before accepting it. It is the only cheap way to catch the failure the paragraph above warns about, an invented symbol.
 
 ## The page assignment, and `pages.tsv`
 
@@ -81,7 +98,7 @@ The key is a hash rather than a position because the record is appended to const
 
 The architecture pages are capped at 1,500 words by [`tools/docs-size-check`](../docs-size-check/README.md). **The record's pages get their own limit of 4,000 words**, `LIMIT` in `check_notes.py`.
 
-The reasoning behind 1,500 does not transfer. The architecture pages are prose a reader navigates; this is a lookup table a reader greps. At 40,011 words a 1,500-word cap forces about twenty-seven leaf pages, and since the artifact taxonomy above has fourteen members the extra splits would have to be made **by subsystem** — the producer's taxonomy that this record's whole criterion rejects. It would also multiply the one failure mode that hurts a later reader most: an entry filed on the wrong page when it lands. "Which artifact did I change" is a question a landing agent answers correctly against fourteen artifact-named pages; it is not one it answers correctly against twenty-seven subsystem-named ones.
+The reasoning behind 1,500 does not transfer. The architecture pages are prose a reader navigates; this is a lookup table a reader greps. At roughly 40,000 words a 1,500-word cap forces about twenty-seven leaf pages, and since the artifact taxonomy above has fourteen members the extra splits would have to be made **by subsystem** — the producer's taxonomy that this record's whole criterion rejects. It would also multiply the one failure mode that hurts a later reader most: an entry filed on the wrong page when it lands. "Which artifact did I change" is a question a landing agent answers correctly against fourteen artifact-named pages; it is not one it answers correctly against twenty-seven subsystem-named ones.
 
 4,000 words is about 5,300 tokens, so a page stays cheap to read whole in order to use one entry, and it leaves today's content at about a dozen pages with room to grow by roughly half again before any page splits. If a dozen pages later proves too coarse, **lowering** this limit splits them further without moving anything else, because the taxonomy is unchanged and only leaf boundaries move. Climbing back out of twenty-seven subsystem pages is the expensive direction, which is why this is the way round to start.
 
@@ -112,7 +129,7 @@ It exits 1 on anything that would silently break the record, and 0 otherwise.
 
 **`pending` is how each back-fill ticket finds its work**, which is why an empty cell is reported rather than failed; `--section` narrows the list to one heading — and to the exact heading, because a mistyped name is a `section` error rather than an empty list that reads like finished work. It becomes an error with the split, when the back-fill is finished and an empty cell can only be a new entry that skipped the rule. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
 
-**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 40,011-word file.
+**`over` is reported rather than failed** for the same reason: until the split lands the page is a plan rather than a file, and the answer — a child page — is the split ticket's to write. The word-count *gate* over the real pages lands with them, in `tools/docs-size-check`; adding the record to a checked set before the split would turn the documentation workflow red on a 40,000-word file.
 
 ### The pipe rule, which is the one that bites
 
