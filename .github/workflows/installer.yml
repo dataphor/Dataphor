@@ -79,6 +79,21 @@ jobs:
       - name: Build the MSI
         run: dotnet build installer/msi/Dataphor.Installer.wixproj -c Release -p:DataphorBuildNumber=${{ github.run_number }}
 
+      # The one job that has a package for InstallerPackageTest to read, so it is the one job that runs it. Elsewhere
+      # - every build.yml run, and every developer who has not built an installer - the fixture reports Inconclusive
+      # and reads nothing.
+      #
+      # DATAPHOR_TEST_MSI names the package explicitly rather than leaving the fixture to its default path. The
+      # default is right (it is $(DataphorInstallerDir), the property this build writes to) but a default that is
+      # wrong reports Inconclusive, and a path named here that is wrong fails - which is the behaviour this job
+      # wants. --no-build because the solution build above already produced the test assembly.
+      #
+      # The path is absolute because the test host's working directory is its own output folder, not the checkout.
+      - name: Check the MSI
+        env:
+          DATAPHOR_TEST_MSI: ${{ github.workspace }}/artifacts/installer/release/Dataphor.msi
+        run: dotnet test tests/DAE.Server.Tests -c Release --no-build --filter InstallerPackageTest --logger "console;verbosity=normal"
+
       # The install image carries the product's documentation and deliberately not this repository's own
       # documents, so a link from a shipped page into docs/architecture/, the modernization plan, the
       # migration notes or AGENTS.md leads nowhere once installed. installer-msi resolved the ten such

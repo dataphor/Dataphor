@@ -17,6 +17,17 @@
       Found through this property, never by spelling the path, like DataphorLayoutDir above.
     -->
     <DataphorImageDir>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'image', '$(Configuration.ToLowerInvariant())'))</DataphorImageDir>
+    <!--
+      The MSI (plan WS9): artifacts/installer/<debug|release>/Dataphor.msi. Only installer/msi/Dataphor.Installer.wixproj
+      writes there, and like the image it is produced only by a build that names that project. Found through this
+      property, never by spelling the path, like the two above; tests/DAE.Server.Tests records it so that
+      InstallerPackageTest can read a package the same build produced.
+
+      The wixproj spells the same folder a second time, in its own OutputPath, and has to: OutputPath is a property in
+      that project's body, and a property there cannot see this file (the comment above says why). So that project
+      fails its build if the two disagree - see DataphorCheckInstallerOutputPath in it.
+    -->
+    <DataphorInstallerDir>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'installer', '$(Configuration.ToLowerInvariant())'))</DataphorInstallerDir>
   </PropertyGroup>
 
   <!--

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A Windows Sandbox for running Test-Installer.ps1 against a built Dataphor MSI.
+
+  The sandbox is the cheapest clean machine there is: it is thrown away when it closes, so an install, an upgrade, a
+  repair and an uninstall leave nothing behind, and it has no .NET installed - which makes it the proof that the
+  self-contained publish the install image carries (plan decision D10) is enough to run the product.
+
+  C:\Users\Public\Dataphor-installer-test is the one thing to prepare. It is mapped read-only into the sandbox at
+  C:\Dataphor, so copy Test-Installer.ps1, this file and the MSIs into it on the host first; tools/installer-test/
+  README.md says what else to copy and what a pass looks like. The folder is a literal path rather than one built from
+  an environment variable because Windows Sandbox's support for variables in HostFolder varies by Windows build, and a
+  configuration that silently fails to start is worse than one with a path to create.
+
+  ReadOnly, so that a run cannot write into the host - not even a log. Test-Installer.ps1 writes its msiexec logs to
+  the session's temporary folder, which inside the sandbox is the sandbox's own.
+-->
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\Public\Dataphor-installer-test</HostFolder>
+      <SandboxFolder>C:\Dataphor</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+
+  <!-- The client connects to the service over TCP on loopback, which needs no network beyond the sandbox - but the sandbox's default is enabled, and saying so keeps a disabled default from turning into a mysterious failure. -->
+  <Networking>Enable</Networking>
+
+  <!-- No virtualized GPU: nothing here draws anything, and it is one less difference from a server. -->
+  <vGPU>Disable</vGPU>
+
+  <!-- The install image is 231 MB and the engine starts a server; 4 GB is comfortable and still modest. -->
+  <MemoryInMB>4096</MemoryInMB>
+
+  <!--
+    Opens a PowerShell in the mapped folder rather than running the test: the end-to-end run is read by a person, and a
+    LogonCommand that ran it would scroll its own output away and leave no way to look at the machine afterwards. The
+    sandbox's only account is an administrator, so this prompt is already elevated.
+
+    The command the operator then types is in README.md.
+  -->
+  <LogonCommand>
+    <Command>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoExit -ExecutionPolicy Bypass -Command "Set-Location C:\Dataphor; Get-ChildItem"</Command>
+  </LogonCommand>
+</Configuration>

@@ -133,6 +133,17 @@
     <PackageVersion Include="WixToolset.Firewall.wixext" Version="5.0.2" />
     <PackageVersion Include="WixToolset.UI.wixext" Version="5.0.2" />
     <PackageVersion Include="WixToolset.Util.wixext" Version="5.0.2" />
+    <!--
+      The managed wrapper over msi.dll, which tests/DAE.Server.Tests' InstallerPackageTest reads the built MSI's
+      tables and summary information through (installer-test). It is not a toolset extension and the installer does
+      not use it - it is a test-only reference - but it is held at the toolset's version for the same reason the three
+      above are: it ships out of the same repository under the same licence (MS-RL), and 5.0.2 is the newest 5.x.
+      Raising it is the same licensing decision as raising them, so the four move together.
+
+      Measured 2026-12-01: the package's net10.0-applicable asset is lib\netstandard2.0, it declares no dependencies
+      for that target, and referencing it from this suite restores and builds with no NU19xx audit warning.
+    -->
+    <PackageVersion Include="WixToolset.Dtf.WindowsInstaller" Version="5.0.2" />
   </ItemGroup>
 
 </Project>

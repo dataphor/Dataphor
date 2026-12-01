@@ -147,6 +147,22 @@
              Properties="Configuration=$(Configuration)" />
   </Target>
 
+  <!--
+    OutputPath above and DataphorInstallerDir in Directory.Build.targets name the same folder, and have to be written
+    twice: OutputPath is read by the WiX SDK's own targets, so it has to be a property in this body, and a property here
+    cannot see Directory.Build.targets (that file's own comment says why). What consumers use is the property - the test
+    suite records it so that InstallerPackageTest reads a package this build produced - so the two must not drift. This
+    is the one place that can notice, because it is the one project that has both.
+  -->
+  <Target Name="DataphorCheckInstallerOutputPath" BeforeTargets="CoreCompile">
+    <!-- Normalized in a property rather than in the Condition: a property function with its own quoted argument inside a condition fails to parse (MSB4092). -->
+    <PropertyGroup>
+      <_DataphorNormalizedOutputPath>$([MSBuild]::NormalizeDirectory('$(OutputPath)'))</_DataphorNormalizedOutputPath>
+    </PropertyGroup>
+    <Error Condition="'$(_DataphorNormalizedOutputPath)' != '$(DataphorInstallerDir)'"
+           Text="This project writes the MSI to '$(_DataphorNormalizedOutputPath)' but Directory.Build.targets tells consumers it is in '$(DataphorInstallerDir)'. Bring the two into step: OutputPath here and DataphorInstallerDir there." />
+  </Target>
+
   <Target Name="DataphorCheckInstallImage" AfterTargets="DataphorBuildInstallImage">
     <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)bin\System.Diagnostics.EventLog.Messages.dll') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
            Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, bin\System.Diagnostics.EventLog.Messages.dll, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />

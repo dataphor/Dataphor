@@ -53,15 +53,31 @@ dotnet msbuild tools/layout/Layout.csproj -getProperty:DataphorLayoutDir
 
 Starting a server from a copy of it, and the two environment variables that keep a local run out of the machine's instance list, are covered under *Runtime layout* in [AGENTS.md](../../AGENTS.md#build-and-test).
 
+## The install image and the installer
+
+Neither is built by `dotnet build Dataphor.slnx`, and that is deliberate: between them they publish and compress about 231 MB per configuration, which no ordinary build should pay for. Build the installer and you get both, because the installer project builds the image first:
+
+```
+dotnet build installer/msi/Dataphor.Installer.wixproj -c Release
+```
+
+That produces `artifacts/image/release/` — the tree the package carries, a self-contained `win-x64` publish of every shipped program with the .NET runtime inside it, the D4 libraries, the documentation and the licence — and then `artifacts/installer/release/Dataphor.msi`, one per-machine 64-bit package built with the WiX 5 toolset. Find either folder through MSBuild (`-getProperty:DataphorImageDir`, `-getProperty:DataphorInstallerDir`) rather than spelling the path.
+
+The installer is checked in two places, and [`tools/installer-test/README.md`](../../tools/installer-test/README.md) is the page that explains the split and records the by-hand runs:
+
+- **In the test suite.** `InstallerPackageTest` extracts a built package with an administrative install and compares the tree with the install image file by file, and reads the package's own tables — the upgrade range, the per-machine and 64-bit settings, the service registration, the absence of anything the WiX 3.5 installer carried. It needs no elevation and changes nothing, so it runs with everything else; on a machine with no package built it reports *inconclusive* rather than failing. `InstallerServiceRegistrationTest` holds the installer's *source* to the same service registration and needs no package at all.
+- **By hand, on a machine you can throw away.** `tools/installer-test/Test-Installer.ps1` installs, upgrades, repairs and uninstalls, and checks what each step left behind — the service running, a client reaching it over the network, and a customer's instance data surviving all four. It changes the machine it runs on, so it belongs in Windows Sandbox (a configuration is beside it) or on a virtual machine. Run it with `-Validate` first, which checks its own preconditions and installs nothing.
+
 ## Environment variables
 
-Three variables change what a run does - two of them by turning tests on. All three are read in one place, so nothing else parses them.
+Four variables change what a run does - three of them by turning tests on. All four are read in one place each, so nothing else parses them.
 
 | Variable | What it does |
 |---|---|
 | `DATAPHOR_TEST_LOGGING=1` | Diagnoses a failure. The test servers then log, and every temporary server folder is kept with its instance log, catalog and library copies instead of being deleted; their paths print with `--logger "console;verbosity=normal"`. The next run without the variable deletes them. The cost: in an elevated process a logging server also creates the Windows event-log source `Dataphor Server` and writes to the event log, which a default run never does. |
 | `DATAPHOR_TEST_MSSQL` | Names a **SQL Server** — the server, not a database. For example `Data Source=(localdb)\MSSQLLocalDB;Integrated Security=SSPI`, after `sqllocaldb start MSSQLLocalDB`. Turns on the SQL Server catalog-store contract, the device's parameter-description pass, three transaction-atomicity coverage scripts, the live device pass, the version-matrix pass and three sample libraries. |
 | `DATAPHOR_TEST_PGSQL` | The same for a **PostgreSQL** server, for example `Host=localhost;Port=5432;Username=postgres;Password=…`. Turns on the PostgreSQL store and device passes. |
+| `DATAPHOR_TEST_MSI` | Names a built installer package for `InstallerPackageTest` to read. Without it that fixture looks for `Dataphor.msi` in the folder this configuration's installer build writes to, and reports *inconclusive* when there is none. Set to a path that does not exist it fails rather than skipping, so that a wrong path in a build script is noticed. |
 
 **A pass that needs a server it was not given reports itself skipped, with the reason — it does not pass quietly.** That is deliberate: a green run with no variables set is a green run of a smaller suite, and the run says which cases it left out. The same is true in continuous integration, which starts a local SQL Server and PostgreSQL but stays green, with those cases skipped, if a runner image has dropped one.
 
@@ -90,4 +106,6 @@ Neither is part of `dotnet test`; both are compiled by every build, so neither c
 
 [`.github/workflows/build.yml`](../../.github/workflows/build.yml) runs the same two commands — `dotnet build Dataphor.slnx` and `dotnet test Dataphor.slnx` — in both Debug and Release, on Windows, on every push and pull request that changes more than `tickets/` or `docs/`. It uploads the test results as artifacts. So the full suite is covered on every push whether or not you ran it locally; what a local run buys you is finding a break before the push rather than after.
 
-Change the workflow when you change these commands.
+[`.github/workflows/installer.yml`](../../.github/workflows/installer.yml) is a second workflow, for the installer: it builds the image and the MSI in Release, runs `InstallerPackageTest` against the package it just built, checks that every link in the installed documentation resolves inside what is installed, and uploads the MSI. It is separate because the MSI build costs about four minutes and because `build.yml` deliberately ignores `docs/**`, which would have skipped the documentation check for exactly the changes it catches.
+
+Change the workflows when you change these commands.

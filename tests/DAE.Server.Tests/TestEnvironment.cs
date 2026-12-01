@@ -44,6 +44,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The AssemblyMetadata key under which the project file records the directory holding the checked-in golden files.</summary>
 		public const string GoldensDirectoryMetadataKey = "DataphorGoldensDir";
 
+		/// <summary>The AssemblyMetadata key under which the project file records $(DataphorInstallerDir), where the MSI is built.</summary>
+		public const string InstallerDirectoryMetadataKey = "DataphorInstallerDir";
+
+		/// <summary>The AssemblyMetadata key under which the project file records $(DataphorImageDir), the tree the MSI is made of.</summary>
+		public const string ImageDirectoryMetadataKey = "DataphorImageDir";
+
 		/// <summary>Set to 1 to turn on the engine's logging and keep every test directory; see AGENTS.md "Build and test".</summary>
 		public const string LoggingVariable = TestFixtureEnvironment.LoggingVariable;
 
@@ -172,6 +178,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				throw new InvalidOperationException(String.Format("The recorded goldens directory \"{0}\" is not inside the repository \"{1}\". Rebuild the test project: dotnet build Dataphor.slnx", goldensDirectory, RepositoryDirectory));
 
 			return goldensDirectory;
+		}
+
+		/// <summary>Where <c>dotnet build installer/msi/Dataphor.Installer.wixproj</c> writes the MSI, for this configuration.</summary>
+		/// <remarks>
+		/// Like <see cref="GoldensDirectory"/> the folder is not required to exist, and unlike the goldens it usually does
+		/// not: neither the installer nor the install image is produced by an ordinary build, so the one fixture that reads
+		/// them (<c>InstallerPackageTest</c>) reports Inconclusive rather than failing when they are absent.
+		/// </remarks>
+		public static string InstallerDirectory => RecordedDirectory(InstallerDirectoryMetadataKey);
+
+		/// <summary>The install image the MSI is made of, for this configuration; see <see cref="InstallerDirectory"/>.</summary>
+		public static string ImageDirectory => RecordedDirectory(ImageDirectoryMetadataKey);
+
+		private static string RecordedDirectory(string key)
+		{
+			string result = Metadata(key);
+			if (String.IsNullOrEmpty(result))
+				throw new InvalidOperationException(String.Format("The test assembly does not record the directory \"{0}\". Build it through its project file: dotnet build Dataphor.slnx", key));
+			return result;
 		}
 
 		#region The configured SQL Server

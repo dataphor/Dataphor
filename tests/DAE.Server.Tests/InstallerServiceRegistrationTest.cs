@@ -7,7 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Xml.Linq;
 
 using NUnit.Framework;
@@ -38,10 +37,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// run, and reading the same rows out of a built MSI is that item's own fixture.
 	/// </para>
 	/// <para>
-	/// Reflection reaches three private members of <see cref="ServiceUtility"/> - the description constant, the default
-	/// image path and the three service control manager constants - deliberately: they are the subject of the agreement,
-	/// and widening them to make this fixture possible would be worse (<c>tests\Dataphor.Benchmarks</c> reaches a private
-	/// member the same way and for the same reason).
+	/// What <see cref="ServiceUtility"/> would register is read through <see cref="ServiceRegistrationFacts"/>, which
+	/// reaches its private members by reflection and says why; <c>InstallerPackageTest</c> reads the same values out of a
+	/// built MSI, so they are in one place rather than in both fixtures.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -101,28 +99,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return attribute == null ? null : attribute.Value;
 		}
 
-		private static object PrivateConstant(string name)
-		{
-			FieldInfo field = typeof(ServiceUtility).GetField(name, BindingFlags.NonPublic | BindingFlags.Static);
-			Assert.That(field, Is.Not.Null, String.Format("ServiceUtility no longer declares {0}: this fixture no longer checks what it was written to check", name));
-			return field.GetValue(null);
-		}
-
-		/// <summary>What <see cref="ServiceUtility"/> would register for the default instance: a quoted path, then the arguments.</summary>
-		private static string DefaultImagePath()
-		{
-			MethodInfo method = typeof(ServiceUtility).GetMethod("GetDefaultImagePath", BindingFlags.NonPublic | BindingFlags.Static);
-			Assert.That(method, Is.Not.Null, "ServiceUtility no longer declares GetDefaultImagePath: this fixture no longer checks what it was written to check");
-			return (string)method.Invoke(null, new object[] { Engine.DefaultServerName });
-		}
-
 		[Test]
 		public void TheRegistrationMatchesServiceUtility()
 		{
 			XDocument document = LoadServiceWxs();
 			XElement serviceInstall = TheOne(document, WixNamespace + "ServiceInstall");
 			XElement serviceControl = TheOne(document, WixNamespace + "ServiceControl");
-			string serviceName = ServiceUtility.GetServiceName(Engine.DefaultServerName);
+			string serviceName = ServiceRegistrationFacts.ServiceName;
 
 			Assert.Multiple
 			(
@@ -130,11 +113,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					Assert.That(Attribute(serviceInstall, "Name"), Is.EqualTo(serviceName), "service name");
 					Assert.That(Attribute(serviceInstall, "DisplayName"), Is.EqualTo(serviceName), "display name");
-					Assert.That(Attribute(serviceInstall, "Description"), Is.EqualTo(PrivateConstant("ServiceDescriptionText")), "description");
+					Assert.That(Attribute(serviceInstall, "Description"), Is.EqualTo(ServiceRegistrationFacts.Description), "description");
 
-					Assert.That(ServiceTypeValues[Attribute(serviceInstall, "Type")], Is.EqualTo(PrivateConstant("ServiceWin32OwnProcess")), "service type");
-					Assert.That(StartTypeValues[Attribute(serviceInstall, "Start")], Is.EqualTo(PrivateConstant("ServiceAutoStart")), "start type");
-					Assert.That(ErrorControlValues[Attribute(serviceInstall, "ErrorControl")], Is.EqualTo(PrivateConstant("ServiceErrorNormal")), "error control");
+					Assert.That(ServiceTypeValues[Attribute(serviceInstall, "Type")], Is.EqualTo(ServiceRegistrationFacts.ServiceTypeOwnProcess), "service type");
+					Assert.That(StartTypeValues[Attribute(serviceInstall, "Start")], Is.EqualTo(ServiceRegistrationFacts.StartTypeAuto), "start type");
+					Assert.That(ErrorControlValues[Attribute(serviceInstall, "ErrorControl")], Is.EqualTo(ServiceRegistrationFacts.ErrorControlNormal), "error control");
 
 					// ServiceUtility passes a null service start name to CreateService, which the service control manager reads
 					// as LocalSystem; an absent Account attribute is what leaves the ServiceInstall row's StartName null. An
@@ -153,12 +136,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// Windows Installer builds the service's command line itself: the key path of the component the ServiceInstall
 			// row belongs to, then the Arguments column. So the two halves are checked in the two places they live - the
 			// component's key file, and the attribute - against the one string ServiceUtility would register.
-			string imagePath = DefaultImagePath();
-			Assert.That(imagePath, Does.StartWith("\""), "ServiceUtility no longer quotes the image path it registers");
-			int closingQuote = imagePath.IndexOf('"', 1);
-			Assert.That(closingQuote, Is.GreaterThan(1), "ServiceUtility's default image path is no longer a quoted path followed by arguments");
-			string executableName = Path.GetFileName(imagePath.Substring(1, closingQuote - 1));
-			string arguments = imagePath.Substring(closingQuote + 1).Trim();
+			string executableName = ServiceRegistrationFacts.DefaultImageExecutableName;
+			string arguments = ServiceRegistrationFacts.DefaultImageArguments;
 
 			XDocument document = LoadServiceWxs();
 			XElement serviceInstall = TheOne(document, WixNamespace + "ServiceInstall");

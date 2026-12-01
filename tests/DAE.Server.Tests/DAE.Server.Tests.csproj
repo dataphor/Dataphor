@@ -65,6 +65,7 @@
     <Compile Include="HostProgramTest.cs" />
     <Compile Include="HostStopSynchronizationContextTest.cs" />
     <Compile Include="InProcessTestFixture.cs" />
+    <Compile Include="InstallerPackageTest.cs" />
     <Compile Include="InstallerServiceRegistrationTest.cs" />
     <Compile Include="InstanceConfigurationTest.cs" />
     <Compile Include="InstanceManagerTest.cs" />
@@ -109,6 +110,7 @@
     <Compile Include="ServerLinkConnectionTest.cs" />
     <Compile Include="ServerLinkUserRollbackTest.cs" />
     <Compile Include="ServerStreamManagerTest.cs" />
+    <Compile Include="ServiceRegistrationFacts.cs" />
     <Compile Include="ServiceUtilityTest.cs" />
     <Compile Include="StoreContractTests.cs" />
     <Compile Include="StoreRebuildWorkflowTest.cs" />
@@ -136,12 +138,14 @@
     install provides.
   -->
   <!-- System.ServiceProcess.ServiceController: ServiceControllerStatus, which ServiceUtilityTest reads back from ServiceUtility.TryGetServiceStatus. -->
+  <!-- WixToolset.Dtf.WindowsInstaller: the managed wrapper over msi.dll that InstallerPackageTest reads the built MSI's tables through. Test-only; the installer project does not use it. -->
   <ItemGroup>
     <PackageReference Include="CoreWCF.NetTcp" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="System.ServiceProcess.ServiceController" />
+    <PackageReference Include="WixToolset.Dtf.WindowsInstaller" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
@@ -196,6 +200,20 @@
   -->
   <ItemGroup>
     <AssemblyMetadata Include="DataphorGoldensDir" Value="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'goldens'))" />
+  </ItemGroup>
+
+  <!--
+    Where the installer and the install image it is made of land, which InstallerPackageTest reads: the MSI's tables, and
+    the image it compares an extracted package against. Both properties are Directory.Build.targets', so these follow the
+    configuration being built and nothing here spells a path - and an item, not a property, because a property in a
+    project body is evaluated before that file is imported (its own comment says so).
+
+    Neither folder is produced by an ordinary build: both need `dotnet build installer/msi/Dataphor.Installer.wixproj`.
+    So these record where to look, not that there is anything there; the fixture reports Inconclusive when there is not.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="DataphorInstallerDir" Value="$(DataphorInstallerDir)" />
+    <AssemblyMetadata Include="DataphorImageDir" Value="$(DataphorImageDir)" />
   </ItemGroup>
 
 </Project>
