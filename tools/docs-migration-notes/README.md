@@ -29,6 +29,10 @@ Each table of the record is `| Status | Change | Look for | What to do |`. The f
 
 **Keep it short.** Three or four terms is normal. The point is a grep list, not a second copy of the entry.
 
+**A term that is a prefix rather than a whole name says so**, in the form `` `FHIR.`, `CQF.` (class-name prefixes) `` - the annotation outside the backticks, after the last term. A library that registers a dozen D4 class names under one namespace is one prefix rather than a dozen names, and the reader has to know the term is deliberately incomplete. Note that a namespace is not always the library's own name with a dot appended: the parked `FHIR.Server` library registers under `FHIRServer`, so a cell naming the prefix `FHIR.` misses it. Read `D4ClassDefinitionNameSpace` in the library's `Register.cs` rather than inferring the prefix from the library name.
+
+**An operator's name is the term; its argument list is not.** `` `ScriptCatalog()` `` is right because that operator takes no arguments and the empty parentheses are what an application contains, but a `Script('MyOperator')` call contains no `Script()`, so that entry's term is `` `Script` ``. A cell written from the entry's own prose inherits the prose's shorthand - prose writes `Script()` for "the `Script` operator" - and a parenthesized term that no call matches is the invented-symbol failure in a different costume.
+
 **An entry with nothing greppable says so**, in this form:
 
 ```
@@ -91,6 +95,8 @@ The key is a hash rather than a position because the record is appended to const
 | `building-from-source.md` | the repository layout, the projects and the packages |
 
 **One entry, one page.** An entry touching two artifacts goes on the page of the artifact an application is most likely to be searched for; the root index tells a reader that a search may need more than one page's terms. Duplicating an entry onto two pages makes two things to maintain and is not done.
+
+**The in-memory device has no page named for it.** `devices-and-connections.md` covers the back-end devices and what reaches a back end differently, and the in-memory device (`System.Temp`, class `System.MemoryDevice`) has no back end, so entries about it land on the D4 pages by what their advice is about - transaction isolation on `d4-transactions.md`, statement behaviour and cost on `d4-language.md`. That is a split, not a home: if the rest of the back-fill adds enough of them that a reader cannot find them from the index, the answer is to widen `devices-and-connections.md`'s stated scope to all devices, not to add a fifteenth page.
 
 **A second level appears only where measurement needs one.** A page over the limit below is split by the ticket that fills it — a child page under a folder named after the parent, the shape `docs/architecture/` already has — and the child is recorded in `pages.tsv` like any other page. `check_notes.py` accepts `docs/migration-notes/<parent>/<child>.md` for any declared parent. Do not create a child before the parent's measured total needs one.
 
