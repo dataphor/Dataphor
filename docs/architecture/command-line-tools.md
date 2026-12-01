@@ -13,13 +13,13 @@ The runtime layout's `bin\` holds seven executables. Two render user interfaces 
 | `D4Runner.exe` | Runs one D4 script against a server. Switches are `/Name:value` |
 | `DAEConfigUtil.exe` | Windows tray tool that edits the machine's instance list and controls the service |
 
-The fifth, `dataphor`, is the one new commands are added to. It is a single program with a tree of commands, built on the `System.CommandLine` package; `src/hosts/Cli/` is its project, assembly and executable `dataphor`, root namespace `Alphora.Dataphor.Cli`. The surface it carries today is `dataphor d4 run`, `dataphor d4 eval`, the six `dataphor server` verbs and the three `dataphor catalog` verbs; the plan's [WS10](../modernization-plan.md#ws10-utilities-and-developer-tooling) section lists the command groups that follow (`library`, `docs`) and the work items that add them. What each group does is in [command-groups.md](command-line-tools/command-groups.md).
+The fifth, `dataphor`, is the one new commands are added to. It is a single program with a tree of commands, built on the `System.CommandLine` package; `src/hosts/Cli/` is its project, assembly and executable `dataphor`, root namespace `Alphora.Dataphor.Cli`. The surface it carries today is `dataphor d4 run`, `dataphor d4 eval`, the six `dataphor server` verbs, the three `dataphor catalog` verbs and the four `dataphor library` verbs; the plan's [WS10](../modernization-plan.md#ws10-utilities-and-developer-tooling) section lists the command group that follows (`docs`) and the work item that adds it. What each group does, one page per group, is under [command-groups.md](command-line-tools/command-groups.md).
 
 The split of responsibility inside the project is the shape every later command group follows:
 
 - `CommandLine.cs` builds the command tree, and is the one thing a test needs in order to parse a command line without starting a process.
 - `ConnectionOptions.cs` holds the switches that say *which server*, the conflicts between them, and the code that turns them into a session — one set for every command that connects, so a later group takes the same ones.
-- `D4Commands.cs` is the `d4` group, `ServerCommands.cs` the `server` group and `CatalogCommands.cs` the `catalog` group; a later group is a file beside them.
+- `D4Commands.cs` is the `d4` group, `ServerCommands.cs` the `server` group, `CatalogCommands.cs` the `catalog` group and `LibraryCommands.cs` the `library` group; a later group is a file beside them.
 - `ScriptResultWriter.cs` holds the output formats.
 - `Program.cs` is the entry point and the exit-code contract.
 
@@ -27,7 +27,7 @@ The split of responsibility inside the project is the shape every later command 
 
 `--output text`, the default, is the padded-column table with a dashed rule and a row count that `ScriptExecutionUtility` produces. That is deliberate reuse rather than a reimplementation: it is the format this product's script output has always had, and it is what Dataphoria's results pane shows, so a person comparing the two sees the same thing.
 
-`--output json` writes one JSON document on standard output and nothing else there: an object for a script result, an array for the instance listing. Its values are the **display text** D4 already produces for them - the same text the other format shows - and not typed JSON. A D4-to-JSON mapping does exist in the `System.Internet` library, but using it would mean typed output only against a server that has that library registered. Both shapes are in the [user's guide](../users-guide/command-line-tools.md#machine-readable-output).
+`--output json` writes one JSON document on standard output and nothing else there: an object for a script result, a catalog check or a library test run, an array for the instance and library listings. Its values are the **display text** D4 already produces for them - the same text the other format shows - and not typed JSON. A D4-to-JSON mapping does exist in the `System.Internet` library, but using it would mean typed output only against a server that has that library registered. Both shapes are in the [user's guide](../users-guide/command-line-tools.md#machine-readable-output).
 
 The object describes what the *script* did, which puts one boundary on that promise: a failure before the script runs - a connection that could not be opened, an engine that would not start, a script file that is not there - is reported on standard error alone and leaves standard output empty. The exit code is the contract either way.
 

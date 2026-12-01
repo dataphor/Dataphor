@@ -135,8 +135,10 @@ namespace Alphora.Dataphor.Cli
 		/// An option's name begins with a letter - "--output", and D4Runner's "/AliasName:" - so a leading "-" or "/"
 		/// followed by anything else is not one. That distinction is what lets a D4 expression begin with a minus sign:
 		/// "dataphor d4 eval -1" is an expression and not a misspelled switch.
+		/// Internal because the rule belongs to the program rather than to this group: <see cref="LibraryCommands"/>
+		/// holds its library and document names to the same one.
 		/// </remarks>
-		private static bool IsSwitchShaped(string value)
+		internal static bool IsSwitchShaped(string value)
 		{
 			if (value.StartsWith("--", StringComparison.Ordinal))
 				return true;

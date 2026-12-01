@@ -25,10 +25,11 @@ namespace Alphora.Dataphor.Cli
 			RootCommand result =
 				new RootCommand
 				(
-					"Dataphor command-line tool. Hosts and manages server instances, runs D4, and rebuilds, exports and checks an instance's catalog - against a server that is already running or against an engine started inside this process."
+					"Dataphor command-line tool. Hosts and manages server instances, runs D4, rebuilds, exports and checks an instance's catalog, and lists, registers, validates and tests the libraries an application ships in - against a server that is already running or against an engine started inside this process."
 				);
 			result.Subcommands.Add(D4Commands.NewCommand());
 			result.Subcommands.Add(CatalogCommands.NewCommand());
+			result.Subcommands.Add(LibraryCommands.NewCommand());
 
 			// Behind the analyzer's platform guard rather than annotated: ServerCommands registers and inspects a
 			// Windows service, so it is [SupportedOSPlatform("windows")], and this project targets plain net10.0. The

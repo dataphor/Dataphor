@@ -1,6 +1,6 @@
 # Command-Line Tools
 
-`dataphor` is the command-line tool for hosting and managing Dataphor instances, for running D4 against one, and for rebuilding, exporting and checking an instance's catalog — against a server that is already running, or against an engine it starts inside itself. It is in the same folder as the server, beside `DAEServer.exe`.
+`dataphor` is the command-line tool for hosting and managing Dataphor instances, for running D4 against one, for rebuilding, exporting and checking an instance's catalog, and for listing, registering, checking and running the libraries an application ships in — against a server that is already running, or against an engine it starts inside itself. It is in the same folder as the server, beside `DAEServer.exe`.
 
 **The older programs are unchanged.** `D4Runner.exe`, `DAEServer.exe`, `DAEService.exe` and `DAEConfigUtil.exe` keep their names, their switches and their behaviour, so an existing script, shortcut or service registration needs no change. `dataphor` is a new program beside them, and more commands will be added to it.
 
@@ -20,6 +20,11 @@ dataphor server list                           [--output text|json]
 dataphor catalog rebuild  [--fresh [--yes]] [--register <library>…] [--script <file>…] [--stop-on-error] [connection options]
 dataphor catalog export   [--library <name> | --server-state] [--output-file <path>]                      [connection options]
 dataphor catalog verify                                        [--output text|json]                       [connection options]
+
+dataphor library list                            [--available]  [--output text|json]                      [connection options]
+dataphor library register  <name>…               [--no-reconciliation]                                    [connection options]
+dataphor library validate  --library-directory <path>… [<name>…]
+dataphor library test      <name> [--document <name>…] [--timeout <seconds>] [--isolate] [--output text|json] [connection options]
 ```
 
 `dataphor --help`, `dataphor d4 --help` and `dataphor d4 run --help` print the full syntax. `dataphor --version` prints the product version.
@@ -49,7 +54,7 @@ Give the expression itself; a leading `select` is accepted and makes no differen
 
 ## Connection options
 
-The same switches on every `dataphor d4` and `dataphor catalog` command. The `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone.
+The same switches on every `dataphor d4`, `dataphor catalog` and `dataphor library` command, with two exceptions. The `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone; `dataphor library validate` reaches no server at all and takes `--library-directory` instead (see [Libraries](#libraries)).
 
 | Option | Meaning |
 |---|---|
@@ -268,6 +273,106 @@ This is worth running after a rebuild, after a library upgrade and before handin
 
 **Run it as an administrator.** The engine's rights checks apply: an account that may not read the catalog at all is refused with the name of the right it is missing, and an account that may read the catalog but not every object in it reports those objects as failures, which they are not.
 
+## Libraries
+
+A **library** is the unit a Dataphor application ships in: a folder `<Name>\` holding a descriptor `<Name>.d4l`, a `Documents\` folder of D4 scripts and form documents, optionally an `Upgrades\` folder, and optionally a compiled assembly. Registering a library with an instance runs that library's own registration script and loads its assemblies — so an application *is* its libraries, and these four commands are what a deployment reaches for.
+
+```
+dataphor library list      --in-process --instance Production --library-directory D:\Deploy\Libraries --instance-directory D:\Deploy\Instance
+dataphor library register  MyApplication --host appserver --instance Production
+dataphor library validate  --library-directory D:\Deploy\Libraries MyApplication
+dataphor library test      MyApplication.Tests --in-process --isolate --library-directory D:\Deploy\Libraries --instance-directory D:\Deploy\Instance
+```
+
+**The library's name is its folder's name.** A server looks in each of its library directories for a folder `<Name>` holding a descriptor `<Name>.d4l`; a folder whose descriptor is named anything else is not a library at all, and the name the descriptor declares inside itself is ignored. So `AcmeApp-v2\AcmeApp-v2.d4l` is the library `AcmeApp-v2`, however much it looks like a copy of `AcmeApp`. This is the single most common way a deployment ends up with an application that is not installed, and `validate` reports it.
+
+### `dataphor library list`
+
+Lists the libraries of an instance: each one the server has available, whether it is registered, the version the descriptor on disk carries, and the version the library was registered at.
+
+```
+> dataphor library list --host appserver --instance Production
+Library        Registered  On disk  Registered at  Default device
+Frontend       yes         3.0.0.0  3.0.0.0
+General        yes         *        *
+MyApplication  no          2.3.1
+System         yes         4.0.0.0  4.0.0.0        System.Temp
+4 libraries: 3 registered, 1 available and not registered.
+```
+
+Two of those rows are worth knowing by sight. A library that is **available and not registered** is what a deployment that stopped half way leaves behind: the files are there and the application is not installed. A library whose **two versions differ** has been upgraded on disk and not in the catalog, which is what `UpgradeLibrary` is for; the summary line counts those as well. A library that is registered and has no version on disk is one whose folder has been moved or deleted since it was registered.
+
+A library the server could not load is reported under the listing with the reason the server recorded for it (the server marks such a library *suspect* and refuses to register it until it loads).
+
+**`--available` asks no server.** It reads the library directories on this machine instead — the ones `--library-directory` names, or the ones the instance's own entry in the machine's instance list is configured with — and prints what is sitting in them with no opinion about what is registered, because nothing was asked. It starts no engine, opens no connection and **writes nothing**: no catalog, no instance folder, and nothing in the library directories themselves. That makes it the one safe way to look at an installation's library folders without a server touching them. Giving `--host`, `--port` or `--alias` with it is an error rather than being ignored.
+
+### `dataphor library register`
+
+Registers libraries with an instance, in the order given:
+
+```
+> dataphor library register MyApplication --host appserver --instance Production
+Registered library "MyApplication" at version 2.3.1 (1203 ms).
+The library is registered.
+```
+
+The server registers a library's requisites for it, so naming the application's top library is normally enough. A library that is already registered is reported as a step that did nothing. `--no-reconciliation` registers without reconciling the library's devices against the databases behind them, which is `RegisterLibrary(<name>, false)` in D4; the default reconciles, as the development environment does.
+
+**Each registration is read back out of the catalog and the version now registered is reported.** That is deliberate: the report is evidence that the registration happened, not just that the command did not fail. A library that is still not registered afterwards is a failure (exit 1) naming the library, even if nothing raised an error — a deployment must not finish cleanly with the application not installed.
+
+A library that could not be registered stops the run, and the message says how many of the names were done, because the names after it are usually the ones that needed it.
+
+### `dataphor library validate`
+
+Checks library folders **on disk**, before a server is given them. It reaches no server and starts no engine, so it takes `--library-directory` (repeatable) rather than the connection options, and can be run on a build machine against a folder that is about to be shipped:
+
+```
+> dataphor library validate --library-directory D:\Deploy\Libraries MyApplication
+MyApplication: 2 problems (D:\Deploy\Libraries\MyApplication)
+  The descriptor lists the file "MyApplication.dll", which is not there (looked for "D:\Deploy\Libraries\MyApplication\MyApplication.dll").
+  It requires the library "Frontend", which none of the library directories holds. The directories searched were "D:\Deploy\Libraries".
+1 library checked: 0 passed, 1 with problems.
+```
+
+With no names it checks every library it finds in the directories. It reports **every** problem it finds rather than the first, with the library and the file named, and exits 0 only when every library checked passed. Five things are checked for each library:
+
+- The folder holds `<Name>\<Name>.d4l`. Where a folder of that name is there but holds a descriptor under another name, the report says which name that folder actually declares — see *The library's name is its folder's name* above.
+- The descriptor parses. It is read with the same deserializer the server reads it with, so a descriptor this accepts is one the server will accept; one it cannot read is reported with the file named and the reader's own message.
+- Every file the descriptor lists is in the library folder. This is the check that turns a registration-time *file not found* — which stops an application from registering at all — into something a deployment is told before it starts.
+- Every library the descriptor requires is in one of the `--library-directory` paths, at a version the requisite accepts. The version test is the engine's own, so this accepts exactly what a registration would.
+- Every `.d4` document in the library's `Documents\` folder parses with the D4 parser.
+
+**Parsing is not compiling.** A library that passes `validate` can still fail to register: what a registration script *does* — creating tables, references, devices, operators — needs a catalog to do it against, and nothing here has one. Read a clean `validate` as *these files are the shape a library has*, not as *this will register*. Run `dataphor library register` against a scratch instance, and `dataphor catalog verify` after it, for that.
+
+Two directory shapes worth knowing: a `--library-directory` that is not there, or is a file, is reported and does not stop the rest of the check; and two directories holding a library of the same name is reported, because a server given both cannot be told which one is meant.
+
+### `dataphor library test`
+
+Runs a library's D4 documents, one at a time, and reports which of them raised an error:
+
+```
+> dataphor library test MyApplication.Tests --in-process --instance Scratch ^
+    --library-directory D:\Deploy\Libraries --instance-directory D:\Scratch\Instance
+Running 3 documents of library "MyApplication.Tests" against one server, one process per document.
+  PASS  CustomerRules (124 ms)
+  FAIL  OrderTotals (86 ms)
+          Runtime error: Constraint "MyApplication.OrderTotalIsPositive" violated.
+  PASS  ShippingRules (240 ms)
+3 documents: 2 passed, 1 failed.
+```
+
+**A D4 test script in this product is an ordinary document that runs.** It creates what it needs, exercises it, and a failure is an error raised out of one of its batches: there are no assertions, no expected results and no result files. That is how this repository's own 136 coverage scripts are written, and it is all `test` means by a test — it runs each document and records whether it raised.
+
+So **nothing is inferred from a document's name**: every `*.d4` document at the top level of the library's `Documents\` folder is run, in order of name. Point this verb at a library whose documents are tests. Pointing it at a shipped application library would run that library's own registration and upgrade scripts against the instance. `--document <name>`, repeatable, narrows the run to the documents named; a name is matched exactly, and one that matches nothing is a command-line error listing the documents the library has.
+
+Three more things decide what a run does.
+
+- **Which server, and which files.** The connection options apply, so `test` can run against a server that is already running. It then runs the documents **that server** holds in its own library directory, not files on the machine the command was typed on. With `--in-process` the two are the same thing, because the engine is started on the directories the command line names.
+- **`--isolate`** gives each document a freshly started engine of its own, in a temporary instance directory it deletes afterwards, with the Frontend library and the library under test registered in it. It needs `--in-process`. The default shares one server and one session and gives each document a process of its own, which is cheaper and is what a quick run wants — but a document can then leave the catalog in a state that breaks the document after it, and the report would blame the wrong one. The report says which mode it ran in for exactly that reason.
+- **`--timeout <seconds>`**, 120 by default, is what one document gets before the run gives up on it. A document that does not finish is a failure saying so, and the run goes on to the next one. The library under test must be available to the server (`dataphor library list` says whether it is), and the **Frontend library must be registered**, because a library's documents are read through its document system.
+
+`test` is deliberately not this repository's own test harness. It carries no list of known failures, no expected error text and no record of what passed last time: it runs the documents and says which of them raised. Keeping a baseline of what is expected to fail is a job for whatever runs `test`.
+
 ## The encoding of what the program writes
 
 Both of the program's output streams are **UTF-8 with no byte-order mark**, whether they go to a console, a file or a pipe. That is what makes a redirected script or report readable by anything that reads UTF-8, and it is why an exported D4 script keeps every character an application's own names, titles and descriptions use. Standard input is read as the console gives it; the only thing the program ever reads from it is the word `yes`.
@@ -312,7 +417,37 @@ A setting the instance leaves empty is `null` rather than an empty string, so th
 
 `succeeded` is what the exit code says. `objectsChecked` counts every object asked for, failures included, and `elapsedMilliseconds` is the time the walk took and not the time the command took — starting an engine with `--in-process` costs seconds of its own before the walk begins. A `message` carries the error and the causes under it, separated by line breaks.
 
-The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step report and `export`'s is a D4 script, so neither takes `--output`.
+The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step report and `export`'s is a D4 script, so neither takes `--output`. Nor do `library register` and `library validate`, whose results are step-by-step and problem-by-problem reports.
+
+### A library listing
+
+`dataphor library list --output json` writes one array, with an object per library:
+
+```json
+[
+  { "name": "MyApplication", "registered": false, "versionOnDisk": "2.3.1", "versionRegistered": null,
+    "defaultDevice": null, "directory": null, "suspectReason": null }
+]
+```
+
+`registered` is `null` — not `false` — for `--available`, because that listing asked no server and so cannot say. `versionRegistered` is `null` for a library that is not registered, `versionOnDisk` is `null` for one that is registered and no longer in any library directory, and `directory` is `null` where the library is in the default library directory. `suspectReason` carries why the server could not load the library, and is `null` for every library it can.
+
+### A test run
+
+`dataphor library test --output json` writes one object, and no per-document lines:
+
+```json
+{
+  "succeeded": false, "library": "MyApplication.Tests", "mode": "shared",
+  "documentCount": 3, "passed": 2, "failed": 1,
+  "documents": [
+    { "name": "CustomerRules", "succeeded": true, "timedOut": false, "elapsedMilliseconds": 124.3, "message": null },
+    { "name": "OrderTotals", "succeeded": false, "timedOut": false, "elapsedMilliseconds": 86.1, "message": "Runtime error: …" }
+  ]
+}
+```
+
+`mode` is `shared` or `isolated`, which matters when reading a failure: in `shared` mode an earlier document may be what broke a later one. `documents` is in the order the documents ran. `timedOut` tells a document that was stopped from one that raised, and `message` carries the error and the causes under it, separated by line breaks.
 
 ### A script result
 
@@ -349,4 +484,4 @@ The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step 
 
 **Read the exit code, not the streams,** to decide whether a command worked. Results are written to standard output and every error and warning to standard error, with one exception: where the command line itself is wrong, part of the explanation and the help text go to standard output and part to standard error. That is the argument parser's own behaviour and it is left as it is.
 
-A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, a `--timeout` of zero or less, `--library` beside `--server-state` on an export, `--output` on an export at all, an export's `--library` or `--output-file` given no value, a `--yes` with no `--fresh`, a `--fresh` without `--in-process`, or a rebuild with nothing to do. Two of the catalog refusals are code 2 although they are decided after the command line is read, because what is wrong is still the command line: a `--fresh` against an instance whose catalog is not a file, and a `--fresh` against an instance whose catalog store connection string names no file at all.
+A mistyped option is a command-line error (code 2) and never anything else — it is not quietly taken as the name of a script file, or of a library. So is a combination that cannot mean what it says: both password options at once, a script given two ways, `--in-process` beside `--host`, `--port` or `--alias`, a `--logging` that is neither `on` nor `off`, a `--timeout` of zero or less, `--library` beside `--server-state` on an export, `--output` on an export at all, an export's `--library` or `--output-file` given no value, a `--yes` with no `--fresh`, a `--fresh` without `--in-process`, a rebuild with nothing to do, `--available` beside a switch that names a server to connect to or beside `--instance-directory`, `--isolate` without `--in-process`, or a `library validate` with no `--library-directory`. Three refusals are code 2 although they are decided after the command line is read, because what is wrong is still the command line: a `--fresh` against an instance whose catalog is not a file, a `--fresh` against an instance whose catalog store connection string names no file at all, and a `library test --document` naming a document the library has not got.

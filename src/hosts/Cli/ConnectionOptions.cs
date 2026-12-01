@@ -108,9 +108,28 @@ namespace Alphora.Dataphor.Cli
 		public readonly Option<string[]> LibraryDirectory;
 		public readonly Option<string> InstanceDirectory;
 
+		/// <summary>See the parameter of <see cref="AddTo(Command,Func{CommandResult,bool})"/>; null for every command that always connects.</summary>
+		private Func<CommandResult, bool> _readsTheDirectoriesItself;
+
 		/// <summary>Adds every option to <paramref name="command"/>, with the validator that checks them against each other.</summary>
 		public void AddTo(Command command)
 		{
+			AddTo(command, null);
+		}
+
+		/// <summary>
+		/// <see cref="AddTo(Command)"/> for a command that answers part of what it is asked without a server at all, and
+		/// so takes the two directory switches with no <c>--in-process</c>.
+		/// </summary>
+		/// <param name="readsTheDirectoriesItself">
+		/// Asked of each parse: true where this command line names directories that the command reads for itself rather
+		/// than directories for an engine to be started on. <c>library list --available</c> is the one such command - it
+		/// reads the library directories and connects to nothing - and null here means every other command, for which
+		/// a directory switch with no <c>--in-process</c> is still refused.
+		/// </param>
+		public void AddTo(Command command, Func<CommandResult, bool> readsTheDirectoriesItself)
+		{
+			_readsTheDirectoriesItself = readsTheDirectoriesItself;
 			command.Options.Add(Alias);
 			command.Options.Add(Host);
 			command.Options.Add(Instance);
@@ -145,7 +164,7 @@ namespace Alphora.Dataphor.Cli
 				if (result.GetResult(Port) != null)
 					result.AddError("--in-process starts an engine in this process, which opens no port, so --port cannot be given with it.");
 			}
-			else
+			else if (!((_readsTheDirectoriesItself != null) && _readsTheDirectoriesItself(result)))
 			{
 				if (result.GetResult(LibraryDirectory) != null)
 					result.AddError("--library-directory configures the engine that --in-process starts; a server that is already running has library directories of its own. Add --in-process, or drop it.");
@@ -222,7 +241,20 @@ namespace Alphora.Dataphor.Cli
 
 		private ConnectedSession ConnectInProcess(ParseResult parseResult, string instanceName)
 		{
-			ServerConfiguration configuration = InProcessConfiguration(parseResult, instanceName);
+			return ConnectInProcessTo(parseResult, InProcessConfiguration(parseResult, instanceName));
+		}
+
+		/// <summary>
+		/// Starts an engine in this process on <paramref name="configuration"/>, with the credentials the command line
+		/// gave, and opens a session on it.
+		/// </summary>
+		/// <remarks>
+		/// Public for <c>library test --isolate</c>, which gives each document an engine of its own in a directory of its
+		/// own: it takes <see cref="InProcessConfiguration(ParseResult)"/> and replaces the instance directory, so that
+		/// every other setting of the engine it starts is the one the command line asked for.
+		/// </remarks>
+		public ConnectedSession ConnectInProcessTo(ParseResult parseResult, ServerConfiguration configuration)
+		{
 			SessionInfo sessionInfo = new SessionInfo();
 			ApplyCredentials(parseResult, sessionInfo);
 
@@ -245,7 +277,7 @@ namespace Alphora.Dataphor.Cli
 						String.Format
 						(
 							"The engine could not be started in this process for instance \"{0}\" (instance directory \"{1}\", library directories \"{2}\"). One cause is another process holding that instance's catalog store open.",
-							instanceName,
+							configuration.Name,
 							String.IsNullOrEmpty(configuration.InstanceDirectory) ? "this instance's default" : configuration.InstanceDirectory,
 							configuration.LibraryDirectories
 						),
