@@ -53,7 +53,8 @@ Known simplifications: headings inside block quotes and list items are not ancho
 ```
 NOTE: this reports a link that points at nothing and never a page that nothing points at, so a new page
 under docs/ is reachable only because whoever added it remembered to index it in docs/README.md. Fine
-today - a sweep of all 542 pages under docs/ on 2026-12-01 found zero that nothing links - and the
+today, and the way to re-take the figure is three lines: collect every .md under docs/ (542 of them on
+2026-12-01), collect every relative link target in all of them, subtract, and nothing is left - and the
 migration-notes set has a reachability check of its own in tools/docs-migration-notes/check_notes.py.
 If the first orphan page turns up, or a second page set grows its own one-off check, replace both with
 one reachability check over docs/ here.
