@@ -352,7 +352,31 @@ namespace Alphora.Dataphor.DAE.Schema
 		public static void AttachLibraryFromDirectory(Program program, string libraryName, string libraryDirectory)
 		{
 			if (!TryAttachLibrary(program, libraryName, libraryDirectory, false))
-				throw new Schema.SchemaException(Schema.SchemaException.Codes.LibraryDescriptorNotFound, libraryName, Path.Combine(libraryDirectory, GetFileName(libraryName)));
+				throw new Schema.SchemaException(Schema.SchemaException.Codes.LibraryDescriptorNotFound, libraryName, DescriptorPathForError(libraryName, libraryDirectory));
+		}
+
+		/// <summary>The descriptor the attach looked for, named as a full path wherever the directory given allows one.</summary>
+		/// <remarks>
+		/// Naming the file is only useful if an administrator can go and look at it, and a caller is free to give a directory that is
+		/// relative or empty - the development environment's Attach Library form, which inserts into the System.AttachLibrary catalog
+		/// view, leaves the directory to be typed - which would otherwise report a bare "Name.d4l" that says nothing about where the
+		/// engine looked. An empty directory resolves against the server process's own working directory, because that is where the
+		/// attach did look, and deliberately not against the server's library directory: reading it as the default library directory
+		/// is the convention elsewhere (see <see cref="GetLibraryDirectory(string, string, string)"/>) but it would have this operator
+		/// attach libraries it does not attach today, and a library in that directory is attached by the start-up scan in any case.
+		/// </remarks>
+		private static string DescriptorPathForError(string libraryName, string libraryDirectory)
+		{
+			string result = Path.Combine(libraryDirectory, GetFileName(libraryName));
+			try
+			{
+				return Path.GetFullPath(result);
+			}
+			catch (Exception)
+			{
+				// A directory that is not a path at all. Naming what was asked for beats displacing the error being raised.
+				return result;
+			}
 		}
 
 		/// <summary>Attaches as above, answering false and attaching nothing where the directory holds no descriptor for the library. The start-up path, which must not raise.</summary>
@@ -372,6 +396,9 @@ namespace Alphora.Dataphor.DAE.Schema
 			// catalog keeps the old folder. Kept silent because the plural AttachLibraries operator relies on this skip, and because a
 			// deployment script may attach optimistically before registering; revisit if a deployment needs to re-point a library at a new
 			// folder, which today has to detach first.
+			// NOTE: the check sits outside the lock AttachLibrary takes, so two sessions attaching one name at the same moment can
+			// both pass it and the second Add then fails instead of being that no-op; if that is ever seen, widen the lock to cover
+			// the check, knowing it then spans the store write that records the directory - which the plural operator already does.
 			if (!program.Catalog.Libraries.ContainsName(library.Name))
 				AttachLibrary(program, library, isAttached);
 			return true;

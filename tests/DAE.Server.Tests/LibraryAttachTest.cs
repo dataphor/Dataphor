@@ -196,6 +196,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// The error has to say where the engine looked even when the caller gave it nowhere. An empty directory is what the Attach
+		/// Library form of the development environment sends when the field is left blank, and the attach then looks for the
+		/// descriptor beside the server process rather than in the server's library directory - so the message names that file in
+		/// full, where naming what it was handed would report a bare "AttachBlank.d4l" and tell an administrator nothing.
+		/// </summary>
+		[Test]
+		public void AttachingWithNoDirectoryAtAllStillNamesTheDescriptorInFull()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(AttachingWithNoDirectoryAtAllStillNamesTheDescriptorInFull)))
+			{
+				instance.Server.Start();
+
+				Exception exception = Assert.Catch(() => instance.ExecuteScript(String.Format("AttachLibrary({0}, {1});", Literal("AttachBlank"), Literal(String.Empty))));
+
+				DataphorException error = FindError(exception, (int)Schema.SchemaException.Codes.LibraryDescriptorNotFound);
+				Assert.That(error, Is.Not.Null, exception.ToString());
+				Assert.That(error.Message, Does.Contain(Path.GetFullPath("AttachBlank.d4l")));
+				Assert.That(IsAttached(instance, "AttachBlank"), Is.False);
+			}
+		}
+
+		/// <summary>
 		/// Pinned rather than fixed, and the one silence this fixture still holds: attaching a name the catalog already has does
 		/// nothing and raises nothing, even when the directory given is a different folder that does hold a descriptor for it -
 		/// so a deployment that re-points a library at a new folder is told it succeeded while the catalog keeps the old folder.

@@ -448,13 +448,13 @@ namespace Alphora.Dataphor.Cli
 		/// <remarks>
 		/// <para>
 		/// <strong>The read-back is the point of this verb.</strong> It does not report success on the strength of the call
-		/// not throwing, because this product has a defect of exactly that shape recorded against it:
-		/// <c>bug-attach-library-is-silent-when-it-finds-nothing</c> found that <c>AttachLibrary</c> does nothing and
-		/// raises nothing when the directory it is given holds no descriptor for the name it is given, so a deployment
-		/// script finishes cleanly with the application not installed. <c>RegisterLibrary</c> is a different operator with
-		/// a different failure mode - it raises <em>object not found</em> for a library it cannot find, and does nothing at
-		/// all for one that is already registered - but a deployment is the caller that would be misled, and this is where
-		/// it would be misled, so the catalog is asked rather than trusted.
+		/// not throwing, because this product had a defect of exactly that shape: <c>AttachLibrary</c> did nothing and
+		/// raised nothing when the directory it was given held no descriptor for the name it was given, so a deployment
+		/// script finished cleanly with the application not installed. That one is fixed - the operator raises error 113252
+		/// now - but it is the shape of failure a deployment cannot see, and <c>RegisterLibrary</c> fails differently again:
+		/// it raises <em>object not found</em> for a library it cannot find, and does nothing at all for one that is already
+		/// registered. A deployment is the caller that would be misled, and this is where it would be misled, so the catalog
+		/// is asked rather than trusted.
 		/// </para>
 		/// <para>
 		/// A failure stops the run. The libraries after it are usually the ones that needed it: the engine registers
@@ -521,7 +521,7 @@ namespace Alphora.Dataphor.Cli
 			if (!IsRegistered(session, library))
 			{
 				// The call came back without raising and the library is still not registered. Nothing in the engine is
-				// known to do this today - it is the shape the AttachLibrary defect has, and the reason this verb asks.
+				// known to do this today - it is the shape the AttachLibrary defect had, and the reason this verb asks.
 				error.WriteLine
 				(
 					String.Format
@@ -689,7 +689,7 @@ namespace Alphora.Dataphor.Cli
 			// walks the folders and looks for <folder>\<folder>.d4l, and LoadFromFile then overwrites the name the
 			// descriptor declares with the file's own. So a descriptor declaring another name is not an error - it is
 			// ignored - but it is nearly always a folder that was copied or renamed, and it is what makes
-			// AttachLibrary('AcmeApp', '...\AcmeApp-v2') find nothing at all.
+			// AttachLibrary('AcmeApp', '...\AcmeApp-v2') raise 113252 over a descriptor the folder does not hold.
 			if (!String.Equals(folder.Declared, folder.Name, StringComparison.Ordinal))
 				result.Problems.Add
 				(
@@ -711,10 +711,9 @@ namespace Alphora.Dataphor.Cli
 
 		/// <summary>Why a name is not a library of these directories, said as specifically as the folders allow.</summary>
 		/// <remarks>
-		/// The case worth naming is a folder that is there and holds a descriptor under another name, which is the trap
-		/// behind <c>bug-attach-library-is-silent-when-it-finds-nothing</c>: the descriptor's file name is built from the
-		/// library's name, so <c>AcmeApp-v2\AcmeApp-v2.d4l</c> is not the library <c>AcmeApp</c> however much it looks
-		/// like it.
+		/// The case worth naming is a folder that is there and holds a descriptor under another name, which is the mistake
+		/// <c>AttachLibrary</c> reports as error 113252: the descriptor's file name is built from the library's name, so
+		/// <c>AcmeApp-v2\AcmeApp-v2.d4l</c> is not the library <c>AcmeApp</c> however much it looks like it.
 		/// </remarks>
 		private static string WhyThereIsNoLibrary(string name, List<string> directories)
 		{
