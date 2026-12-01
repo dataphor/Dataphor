@@ -122,10 +122,15 @@ namespace Alphora.Dataphor.Cli
 		}
 
 		/// <summary>
-		/// Refuses <c>--available</c> beside a switch that names a server to connect to. Each of these would otherwise be
-		/// ignored in silence, and an operator who believes they listed the production server's libraries when they listed
-		/// this machine's directories has no way to tell from the output.
+		/// Refuses <c>--available</c> beside a switch that names a server to connect to, or starts one. Each of these would
+		/// otherwise be ignored in silence, and an operator who believes they listed the production server's libraries when
+		/// they listed this machine's directories has no way to tell from the output.
 		/// </summary>
+		/// <remarks>
+		/// <c>--user</c> and the two password switches are deliberately not refused: they name no server and start none, so
+		/// a scripted wrapper that always passes credentials still means what it says, and an unused credential cannot make
+		/// this listing look like another one.
+		/// </remarks>
 		private static void ValidateList(CommandResult result, ConnectionOptions connection, Option<bool> available)
 		{
 			if (!result.GetValue(available))
@@ -137,6 +142,8 @@ namespace Alphora.Dataphor.Cli
 				result.AddError("--available reads this machine's library directories and connects to nothing, so --host, which names a server to connect to, cannot be given with it. Leave --available out to ask that server what it has available.");
 			if (result.GetResult(connection.Port) != null)
 				result.AddError("--available reads this machine's library directories and connects to nothing, so --port cannot be given with it.");
+			if (result.GetValue(connection.InProcess))
+				result.AddError("--in-process starts an engine, and --available starts none: it reads the library directories themselves and asks nothing. Leave --in-process out to read the directories, or --available out to list what an engine this program starts has.");
 			if (result.GetResult(connection.InstanceDirectory) != null)
 				result.AddError("--instance-directory configures an engine, and --available starts none: it reads the library directories themselves. Name those with --library-directory, or leave --available out.");
 		}
@@ -580,7 +587,8 @@ namespace Alphora.Dataphor.Cli
 					"validate",
 					"Check library folders on disk before a server is given them: that each library's descriptor is there"
 						+ " and parses, that every file it lists is there, that every library it requires is there at a"
-						+ " version it accepts, and that every D4 document in it parses. It reaches no server and takes no"
+						+ " version it accepts, and that every D4 document in it carries a name a server can list and"
+						+ " parses. It reaches no server and takes no"
 						+ " connection options. PARSING IS NOT COMPILING: a library this verb passes can still fail to"
 						+ " register, because what a registration script does needs a catalog to do it against. Every"
 						+ " problem found is reported, not just the first."
@@ -865,9 +873,9 @@ namespace Alphora.Dataphor.Cli
 		}
 
 		/// <summary>
-		/// Every D4 document in the library parses. Parsing is not compiling, so this catches a truncated or mis-edited
-		/// script and nothing deeper - which is also what the verb's own help text says, so that a clean validate is not
-		/// read as a promise that a registration will work.
+		/// Every D4 document in the library is one a server will list, and parses. Parsing is not compiling, so this
+		/// catches a truncated or mis-edited script and nothing deeper - which is also what the verb's own help text says,
+		/// so that a clean validate is not read as a promise that a registration will work.
 		/// </summary>
 		private static void CheckDocuments(LibraryFolder folder, LibraryReport report)
 		{
@@ -877,6 +885,16 @@ namespace Alphora.Dataphor.Cli
 
 			foreach (string file in ScriptDocumentsOf(documents))
 			{
+				if (!IsANameableDocument(Path.GetFileNameWithoutExtension(file)))
+					report.Problems.Add
+					(
+						String.Format
+						(
+							"The document \"{0}\" carries a name no server will give a document, so no server lists it and nothing will ever run it. A document's name is its file name without the extension, and it has to be a D4 identifier - letters, digits and underscores, beginning with a letter or an underscore - or dotted parts each of which is one.",
+							Path.GetFileName(file)
+						)
+					);
+
 				string text;
 				try
 				{
@@ -1159,7 +1177,7 @@ namespace Alphora.Dataphor.Cli
 			while ((documents == null) || (index < documents.Count))
 			{
 				ServerConfiguration configuration = connection.InProcessConfiguration(parseResult);
-				configuration.InstanceDirectory = Path.Combine(isolationDirectory, (documents == null) ? "discovery" : documents[index]);
+				configuration.InstanceDirectory = Path.Combine(isolationDirectory, IsolatedInstanceFolderName(index, documents));
 				using (ConnectedSession session = connection.ConnectInProcessTo(parseResult, configuration))
 				{
 					// Registered in every engine, document by document, so that each document meets the same catalog: the
@@ -1190,6 +1208,21 @@ namespace Alphora.Dataphor.Cli
 				}
 			}
 			return ExitCode.Success;
+		}
+
+		/// <summary>
+		/// The folder one isolated engine keeps its catalog in: the document's own name, so that a catalog a run could not
+		/// delete says which document left it, behind the index of the run.
+		/// </summary>
+		/// <remarks>
+		/// The index is what makes the name unique. Without it the first engine - the one that discovers the document list
+		/// and then runs the first document - would collide with a document actually called <c>discovery</c>, and that
+		/// document would start on the catalog the first one left, which is the one thing <c>--isolate</c> promises not to
+		/// happen. The collision is by folder, so a document called <c>Discovery</c> collides as readily on Windows.
+		/// </remarks>
+		private static string IsolatedInstanceFolderName(int index, List<string> documents)
+		{
+			return String.Format("{0}-{1}", index, (documents == null) ? "discovery" : documents[index]);
 		}
 
 		/// <summary>
@@ -1667,6 +1700,36 @@ namespace Alphora.Dataphor.Cli
 				if (!String.IsNullOrWhiteSpace(value))
 					result.Add(value.Trim());
 			return result;
+		}
+
+		/// <summary>
+		/// Whether a server would give a document this name, which is what decides whether anything can ever run the file
+		/// it belongs to.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The rule is the Frontend library's own, <c>Document.IsValidDocumentName</c>: the file's name without its
+		/// extension is a D4 identifier, or dotted parts each of which is one. A file that fails it is invisible to
+		/// <c>Frontend.Documents</c>, so a server never lists it and <c>library test</c> neither runs it nor reports it as
+		/// skipped - against a server in another process it cannot see the file at all, which is why this verb, which
+		/// reads the folder, is where it is reported.
+		/// </para>
+		/// <para>
+		/// Spelled again here rather than called: that rule is in a library assembly the engine loads, and this program
+		/// references no library. What both sides do share is the parser's own <see cref="D4.Parser.IsValidIdentifier"/>,
+		/// which the rule is built out of - including its treatment of an empty part, which it accepts, so this agrees with
+		/// the engine on an odd name like <c>Report..d4</c> rather than being stricter than it.
+		/// </para>
+		/// </remarks>
+		private static bool IsANameableDocument(string name)
+		{
+			if (String.IsNullOrEmpty(name))
+				return false;
+
+			foreach (string part in name.Split('.'))
+				if (!D4.Parser.IsValidIdentifier(part))
+					return false;
+			return true;
 		}
 
 		/// <summary>Every <c>.d4</c> file at the top level of a documents folder, in ordinal order of name.</summary>

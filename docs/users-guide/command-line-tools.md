@@ -304,7 +304,7 @@ Two of those rows are worth knowing by sight. A library that is **available and 
 
 A library the server could not load is reported under the listing with the reason the server recorded for it (the server marks such a library *suspect* and refuses to register it until it loads).
 
-**`--available` asks no server.** It reads the library directories on this machine instead — the ones `--library-directory` names, or the ones the instance's own entry in the machine's instance list is configured with — and prints what is sitting in them with no opinion about what is registered, because nothing was asked. It starts no engine, opens no connection and **writes nothing**: no catalog, no instance folder, and nothing in the library directories themselves. That makes it the one safe way to look at an installation's library folders without a server touching them. Giving `--host`, `--port` or `--alias` with it is an error rather than being ignored.
+**`--available` asks no server.** It reads the library directories on this machine instead — the ones `--library-directory` names, or the ones the instance's own entry in the machine's instance list is configured with — and prints what is sitting in them with no opinion about what is registered, because nothing was asked. It starts no engine, opens no connection and **writes nothing**: no catalog, no instance folder, and nothing in the library directories themselves. That makes it the one safe way to look at an installation's library folders without a server touching them. Giving `--host`, `--port` or `--alias` with it is an error rather than being ignored, and so is giving `--in-process` or `--instance-directory`: both of those configure an engine, and `--available` starts none.
 
 ### `dataphor library register`
 
@@ -334,12 +334,13 @@ MyApplication: 2 problems (D:\Deploy\Libraries\MyApplication)
 1 library checked: 0 passed, 1 with problems.
 ```
 
-With no names it checks every library it finds in the directories. It reports **every** problem it finds rather than the first, with the library and the file named, and exits 0 only when every library checked passed. Five things are checked for each library:
+With no names it checks every library it finds in the directories. It reports **every** problem it finds rather than the first, with the library and the file named, and exits 0 only when every library checked passed. Six things are checked for each library:
 
 - The folder holds `<Name>\<Name>.d4l`. Where a folder of that name is there but holds a descriptor under another name, the report says which name that folder actually declares — see *The library's name is its folder's name* above.
 - The descriptor parses. It is read with the same deserializer the server reads it with, so a descriptor this accepts is one the server will accept; one it cannot read is reported with the file named and the reader's own message.
 - Every file the descriptor lists is in the library folder. This is the check that turns a registration-time *file not found* — which stops an application from registering at all — into something a deployment is told before it starts.
 - Every library the descriptor requires is in one of the `--library-directory` paths, at a version the requisite accepts. The version test is the engine's own, so this accepts exactly what a registration would.
+- Every `.d4` document in the library's `Documents\` folder carries a name a server will list it under. A document's name is its file name without the extension, and a server only lists one whose name is a D4 identifier — letters, digits and underscores, beginning with a letter or an underscore — or dotted parts each of which is one. So `my-script.d4` is a file no server ever offers as a document: nothing can run it, and `dataphor library test` cannot even report it as skipped, because against a server in another process it never sees the file. This is where that is reported.
 - Every `.d4` document in the library's `Documents\` folder parses with the D4 parser.
 
 **Parsing is not compiling.** A library that passes `validate` can still fail to register: what a registration script *does* — creating tables, references, devices, operators — needs a catalog to do it against, and nothing here has one. Read a clean `validate` as *these files are the shape a library has*, not as *this will register*. Run `dataphor library register` against a scratch instance, and `dataphor catalog verify` after it, for that.
@@ -363,7 +364,7 @@ Running 3 documents of library "MyApplication.Tests" against one server, one pro
 
 **A D4 test script in this product is an ordinary document that runs.** It creates what it needs, exercises it, and a failure is an error raised out of one of its batches: there are no assertions, no expected results and no result files. That is how this repository's own 136 coverage scripts are written, and it is all `test` means by a test — it runs each document and records whether it raised.
 
-So **nothing is inferred from a document's name**: every `*.d4` document at the top level of the library's `Documents\` folder is run, in order of name. Point this verb at a library whose documents are tests. Pointing it at a shipped application library would run that library's own registration and upgrade scripts against the instance. `--document <name>`, repeatable, narrows the run to the documents named; a name is matched exactly, and one that matches nothing is a command-line error listing the documents the library has.
+So **nothing is inferred from a document's name**: every `*.d4` document the server lists for the library is run, in order of name. That is every file at the top level of the library's `Documents\` folder whose name a server will list it under — a file like `my-script.d4` is not a document to any server, so this verb cannot run it and cannot see that it is there; `dataphor library validate` reports such a file. Point this verb at a library whose documents are tests. Pointing it at a shipped application library would run that library's own registration and upgrade scripts against the instance. `--document <name>`, repeatable, narrows the run to the documents named; a name is matched exactly, and one that matches nothing is a command-line error listing the documents the library has.
 
 Three more things decide what a run does.
 

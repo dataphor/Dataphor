@@ -108,9 +108,6 @@ namespace Alphora.Dataphor.Cli
 		public readonly Option<string[]> LibraryDirectory;
 		public readonly Option<string> InstanceDirectory;
 
-		/// <summary>See the parameter of <see cref="AddTo(Command,Func{CommandResult,bool})"/>; null for every command that always connects.</summary>
-		private Func<CommandResult, bool> _readsTheDirectoriesItself;
-
 		/// <summary>Adds every option to <paramref name="command"/>, with the validator that checks them against each other.</summary>
 		public void AddTo(Command command)
 		{
@@ -129,7 +126,6 @@ namespace Alphora.Dataphor.Cli
 		/// </param>
 		public void AddTo(Command command, Func<CommandResult, bool> readsTheDirectoriesItself)
 		{
-			_readsTheDirectoriesItself = readsTheDirectoriesItself;
 			command.Options.Add(Alias);
 			command.Options.Add(Host);
 			command.Options.Add(Instance);
@@ -140,7 +136,9 @@ namespace Alphora.Dataphor.Cli
 			command.Options.Add(InProcess);
 			command.Options.Add(LibraryDirectory);
 			command.Options.Add(InstanceDirectory);
-			command.Validators.Add(Validate);
+			// The predicate reaches the validator through this closure rather than through a field of this object, so
+			// that two commands built from one instance could not take each other's answer.
+			command.Validators.Add(delegate(CommandResult result) { Validate(result, readsTheDirectoriesItself); });
 		}
 
 		/// <summary>
@@ -153,7 +151,8 @@ namespace Alphora.Dataphor.Cli
 		/// deliberately not an error: the alias wins, which is what D4Runner does with /AliasName, and the help text
 		/// for --alias says so.
 		/// </remarks>
-		public void Validate(CommandResult result)
+		/// <param name="readsTheDirectoriesItself">The predicate <see cref="AddTo(Command,Func{CommandResult,bool})"/> was given, or null.</param>
+		private void Validate(CommandResult result, Func<CommandResult, bool> readsTheDirectoriesItself)
 		{
 			if (result.GetValue(InProcess))
 			{
@@ -164,7 +163,7 @@ namespace Alphora.Dataphor.Cli
 				if (result.GetResult(Port) != null)
 					result.AddError("--in-process starts an engine in this process, which opens no port, so --port cannot be given with it.");
 			}
-			else if (!((_readsTheDirectoriesItself != null) && _readsTheDirectoriesItself(result)))
+			else if (!((readsTheDirectoriesItself != null) && readsTheDirectoriesItself(result)))
 			{
 				if (result.GetResult(LibraryDirectory) != null)
 					result.AddError("--library-directory configures the engine that --in-process starts; a server that is already running has library directories of its own. Add --in-process, or drop it.");

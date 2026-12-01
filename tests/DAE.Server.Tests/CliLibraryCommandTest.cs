@@ -89,8 +89,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				_librariesDirectory,
 				TwoDocumentLibrary,
 				new Document("AlphaCreate", "create table ProbeOne { ID : Integer, key { ID } };"),
-				// Ordinal order of name is the order the documents run in, so this one is second.
-				new Document("BetaCreateAgain", "create table ProbeOne { ID : Integer, key { ID } };")
+				// Ordinal order of name is the order the documents run in, so this one is second. It is called
+				// "Discovery" deliberately: an isolated run keeps each document's catalog in a folder named after it,
+				// beside the folder of the engine that discovered the document list, and a document whose own name
+				// collided with that folder would start on the catalog the first document left behind.
+				new Document("Discovery", "create table ProbeOne { ID : Integer, key { ID } };")
 			);
 			WriteLibrary
 			(
@@ -168,6 +171,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// to connect to cannot mean anything beside it.
 				new Refused(new string[] { "library", "list", "--available", "--host", "appserver" }, "--available"),
 				new Refused(new string[] { "library", "list", "--available", "--instance-directory", "d:\\x" }, "--available starts none"),
+				// And the switch that starts the engine itself, for the same reason: --available starts none.
+				new Refused(new string[] { "library", "list", "--available", "--in-process" }, "--available starts none"),
 
 				// The directory switches still need --in-process everywhere else, --available being the one command that
 				// reads them itself.
@@ -376,6 +381,40 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		[Test]
+		public void ValidateReportsADocumentNoServerWillList()
+		{
+			// A file whose name is not a D4 identifier is a document to nobody: the Frontend library's document system
+			// lists it under no name, so "library test" neither runs it nor can report it as skipped - against a server
+			// in another process it cannot see the file at all. This verb reads the folder, so this is where it is said.
+			string directory = TestEnvironment.NewDirectory("CliLibraryValidateDocumentName");
+			try
+			{
+				WriteDescriptor(directory, "Probe.Names", NewLibrary("Probe.Names"));
+				WriteDocument(directory, "Probe.Names", new Document("my-script", "create table ProbeNamed { ID : Integer, key { ID } };"));
+				WriteDocument(directory, "Probe.Names", new Document("Reportable", "create table ProbeNamed { ID : Integer, key { ID } };"));
+
+				Invocation validated = Invoke("library", "validate", "--library-directory", directory);
+
+				Assert.That(validated.ExitCode, Is.EqualTo(ExitCode.Failure), validated.Diagnosis);
+				Assert.Multiple
+				(
+					() =>
+					{
+						Assert.That(validated.Output, Does.Contain("my-script.d4"), validated.Diagnosis);
+						// One problem, not two: the document that parses and carries a nameable name is not a problem,
+						// and the unnameable one is reported once rather than also being reported as unparseable.
+						Assert.That(validated.Output, Does.Contain("1 problem"), validated.Diagnosis);
+						Assert.That(validated.Output, Does.Not.Contain("Reportable"), validated.Diagnosis);
+					}
+				);
+			}
+			finally
+			{
+				TestEnvironment.TryDeleteDirectory(directory);
+			}
+		}
+
+		[Test]
 		public void ValidateReportsACircularRequisiteRatherThanWalkingIt()
 		{
 			string directory = TestEnvironment.NewDirectory("CliLibraryValidateCycle");
@@ -536,8 +575,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					{
 						Assert.That(run.GetProperty("mode").GetString(), Is.EqualTo("shared"), shared.Diagnosis);
 						Assert.That(DocumentEntry(run, "AlphaCreate", shared).GetProperty("succeeded").GetBoolean(), Is.True, shared.Diagnosis);
-						Assert.That(DocumentEntry(run, "BetaCreateAgain", shared).GetProperty("succeeded").GetBoolean(), Is.False, shared.Diagnosis);
-						Assert.That(DocumentEntry(run, "BetaCreateAgain", shared).GetProperty("message").GetString(), Does.Contain("ProbeOne"), shared.Diagnosis);
+						Assert.That(DocumentEntry(run, "Discovery", shared).GetProperty("succeeded").GetBoolean(), Is.False, shared.Diagnosis);
+						Assert.That(DocumentEntry(run, "Discovery", shared).GetProperty("message").GetString(), Does.Contain("ProbeOne"), shared.Diagnosis);
 					}
 				);
 			}
