@@ -9,6 +9,7 @@
 ```
 dataphor d4 run  [<file>]   [--script <text>] [--output text|json] [connection options]
 dataphor d4 eval  <expression>                [--output text|json] [connection options]
+dataphor d4 repl                              [--output text|json] [connection options]
 
 dataphor server run        [--instance <name>] [--logging on|off]
 dataphor server install    [--instance <name>] [--image <path and arguments>]
@@ -51,6 +52,49 @@ Evaluates one D4 expression and prints its value, with no status line around it:
 ```
 
 Give the expression itself; a leading `select` is accepted and makes no difference, so an expression pasted out of Dataphoria's script editor works as it is. An expression that returns a table prints as a table, a list prints as a one-column table named `Elements`, and an expression with no value prints `<No Value>` — the same words Dataphoria's results pane shows (with `--output json` it is `null`).
+
+### `dataphor d4 repl`
+
+An interactive D4 prompt: type a statement, see its result, type another. The session and the process are opened once and used for every submission, so a table created at one prompt is there at the next and a transaction begun at one is still open at the next.
+
+```
+> dataphor d4 repl --in-process --instance Scratch --library-directory D:\Scratch\Libraries --instance-directory D:\Scratch\Instance
+Dataphor D4 prompt on Scratch@this process. Type \h for the list of prompt commands.
+A submission ends at a semicolon outside a string or a comment; an empty line submits what is there.
+dataphor (Scratch@this process) 1> select 6 * 7;
+42
+Statement executed successfully
+dataphor (Scratch@this process) 2> create table T { I : Integer, key { I } };
+Statement executed successfully
+dataphor (Scratch@this process) 3> \q
+```
+
+The prompt names the instance and where it is, because the first mistake at a prompt like this is typing into the wrong server.
+
+**When a submission runs.** A submission ends at a **semicolon that is not inside a string constant or a comment** - the prompt reads what has been typed with the engine's own lexer rather than looking at the last character, so a pasted script with `'a;b'` or `/* ; */` in it is not cut in half. Until that semicolon arrives the prompt reads another line, under a shorter `...>` prompt. **An empty line submits what has been typed as it stands**, which is the way out if the rule ever gets a buffer wrong. A submission that is only whitespace or only a comment runs nothing and prints nothing.
+
+A **D4 error prints and the prompt comes back**, with the session and the process still open: an error ends a submission and never the session. The prompt exits 0 when it ended normally, whatever a submission did along the way.
+
+**Prompt commands** begin with a backslash, so that they cannot collide with D4:
+
+| Command | Meaning |
+|---|---|
+| `\q` | Leave. Ctrl+Z then Enter does the same |
+| `\h` | The list of commands, the editing keys and the two notes below |
+| `\c` | Discard the lines typed since the last submission |
+| `\o text`, `\o json` | Change the output format for the rest of the session. With `json` each submission is one JSON object on its own line |
+
+**Editing and history.** Backspace, Delete, Left, Right, Home and End edit the line; Escape clears it; Ctrl+C abandons it and the buffer under it; Up and Down recall what was submitted earlier in this session. A recalled submission of several lines is shown and loaded as the buffer being built rather than as a line to edit, because several lines cannot be edited as one console line. A line longer than the window is wide scrolls rather than wrapping neatly.
+
+**Nothing you type is written to disk.** The history lives in the running program alone and no file is written, because a file holding what was typed at a D4 prompt would hold `create user ... with password ...` with it. So there is no history to recall from an earlier session, and that is deliberate.
+
+**A running statement cannot be interrupted.** Ctrl+C at the prompt clears the line, but Ctrl+C **during** a statement ends the program - cleanly: an open transaction is rolled back and an engine started with `--in-process` is stopped, but the statement itself is not stopped first. Leaving with a transaction open rolls it back as well, and the prompt says so on the way out.
+
+**With standard input redirected** there is no keyboard to read, so the prompt reads whole lines with no editing, no history, no prompt text and no banner. That is what makes a piped script work, and what keeps its output readable by another program:
+
+```
+echo select 6 * 7; | dataphor d4 repl --host appserver --instance Production
+```
 
 ## Connection options
 

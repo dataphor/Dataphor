@@ -28,6 +28,7 @@
     <Compile Include="CliD4CommandTest.cs" />
     <Compile Include="CliLibraryCommandTest.cs" />
     <Compile Include="CliOutputEncodingTest.cs" />
+    <Compile Include="CliReplTest.cs" />
     <Compile Include="CliServerCommandTest.cs" />
     <Compile Include="ColumnChangeRollbackTest.cs" />
     <Compile Include="ConcurrentDDLTest.cs" />

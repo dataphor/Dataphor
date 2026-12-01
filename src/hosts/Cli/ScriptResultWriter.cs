@@ -34,6 +34,16 @@ namespace Alphora.Dataphor.Cli
 		/// <param name="locator">Where the script came from, for an error message that names a file and a line; null for a script that came from the command line or from standard input.</param>
 		/// <returns>True when the script ran with no error. A script that raised only compiler warnings succeeded.</returns>
 		bool Write(IServerSession session, string script, DebugLocator locator);
+
+		/// <summary>
+		/// <see cref="Write(IServerSession,string,DebugLocator)"/> on a process the caller keeps, rather than on one
+		/// started and stopped around the script.
+		/// </summary>
+		/// <remarks>
+		/// This is what <c>d4 repl</c> writes with: a prompt runs every submission on one process, which is what keeps
+		/// a session table and an open transaction alive from one submission to the next.
+		/// </remarks>
+		bool Write(IServerProcess process, string script, DebugLocator locator);
 	}
 
 	/// <summary>The output formats <c>--output</c> chooses between.</summary>
@@ -70,11 +80,24 @@ namespace Alphora.Dataphor.Cli
 
 		public bool Write(IServerSession session, string script, DebugLocator locator)
 		{
+			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+			try
+			{
+				return Write(process, script, locator);
+			}
+			finally
+			{
+				session.StopProcess(process);
+			}
+		}
+
+		public bool Write(IServerProcess process, string script, DebugLocator locator)
+		{
 			ErrorList errors;
 			TimeSpan elapsed;
 			ScriptExecutionUtility.ExecuteScript
 			(
-				session,
+				process,
 				script,
 				_options,
 				out errors,
@@ -116,6 +139,19 @@ namespace Alphora.Dataphor.Cli
 
 		public bool Write(IServerSession session, string script, DebugLocator locator)
 		{
+			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+			try
+			{
+				return Write(process, script, locator);
+			}
+			finally
+			{
+				session.StopProcess(process);
+			}
+		}
+
+		public bool Write(IServerProcess process, string script, DebugLocator locator)
+		{
 			List<BatchResult> batches = new List<BatchResult>();
 			List<ScriptError> errorDetails = new List<ScriptError>();
 
@@ -124,7 +160,7 @@ namespace Alphora.Dataphor.Cli
 			ErrorList errors = new ErrorList();
 
 			Stopwatch scriptTimer = Stopwatch.StartNew();
-			Read(session, script, locator, batches, errors, errorDetails);
+			Read(process, script, locator, batches, errors, errorDetails);
 			scriptTimer.Stop();
 
 			bool succeeded = !ScriptExecutionUtility.ContainsError(errors);
@@ -148,50 +184,42 @@ namespace Alphora.Dataphor.Cli
 		// flow it copies has not changed since 3.1; if it ever does, lift the batch walk into DAE.Client so that both
 		// formats call one copy of it, rather than editing this one to match.
 		// CliD4CommandTest.BothOutputFormatsStopAFailingScriptAtTheSameBatch is what notices the drift.
-		private void Read(IServerSession session, string script, DebugLocator locator, List<BatchResult> batches, ErrorList errors, List<ScriptError> errorDetails)
+		private void Read(IServerProcess process, string script, DebugLocator locator, List<BatchResult> batches, ErrorList errors, List<ScriptError> errorDetails)
 		{
 			int? batchIndex = null;
 			try
 			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+				IServerScript localScript = process.PrepareScript(script, locator);
 				try
 				{
-					IServerScript localScript = process.PrepareScript(script, locator);
-					try
+					ErrorList parserErrors = new ErrorList();
+					bool parsed = ScriptExecutionUtility.ConvertParserErrors(localScript.Messages, parserErrors);
+					Record(errors, errorDetails, null, parserErrors);
+					if (parsed)
 					{
-						ErrorList parserErrors = new ErrorList();
-						bool parsed = ScriptExecutionUtility.ConvertParserErrors(localScript.Messages, parserErrors);
-						Record(errors, errorDetails, null, parserErrors);
-						if (parsed)
+						bool attemptExecute = true;
+						int index = 0;
+						foreach (IServerBatch batch in localScript.Batches)
 						{
-							bool attemptExecute = true;
-							int index = 0;
-							foreach (IServerBatch batch in localScript.Batches)
-							{
-								batchIndex = index;
+							batchIndex = index;
 
-								// Added before it is run, so that a batch that raises a run-time error is still in the
-								// output with its index, its kind and how long it took before it failed. The error ends
-								// the script either way, as it does in the text format.
-								BatchResult result = new BatchResult();
-								result.Index = index;
-								result.Kind = batch.IsExpression() ? ExpressionKind : StatementKind;
-								batches.Add(result);
+							// Added before it is run, so that a batch that raises a run-time error is still in the
+							// output with its index, its kind and how long it took before it failed. The error ends
+							// the script either way, as it does in the text format.
+							BatchResult result = new BatchResult();
+							result.Index = index;
+							result.Kind = batch.IsExpression() ? ExpressionKind : StatementKind;
+							batches.Add(result);
 
-								ReadBatch(batch, result, ref attemptExecute, errors, errorDetails);
-								batchIndex = null;
-								index++;
-							}
+							ReadBatch(batch, result, ref attemptExecute, errors, errorDetails);
+							batchIndex = null;
+							index++;
 						}
-					}
-					finally
-					{
-						process.UnprepareScript(localScript);
 					}
 				}
 				finally
 				{
-					session.StopProcess(process);
+					process.UnprepareScript(localScript);
 				}
 			}
 			catch (Exception exception)

@@ -30,6 +30,7 @@ namespace Alphora.Dataphor.Cli
 			Command result = new Command("d4", "Run D4 against an instance.");
 			result.Subcommands.Add(NewRunCommand());
 			result.Subcommands.Add(NewEvalCommand());
+			result.Subcommands.Add(ReplCommand.NewCommand());
 			return result;
 		}
 
@@ -84,7 +85,8 @@ namespace Alphora.Dataphor.Cli
 			return result;
 		}
 
-		private static Option<string> NewOutputOption()
+		/// <summary>The <c>--output</c> option, which every command of this group takes.</summary>
+		internal static Option<string> NewOutputOption()
 		{
 			Option<string> result =
 				new Option<string>("--output")
