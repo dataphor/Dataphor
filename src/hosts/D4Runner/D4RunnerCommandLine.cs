@@ -341,6 +341,12 @@ namespace D4Runner
 						// The escaped double quote is left where it is for the next turn of this loop, which then
 						// takes it as the start or end of a quoted run as well. That is what the vendored lexer did,
 						// and a response file in the field may be written to it.
+						// One deliberate difference, and the only one a differential run over the two lexers found
+						// (tool-d4runner-shim's review): a backslash as the very last character of the file is kept
+						// here and was dropped there, because the vendored lexer reached the end of the file by
+						// throwing IndexOutOfRangeException out of the loop that counted backslashes - before the
+						// character it had just read was appended. Dropping a character the file does carry is not
+						// worth reproducing; docs/migration-notes.md records it.
 						if (index == text.Length || text[index] != '"')
 							current.Append('\\');
 						else

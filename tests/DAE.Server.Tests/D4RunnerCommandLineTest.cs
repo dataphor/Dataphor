@@ -348,9 +348,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(usage, Does.Contain("/" + name), "the usage text does not name the " + name + " switch");
 			Assert.That(usage, Does.Contain("@<file>"), "the usage text does not mention response files");
 			Assert.That(usage, Does.Contain("<Script>"), "the usage text does not mention the script itself");
-			// The three switches the short-name collision left without one must not be given one.
-			foreach (char letter in new char[] { 'S', 'E', 'M', 'T', 'W' })
-				Assert.That(usage, Does.Not.Contain("(short form /" + letter + ")"), "the usage text publishes a short form the parser does not accept");
+			// And no letter the parser does not answer to is published as a short form: Password, PasswordEncrypted
+			// and Prompt lost P to Port and have none, the script never had one, and every remaining letter belongs
+			// to nothing at all.
+			for (char letter = 'A'; letter <= 'z'; letter++)
+				if (Char.IsLetter(letter) && !_shortNames.ContainsKey(letter))
+					Assert.That(usage, Does.Not.Contain("(short form /" + letter + ")"), "the usage text publishes /" + letter + " as a short form, which the parser does not accept");
 		}
 
 		/// <summary>The text with every run of whitespace collapsed to one space, so that a wrapped phrase can be found.</summary>
@@ -473,6 +476,37 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(TryParse(new string[] { "@" + path, "/Quiet+" }, out settings, out errors), Is.True);
 				Assert.That(errors, Does.Contain("Error: Can't open command line argument file '" + path + "'"));
 				Assert.That(settings.Quiet, Is.True, "the rest of the command line was not parsed");
+			}
+			finally
+			{
+				TestEnvironment.TryDeleteDirectory(directory);
+			}
+		}
+
+		[Test]
+		public void ABackslashInAResponseFileEscapesADoubleQuoteAndIsOtherwiseLiteral()
+		{
+			string directory = TestEnvironment.NewDirectory("D4RunnerCommandLine");
+			try
+			{
+				// A backslash before anything but a double quote is itself, so a Windows path needs no doubling -
+				// which is the whole reason this rule matters to anyone writing a response file.
+				string plain = WriteResponseFile(directory, "plain.rsp", @"/File:C:\scripts\run.d4");
+				Assert.That(Accepted("@" + plain).File, Is.EqualTo(@"C:\scripts\run.d4"));
+
+				// Before a double quote it escapes it - and then leaves the quote to be read again as a quoting
+				// delimiter, so the same character both lands in the value and opens the quoted run that follows.
+				// That is the vendored lexer's own behaviour, reproduced deliberately (see LexArguments), and it is
+				// why the value below ends up as one argument with a quote and a space in it.
+				string escaped = WriteResponseFile(directory, "escaped.rsp", "/Instance:a\\\"b c\"");
+				Assert.That(Accepted("@" + escaped).Instance, Is.EqualTo("a\"b c"));
+
+				// NOT a characterization, and the one behaviour a differential run over the two lexers found to
+				// differ: the vendored lexer dropped a backslash that was the file's very last character, because it
+				// reached the end of the file by throwing out of the loop that counted backslashes before appending
+				// the one it had read. A character the file carries is kept instead. docs/migration-notes.md records it.
+				string trailing = WriteResponseFile(directory, "trailing.rsp", @"/Instance:ab\");
+				Assert.That(Accepted("@" + trailing).Instance, Is.EqualTo(@"ab\"));
 			}
 			finally
 			{
