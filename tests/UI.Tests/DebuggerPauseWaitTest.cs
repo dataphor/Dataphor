@@ -281,11 +281,12 @@ namespace Alphora.Dataphor.UI.Tests
 				WaitUntil(() => _dataphoria.FailedReads() == 1, "the read never failed");
 				Assert.That(debugger.IsWaitingForPause, Is.True, "a read that threw ended the wait");
 
-				// Waited for rather than read straight off: the read failing and the failure being reported are two steps
-				// on the wait thread - the throw comes out of one Invoke and the report goes in through the next - so the
-				// count of failed reads above can be seen before the report has landed. Still asserted equal to one, and
-				// the pause below is several intervals further on, so a report per interval is still caught here.
+				// Waited for rather than read straight off: the read failing and the failure being reported are two steps on
+				// the wait thread - the throw comes out of one Invoke and the report goes in through the next, which has to
+				// retake the stand-in's lock - so the count of failed reads above becomes readable before the report lands.
 				WaitUntil(() => _dataphoria.ReportedErrors() >= 1, "the failed read was never reported");
+				// Exactly one even here, so that a first failure reported twice is caught where it happens; a report per
+				// interval is what the same assertion at the end of the case catches, several intervals further on.
 				Assert.That(_dataphoria.ReportedErrors(), Is.EqualTo(1), "the failed read was not reported exactly once");
 
 				int reads = _dataphoria.ReadingThreads().Length;
