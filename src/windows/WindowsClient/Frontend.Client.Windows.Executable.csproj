@@ -47,9 +47,12 @@
     carry are the identity at 96 dots per inch.
 
     No ClickOnce properties either (TargetZone, UseApplicationTrust, GenerateManifests, SignManifests,
-    ManifestCertificateThumbprint, ManifestKeyFile) and no PublishFile list: those are partial-trust and
-    ClickOnce-era settings with no .NET equivalent, and dotnet publish with a ClickOnce profile is how .NET 10
-    publishes one. installer-clickonce-client (WS9) builds that profile from this project's real reference closure.
+    ManifestCertificateThumbprint, ManifestKeyFile) and no PublishFile list, and none of them comes back: a ClickOnce
+    deployment of this program is produced outside MSBuild by installer\clickonce\Publish-WindowsClient.ps1, which
+    publishes this project and then writes the manifests with the Microsoft.DotNet.Mage tool - the .NET SDK ships no
+    ClickOnce publish protocol, so there is no profile for a property to belong to. The payload is this project's own
+    reference closure, read off the publish folder, so a reference added here reaches the deployment with no edit
+    there. Partial trust has no replacement at all: the manifest tool refuses to set a trust level on .NET.
   -->
 
   <ItemGroup>
@@ -82,7 +85,10 @@
     Server.Hosting.csproj records the measurement. So the Windows client needs the ASP.NET Core shared runtime as
     well as the .NET one - it already did, through DAE.Client's reference to the server assembly for an embedded
     in-process alias, and referencing the host makes it unmistakable. Every .NET SDK and ASP.NET Core runtime
-    install provides it; installer-clickonce-client is where it has to appear in a prerequisite list.
+    install provides it. installer-clickonce-client settled what that costs a ClickOnce deployment: the payload is
+    published self-contained so that no runtime is a prerequisite at all, because requiring the ASP.NET Core runtime
+    on an end user's desktop to run a forms client is the problem decision D10 took self-contained publishing to
+    avoid for the server. A site that publishes framework-dependent instead needs both runtimes on every machine.
   -->
   <ItemGroup>
     <PackageReference Include="CoreWCF.NetTcp" />
