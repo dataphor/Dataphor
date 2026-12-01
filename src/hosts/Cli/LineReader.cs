@@ -74,7 +74,7 @@ namespace Alphora.Dataphor.Cli
 	}
 
 	/// <summary>The real console's keyboard.</summary>
-	public sealed class ConsoleKeySource : IKeySource
+	internal sealed class ConsoleKeySource : IKeySource
 	{
 		// NOTE: Ctrl+C is input only while TreatControlCAsInput is set, and it is set for the one read rather than for
 		// the whole prompt so that a Ctrl+C pressed while a statement is running still reaches
@@ -143,9 +143,17 @@ namespace Alphora.Dataphor.Cli
 
 		public bool IsInteractive { get { return true; } }
 
+		/// <remarks>
+		/// The line break the prompt puts after the last line of a submission is dropped, so that a submission of a
+		/// single line is remembered as a single line: it is a line break in the entry that decides whether Up offers
+		/// it as a line to edit or hands it back as the buffer, and every submission reaches here with a trailing one.
+		/// </remarks>
 		public void Remember(string submission)
 		{
 			if (String.IsNullOrEmpty(submission))
+				return;
+			submission = submission.TrimEnd('\r', '\n');
+			if (submission.Length == 0)
 				return;
 			// A submission identical to the last one is not remembered twice: Up walking back over a repeated statement
 			// several times says nothing.
@@ -272,9 +280,7 @@ namespace Alphora.Dataphor.Cli
 				// Shown and handed back whole: a buffer of several lines is not editable as one console line, so the
 				// operator sees it above the prompt and submits or discards it from the continuation prompt.
 				_output.WriteLine();
-				_output.Write(text);
-				if (!text.EndsWith("\n", StringComparison.Ordinal))
-					_output.WriteLine();
+				_output.WriteLine(text);
 				return new Line(LineKind.Recalled, text);
 			}
 
@@ -310,7 +316,7 @@ namespace Alphora.Dataphor.Cli
 	/// written: there is nobody to read one, and a prompt interleaved with the results would spoil the one thing a
 	/// piped session is for, which is another program reading what this one writes.
 	/// </remarks>
-	public sealed class PlainLineSource : ILineSource
+	internal sealed class PlainLineSource : ILineSource
 	{
 		public PlainLineSource(TextReader input)
 		{
@@ -337,7 +343,7 @@ namespace Alphora.Dataphor.Cli
 	}
 
 	/// <summary>Which kind of line source this process has.</summary>
-	public static class LineSource
+	internal static class LineSource
 	{
 		/// <summary>The editing reader where there is a console, and the plain reader where standard input is redirected.</summary>
 		/// <remarks>

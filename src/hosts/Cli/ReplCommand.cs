@@ -84,7 +84,7 @@ namespace Alphora.Dataphor.Cli
 						// Said before the process goes: stopping it rolls the transaction back, and an operator who
 						// left one open has to know that the work in it is gone.
 						if (process.InTransaction)
-							outputWriter.WriteLine("A transaction is still open; leaving rolls it back.");
+							error.WriteLine("A transaction is still open; leaving rolls it back.");
 						session.Session.StopProcess(process);
 					}
 				}
@@ -168,6 +168,7 @@ namespace Alphora.Dataphor.Cli
 				switch (line.Kind)
 				{
 					case LineKind.EndOfInput:
+						EndOfInput();
 						return ExitCode.Success;
 
 					case LineKind.Abandoned:
@@ -178,7 +179,8 @@ namespace Alphora.Dataphor.Cli
 						// Loaded as the buffer being built rather than run: the operator submits it from the
 						// continuation prompt with an empty line, or discards it.
 						_buffer.Length = 0;
-						_buffer.Append(line.Text);
+						_buffer.Append(line.Text.TrimEnd('\r', '\n'));
+						_buffer.Append(Environment.NewLine);
 						continue;
 				}
 
@@ -186,7 +188,10 @@ namespace Alphora.Dataphor.Cli
 				if (IsCommand(text))
 				{
 					if (!Obey(text.Trim()))
+					{
+						NoteDiscardedBuffer();
 						return ExitCode.Success;
+					}
 					continue;
 				}
 
@@ -207,6 +212,29 @@ namespace Alphora.Dataphor.Cli
 
 				Submit();
 			}
+		}
+
+		/// <summary>What becomes of the buffer the end of the input arrives on top of.</summary>
+		/// <remarks>
+		/// A script's last statement needs no terminator - <c>d4 run</c> runs one without it - so a session reading
+		/// a pipe runs what is left rather than dropping it in silence. A person gets the opposite: Ctrl+Z on a
+		/// half-typed statement is leaving rather than a request to run it.
+		/// </remarks>
+		private void EndOfInput()
+		{
+			if (_lines.IsInteractive)
+				NoteDiscardedBuffer();
+			else
+				Submit();
+		}
+
+		/// <summary>Says that the lines typed since the last submission are going unrun, where there are any.</summary>
+		/// <remarks>Said rather than left silent: the lines are gone with the prompt, and a submission dropped without a word reads as one that ran.</remarks>
+		private void NoteDiscardedBuffer()
+		{
+			if (!D4Submission.HasNothingToRun(_buffer.ToString()))
+				_error.WriteLine("The lines typed since the last submission were not submitted, and are discarded.");
+			_buffer.Length = 0;
 		}
 
 		/// <summary>The prompt to read the next line with: the full one for a new submission, an aligned one under it.</summary>

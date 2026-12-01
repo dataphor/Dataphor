@@ -55,6 +55,24 @@ namespace Alphora.Dataphor.Cli
 		/// <summary>One JSON object on standard output and nothing else on standard output.</summary>
 		public const string JsonFormatName = "json";
 
+		/// <summary>Runs <paramref name="script"/> on a process of its own and writes what it produced.</summary>
+		/// <remarks>
+		/// One copy for both formats: the process a script of its own gets is this program's rule rather than
+		/// either format's, and a second copy of it is a second place for the stop to go missing from.
+		/// </remarks>
+		public static bool WriteOnItsOwnProcess(IScriptResultWriter writer, IServerSession session, string script, DebugLocator locator)
+		{
+			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+			try
+			{
+				return writer.Write(process, script, locator);
+			}
+			finally
+			{
+				session.StopProcess(process);
+			}
+		}
+
 		public static IScriptResultWriter New(string format, TextWriter output, TextWriter error, ScriptExecuteOption options)
 		{
 			return
@@ -80,15 +98,7 @@ namespace Alphora.Dataphor.Cli
 
 		public bool Write(IServerSession session, string script, DebugLocator locator)
 		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				return Write(process, script, locator);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			return ScriptResultWriter.WriteOnItsOwnProcess(this, session, script, locator);
 		}
 
 		public bool Write(IServerProcess process, string script, DebugLocator locator)
@@ -139,15 +149,7 @@ namespace Alphora.Dataphor.Cli
 
 		public bool Write(IServerSession session, string script, DebugLocator locator)
 		{
-			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				return Write(process, script, locator);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			return ScriptResultWriter.WriteOnItsOwnProcess(this, session, script, locator);
 		}
 
 		public bool Write(IServerProcess process, string script, DebugLocator locator)

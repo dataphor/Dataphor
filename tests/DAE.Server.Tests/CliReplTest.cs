@@ -101,7 +101,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			keys.Type("abc");
 			keys.Press(ConsoleKey.Enter);
 			Assert.That(reader.ReadLine("> ").Text, Is.EqualTo("abc"));
-			reader.Remember("abc");
+			reader.Remember("abc" + Environment.NewLine);
 
 			// Type xyz, move back two, insert Q, delete what the cursor is on: x Q z.
 			keys.Type("xyz");
@@ -112,7 +112,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			keys.Press(ConsoleKey.Enter);
 			Assert.That(reader.ReadLine("> ").Text, Is.EqualTo("xQz"));
 
-			// Up recalls the submitted buffer, Home and Backspace and End leave it as it is, and Enter returns it.
+			// Up recalls the submitted buffer as a line to edit - of one line, which is what most submissions are -
+			// and Home and Backspace and End leave it as it is, and Enter returns it.
 			keys.Press(ConsoleKey.UpArrow);
 			keys.Press(ConsoleKey.Home);
 			keys.Press(ConsoleKey.Backspace);
@@ -144,7 +145,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// Returned without waiting for Enter, and as the buffer being built: several lines cannot be edited as one
 			// console line, so the prompt loads them and the operator submits or discards them from there.
 			Assert.That(recalled.Kind, Is.EqualTo(LineKind.Recalled));
-			Assert.That(recalled.Text, Is.EqualTo(submitted));
+			Assert.That(recalled.Text, Is.EqualTo(submitted.TrimEnd('\r', '\n')));
 			Assert.That(drawing.ToString(), Does.Contain("create table T"), "the recalled buffer was not shown, so the operator cannot see what they are about to run");
 		}
 
@@ -180,7 +181,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						"CliReplPiped",
 						"create table ReplTable { ID : Integer, key { ID } };",
 						"insert row { 7 ID } into ReplTable;",
-						"select ReplTable;"
+						"select ReplTable;",
+						// A script's last statement needs no terminator, as it needs none given to d4 run: the end of
+						// the input runs what is left rather than dropping it.
+						"select 6 * 7"
 					);
 
 				Assert.That(ran.ExitCode, Is.EqualTo(ExitCode.Success), ran.Diagnosis);
@@ -188,6 +192,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// first submission is there for the third.
 				Assert.That(ran.Output, Does.Contain("ID"), ran.Diagnosis);
 				Assert.That(ran.Output, Does.Contain("7"), ran.Diagnosis);
+				Assert.That(ran.Output, Does.Contain("42"), "the statement the script ended on without a terminator did not run: " + ran.Diagnosis);
 				// No prompt and no banner where there is nobody to read them: what a piped session writes is read by
 				// another program.
 				Assert.That(ran.Output, Does.Not.Contain("dataphor ("), ran.Diagnosis);
@@ -248,7 +253,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					);
 
 				Assert.That(left.ExitCode, Is.EqualTo(ExitCode.Success), left.Diagnosis);
-				Assert.That(left.Output, Does.Contain("rolls it back"), "leaving said nothing about the open transaction: " + left.Diagnosis);
+				Assert.That(left.Error, Does.Contain("rolls it back"), "leaving said nothing about the open transaction: " + left.Diagnosis);
 
 				// A fresh connection to the same instance: the table created inside the uncommitted transaction is not
 				// there, so stopping the process rolled the transaction back rather than committing it.

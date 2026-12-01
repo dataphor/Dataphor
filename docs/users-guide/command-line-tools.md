@@ -84,17 +84,19 @@ A **D4 error prints and the prompt comes back**, with the session and the proces
 | `\c` | Discard the lines typed since the last submission |
 | `\o text`, `\o json` | Change the output format for the rest of the session. With `json` each submission is one JSON object on its own line |
 
-**Editing and history.** Backspace, Delete, Left, Right, Home and End edit the line; Escape clears it; Ctrl+C abandons it and the buffer under it; Up and Down recall what was submitted earlier in this session. A recalled submission of several lines is shown and loaded as the buffer being built rather than as a line to edit, because several lines cannot be edited as one console line. A line longer than the window is wide scrolls rather than wrapping neatly.
+**Editing and history.** Backspace, Delete, Left, Right, Home and End edit the line; Escape clears it; Ctrl+C abandons it and the buffer under it; Up and Down recall what was submitted earlier in this session. A recalled submission of several lines is shown and loaded as the buffer being built rather than as a line to edit, because several lines cannot be edited as one console line. A line longer than the window is wide wraps onto the next row, and editing it from there redraws only the last row, so the rows above it are left showing what was typed before.
 
 **Nothing you type is written to disk.** The history lives in the running program alone and no file is written, because a file holding what was typed at a D4 prompt would hold `create user ... with password ...` with it. So there is no history to recall from an earlier session, and that is deliberate.
 
-**A running statement cannot be interrupted.** Ctrl+C at the prompt clears the line, but Ctrl+C **during** a statement ends the program - cleanly: an open transaction is rolled back and an engine started with `--in-process` is stopped, but the statement itself is not stopped first. Leaving with a transaction open rolls it back as well, and the prompt says so on the way out.
+**A running statement cannot be interrupted.** Ctrl+C at the prompt clears the line, but Ctrl+C **during** a statement ends the program - cleanly: an open transaction is rolled back and an engine started with `--in-process` is stopped, but the statement itself is not stopped first. Leaving with a transaction open rolls it back as well, and the prompt says so on standard error on the way out. Leaving with lines typed but not yet submitted - with `\q`, or with Ctrl+Z - discards them, and says that too.
 
-**With standard input redirected** there is no keyboard to read, so the prompt reads whole lines with no editing, no history, no prompt text and no banner. That is what makes a piped script work, and what keeps its output readable by another program:
+**With standard input redirected** there is no keyboard to read, so the prompt reads whole lines with no editing, no history, no prompt text and no banner. That is what makes a piped script work, and what keeps its output readable by another program - standard output carries the submissions' results and nothing else, the two notices above going to standard error. A redirected script's last statement needs no terminating semicolon, as a script given to `dataphor d4 run` does not:
 
 ```
 echo select 6 * 7; | dataphor d4 repl --host appserver --instance Production
 ```
+
+A piped session still exits 0 whatever its submissions did, so a script whose result has to decide something - a deployment step, a build - belongs in `dataphor d4 run -`, which reads the same script from standard input and exits non-zero on the first error.
 
 ## Connection options
 
