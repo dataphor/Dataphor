@@ -223,6 +223,13 @@ namespace DAE.Benchmarks
 		// measures the options a fresh instance gets.
 		public const string CatalogStoreConnectionString = @"Data Source=%CatalogPath%\DAECatalog";
 
+		/// <summary>The user a benchmark connects as. One place for the pair, because every class in this program connects
+		/// the same way and a second copy of it would be a second thing to change if the instance layout ever ships a
+		/// different default.</summary>
+		public const string DefaultUserID = "Admin";
+
+		public const string DefaultPassword = "";
+
 		/// <summary>Copies the named libraries from the runtime layout. None is valid: System is built in, and the server creates General.</summary>
 		public BenchmarkServerInstance(string name, params string[] libraryNames)
 		{
@@ -287,7 +294,7 @@ namespace DAE.Benchmarks
 
 		public IServerSession Connect()
 		{
-			return Connect(new SessionInfo("Admin", ""));
+			return Connect(new SessionInfo(DefaultUserID, DefaultPassword));
 		}
 
 		/// <summary>Connects with session settings of the benchmark's choosing - the plan cache, for one, which CatalogLoadBenchmarks measures both ways.</summary>

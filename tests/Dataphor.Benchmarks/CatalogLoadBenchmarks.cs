@@ -790,13 +790,9 @@ RegisterLibrary('Sample.Forms');
 
 		#region Sessions, processes and reporting
 
-		public const string DefaultUserID = "Admin";
-
-		public const string DefaultPassword = "";
-
 		private static SessionInfo NewSessionInfo(bool usePlanCache)
 		{
-			SessionInfo result = new SessionInfo(DefaultUserID, DefaultPassword);
+			SessionInfo result = new SessionInfo(BenchmarkServerInstance.DefaultUserID, BenchmarkServerInstance.DefaultPassword);
 			result.UsePlanCache = usePlanCache;
 			return result;
 		}

@@ -56,7 +56,8 @@ namespace DAE.Benchmarks
 		/// <summary>
 		/// How many measured iterations each benchmark of <see cref="EngineBenchmarks"/> runs; see
 		/// <see cref="WarmupCount"/> for why the count is stated rather than found, and
-		/// <see cref="CatalogLoadBenchmarks.IterationCount"/> for the one class that states a different one.
+		/// <see cref="CatalogLoadBenchmarks.IterationCount"/> and
+		/// <see cref="ExpressionCompilationBenchmarks.IterationCount"/> for the two classes that state a different one.
 		/// </summary>
 		/// <remarks>
 		/// Ten, not five: the two engine-start benchmarks vary by about a sixth of their mean between iterations on the
@@ -108,7 +109,7 @@ namespace DAE.Benchmarks
 			try
 			{
 				if (PrintsSomethingInsteadOfRunning(arguments))
-					// One switcher over both classes, so that --list and --help print one answer rather than one per class.
+					// One switcher over every class, so that --list and --help print one answer rather than one per class.
 					summaries.AddRange(BenchmarkSwitcher.FromTypes(Array.ConvertAll(EveryBenchmarkClass, entry => entry.BenchmarkClass)).Run(arguments, Configuration(IterationCount)));
 				else
 					// One switcher per class, because a configuration's job applies to every class the switcher is given
@@ -182,7 +183,7 @@ namespace DAE.Benchmarks
 		/// inside artifacts/.
 		/// </summary>
 		/// <remarks>
-		/// The iteration count is a parameter rather than a constant because the two benchmark classes want different
+		/// The iteration count is a parameter rather than a constant because the three benchmark classes want different
 		/// ones, and a configuration's job applies to every class the switcher it is given runs. <see cref="Main"/> is
 		/// where that is arranged.
 		/// </remarks>

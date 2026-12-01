@@ -220,7 +220,7 @@ for var LIndex := 1 to {1} do
 					instance.ExecuteScript(EngineBenchmarks.LiftTheMemoryDeviceRowCapScript);
 					instance.ExecuteScript(FillScript);
 
-					SessionInfo sessionInfo = new SessionInfo(DefaultUserID, DefaultPassword);
+					SessionInfo sessionInfo = new SessionInfo(BenchmarkServerInstance.DefaultUserID, BenchmarkServerInstance.DefaultPassword);
 					sessionInfo.UsePlanCache = false;
 					IServerSession session = instance.Connect(sessionInfo);
 					_process = session.StartProcess(new ProcessInfo(session.SessionInfo));
@@ -492,10 +492,6 @@ for var LIndex := 1 to {1} do
 		#endregion
 
 		#region What the summary cannot hold: the compiled count, the prepare cost and the memo's hit rate
-
-		public const string DefaultUserID = "Admin";
-
-		public const string DefaultPassword = "";
 
 		private IServerExpressionPlan PrepareAndCheck(string expression)
 		{
