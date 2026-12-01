@@ -130,7 +130,10 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [On disk](architecture/on-disk.md): where a deployment's files live.
   - [What is alive](architecture/what-is-alive.md): which projects are in use, which are parked, and what the port removed.
   - [Third-party code in the tree](architecture/third-party-code.md): the third-party libraries and binaries the tree carries.
-- [Modernization plan](modernization-plan.md): the plan for moving Dataphor to .NET 10, with its workstreams, decisions and sequencing.
+- [Modernization plan](modernization-plan.md): the plan for moving Dataphor to .NET 10, with its workstreams, decisions and sequencing. Three records that used to be sections of it are pages beside it now, under `modernization-plan/`:
+  - [Known defects](modernization-plan/known-defects.md): the bugs the port has found, cited by number as K1…, each naming the workstream that fixes it.
+  - [Appendix A Spike results](modernization-plan/appendix-a-spike-results.md): what the baseline survey's spike measured — the source patches, the compile result per project, the runtime results.
+  - [Appendix B Inventory](modernization-plan/appendix-b-inventory.md): what the baseline survey counted — the size of the tree, the compiler constants, the wire contracts, the tests, the checked-in bulk.
 - [Migration notes](migration-notes.md): the changes that an application, a deployment script or a custom extension will notice. The index; the entries are on one page per kind of thing an application contains, under `migration-notes/`:
   - [D4 language](migration-notes/d4-language.md): statements, expressions, operator signatures, registered D4 class names, error codes.
     - [Printed and scripted D4](migration-notes/d4-language/printed-and-scripted-d4.md): the D4 the server writes out rather than runs.

@@ -23,7 +23,7 @@ It replaces the old *Authoring Documentation* appendix, which described editing 
 | `contributing/` | This folder: how to build, test and document the project. |
 | `images/` | Every image, for every page. |
 
-Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md), [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/`, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
+Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/`, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
 
 ## One folder is generated, and must not be edited by hand
 

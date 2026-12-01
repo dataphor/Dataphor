@@ -4,7 +4,7 @@ Dataphor is a relational application platform: a database engine with its own la
 
 **The repo is mid-modernization (.NET Framework 4.5.2 → .NET 10).** Before any non-trivial work read:
 
-- [docs/modernization-plan.md](docs/modernization-plan.md) — the master plan: workstreams, decisions, sequencing, known defects. Tickets anchor to its sections.
+- [docs/modernization-plan.md](docs/modernization-plan.md) — the master plan: workstreams, decisions, sequencing. Tickets anchor to its sections. Three records sit beside it under `docs/modernization-plan/`: the [known defects](docs/modernization-plan/known-defects.md) the port has found, cited by number as K1…, and the spike-results and inventory appendices of the baseline survey.
 - [docs/architecture.md](docs/architecture.md) — how the pieces fit, what talks to what, where things live on disk.
 - [docs/migration-notes.md](docs/migration-notes.md) — the index of the running list of changes an application or custom extension will notice; the entries are on one page per kind of thing an application contains, under `docs/migration-notes/`. If your change is one, add it to the page for the artifact it changes, in the same commit, with a `Look for` cell naming the literal strings an application would contain if the change affects it — or the `nothing literal - <how to tell instead>` form where it has none. `tools/docs-migration-notes/README.md` states the rule and `python tools/docs-migration-notes/check_notes.py` checks it.
 
