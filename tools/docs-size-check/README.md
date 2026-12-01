@@ -78,6 +78,7 @@ These documents are long and are in no set of `CHECKED`. Do not add them: the re
 | `docs/modernization-plan/appendix-b-inventory.md` | 400 | The same: what that survey counted. |
 | `docs/perf-baseline.md` | 3,565 | A record of measurements with the procedure that produced them, not architecture prose. |
 | `docs/coverage-report.md` | 3,567 | The same: the output of one measured run. |
+| `docs/precompilation-research.md` | 2,898 | The same: what one research pass measured, with the procedure that reproduces it and the recommendation it supports. |
 | the converted user, developer and reference documentation | — | Its structure comes from the books it was converted from. |
 
 Counts re-measured 2026-12-01 with this tool's own rule (`--limit 0` against a set holding them). `docs/migration-notes.md` used to be on this list; it is inside the gate now, as the index of the second set. The plan's three record pages joined it when `debt-split-the-modernization-plan` moved them out of the plan — `tools/docs-split-plan/README.md` says what that move did.

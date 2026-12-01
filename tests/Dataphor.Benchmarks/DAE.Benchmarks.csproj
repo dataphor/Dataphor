@@ -59,6 +59,7 @@
 
   <ItemGroup>
     <Compile Include="BenchmarkServerInstance.cs" />
+    <Compile Include="CatalogLoadBenchmarks.cs" />
     <Compile Include="EngineBenchmarks.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

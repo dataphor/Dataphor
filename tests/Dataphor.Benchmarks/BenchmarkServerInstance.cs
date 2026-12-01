@@ -287,7 +287,13 @@ namespace DAE.Benchmarks
 
 		public IServerSession Connect()
 		{
-			return _server.Connect(new SessionInfo("Admin", ""));
+			return Connect(new SessionInfo("Admin", ""));
+		}
+
+		/// <summary>Connects with session settings of the benchmark's choosing - the plan cache, for one, which CatalogLoadBenchmarks measures both ways.</summary>
+		public IServerSession Connect(SessionInfo sessionInfo)
+		{
+			return _server.Connect(sessionInfo);
 		}
 
 		/// <summary>Runs D4 on a session and process of its own.</summary>

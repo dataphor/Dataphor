@@ -14,12 +14,15 @@ using BenchmarkDotNet.Reports;
 using BenchmarkDotNet.Running;
 using BenchmarkDotNet.Toolchains.InProcess.NoEmit;
 
+using Perfolizer.Horology;
+
 namespace DAE.Benchmarks
 {
 	/// <summary>
 	/// The benchmark program's entry point and the BenchmarkDotNet configuration every measurement runs under.
-	/// <see cref="EngineBenchmarks"/> holds the measurements themselves; README.md says how to run this and what a run
-	/// costs, and docs/perf-baseline.md carries the numbers.
+	/// <see cref="EngineBenchmarks"/> and <see cref="CatalogLoadBenchmarks"/> hold the measurements themselves; README.md
+	/// says how to run this and what a run costs, and docs/perf-baseline.md and docs/precompilation-research.md carry the
+	/// numbers, one document per benchmark class.
 	/// </summary>
 	public static class Program
 	{
@@ -44,13 +47,15 @@ namespace DAE.Benchmarks
 		/// </remarks>
 		public const int WarmupCount = 1;
 
-		// NOTE: four benchmarks at ten iterations cost about 100 seconds of wall clock on the slow machine class, which is
-		// inside what a ticket can run. The cost is proportional in both directions: if benchmarks are added or this count
-		// is raised and a run grows past about ten minutes, it stops being agent-runnable and becomes a by-hand step, which
+		// NOTE: this class's four benchmarks at ten iterations cost about 100 seconds of wall clock on the slow machine
+		// class, and CatalogLoadBenchmarks' eighteen cases at its own lower count cost most of the rest of the run
+		// README.md records. The cost is proportional in both directions: if benchmarks are added or a count is raised and
+		// a run grows past about ten minutes, it stops being agent-runnable and becomes a by-hand step, which
 		// docs/perf-baseline.md and README.md would then have to say.
 		/// <summary>
-		/// How many measured iterations each benchmark runs; see <see cref="WarmupCount"/> for why the count is stated
-		/// rather than found.
+		/// How many measured iterations each benchmark of <see cref="EngineBenchmarks"/> runs; see
+		/// <see cref="WarmupCount"/> for why the count is stated rather than found, and
+		/// <see cref="CatalogLoadBenchmarks.IterationCount"/> for the one class that states a different one.
 		/// </summary>
 		/// <remarks>
 		/// Ten, not five: the two engine-start benchmarks vary by about a sixth of their mean between iterations on the
@@ -63,6 +68,19 @@ namespace DAE.Benchmarks
 		/// <summary>What a run with no arguments does: every benchmark. BenchmarkDotNet would otherwise ask interactively, which a scripted or agent-driven run cannot answer.</summary>
 		private static readonly string[] EveryBenchmark = ["--filter", "*"];
 
+		/// <summary>Every benchmark class, in the order a run measures them, each run under its own configuration.</summary>
+		/// <remarks>
+		/// Named rather than discovered from the assembly, because each class's iteration count is named here too and a
+		/// class added to the assembly and not to this list would run under no configuration at all - which a reader of
+		/// IterationCountOf would see, and a reader of a BenchmarkSwitcher.FromAssembly call would not.
+		/// </remarks>
+		private static readonly Type[] EveryBenchmarkClass = [typeof(EngineBenchmarks), typeof(CatalogLoadBenchmarks)];
+
+		private static int IterationCountOf(Type benchmarkClass)
+		{
+			return benchmarkClass == typeof(CatalogLoadBenchmarks) ? CatalogLoadBenchmarks.IterationCount : IterationCount;
+		}
+
 		public static int Main(string[] args)
 		{
 #if DEBUG
@@ -72,7 +90,27 @@ namespace DAE.Benchmarks
 			Console.Error.WriteLine("This is a Debug build: its numbers belong in no baseline table. Build and run with -c Release.");
 #endif
 
-			IEnumerable<Summary> summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args.Length == 0 ? EveryBenchmark : args, Configuration());
+			string[] arguments = args.Length == 0 ? EveryBenchmark : args;
+			List<Summary> summaries = new List<Summary>();
+			try
+			{
+				if (PrintsSomethingInsteadOfRunning(arguments))
+					// One switcher over both classes, so that --list and --help print one answer rather than one per class.
+					summaries.AddRange(BenchmarkSwitcher.FromTypes(EveryBenchmarkClass).Run(arguments, Configuration(IterationCount)));
+				else
+					// One switcher per class, because a configuration's job applies to every class the switcher is given
+					// and CatalogLoadBenchmarks runs fewer iterations than this class does; it says why. A filter that
+					// matches nothing in one of the two is not a failure - the check below counts what both measured.
+					foreach (Type benchmarkClass in EveryBenchmarkClass)
+						summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(IterationCountOf(benchmarkClass))));
+			}
+			finally
+			{
+				// The templates CatalogLoadBenchmarks built are shared by every case at their size, so no global cleanup
+				// could dispose them; here is the first point at which the run is over. Before the process-exit handler
+				// that removes the run directory, so that a run leaves nothing behind that it could have removed.
+				CatalogLoadBenchmarks.DisposeTheTemplates();
+			}
 
 			int measured = 0;
 			bool failed = false;
@@ -113,8 +151,16 @@ namespace DAE.Benchmarks
 			return false;
 		}
 
-		/// <summary>The configuration: the default one's columns, loggers and exporters, this program's job, and an artifacts path inside artifacts/.</summary>
-		private static IConfig Configuration()
+		/// <summary>
+		/// The configuration: the default one's columns, loggers and exporters, this program's job, and an artifacts path
+		/// inside artifacts/.
+		/// </summary>
+		/// <remarks>
+		/// The iteration count is a parameter rather than a constant because the two benchmark classes want different
+		/// ones, and a configuration's job applies to every class the switcher it is given runs. <see cref="Main"/> is
+		/// where that is arranged.
+		/// </remarks>
+		private static IConfig Configuration(int iterationCount)
 		{
 			Job job =
 				Job.Default
@@ -130,7 +176,7 @@ namespace DAE.Benchmarks
 					.WithToolchain(InProcessNoEmitToolchain.Instance)
 					.WithStrategy(RunStrategy.Monitoring)
 					.WithWarmupCount(WarmupCount)
-					.WithIterationCount(IterationCount)
+					.WithIterationCount(iterationCount)
 					// One invocation per iteration, so that an iteration is exactly one engine's life and the iteration
 					// setup and cleanup run once around it. BenchmarkDotNet requires the invocation count to be a multiple
 					// of the unroll factor, so both are 1.
@@ -140,6 +186,11 @@ namespace DAE.Benchmarks
 			return
 				ManualConfig.Create(DefaultConfig.Instance)
 					.AddJob(job)
+					// Milliseconds, stated rather than chosen: BenchmarkDotNet scales a summary's time column to its
+					// smallest mean, so one sub-millisecond case would print every other mean in that summary as six
+					// figures of microseconds. The published tables are in milliseconds and the exports are carried into
+					// them by hand, so the unit has to be the same in every run.
+					.WithSummaryStyle(SummaryStyle.Default.WithTimeUnit(TimeUnit.Millisecond))
 					.WithArtifactsPath(Path.Combine(BenchmarkEnvironment.ArtifactsDirectory, ArtifactsFolderName));
 		}
 	}
