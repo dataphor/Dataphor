@@ -33,6 +33,8 @@ Each table of the record is `| Status | Change | Look for | What to do |`. The f
 
 **An operator's name is the term; its argument list is not.** `` `ScriptCatalog()` `` is right because that operator takes no arguments and the empty parentheses are what an application contains, but a `Script('MyOperator')` call contains no `Script()`, so that entry's term is `` `Script` ``. A cell written from the entry's own prose inherits the prose's shorthand - prose writes `Script()` for "the `Script` operator" - and a parenthesized term that no call matches is the invented-symbol failure in a different costume.
 
+**A statement fragment is a term only in the one spelling the grammar forces.** Parts of a D4 statement are optional or variable, and a term that carries one of them misses every application that wrote the other: `attach operator F to ...` and `attach F to ...` are the same statement, because the parser takes the `operator` keyword only if it is there, and `libraries/Frontend/Documents/Register.d4` writes it both ways; an event clause is written `on change` or `on { change, validate }`, and no D4 in this tree writes `on validate` at all - every validate handler in it is `on { validate }`. So the term is the part the grammar forces, `attach` and `detach`, and the event kind is left to the entry's prose. Keyword case is the exception that needs no rule: the lexer compares a keyword with `StringComparison.Ordinal`, so the lowercase spelling is the only one.
+
 **An entry with nothing greppable says so**, in this form:
 
 ```
@@ -106,6 +108,8 @@ The key is a hash rather than a position because the record is appended to const
 |---|---|
 | `d4-language/printed-and-scripted-d4.md` | the D4 text the server writes out rather than runs: a stored create script, `ScriptCatalog()` and `Script` output, the emitter's spelling and its tag order. An application that compares emitted D4 as text, or that rebuilds a catalog from scripts, is the reader |
 | `d4-language/defaults-checks-and-handlers.md` | a column's or a table's default, check and event handler, and what a client outside the server - a form, in practice - is told about them while it is running |
+
+**`d4-language.md` is the page that will want a third child first.** It is the fullest page of the record, and it is also the one the two sections still to be filled are most likely to add to - an entry about a D4 class name a removed extension type was registered under belongs to it however the entry is worded. So measure the parent before assigning a section's entries to it, and when it passes the limit again the answer is another child, not a reassignment of entries that already belong there. `check_notes.py` prints every page's running total, so take the number from a run rather than from this file.
 
 ## The limit, and why it is not 1,500
 

@@ -82,7 +82,7 @@ D4, catalog and libraries	f7686be0a82b	docs/migration-notes/d4-transactions.md	A
 D4, catalog and libraries	982022d2d625	docs/migration-notes/d4-language.md	An `insert`, `update` or `delete` whose target narrows
 D4, catalog and libraries	52493536092b	docs/migration-notes/d4-values.md	A table assignment (`MyTable := <expression>`) evaluates its
 D4, catalog and libraries	64d15d36b2f4	docs/migration-notes/d4-language.md	Reading JSON through the `System.Internet` library fails if
-D4, catalog and libraries	cb5d05067ded	docs/migration-notes/d4-transactions.md	A statement no longer fails because the connection
+D4, catalog and libraries	cb5d05067ded	docs/migration-notes/d4-language.md	A statement no longer fails because the connection
 D4, catalog and libraries	e2fb114121ac	docs/migration-notes/d4-transactions.md	A read of another Dataphor server inside a
 D4, catalog and libraries	c7f44eb08714	docs/migration-notes/d4-language.md	A `System.Internet` `Dynamic` (JSON) value can now be
 D4, catalog and libraries	50f30ccd16f6	docs/migration-notes/d4-transactions.md	A transaction reaches a back-end database, or another
