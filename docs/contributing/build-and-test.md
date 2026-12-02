@@ -32,7 +32,7 @@ dotnet test tests/DAE.Server.Tests --filter "Name=Lexer|Name=Transaction.Atomici
 dotnet test tests/DAE.Server.Tests --no-build -- "NUnit.Where=class =~ '^Alphora\.Dataphor\.DAE\.Server\.Tests\.C'"
 ```
 
-AGENTS.md carries a set of five such commands that together run the whole suite in parts, each short enough to watch, and explains why they partition it rather than overlapping. Per-test detail — the per-ticket summary of the coverage scripts, and the error text of each recorded known failure — prints only with `--logger "console;verbosity=normal"`.
+AGENTS.md carries a set of six such commands that together run the whole suite in parts, each short enough to watch, and explains why they partition it rather than overlapping. Per-test detail — the per-ticket summary of the coverage scripts, and the error text of each recorded known failure — prints only with `--logger "console;verbosity=normal"`.
 
 ## The runtime layout
 
