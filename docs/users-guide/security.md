@@ -78,6 +78,8 @@ create right System.CreateServer;
 
 It then exists like any other right, granted to its owner (and to `Admin` and `System`, which no right constrains), and the statement is refused for everyone else. Measured 2026-12-01 against a server started from the 4.0 sources: before that statement, an account created with `CreateUser` can define a server link and make the server open an outbound connection to a host and port of its choosing through `EvaluateOn`; after it, the same account is refused, naming `System.CreateServer`.
 
+**Creating the right changes behaviour, so weigh it first.** "Everyone else" includes any application that runs the statement today under an ordinary account and succeeds only because the right is missing. Work out which accounts need the statement and grant it to them in the same sitting — `GrantRightToUser` or `GrantRightToRole`. The caution applies more to `System.CreateRight` than to `System.CreateServer`: an application that defines its own rights at run time runs `create right`, and defining application rights is something this chapter's summary invites applications to do.
+
 ### Roles
 
 A role is a group of right assignments in the Dataphor Server. The Dataphor Server defines several system roles which it uses to manage basic system rights. Users can be assigned to any number of roles. When a user is a member of a role, the right assignments in that role are applied to the user. A role is a catalog object with rights and ownership.
@@ -100,12 +102,12 @@ The list above does not say how many accounts are in each role, and that is what
 | Role | Members on a new catalog | What it holds |
 |---|---|---|
 | `System.User` | **every account** | What the engine and most libraries grant for ordinary use. `CreateUser` and `CreateUserWithEncryptedPassword` add each account to this role as they create it, so there is no such thing as an account outside it. |
-| `System.CatalogUser` | none | The catalog-administration grants: `CreateUser`, `SetPassword`, `CreateRole`, `GrantRightToRole`, `AddUserToRole`, and read and write on the catalog device. |
+| `System.CatalogUser` | none | The catalog-administration surface — 153 grants in the engine's own catalog script: user and role administration (`CreateUser`, `SetPassword`, `CreateRole`, `GrantRightToRole`, `AddUserToRole`), library registration, attachment and detachment, the server's settings and its logs, and read and write on the catalog device. |
 | `System.Platform.PlatformUser` | none | Every grant in the `System.Platform` library — the server's files, directories, drives and child processes. |
 | `Security.SecurityUser` | none | The account-administration table views and forms the `Security` library adds. |
 | `Frontend.User`, `Frontend.Developer` | none | The `Frontend` library's own grants: its catalog tables for ordinary use, and library registration and the debugger operators for development. |
 
-So **a grant to `System.User` is a grant to every account**, and a grant to any other role reaches nobody until an administrator puts an account in it — with `AddUserToRole('<account>', '<role>')`, or through the Role page of the `Security` library's user-administration form.
+So **a grant to `System.User` is a grant to every account**, and a grant to any other role reaches nobody until an administrator puts an account in it — with `AddUserToRole('<account>', '<role>')`, or through the **Roles...** button on the `Security` library's Manage Users form (`Form('Security', 'UserBrowse')`).
 
 Three consequences are worth stating outright.
 
@@ -126,6 +128,8 @@ Three shipped libraries are worth reading as a worked example, because they reac
 | [`System.Integration`](../reference/libraries/System.Integration.md) | nothing outside the server: `Copy` and `Insert` move rows between D4 expressions | `System.User` | Yes, and nothing follows from it — there is no outside reach to open. |
 
 So the file and process surface is closed by default and the network surface is open by default. That asymmetry is not a decision anyone took; it is what the libraries have always done. Revoking a grant a shipped library has always made would stop an application that uses the operator today, with no warning an administrator could act on, so these grants stay as they are until a release is allowed to change a default. Each library's own reference page carries the same table for that library.
+
+These statements describe a catalog built from the current registration scripts, which is the supported route — [catalogs are rebuilt from scripts rather than migrated](../modernization-plan.md#ws4-catalog-store). They are not a description of a catalog upgraded in place from an older version: each of these libraries' `Upgrades/` scripts stops several revisions below the version its descriptor claims, and `UpgradeLibrary` records the descriptor version whether or not a script ran ([Upgrading a library](../architecture/libraries-and-class-loading.md)), so an in-place upgrade does not acquire the objects a later registration script added — `System.Internet`'s nine FTP operators among them. If in-place upgrade from an older version ever has to be supported, the missing upgrade scripts are what would have to be written.
 
 `Security` shows both the pattern a library should follow and the one deliberate exception to it: it defines `Security.SecurityUser` for the administration forms it adds and puts nobody in it, and it grants exactly one object to `System.User` — the `ChangePassword` form, which lets an account change its own password.
 

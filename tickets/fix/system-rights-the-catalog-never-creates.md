@@ -27,12 +27,12 @@ Verified 2026-12-01 against a server started from this tree, through `dataphor d
 
 ## What the fix has to settle
 
-The code change is small and the question in front of it is not. Creating the two rights makes them enforceable, and then **who holds them is a default that changes behaviour**:
+The code change is small. Creating the two rights makes them enforceable, and then **who holds them is a default**:
 
-- Create them and grant both to role `User`, the role every account joins. Nothing an application does today starts failing, and the surface becomes visible in `Rights` and revocable per account or per role — which is the whole of what is missing now. This is the behaviour-preserving option.
-- Create them and grant them to nobody, matching `System.CreateUser` and the rest of the administrative rights. Safer by default, but an application that creates a server link or a right as a non-owner account stops working, with no warning — and D4 semantics for existing applications are a compatibility surface this project does not change without saying so.
+- **Create them and grant both to role `User`** — the role every account joins. Nothing an application does today starts failing, and the surface becomes visible in `Rights` and revocable per account or per role, which is the whole of what is missing now. **This is the recommended default**: it is the only one of the two that preserves behaviour, and this project's rule is that D4 semantics for existing applications do not change without a ticket that says so explicitly. Take it unless something found while fixing says otherwise, and record in the handoff that it was taken.
+- Create them and grant them to nobody, matching `System.CreateUser` and the rest of the administrative rights. Safer by default, but an application that creates a server link or a right as a non-owner account stops working with no warning — which is exactly the compatibility surface the rule above protects. Choosing this is a deliberate behaviour change and needs the owner's agreement, so route it to `blocked/` with the proposed wording rather than taking it in the handoff.
 
-Which of those is right is an owner call, not a reading of the code, so decide it in this ticket's own handoff and say which was chosen and why. Whichever is chosen, `docs/users-guide/security.md` needs its *Rights the server checks but never creates* passage replaced, the system-rights list needs `System.CreateServer` and `System.CreateRight` added to it, and a migration-notes entry is owed if the chosen default can make a statement that works today fail — the `Look for` cell naming `create server` and `create right`.
+Either way, `docs/users-guide/security.md` needs its *Rights the server checks but never creates* passage replaced — including the caveat it now carries about what creating one of these rights by hand can break — and the system-rights list on that page needs `System.CreateServer` and `System.CreateRight` added to it. A migration-notes entry is owed only if the chosen default can make a statement that works today fail, so not for the recommended default; for the other, the `Look for` cell names `create server` and `create right`.
 
 ## The class behind it, which matters more than the two instances
 

@@ -50,7 +50,7 @@ Every grant in the register script names the role `PlatformUser`, which the same
 |---|---|---|
 | the server's files, directories, drives and child processes, including `PlatformExecute` with a user name, password and domain | `System.Platform.PlatformUser` | none |
 
-An administrator opens the library by putting accounts in the role — `AddUserToRole('<account>', 'System.Platform.PlatformUser')`, or the Role page of the `Security` library's user-administration form — and closes it again by taking them out. The upgrade scripts under `Upgrades/` grant the operators they add to the same role, so a catalog that was upgraded from an earlier version is in the same position as one created fresh.
+An administrator opens the library by putting accounts in the role — `AddUserToRole('<account>', 'System.Platform.PlatformUser')`, or the **Roles...** button on the `Security` library's Manage Users form (`Form('Security', 'UserBrowse')`) — and closes it again by taking them out. The upgrade scripts under `Upgrades/` grant the operators they add to the same role, so no operator reaches a different role on the upgrade path.
 
 This is a statement about the accounts an administrator creates. `Admin` and `System` are outside the right system and can call everything here whatever the grants say. Measured 2026-12-01 from the register and upgrade scripts and against a server started from these sources: an account created with `CreateUser` is refused `PlatformExecute`, by right name.
 

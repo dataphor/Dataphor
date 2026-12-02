@@ -8,6 +8,7 @@
 	System.Platform Library
 */
 
+// NOTE: every grant in this file names this role, and nothing in the product ever puts an account in it, so the file, drive and child-process surface below - PlatformExecute with a user name, password and domain included - is closed to ordinary accounts on a catalog as shipped. Measured 2026-12-01 by security-operator-rights-review and written down in docs/reference/libraries/System.Platform.md and docs/users-guide/security.md, which an administrator reads as a statement of fact: a grant here moved to a role accounts are in (System.User) would make both pages wrong, so change those pages in the same commit.
 //* Role: PlatformUser
 CreateRole('PlatformUser');
 

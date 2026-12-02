@@ -243,7 +243,7 @@ select
 
 | Objects | Granted to | Open to an ordinary account? |
 |---|---|---|
-| `Copy` (all four signatures, the two deprecated string forms included) and `Insert` | `System.User` | yes |
+| `Copy` (all five signatures — three over table expressions, plus the two deprecated string forms) and `Insert` | `System.User` | yes |
 | `CopyTables` (both signatures) | nobody | no — granted to no role, so only `Admin`, `System` and the owner |
 
 The grant on the operator only allows the call. Which rows it can then read and write is still governed by the rights on the table variables the expressions name, by the rules in [Determination of Rights](../../users-guide/security.md#determination-of-rights). Measured 2026-12-01 from the register script and against a server started from these sources.
