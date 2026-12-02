@@ -12,7 +12,7 @@ The Dataphor Service can be started from within the Windows service configuratio
 
 ## Manual Installation
 
-The Dataphor Service is installed automatically by the Dataphor installer. However, it can also be installed manually by executing `DAEService.exe` with a parameter of `-i` as follows:
+The Dataphor Service is installed automatically by the Dataphor installer, except on a machine where a service of the same name is already registered; [Installing Dataphor](installing-dataphor.md) says what the installer registers and what to do in that case. However, it can also be installed manually by executing `DAEService.exe` with a parameter of `-i` as follows:
 
 ```text
 DAEService.exe -i
@@ -146,7 +146,7 @@ A device's settings are applied as that device starts. The device name has to be
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <instanceconfiguration xmlns:bop="www.alphora.com/schemas/bop" xmlns="Alphora.Dataphor.DAE.Server,AlphoraDataphorServer">
-	<serverconfiguration catalogstoreclassname="" catalogstoreconnectionstring="" instancedirectory="" librarydirectories="C:\Program Files\Alphora\Dataphor\Libraries" name="Dataphor" portnumber="8061" />
+	<serverconfiguration catalogstoreclassname="" catalogstoreconnectionstring="" instancedirectory="" librarydirectories="C:\Program Files\Alphora\Dataphor 4\Libraries" name="Dataphor" portnumber="8061" />
 	<serverconfiguration catalogstoreclassname="" catalogstoreconnectionstring="" instancedirectory="D:\Dataphor\Reporting" librarydirectories="D:\Dataphor\Reporting\Libraries" name="Reporting" portnumber="8071" shouldlisten="False">
 		<devicesettings.devicesetting devicename="MyLibrary.MyDevice" settingname="DatabaseName" settingvalue="ReportingCopy" xmlns="Alphora.Dataphor.DAE.Schema,Alphora.Dataphor.DAE" />
 	</serverconfiguration>

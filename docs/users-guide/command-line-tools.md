@@ -189,7 +189,7 @@ Dataphor
   port                  8061
   listens               yes
   listener port         (default)
-  library directories   C:\Program Files\Alphora\Dataphor\Libraries
+  library directories   C:\Program Files\Alphora\Dataphor 4\Libraries
   instance directory    (default)
   catalog store class   (default)
   secure connection     not required

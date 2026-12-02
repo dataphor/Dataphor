@@ -10,7 +10,7 @@ Dataphor is installed from one Windows Installer package: a per-machine, 64-bit 
 
 One per-machine x64 MSI. Installing it needs administrative rights; nothing after it does — not the first server start, not the first run of the development environment or the client.
 
-**The machine needs no .NET runtime installed first.** The product is published self-contained: the .NET runtime it needs ships inside the install folder, beside the binaries. That is why the package is large, and it is deliberate — the server needs three shared .NET frameworks rather than one, and a locked-down machine should not have to acquire them before the product will start.
+**The machine needs no .NET runtime installed first.** The product is published self-contained: the .NET runtime it needs ships inside the install folder, beside the binaries. That is why the package is large, and it is deliberate: the programs in it need three shared .NET frameworks between them rather than one (the base runtime, ASP.NET Core for a server's own endpoints, and the desktop framework for Dataphoria and the Windows client), and a locked-down machine should not have to acquire three runtimes before the product will start.
 
 ## What it installs
 

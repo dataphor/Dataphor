@@ -924,6 +924,11 @@ function Test-Uninstall
 	}
 
 	Test-Check 'the event-log source is gone' (-not (Test-Path -LiteralPath $EventSourceKey))
+	# NOTE: nothing here asserts what happens to the event *log* named Dataphor, which holds the entries the
+	# source wrote. docs\users-guide\installing-dataphor.md tells an administrator the log and its contents
+	# are left behind, which follows from Windows Installer removing only the keys it authored, but has never
+	# been observed on a machine. If this script is ever run, read the log key after the uninstall and either
+	# assert it here or correct that page.
 	Test-Check "the Start-menu folder is gone: $StartMenuFolder" (-not (Test-Path -LiteralPath $StartMenuFolder))
 	Test-Check "Add/Remove Programs holds no ${ProductVersionPrefix}x $ProductName entry" (@(Get-OurProductEntries).Count -eq 0)
 	Test-OtherProductsUntouched 'uninstall'
