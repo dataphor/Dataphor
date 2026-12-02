@@ -786,15 +786,23 @@ namespace Alphora.Dataphor.DAE.Server
 			catalogSession.GrantRightToRole(_aTDevice.GetRight(Schema.RightNames.Write), _userRole.ID);
 
 			// Create and register the system rights
+			// NOTE: this method runs only on a first-time start for a given catalog store - InternalInitializeCatalog calls
+			// ResolveCoreSystemObjects instead on every later start, and that resolves users, roles and devices and touches
+			// rights not at all. So a right added here reaches catalogs this build creates and no catalog that already exists,
+			// whose administrator has to create it by hand (docs/users-guide/security.md says how). Keep the list in step with
+			// Schema.RightNames: SystemRightRegistrationTest holds the two against each other, because a right the compiler
+			// checks and the catalog does not contain is answered *granted* by CatalogStore.UserHasRight rather than refused.
 			catalogSession.InsertRight(Schema.RightNames.CreateType, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateTable, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateView, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateOperator, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateDevice, _systemUser.ID);
+			catalogSession.InsertRight(Schema.RightNames.CreateServer, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateConstraint, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateReference, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateUser, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.CreateRole, _systemUser.ID);
+			catalogSession.InsertRight(Schema.RightNames.CreateRight, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.AlterUser, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.DropUser, _systemUser.ID);
 			catalogSession.InsertRight(Schema.RightNames.MaintainSystemDeviceUsers, _systemUser.ID);
@@ -807,8 +815,13 @@ namespace Alphora.Dataphor.DAE.Server
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateView, _userRole.ID);
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateOperator, _userRole.ID);
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateDevice, _userRole.ID);
+			catalogSession.GrantRightToRole(Schema.RightNames.CreateServer, _userRole.ID);
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateConstraint, _userRole.ID);
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateReference, _userRole.ID);
+			// CreateServer above and CreateRight here are granted rather than withheld because until this build neither right
+			// existed, and a missing right is implicitly granted: withholding them would close two statements that work today.
+			// A site that wants them closed revokes them - which is what creating them makes possible at all.
+			catalogSession.GrantRightToRole(Schema.RightNames.CreateRight, _userRole.ID);
 		}
 
 		internal Schema.Objects GetBaseCatalogObjects()

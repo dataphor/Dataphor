@@ -45,6 +45,7 @@ docs/migration-notes/d4-transactions.md	5d4c296b4f9e	A commit that fails after p
 docs/migration-notes/d4-transactions.md	99b8a9714054	A session may do no further work in
 docs/migration-notes/d4-transactions.md	37b374204d60	A rolled-back change to the settings of a
 docs/migration-notes/d4-transactions.md	f532c40f299a	Rolling back the creation of a session operator
+docs/migration-notes/d4-transactions.md	ef4aa1d75640	`System.CreateServer` and `System.CreateRight` are now created in a
 docs/migration-notes/d4-values.md	52493536092b	A table assignment (`MyTable := <expression>`) evaluates its
 docs/migration-notes/d4-values.md	7f7e2b1c5d6c	Assigning to a variable of a type the
 docs/migration-notes/d4-values.md	1480d34c7b81	An operator that returns a result and whose

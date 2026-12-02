@@ -56,11 +56,13 @@ The measurement behind that, and how to ask a server what one account can actual
 
 **What to do.** Decide these grants rather than inherit them: revoke the network ones where the accounts on an instance have no business sending mail or making the server fetch a URL, once you have established what uses them, and put in `System.Platform.PlatformUser` only the accounts that need the file and process library.
 
-### Two statements the right system cannot close
+### Two statements that were open to every account
 
-`create server`, which defines a link to another Dataphor server, and `create right` are checked against rights no catalog contains — and a right that is not in the catalog is treated as granted. Both statements are therefore open to every account, and no right assignment can close them, there being no right object to revoke: an ordinary account can define a server link and make the server open an outbound connection to a host and port of its choosing. [Rights the server checks but never creates](security.md#rights-the-server-checks-but-never-creates) has the measurement, the one-statement workaround and the caution that goes with applying it to a catalog an application already runs against.
+`create server`, which defines a link to another Dataphor server, and `create right` are checked against the rights `System.CreateServer` and `System.CreateRight`. Until this release no catalog contained either — and a right that is not in the catalog is treated as granted — so both statements were open to every account with no right object to revoke. A new catalog now creates both rights and grants both to `System.User`, the role every account is in. **They are therefore still open to every account by default**, deliberately, so that nothing an application does today stops working; what has changed is that an administrator can now take either away. `System.CreateServer` is the one that reaches the network: an account that can define a server link can make the server open an outbound connection to a host and port of its choosing.
 
-**What to do.** Where an ordinary account must not be able to define a server link or a right, create the right by hand so that there is something to revoke — after establishing what applying that to a catalog an application already runs against would stop. The linked section carries both.
+A catalog created before this release has neither right, and nothing on a later start adds them, so both statements are still unclosable on an upgraded instance until an administrator creates the two rights by hand. [The two rights that used to be missing](security.md#the-two-rights-that-used-to-be-missing) carries the measurement and both scripts.
+
+**What to do.** Revoke `System.CreateServer` from `System.User` where an ordinary account must not be able to define a server link, and `System.CreateRight` where it must not be able to define a right — after establishing what revoking each would stop, since every account has both today. On a catalog created before this release, create the two rights first.
 
 ## What an administrator can do today
 
@@ -71,7 +73,7 @@ The measurement behind that, and how to ask a server what one account can actual
 - **Leave `System.HostImplementation` granted to nobody,** as it is on a catalog as shipped. It is what keeps an ordinary account from reaching a class a library's assembly registers but no shipped operator exposes.
 - **Put the server on a network segment you trust,** or supply your own secured connection. Expose neither an instance's port nor the listener port to a network you do not trust.
 - **Choose long passwords.** Case does not count towards one.
-- **Create `System.CreateServer` by hand** where an ordinary account must not be able to define a server link — once you have established what that would stop.
+- **Revoke `System.CreateServer` from `System.User`** where an ordinary account must not be able to define a server link — it is granted to every account on a new catalog, so that nothing an application does today stops working, and a catalog created before this release needs the right created by hand before there is anything to revoke.
 
 ## What is out of scope for the product
 

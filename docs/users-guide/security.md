@@ -41,6 +41,9 @@ Protects invocation of the create operator and create aggregate operator stateme
 **`System.CreateDevice`**  
 Protects invocation of the create device statement.
 
+**`System.CreateServer`**  
+Protects invocation of the create server statement, which defines a server link — a catalog object naming another Dataphor server that this server connects to over the network.
+
 **`System.CreateConstraint`**  
 Protects invocation of the create constraint statement.
 
@@ -49,6 +52,9 @@ Protects invocation of the create reference statement.
 
 **`System.CreateRole`**  
 Protects invocation of the create role statement.
+
+**`System.CreateRight`**  
+Protects invocation of the create right statement.
 
 **`System.CreateUser`**  
 Protects the creation of users.
@@ -68,19 +74,31 @@ Protects configuration of user sessions through the System.Sessions and System.P
 **`System.HostImplementation`**  
 Protects the use of host implementation structures. Without this right, a user cannot specify that a given D4 structure is implemented by a specified host implementation structure.
 
-#### Rights the server checks but never creates
+#### The two rights that used to be missing
 
-Two further rights are checked by the compiler and **are not among the rights a server creates**: `System.CreateRight`, checked for the create right statement, and `System.CreateServer`, checked for the create server statement that defines a server link. A right that is not in the catalog is *implicitly granted* — the catalog store answers granted for a right it cannot find, so that objects the server creates only in its own cache are never refused — so both statements are open to every account, and no right assignment can close them, there being no right object to revoke.
+`System.CreateServer` and `System.CreateRight` were checked by the compiler and created by no server until this release. A right that is not in the catalog is *implicitly granted* — the catalog store answers granted for a right it cannot find, so that objects the server creates only in its own cache are never refused — so both statements were open to every account, and no right assignment could close them, there being no right object to revoke.
 
-An administrator who needs one of them closed can create the missing right by hand, once per catalog:
+A new catalog now creates both and grants both to the role `System.User`, which `CreateUser` puts every account into. **So nothing an application does today changes**: every account still runs both statements, exactly as it did when the rights were missing. What is new is that an administrator can now take either away.
+
+A site whose server is reachable by accounts it does not trust should do that. `System.CreateServer` is the one that reaches the network: an account that can define a server link can make the server open an outbound connection to a host and port of its own choosing — through `EvaluateOn` or `ExecuteOn`, both of which are themselves granted to `System.User`.
+
+```d4
+RevokeRightFromRole('System.CreateServer', 'System.User');
+RevokeRightFromRole('System.CreateRight', 'System.User');
+```
+
+Weigh the second one first: an application that defines its own rights at run time runs `create right`, and defining application rights is something this chapter's summary invites applications to do. Work out which accounts need each statement and grant it back to them in the same sitting — `GrantRightToUser` or `GrantRightToRole`.
+
+**A catalog created before this release does not have the two rights at all**, and both statements stay open on it. The rights are created on a server's first start for a given catalog store and on no later start, so an upgraded instance never gains them. Create them by hand, once, as an administrator:
 
 ```d4
 create right System.CreateServer;
+create right System.CreateRight;
+GrantRightToRole('System.CreateServer', 'System.User');
+GrantRightToRole('System.CreateRight', 'System.User');
 ```
 
-It then exists like any other right, granted to its owner (and to `Admin` and `System`, which no right constrains), and the statement is refused for everyone else. Measured 2026-12-01 against a server started from the 4.0 sources: before that statement, an account created with `CreateUser` can define a server link and make the server open an outbound connection to a host and port of its choosing through `EvaluateOn`; after it, the same account is refused, naming `System.CreateServer`.
-
-**Creating the right changes behaviour, so weigh it first.** "Everyone else" includes any application that runs the statement today under an ordinary account and succeeds only because the right is missing. Work out which accounts need the statement and grant it to them in the same sitting — `GrantRightToUser` or `GrantRightToRole`. The caution applies more to `System.CreateRight` than to `System.CreateServer`: an application that defines its own rights at run time runs `create right`, and defining application rights is something this chapter's summary invites applications to do.
+That leaves the catalog as a new one: both rights present and granted to every account, and either revocable. Leave out the grants to close a statement straight away instead — but then the caution above applies, because the account that was running the statement yesterday is refused today.
 
 ### Roles
 
