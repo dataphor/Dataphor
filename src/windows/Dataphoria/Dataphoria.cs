@@ -1582,18 +1582,40 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private void Documentation()
 		{
-			// NOTE: the file this opens does not ship. GetHelpFileName resolves the HelpFileName setting, whose default is
-			// ..\Documentation\Dataphor.chm, and the installer has never installed a Dataphor.chm - so this menu item has only
-			// ever been able to report UnableToOpenHelp through the catch below. The documentation this product has is the
-			// Markdown under docs/; pointing the Help menu at it is a product decision, noted against feat-ws8-documentation-later.
-			string fileName = GetHelpFileName();
-			try 
+			// NOTE: three legs, because the first can fail for two ordinary reasons. Leg 1 is the resolved HelpFileName when
+			// that file is there - an installation, where docs\README.md sits beside bin\, or a site that configured a help
+			// file of its own. Leg 2 is the documentation on the web, for a build tree (no docs folder beside bin, and there
+			// never will be) or an installation with the Documentation feature deselected, and also for a machine with no .md
+			// association, where shell execution throws rather than opening anything - which is why OpenHelpTarget reaches it
+			// from a catch as well as from a missing file. Leg 3 is UnableToOpenHelp, for a machine with no browser at all.
+			OpenHelpTarget(ResolveHelpTarget(GetHelpFileName(), System.IO.File.Exists));
+		}
+
+		/// <summary> Opens a help target, falling back to the documentation on the web and then to UnableToOpenHelp. </summary>
+		/// <remarks> The shell call is deliberately here rather than in <see cref="ResolveHelpTarget"/>, so that the choice of
+		/// target can be exercised without anything starting a process. The error names the target that was chosen and reports
+		/// the first failure: a reader wants to know what the environment tried to open, not that a browser also failed. </remarks>
+		private static void OpenHelpTarget(string target)
+		{
+			try
 			{
-				OpenWithShell(fileName);
+				OpenWithShell(target);
 			}
 			catch (Exception exception)
 			{
-				Program.HandleException(new DataphoriaException(DataphoriaException.Codes.UnableToOpenHelp, exception, fileName));
+				if (target != WebDocumentationUrl)
+				{
+					try
+					{
+						OpenWithShell(WebDocumentationUrl);
+						return;
+					}
+					catch
+					{
+						// No browser either; fall through to the error about the target we were asked for.
+					}
+				}
+				Program.HandleException(new DataphoriaException(DataphoriaException.Codes.UnableToOpenHelp, exception, target));
 			}
 		}
 
@@ -2044,16 +2066,49 @@ namespace Alphora.Dataphor.Dataphoria
 				
 		#region Help
 
-		public const string DefaultHelpFileName = @"..\Documentation\Dataphor.chm";
+		/// <summary> The installed documentation index, relative to the executable, as the installer lays the product out. </summary>
+		/// <remarks> An installation runs from %ProgramFiles%\Alphora\Dataphor 4\bin\, so this resolves to the docs\README.md
+		/// the install image writes beside it; docs/architecture/on-disk.md records that layout. The previous default named
+		/// ..\Documentation\Dataphor.chm, a compiled help file no installer in this tree has ever installed. </remarks>
+		public const string DefaultHelpFileName = @"..\docs\README.md";
+
+		/// <summary> Where the documentation can be read when the installed copy is not on the machine. </summary>
+		/// <remarks> NOTE: installer/image/docs-README.md prints this same address, for a reader of the installed index who
+		/// wants the source. A move of the repository has to change both - one grep for the address finds them. </remarks>
+		public const string WebDocumentationUrl = @"https://github.com/dataphor/Dataphor";
 
 		private string GetHelpFileName()
 		{
 			return Path.Combine(Application.StartupPath, (string)_settings.GetSetting("HelpFileName", typeof(string), DefaultHelpFileName));
 		}
 
+		/// <summary> Legs 1 and 2 of the three the help affordances take: the resolved help file if it is there, else the web. </summary>
+		/// <remarks> Takes the existence test rather than calling File.Exists itself, so that the choice can be exercised with
+		/// no file-system setup, and starts nothing - <see cref="OpenHelpTarget"/> has the legs and the fallbacks. An absolute
+		/// HelpFileName arrives here already absolute, since Path.Combine returns a rooted second part unchanged. </remarks>
+		public static string ResolveHelpTarget(string helpFileName, Func<string, bool> fileExists)
+		{
+			return fileExists(helpFileName) ? helpFileName : WebDocumentationUrl;
+		}
+
+		/// <summary> Whether F1 can navigate to a keyword, which only a compiled help file that is actually there can do. </summary>
+		/// <remarks> A site that pointed HelpFileName at a .chm of its own has keyword navigation working today and keeps it.
+		/// Markdown has no keyword index, so everywhere else F1 does what it honestly can and opens the documentation. </remarks>
+		public static bool UsesKeywordIndex(string helpFileName, Func<string, bool> fileExists)
+		{
+			return
+				(helpFileName != null)
+					&& helpFileName.EndsWith(".chm", StringComparison.OrdinalIgnoreCase)
+					&& fileExists(helpFileName);
+		}
+
 		public void InvokeHelp(string keyword)
 		{
-			Help.ShowHelp(null, GetHelpFileName(), HelpNavigator.KeywordIndex, keyword.Trim());
+			string helpFileName = GetHelpFileName();
+			if (UsesKeywordIndex(helpFileName, System.IO.File.Exists))
+				Help.ShowHelp(null, helpFileName, HelpNavigator.KeywordIndex, keyword.Trim());
+			else
+				OpenHelpTarget(ResolveHelpTarget(helpFileName, System.IO.File.Exists));
 		}
 
 		protected override void OnHelpRequested(HelpEventArgs args)

@@ -250,3 +250,4 @@ docs/migration-notes/building-from-source.md	a48eaf709702	The tray configuration
 docs/migration-notes/building-from-source.md	89d30efd94ae	The development environment ships in the runtime layout's
 docs/migration-notes/building-from-source.md	13ba68f87406	The development environment's docking window library is the
 docs/migration-notes/building-from-source.md	ecd09ab5d4d2	The script editor's five syntax-highlighting definitions (`CS-Mode.xshd`, `D4-Mode.xshd`,
+docs/migration-notes/extensions-user-interface.md	14efb8d22862	**The development environment's Help menu and F1 open
