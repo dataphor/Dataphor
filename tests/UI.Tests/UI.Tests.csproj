@@ -5,7 +5,7 @@
     real control; the fixtures that do are [Apartment(ApartmentState.STA)], Windows Forms requiring a single-threaded
     apartment that NUnit's default worker thread is not.
 
-    The namespace must stay outside Alphora.Dataphor.DAE.Server.Tests: AGENTS.md's five-part agent test split routes
+    The namespace must stay outside Alphora.Dataphor.DAE.Server.Tests: AGENTS.md's agent test split routes
     anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
     would run in no part at all.
 
