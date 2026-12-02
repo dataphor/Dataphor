@@ -56,7 +56,7 @@ The second is the word-count cap above. The expected result is **0 over the limi
 
 Run the link check after moving, renaming or linking a page. It is also the completeness test for a documentation change: a page you added but linked from nowhere is not reported, but a link you repointed at the wrong place is.
 
-## Two conventions that reach outside `docs/`
+## Three conventions that reach outside `docs/`
 
 **`NOTE:` comments.** Two kinds of knowledge belong at the code site rather than in a document, and both are tagged `NOTE:` so that the whole set is one `grep` away:
 
@@ -66,5 +66,7 @@ Run the link check after moving, renaming or linking a page. It is also the comp
 Both exist so that the next reader meets the decision where they would otherwise re-discover the problem. Where the concern is architectural and has no single code site, it goes as a bullet on the relevant page under `docs/architecture/` instead.
 
 **Migration notes.** A change that an application, a deployment script or a custom C# extension could notice — including any public type or member that an extension builds against — gets an entry **in the same commit** as the change, on the page for the artifact it changes: [docs/migration-notes.md](../migration-notes.md) is the index and lists the pages. That record is what an existing deployment reads to find out what will break; an entry added later is an entry someone has already been surprised by.
+
+**The change log.** [`CHANGELOG.md`](../../CHANGELOG.md) at the repository root is the *short* list — one line per change, grouped by area, newest version first. It is found here because the two conventions have to be read together: where a change affects an application, its change-log line **links the migration-notes page** rather than explaining the change again, so that there is one description of it and not two that drift. The file's own *How to add an entry* has the rule, and [the release checklist](release-checklist.md) has what a release does with it.
 
 **Each entry says what to search for.** The tables are `| Status | Change | Look for | What to do |`, and the `Look for` cell holds the literal strings an application would contain if the change affects it — a D4 operator, type or class name, a `.d4l` attribute, a setting name, an error code, a CLR type or member, a file or assembly name — backtick-quoted and comma-separated, three or four of them. Not a description and not a subsystem name: the cell exists so that checking an application is a `grep` of its D4, its form documents and its extension source instead of a read of the whole record. Where a change has no string an application would contain, the cell says `nothing literal - <how to tell instead>` rather than a plausible-looking symbol — a reader who greps for a wrong term and misses concludes the change does not affect them. [tools/docs-migration-notes/README.md](../../tools/docs-migration-notes/README.md) has the rules in full, and `python tools/docs-migration-notes/check_notes.py` checks the shape of what you wrote.

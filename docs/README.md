@@ -159,3 +159,4 @@ Dataphor Reference is the material for looking something up: the D4 language’s
 - [Contributing](contributing/README.md): how to build, test and document the project - what you need installed, which solution to open, where the build puts things, and the conventions the documentation under `docs/` follows.
   - [Running the samples](contributing/running-the-samples.md): how to put a form on screen - start a server out of process, register the sample libraries, and run the Windows client against them.
   - [Node type checklist](contributing/node-type-checklist.md): which user-interface elements have been seen working on .NET 10, which have not, and which no document in the tree can reach.
+  - [Release checklist](contributing/release-checklist.md): how a release is made - the version, the checks that have to be green, the three steps that need a person, and the tag that publishes it.

@@ -1,0 +1,239 @@
+# Turns a version tag into a published GitHub release: builds and tests from the tag itself, builds the
+# MSI, checks the package, and attaches the MSI and a zip of the install image with the change log's
+# section for that version as the release notes.
+#
+# A workflow of its own rather than a job in build.yml or installer.yml, for three reasons:
+#   - it triggers on a tag, not on a push to a branch, and a branch push must not be able to cause a release;
+#   - it needs `contents: write`, where build.yml and installer.yml are deliberately read-only - the
+#     repository is public, pull requests from forks run with a read-only token and no secrets, and that
+#     stays true (neither workflow may ever use pull_request_target);
+#   - a release is a deliberate act, so it gets a file somebody can read end to end.
+#
+# Nothing here runs for a fork or a pull request: there is no `pull_request` trigger, and a tag push in a
+# fork runs in the fork, against the fork's own releases.
+#
+# build.yml and installer.yml ignore some paths on purpose (tickets/, and docs/ in build.yml). This
+# workflow has no path filter and must not get one: a tag releases whatever is in the tree.
+#
+# The documented procedure around it is docs/contributing/release-checklist.md. What this workflow does
+# NOT do, and the checklist says so: the end-to-end installer run on a real machine, signing the MSI, and
+# publishing the ClickOnce deployment.
+name: Release
+
+on:
+  push:
+    tags:
+      # v4.0.0, v4.0.0-preview. The version itself comes from Directory.Build.props; the tag is checked
+      # against it in the first step rather than trusted.
+      - 'v*.*.*'
+  # So that the whole thing can be dry-run: against a branch it builds, tests and composes the notes and
+  # publishes nothing; against a tag it publishes, and fails if that tag already has a release.
+  workflow_dispatch:
+
+# The only permission this needs, and the only one it gets. `gh release create` writes a release and
+# uploads its assets; nothing else here touches the API.
+permissions:
+  contents: write
+
+# A release is never cancelled by a later run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  release:
+    name: Build and publish the release
+    # Windows only, for the same reason installer.yml is: the install image is a self-contained win-x64
+    # publish of net10.0-windows programs and WiX runs the Windows Installer validation suite.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      # Both guards are first, before anything is built: a release that would be wrong should cost
+      # seconds, not the half hour a build and a test run take.
+      #
+      # Guard one - the tag agrees with the tree. Directory.Build.props is the single source of the
+      # version (decision D7), so releasing v4.0.1 from a tree whose VersionPrefix is 4.0.0 would publish
+      # artifacts whose assemblies disagree with the release name. Read the file rather than asking
+      # MSBuild: the properties are literals in it, and this runs before any restore.
+      #
+      # Guard two - the change log has a section for this version. Its body becomes the release notes, so
+      # a missing section means notes that are either empty or somebody else's.
+      - name: Check the version, the tag and the change log
+        id: version
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content -Raw Directory.Build.props)
+          $prefix = $xml.SelectSingleNode('//VersionPrefix').InnerText.Trim()
+          $suffixNode = $xml.SelectSingleNode('//VersionSuffix')
+          $suffix = ''
+          if ($suffixNode) { $suffix = $suffixNode.InnerText.Trim() }
+          $version = $prefix
+          if ($suffix) { $version = "$prefix-$suffix" }
+          Write-Host "Directory.Build.props says $version"
+
+          # A suffix is what makes a version a pre-release: 4.0.0-preview, which is what this branch says
+          # today, is published as a pre-release rather than refused.
+          $prerelease = [bool]$suffix
+
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            $tagVersion = $tag -replace '^v', ''
+            if ($tagVersion -ne $version) {
+              throw "Tag $tag is version '$tagVersion', but Directory.Build.props says '$version'. The tag and the assemblies it would publish must agree; fix one of the two and tag again."
+            }
+            Write-Host "Tag $tag agrees with the tree."
+          } else {
+            $tag = ''
+            Write-Host "No tag: this is a dry run. Nothing will be published."
+          }
+
+          # The section runs from its own heading to the next level-two heading. The heading shape is
+          # Keep a Changelog's: "## [4.0.0] - 2026-12-01", with the brackets and the date optional here so
+          # that an un-dated section does not fail the build - dating it is a checklist step, not this
+          # workflow's business.
+          $changelog = Get-Content -Raw CHANGELOG.md
+          $escaped = [regex]::Escape($version)
+          $match = [regex]::Match(
+            $changelog,
+            "(?ms)^##[ \t]+\[?$escaped\]?[^\r\n]*\r?\n(.*?)(?=^##[ \t]|\z)")
+          if (-not $match.Success) {
+            throw "CHANGELOG.md has no '## [$version]' section. The release notes come from it; add the section (docs/contributing/release-checklist.md, step 4) and tag again."
+          }
+          $notes = $match.Groups[1].Value.Trim()
+          if (-not $notes) {
+            throw "CHANGELOG.md's '## [$version]' section is empty. The release notes come from it."
+          }
+          Write-Host "Found $($notes.Length) characters of release notes."
+
+          New-Item -ItemType Directory -Force -Path artifacts/release | Out-Null
+          Set-Content -Path artifacts/release/notes.md -Value $notes -Encoding utf8
+
+          "version=$version"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag"               | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "prerelease=$($prerelease.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      # A release is never replaced in place: an installed client and a downloaded MSI are already out
+      # there, and silently changing what a version means is worse than a second version number. So a
+      # workflow_dispatch on a tag that already has a release fails here. (A tag push cannot reach an
+      # existing release unless the tag was moved, which this catches too.)
+      - name: Refuse to overwrite a published release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            throw "A release already exists for $tag. Releases are not replaced in place: fix what was wrong, bump the version in Directory.Build.props, and tag again."
+          }
+          Write-Host "No release exists for $tag yet."
+
+      # Release only. A Debug package builds and is deliberately not what ships, so building one here
+      # would prove nothing. The build number gives each build its own file versions; without it every
+      # build is 4.0.0.0 and Windows Installer will not replace a file of equal version during an
+      # upgrade (the NOTE at DataphorBuildNumber in Directory.Build.props).
+      #
+      # Building and testing from the tag is the point: this never publishes something a green run on
+      # some other commit vouched for.
+      - name: Build the solution
+        run: dotnet build Dataphor.slnx -c Release -p:DataphorBuildNumber=${{ github.run_number }}
+
+      # The whole suite, from the tag. build.yml has almost certainly run it already on the same commit,
+      # and running it again here is deliberate: it is what makes "this release was built and tested from
+      # the tag" true by construction rather than a claim about a run somewhere else. The passes that need
+      # a live SQL Server or PostgreSQL report Inconclusive here, as they do on any machine with neither
+      # configured - build.yml is where those run.
+      - name: Test
+        run: dotnet test Dataphor.slnx -c Release --no-build --logger trx --results-directory artifacts/TestResults/Release
+
+      - name: Build the MSI
+        run: dotnet build installer/msi/Dataphor.Installer.wixproj -c Release -p:DataphorBuildNumber=${{ github.run_number }}
+
+      # The gate that stops a broken package being published: InstallerPackageTest reads the real MSI and
+      # compares it with the install image file by file. DATAPHOR_TEST_MSI names the package explicitly,
+      # because the fixture reports Inconclusive when it cannot find one and an Inconclusive here would
+      # be a gate that passed by doing nothing. The path is absolute: the test host's working directory
+      # is its own output folder.
+      - name: Check the MSI
+        env:
+          DATAPHOR_TEST_MSI: ${{ github.workspace }}/artifacts/installer/release/Dataphor.msi
+        run: dotnet test tests/DAE.Server.Tests -c Release --no-build --filter InstallerPackageTest --logger "console;verbosity=normal"
+
+      # Two artifacts: the MSI, and the install image as a zip for a site that wants the files without an
+      # installer (it is a self-contained publish, so unzipping it somewhere is a working installation
+      # minus the service, firewall and shortcut registration the MSI does).
+      #
+      # NOTE: Compress-Archive over a self-contained publish of seven programs is the slowest thing in this
+      # job after the test run; if it ever dominates, 7-Zip is on the runner image and `7z a -mx=1` is the
+      # swap. Left as the built-in cmdlet because it needs nothing installed and this runs once a release.
+      - name: Collect the artifacts
+        id: artifacts
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $image = (dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir).Trim()
+          Write-Host "Install image: $image"
+          New-Item -ItemType Directory -Force -Path artifacts/release | Out-Null
+          Copy-Item artifacts/installer/release/Dataphor.msi "artifacts/release/Dataphor-$version.msi"
+          Compress-Archive -Path (Join-Path $image '*') -DestinationPath "artifacts/release/Dataphor-$version-image.zip" -Force
+          Get-ChildItem artifacts/release | Format-Table Name, Length
+
+      - name: Upload the artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: artifacts/release/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Only a tag publishes. A workflow_dispatch against a branch stops here, having built, tested and
+      # composed the notes - which is the dry run the checklist points at.
+      #
+      # Signing is not here and must not be: this repository is public and has no code-signing
+      # certificate. If one ever exists as a repository secret, the signing step goes between "Build the
+      # MSI" and "Check the MSI" (so that the package the test reads is the signed one), and the same
+      # certificate signs the ClickOnce manifests, which are published by hand from installer/clickonce/.
+      #
+      # NOTE: the notes are the change-log section verbatim, and its entries carry links relative to the
+      # repository root (docs/migration-notes/...). Whether a release body resolves a relative link is
+      # GitHub's business and has not been checked here; if the first real release shows them dead, make
+      # the links absolute in CHANGELOG.md rather than rewriting them in this step - the file is read on
+      # GitHub too, where relative links are what work.
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          $version = '${{ steps.version.outputs.version }}'
+          $ghArgs = @(
+            'release', 'create', $tag,
+            '--title', "Dataphor $version",
+            '--notes-file', 'artifacts/release/notes.md',
+            '--verify-tag'
+          )
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $ghArgs += '--prerelease' }
+          $ghArgs += "artifacts/release/Dataphor-$version.msi"
+          $ghArgs += "artifacts/release/Dataphor-$version-image.zip"
+          gh @ghArgs
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE." }

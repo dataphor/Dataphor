@@ -1,0 +1,53 @@
+# Release checklist
+
+Work through this in order. Each step is one line with the command or the link; the things that have their own document are named rather than restated here, because a procedure copied twice goes stale in one of the two places.
+
+Three steps need a person and cannot be automated, and they are marked **by hand**: the end-to-end installer run (it installs a product and registers a service on a real machine), signing (this repository has no code-signing certificate and must not acquire one — it is public), and the ClickOnce publish (it needs the site's certificate and its deployment URL). Everything else is a command or a check.
+
+## 1. Decide the version
+
+- [ ] `VersionPrefix` and `VersionSuffix` in [`Directory.Build.props`](../../Directory.Build.props) are the only place a version is set — one version for every assembly (plan decision D7). Set them there and nowhere else.
+- [ ] A real release drops `VersionSuffix`; a preview keeps it (`4.0.0` + `preview` is what the branch says today, and releases as `4.0.0-preview`).
+- [ ] The build number is not in the file: it comes from the build, `-p:DataphorBuildNumber=<n>`. The `NOTE` beside `DataphorBuildNumber` says why it matters to an installer upgrade — without it every build has file version `4.0.0.0` and Windows Installer will not replace a file of equal version.
+
+## 2. Check what is already automated
+
+- [ ] CI is green on the commit being released, in **both** configurations and over the whole suite: `gh run list --branch <branch>`. Agents run targeted tests, so the full run is CI's — and a release is the one time somebody reads the result deliberately.
+- [ ] The documentation checks pass:
+  ```
+  python tools/docs-size-check/check_size.py
+  python tools/docs-migration-notes/check_notes.py
+  python tools/docs-link-check/check_links.py docs
+  ```
+  The first and third also run in [`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) on every push that touches `docs/`; the notes check does not, so run it here.
+- [ ] The installer workflow is green: it builds the MSI, runs `InstallerPackageTest` against the real package, and checks that every link in the installed documentation resolves inside what is installed ([`.github/workflows/installer.yml`](../../.github/workflows/installer.yml)).
+- [ ] [The coverage report](../coverage-report.md) is current, and nothing in it has gone backwards without a reason recorded in the report itself.
+
+## 3. The checks that need a person
+
+- [ ] **By hand:** the installer's end-to-end run — install, upgrade, repair, uninstall, data preserved — per [`tools/installer-test/README.md`](../../tools/installer-test/README.md), on a machine you are willing to throw away, and the result recorded under *First runs* on that page.
+- [ ] **By hand:** the user-interface elements, per [the node type checklist](node-type-checklist.md). Every shipped node type has a row; nothing may be blank.
+- [ ] **By hand:** the samples, per [running the samples](running-the-samples.md) — a form on screen, an edit saved, the row read back.
+
+## 4. The change log and the migration notes
+
+- [ ] [`CHANGELOG.md`](../../CHANGELOG.md): move the `Unreleased` section's entries into a version section headed `## [<version>] - <YYYY-MM-DD>`, and leave a fresh empty `Unreleased` above it. The release workflow fails if the tag's version has no section here.
+- [ ] Every entry that affects an application links its migration-notes page rather than explaining the change — the rule is in the change log's own *How to add an entry*.
+- [ ] [The migration notes](../migration-notes.md) carry no entry still marked `planned` for something this release ships. That column is the mechanism, and a stale `planned` is a promise the release breaks:
+  ```
+  grep -rn "| planned" docs/migration-notes.md docs/migration-notes/
+  ```
+
+## 5. Tag and publish
+
+- [ ] Tag the commit `v<version>` — `v4.0.0`, `v4.0.0-preview` — and push the tag. That is what starts [`.github/workflows/release.yml`](../../.github/workflows/release.yml), which builds and tests from the tag itself, so it never publishes something CI has not just built.
+- [ ] Check what the workflow produced: the MSI and the install-image zip attached to the release, and the release notes composed from the change log's section. A tag whose version disagrees with `Directory.Build.props`, or that has no change-log section, fails the workflow before it builds anything.
+- [ ] A pre-release version (one with a `VersionSuffix`) is marked as a pre-release on GitHub by the workflow. Check that it is.
+- [ ] **By hand:** sign the MSI with the site's own code-signing certificate. The workflow does not, and the comment where a signing step would go says why.
+- [ ] **By hand:** publish the ClickOnce deployment, signed, per [`installer/clickonce/README.md`](../../installer/clickonce/README.md) and the operator-facing [deploying the Windows client](../users-guide/deploying-the-windows-client.md). Changing the certificate orphans existing installations, so this is the same certificate as last time or a deliberate decision.
+
+## If the release has to be redone
+
+A release is not replaced in place. `workflow_dispatch` on a tag that already has a published GitHub release **fails** rather than overwriting its artifacts: an installed client and a downloaded MSI are already out there, and silently swapping what a version means is worse than a second version number. Fix what was wrong, bump the version, and tag again.
+
+`workflow_dispatch` against a branch with no tag is the dry run: it builds, tests and composes the notes, and publishes nothing.

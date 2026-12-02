@@ -35,8 +35,7 @@ Shared build settings are in `Directory.Build.props` and package versions in `Di
 - **[Writing documentation](writing-docs.md)** — what the documentation under `docs/` is made of, where a new page goes, and the two checks that gate it.
 - **[Running the samples](running-the-samples.md)** — how to put a form on screen: start a server out of process, register the sample libraries, and run the Windows client against them, without writing into the repository or the machine.
 - **[Node type checklist](node-type-checklist.md)** — the record of which user-interface elements have been seen working on .NET 10, which have not, and which no document in the tree can reach at all.
-
-A release checklist belongs in this folder too. It is not written yet: it needs an installer and a release workflow to describe, and the work item that writes it (`release-checklist-and-changelog`, in WS9 of the plan) waits on both.
+- **[Release checklist](release-checklist.md)** — how a release is actually made: the version, which checks have to be green, the three steps that need a person, the change log, and the tag that publishes it.
 
 ## Where the rest is written down
 
