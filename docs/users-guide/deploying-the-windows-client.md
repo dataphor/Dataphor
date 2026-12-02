@@ -50,7 +50,7 @@ The script prints what it produced and where. Other arguments worth knowing:
 
 ## Putting it on a web server or a file share
 
-Copy **everything** in the output folder — `WindowsClient.application` and the whole `Application Files` folder — to the address you gave as `-DeploymentUrl`, keeping the folder structure. Users then install from
+Copy **everything** in the output folder — `WindowsClient.application` and the whole `Application Files` folder — to the address you gave as `-DeploymentUrl`, keeping the folder structure. Those two are the whole deployment: a run that failed part-way leaves a `.staging` folder behind as well, which is not part of it and can be deleted. Users then install from
 
 ```
 https://apps.example.com/dataphor-client/WindowsClient.application

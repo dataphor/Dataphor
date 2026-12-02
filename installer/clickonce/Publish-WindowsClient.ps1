@@ -28,7 +28,9 @@
 	own process for an in-process alias that is not embedded - so a machine with only the .NET Desktop Runtime cannot
 	start it. Requiring the ASP.NET Core runtime on every end-user desktop is the problem decision D10 took
 	self-contained publishing to avoid for the server. Measured 2026-12-01 in Release with SatelliteResourceLanguages=en
-	and no .pdb files: self-contained 444 files and 214.2 MiB, framework-dependent 58 files and 34.4 MiB. ClickOnce
+	and no .pdb files: self-contained 447 files and 214.4 MiB, framework-dependent 61 files and 34.5 MiB. Those count
+	the finished version folder - the published files plus Launcher.exe, the icon and the application manifest - which
+	is what this script prints when it ends and what AGENTS.md and the user's guide quote. ClickOnce
 	updates are differential after the first install, so the difference is a first-install cost and a per-changed-file
 	cost thereafter. -FrameworkDependent publishes the smaller payload for a site that would rather manage the two
 	runtimes itself.
@@ -191,8 +193,12 @@ $EntryPointFileName = 'WindowsClient.exe'
 # MSB3187 ("Referenced assembly Launcher.exe targets a different processor than the application") and the install then
 # fails outright with "Cannot continue. The application is improperly formatted", whose log says
 # ManifestSemanticValidation / "Specified <entryPoint> is not valid". With msil both warnings go and the deployment
-# installs. The cost is that ClickOnce will not refuse the install on a machine the payload cannot run on - a 32-bit
-# Windows, of which there is no current edition - because msil means "any".
+# installs.
+#
+# NOTE: the cost of msil is that ClickOnce will not refuse the install on a machine the payload cannot run on, because
+# msil means "any" - which today means a 32-bit Windows, of which there is no current edition, and an ARM64 Windows
+# emulates x64. It becomes work if the client is ever published for more than one architecture: a launcher per
+# architecture, and a deployment per architecture to point each at.
 $RuntimeIdentifier = 'win-x64'
 $Processor = 'msil'
 
@@ -356,6 +362,13 @@ if (-not (Get-Command 'dotnet' -ErrorAction SilentlyContinue))
 	throw 'dotnet is not on the path. The .NET SDK that global.json pins is what builds the payload.'
 }
 
+# NOTE: nothing here checks which version of the tool is installed, and the version matters more than it looks: mage
+# writes its own Launcher.exe into the payload, so a different version of the tool produces a different payload file
+# and the version guard in step 4 then reports a difference that is the tool's and not the product's. 10.0.0 is the
+# version this was built and tested with (installer/clickonce/README.md records it). There is no cheap check to add -
+# the tool has no -version switch and prints no version banner, so the only source is parsing
+# `dotnet tool list --global`, which says nothing about a tool installed from a local manifest. Pin the version in
+# whatever provisions the build machine instead; if a mage upgrade ever surprises a publish, this is why.
 if (-not (Get-Command 'dotnet-mage' -ErrorAction SilentlyContinue))
 {
 	throw 'dotnet-mage is not on the path. Install it with: dotnet tool install --global Microsoft.DotNet.Mage --version 10.0.0'
