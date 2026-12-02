@@ -1586,17 +1586,20 @@ namespace Alphora.Dataphor.Dataphoria
 			// that file is there - an installation, where docs\README.md sits beside bin\, or a site that configured a help
 			// file of its own. Leg 2 is the documentation on the web, for a build tree (no docs folder beside bin, and there
 			// never will be) or an installation with the Documentation feature deselected, and also for a machine with no .md
-			// association, where shell execution throws rather than opening anything - which is why OpenHelpTarget reaches it
+			// association, where shell execution throws rather than opening anything - which is why OpenDocumentation reaches it
 			// from a catch as well as from a missing file. Leg 3 is UnableToOpenHelp, for a machine with no browser at all.
-			OpenHelpTarget(ResolveHelpTarget(GetHelpFileName(), System.IO.File.Exists));
+			OpenDocumentation(GetHelpFileName());
 		}
 
-		/// <summary> Opens a help target, falling back to the documentation on the web and then to UnableToOpenHelp. </summary>
+		/// <summary> Opens the documentation for a resolved help file name: that file, else the web, else UnableToOpenHelp. </summary>
 		/// <remarks> The shell call is deliberately here rather than in <see cref="ResolveHelpTarget"/>, so that the choice of
-		/// target can be exercised without anything starting a process. The error names the target that was chosen and reports
-		/// the first failure: a reader wants to know what the environment tried to open, not that a browser also failed. </remarks>
-		private static void OpenHelpTarget(string target)
+		/// target can be exercised without anything starting a process. The error names the help file rather than whichever
+		/// target was tried: 124117 reads "unable to open help file ({0}) - it may have not been installed", which is true and
+		/// actionable of the help file in every leg and is nonsense of a web address. It reports the first failure, the one
+		/// against that file, rather than the browser's. </remarks>
+		private static void OpenDocumentation(string helpFileName)
 		{
+			string target = ResolveHelpTarget(helpFileName, System.IO.File.Exists);
 			try
 			{
 				OpenWithShell(target);
@@ -1612,10 +1615,10 @@ namespace Alphora.Dataphor.Dataphoria
 					}
 					catch
 					{
-						// No browser either; fall through to the error about the target we were asked for.
+						// No browser either; fall through to the error about the help file.
 					}
 				}
-				Program.HandleException(new DataphoriaException(DataphoriaException.Codes.UnableToOpenHelp, exception, target));
+				Program.HandleException(new DataphoriaException(DataphoriaException.Codes.UnableToOpenHelp, exception, helpFileName));
 			}
 		}
 
@@ -2084,8 +2087,10 @@ namespace Alphora.Dataphor.Dataphoria
 
 		/// <summary> Legs 1 and 2 of the three the help affordances take: the resolved help file if it is there, else the web. </summary>
 		/// <remarks> Takes the existence test rather than calling File.Exists itself, so that the choice can be exercised with
-		/// no file-system setup, and starts nothing - <see cref="OpenHelpTarget"/> has the legs and the fallbacks. An absolute
-		/// HelpFileName arrives here already absolute, since Path.Combine returns a rooted second part unchanged. </remarks>
+		/// no file-system setup, and starts nothing - <see cref="OpenDocumentation"/> has the legs and the fallbacks. An absolute
+		/// HelpFileName arrives here already absolute, since Path.Combine returns a rooted second part unchanged. This method and
+		/// <see cref="UsesKeywordIndex"/> are public so that the test fixture can reach them, the repository having no
+		/// InternalsVisibleTo convention to use instead. </remarks>
 		public static string ResolveHelpTarget(string helpFileName, Func<string, bool> fileExists)
 		{
 			return fileExists(helpFileName) ? helpFileName : WebDocumentationUrl;
@@ -2093,7 +2098,10 @@ namespace Alphora.Dataphor.Dataphoria
 
 		/// <summary> Whether F1 can navigate to a keyword, which only a compiled help file that is actually there can do. </summary>
 		/// <remarks> A site that pointed HelpFileName at a .chm of its own has keyword navigation working today and keeps it.
-		/// Markdown has no keyword index, so everywhere else F1 does what it honestly can and opens the documentation. </remarks>
+		/// Markdown has no keyword index, so everywhere else F1 does what it honestly can and opens the documentation.
+		/// NOTE: only .chm is accepted, not HTML Help's .col collection file, which also has a keyword index. No HelpFileName
+		/// in this tree names a .col; if a deployment turns out to have configured one, the extension check below widens by one
+		/// to give it back its F1 keyword navigation. </remarks>
 		public static bool UsesKeywordIndex(string helpFileName, Func<string, bool> fileExists)
 		{
 			return
@@ -2108,7 +2116,7 @@ namespace Alphora.Dataphor.Dataphoria
 			if (UsesKeywordIndex(helpFileName, System.IO.File.Exists))
 				Help.ShowHelp(null, helpFileName, HelpNavigator.KeywordIndex, keyword.Trim());
 			else
-				OpenHelpTarget(ResolveHelpTarget(helpFileName, System.IO.File.Exists));
+				OpenDocumentation(helpFileName);
 		}
 
 		protected override void OnHelpRequested(HelpEventArgs args)

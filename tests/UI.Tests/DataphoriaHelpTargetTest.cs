@@ -29,7 +29,7 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// One machine state is deliberately not reachable from here: an installation whose <c>.md</c> files have no
 	/// association, where leg 1 is chosen and the shell call then throws, and the fallback to the web happens in
-	/// <c>OpenHelpTarget</c>'s catch. Exercising that would mean launching something. The chooser's answer for it is
+	/// <c>OpenDocumentation</c>'s catch. Exercising that would mean launching something. The chooser's answer for it is
 	/// the same as for any installation, which is what <see cref="TheInstalledIndexIsPreferred"/> covers; the catch
 	/// itself is covered by reading the code.
 	/// </para>
