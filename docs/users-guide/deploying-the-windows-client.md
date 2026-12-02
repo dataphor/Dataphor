@@ -1,6 +1,6 @@
 # Deploying the Windows Client
 
-The Windows client can be installed on a user's machine in two ways. The **installer** (`Dataphor.msi`) puts the whole product — server, development environment, client and documentation — under `%ProgramFiles%`, needs administrative rights, and is described in [Dataphor Service](dataphor-service.md). **ClickOnce** is the other way, and this page is about it: you publish the client to a web server or a file share once, send your users a link, and each user installs it for themselves with no administrative rights and no help from you. When you publish a new release to the same place, every installed client offers it to its user the next time they start it.
+The Windows client can be installed on a user's machine in two ways. The **installer** (`Dataphor.msi`) puts the whole product — server, development environment, client and documentation — under `%ProgramFiles%`, needs administrative rights, and is described in [Installing Dataphor](installing-dataphor.md). **ClickOnce** is the other way, and this page is about it: you publish the client to a web server or a file share once, send your users a link, and each user installs it for themselves with no administrative rights and no help from you. When you publish a new release to the same place, every installed client offers it to its user the next time they start it.
 
 ClickOnce deploys the **client only**. It does not install a server, and it carries no Dataphor libraries, so the users of a ClickOnce-deployed client connect to a Dataphor server somewhere on the network.
 

@@ -4,7 +4,7 @@ This is the documentation installed with Dataphor. The pages are Markdown: reada
 
 ## The three guides
 
-**[User’s Guide](users-guide/README.md)** — introduces Dataphor and how to use it: what the platform is for, the anatomy of a Dataphor application, tutorials, and how to run and administer a Dataphor Server.
+**[User’s Guide](users-guide/README.md)** — introduces Dataphor and how to use it: what the platform is for, the anatomy of a Dataphor application, tutorials, and the administration chapters — installing the product, configuring and running a server, the ports it serves, backing an instance up, security, and troubleshooting a server by symptom.
 
 **[Developer’s Guide](developers-guide/README.md)** — the declarative approach Dataphor takes to building an application: designing types, tables, business rules and process logic in D4, the presentation layer, storage integration, and the D4 language guide. Written for software engineers, though much of it serves application and database administrators too.
 
