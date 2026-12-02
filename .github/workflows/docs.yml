@@ -56,8 +56,9 @@ jobs:
 
       # Every link under docs/ is gated, with no exemptions: the reference conversion has landed, so the
       # --pending list this step used to carry is gone along with tools/docs-convert/.
-      # NOTE: only docs/ is scanned - links from AGENTS.md and the root README into docs/ are not gated
-      # (all of them resolve today). Widening the root is not free: scanning the repository also reports
-      # the tess/ paths as errors.
+      # NOTE: only docs/ is scanned - links from AGENTS.md, the root README and CHANGELOG.md into docs/
+      # are not gated (all of them resolve today), and the change log's matter because its section for a
+      # version becomes the body of the GitHub release. Widening the root is not free: scanning the
+      # repository also reports the tess/ paths as errors, and the checker takes directories only.
       - name: Documentation links
         run: python3 tools/docs-link-check/check_links.py docs

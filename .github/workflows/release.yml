@@ -108,11 +108,17 @@ jobs:
           # Keep a Changelog's: "## [4.0.0] - 2026-12-01", with the brackets and the date optional here so
           # that an un-dated section does not fail the build - dating it is a checklist step, not this
           # workflow's business.
+          #
+          # The version must end where the heading's version ends: either inside brackets, or followed by
+          # space or end of line. Without that, releasing 4.0.0 from a tree whose change log still says
+          # "## [4.0.0-preview]" - which is exactly what dropping VersionSuffix and forgetting checklist
+          # step 4 leaves behind - would publish the preview section as 4.0.0's notes and this guard, whose
+          # whole job is to catch that, would pass.
           $changelog = Get-Content -Raw CHANGELOG.md
           $escaped = [regex]::Escape($version)
           $match = [regex]::Match(
             $changelog,
-            "(?ms)^##[ \t]+\[?$escaped\]?[^\r\n]*\r?\n(.*?)(?=^##[ \t]|\z)")
+            "(?ms)^##[ \t]+(?:\[$escaped\]|$escaped)(?=[ \t]|\r?\n|\z)[^\r\n]*\r?\n(.*?)(?=^##[ \t]|\z)")
           if (-not $match.Success) {
             throw "CHANGELOG.md has no '## [$version]' section. The release notes come from it; add the section (docs/contributing/release-checklist.md, step 4) and tag again."
           }
@@ -140,8 +146,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = '${{ steps.version.outputs.tag }}'
-          gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) {
+          # "No release yet" is gh exiting 1, and that exit code must not escape this step, which it does
+          # two ways: Actions prepends $ErrorActionPreference = 'stop' to a pwsh step, and under
+          # $PSNativeCommandUseErrorActionPreference (PowerShell 7.4 and later, on by default) a native
+          # command's non-zero exit is then a terminating error; and Actions appends
+          # `if (Test-Path variable:\LASTEXITCODE) { exit $LASTEXITCODE }`, so a trailing 1 fails the step
+          # even without that. Either one would have failed every first release here. The sub-scope turns
+          # both off for the one call and nothing else. A gh failure for some other reason - no token, no
+          # network - reads as "no release" and the publish step fails on the same cause half an hour
+          # later; nothing is overwritten by that, because `gh release create` refuses a tag that already
+          # has a release too. This step is the fast, legible version of that refusal, not the only one.
+          $exists = & {
+            $ErrorActionPreference = 'Continue'
+            $PSNativeCommandUseErrorActionPreference = $false
+            gh release view $tag 2>$null | Out-Null
+            $LASTEXITCODE -eq 0
+          }
+          $global:LASTEXITCODE = 0
+          if ($exists) {
             throw "A release already exists for $tag. Releases are not replaced in place: fix what was wrong, bump the version in Directory.Build.props, and tag again."
           }
           Write-Host "No release exists for $tag yet."

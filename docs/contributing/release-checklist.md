@@ -33,6 +33,7 @@ Three steps need a person and cannot be automated, and they are marked **by hand
 
 - [ ] [`CHANGELOG.md`](../../CHANGELOG.md): move the `Unreleased` section's entries into a version section headed `## [<version>] - <YYYY-MM-DD>`, and leave a fresh empty `Unreleased` above it. The release workflow fails if the tag's version has no section here.
 - [ ] Every entry that affects an application links its migration-notes page rather than explaining the change — the rule is in the change log's own *How to add an entry*.
+- [ ] Read the change log's section for this version as GitHub renders it. Nothing gates the links in `CHANGELOG.md` — the link checker scans `docs/` only — and that section becomes the body of the published release.
 - [ ] [The migration notes](../migration-notes.md) carry no entry still marked `planned` for something this release ships. That column is the mechanism, and a stale `planned` is a promise the release breaks:
   ```
   grep -rn "| planned" docs/migration-notes.md docs/migration-notes/

@@ -19,7 +19,7 @@ The two automated-build workflows are `build.yml`, which restores, builds and te
 
 That is the whole finding: the guard exists, it is written, and nothing pulls the trigger.
 
-`tools/docs-migration-notes/` is the tool beyond the four this ticket first listed - the case its last section foresaw - landed 2026-11-30 by `debt-migration-notes-look-for-column`. It brings a second instance of the same gap, one step further out: its `check_notes.py` guards the shape of `docs/migration-notes.md` itself and nothing runs **that** either, which is the gate half rather than the tests half - the distinction the last section draws between this ticket and `docs-link-check-ci`. Both halves of that tool are waiting on the same workflow step.
+`tools/docs-migration-notes/` is the tool beyond the four this ticket first listed - the case its last section foresaw - landed 2026-11-30 by `debt-migration-notes-look-for-column`. It brings a second instance of the same gap, one step further out: its `check_notes.py` guards the shape of `docs/migration-notes.md` itself and nothing runs **that** either, which is the gate half rather than the tests half - the distinction the last section draws between this ticket and `docs-link-check-ci`. Both halves of that tool are waiting on the same workflow step. A second reader has now met the gate half: the review of `release-checklist-and-changelog` (2026-12-01) weighed landing the step and left it here rather than pre-empting the discovery-based shape below, so [the release checklist](../../docs/contributing/release-checklist.md) step 2 tells a person to run `check_notes.py` by hand at every release. That by-hand step comes out when this lands.
 
 ## Why it is worth closing
 
