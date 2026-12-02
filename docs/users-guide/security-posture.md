@@ -1,0 +1,75 @@
+# Security Posture
+
+## Summary
+
+What a Dataphor Server does and does not protect — where its trust boundaries are, what release 4.0 leaves open, what an administrator can do about each, and what the product leaves to the environment around it. It is the chapter to read when deciding what kind of data an instance may hold.
+
+The right system itself — users, rights, roles, ownership — is [Security](security.md), and the shape of the processes and the protocol is [Architectural Overview](architectural-overview.md); this chapter links to both rather than repeating them. (The repository also carries a developer-facing account of the same shape in `docs/architecture.md`.) Every statement here describes release 4.0 as it ships, measured against it. Three of the weaknesses below are the subject of work for a later release; each says so, and none of them promises a date.
+
+## Where the boundaries are
+
+**What authenticates.** A user ID and a password, checked against the users the instance's own catalog holds: the server resolves the user, compares the stored password, and refuses a mismatch with *Invalid password*. There is no other credential — not the Windows account of the person connecting, not a certificate, not a token — and both of an instance's service endpoints, the main protocol and the native call-level interface, take credentials the same way.
+
+**What does not authenticate.** The *listener*, the service that answers "which instances are on this machine, and at what address", takes no credentials at all: anything that can reach the listener port (8060 by default) can list the instance names on the machine and get the address of each. It discloses names and addresses only, and every instance it points at still has to be logged in to. Neither does the transport, in either direction — see the first weakness below.
+
+**What runs with whose rights.** All D4 runs inside the server process, under the account the server runs as, against the server's own file system: an operator that writes a file writes it where the *server* is, not where the client is. [`System.Platform`](../reference/libraries/System.Platform.md) says that of itself, and it is true of every library, the ones an application brings with it included. A device reaches its back end as the *device user* mapped for the connecting user, or as the device itself where none is mapped, or — where the device has no credentials either — with the connecting user's own Dataphor user ID and password. Inside the server process there is no second sandbox: what keeps an ordinary account away from the machine is the right system and nothing else.
+
+**What is above the right system.** Two accounts: `System`, which only the server itself can log in as, and `Admin`, the built-in administrator. No right can be revoked from either — a right check answers *granted* for both whatever the grants say — so guarding access to `Admin` matters more than any individual grant does.
+
+## What is not protected, as of 4.0
+
+### Connections are not encrypted or authenticated at the transport level
+
+This is settled and on the record. The product has settings that *ask* for a secured connection — a client alias's security modes, an instance's `requiresecureconnection` and `requiresecurelistenerconnection`, a D4 server link's `UseSecureConnection` tags — and none of them has ever reached a connection. What 4.0 changed is that a request for one is reported rather than ignored: a client asking for transport security is refused with a message naming the setting, and an instance or a server link asking for one connects unsecured and the server warns in its log. Both are described under [the instance settings](dataphor-service.md#the-settings) and [Out-of-process aliases](aliases.md#out-of-process-aliases).
+
+So everything a session carries crosses the network unprotected — the statements sent, the rows returned, and the login. The password is not sent as plain text, but it is sent encrypted with the key described in the next section, the same key in every copy of the product, so treat it as readable by anyone who can read the traffic. Nothing checks that the server a client reached is the server it meant to reach.
+
+**What to do.** Protect the channel outside Dataphor — a network segment you trust, a virtual private network, an encrypted tunnel — or have both halves hosted by programs of your own that supply a connection with transport security of their own: `DataphorServiceUtility.BuildBindingCall` on the client side, `DataphorServiceHostHooks.BuildBindingCall` on the server side. Those hooks are the only way to encrypt a Dataphor connection in this release; transport security as a capability of the product is being designed separately and is not part of 4.0.
+
+### Stored passwords are recoverable by anyone who has the product
+
+Every password an instance stores — the users' own, and the device-user and server-link passwords with which the server logs in to a back end — is encrypted with a single key compiled into the product, the same key in every copy of it. So the encryption protects a catalog against somebody who has the catalog and not the product, and against nothing else. Because the key is fixed, a given password also has the same stored form on every installation, and that stored form is accepted as a credential exactly as stored: it is the password, not a protected version of it.
+
+Two things limit how far that reaches. No catalog table exposes a stored password — `System.Users` carries an ID and a name, `System.DeviceUsers` no password column — so a logged-in account cannot read them through D4; and reaching them means reading the catalog store itself, by default the `DAECatalog.sqlite` file in the `Catalog` folder of the instance directory, otherwise the database named in the instance's `catalogstoreconnectionstring`.
+
+**Passwords are also matched without regard to case.** One stored as `MixedCase` is accepted when typed `MIXEDCASE` (measured 2026-12-01 against a server started from the 4.0 sources), so a mixed-case password is no stronger than its lower-case form and length is the only thing that makes a Dataphor password hard to guess.
+
+**What to do.** Treat the catalog store, and every backup and copy of it, as holding the password of every account on the instance and the credentials of every back end it federates, and restrict the instance directory accordingly. Do not give a Dataphor account or a device user a password that is used elsewhere. How passwords are stored is being redesigned separately and is unchanged in 4.0.
+
+### The built-in `Admin` account is created with no password
+
+When an instance's catalog is first created, `Admin` is created with an empty password — and no right can be revoked from `Admin`. An instance nobody has given it a password therefore accepts a full-rights login from anyone who can reach its port. Nothing is refused in the meantime: a blank-password `Admin` login keeps working exactly as it did, deliberately, so that no upgrade takes a running instance down over this.
+
+A server put on the network says so. An instance whose `Admin` account still has no password writes a warning to its own log every time it starts, naming the account and both ways to set a password; see [the instance settings](dataphor-service.md#the-settings). Once the account has one, the warning stops at the next start.
+
+**What to do.** Set it on every instance, before the instance holds anything worth protecting: execute `SetPassword('Admin', '<the password>')` against it, or edit the `Admin` user in Dataphoria's [Manage Users](dataphoria-security.md#users) form. Whether a *new* instance should be required to have one is an open question for a later release.
+
+### Default rights are not uniform across the shipped libraries
+
+The shipped libraries do not agree on how open to be, and the asymmetry runs the way one would not guess. The file, drive and child-process surface — all of `System.Platform`, process execution with a user name and password included — is granted to a role that nothing in the product ever puts an account in, so it is **closed** to every ordinary account until an administrator opens it. The outbound-network surface — `System.Internet`'s mail, HTTP and FTP operators — is granted to the role every account joins as it is created, so it is **open** to every account. Neither was changed: a shipped library's grants are replayed by catalog rebuild and library upgrade, so revoking one would stop an application that uses the operator today with no warning an administrator could act on.
+
+The measurement behind that, and how to ask a server what one account can actually do, are in [Who a grant to a role reaches](security.md#who-a-grant-to-a-role-reaches) and [Default rights in the libraries that reach outside the server](security.md#default-rights-in-the-libraries-that-reach-outside-the-server); each library's reference page carries its own table ([System.Platform](../reference/libraries/System.Platform.md#default-rights), [System.Internet](../reference/libraries/System.Internet.md#default-rights), [System.Integration](../reference/libraries/System.Integration.md#default-rights)).
+
+**What to do.** Decide these grants rather than inherit them: revoke the network ones where the accounts on an instance have no business sending mail or making the server fetch a URL, once you have established what uses them, and put in `System.Platform.PlatformUser` only the accounts that need the file and process library.
+
+### Two statements the right system cannot close
+
+`create server`, which defines a link to another Dataphor server, and `create right` are checked against rights no catalog contains — and a right that is not in the catalog is treated as granted. Both statements are therefore open to every account, and no right assignment can close them, there being no right object to revoke: an ordinary account can define a server link and make the server open an outbound connection to a host and port of its choosing. [Rights the server checks but never creates](security.md#rights-the-server-checks-but-never-creates) has the measurement, the one-statement workaround and the caution that goes with applying it to a catalog an application already runs against.
+
+## What an administrator can do today
+
+- **Set an administrator password** on every instance, and read the instance's log at start-up, which says so while one is missing.
+- **Restrict the instance directory, the catalog store and their backups** to the account the server runs as and the people who administer the instance. They hold recoverable passwords.
+- **Give each person an account of their own** rather than sharing one, so that rights, ownership and the server's logs can tell people apart.
+- **Decide the grants.** Do not leave `System.Internet`'s network operators open to every account if nothing uses them, and do not put an account in `System.Platform.PlatformUser`, `Security.SecurityUser` or `System.CatalogUser` without deciding to.
+- **Leave `System.HostImplementation` granted to nobody,** as it is on a catalog as shipped. It is what keeps an ordinary account from reaching a class a library's assembly registers but no shipped operator exposes.
+- **Put the server on a network segment you trust,** or supply your own secured connection. Expose neither an instance's port nor the listener port to a network you do not trust.
+- **Choose long passwords.** Case does not count towards one.
+- **Create `System.CreateServer` by hand** where an ordinary account must not be able to define a server link — once you have established what that would stop.
+
+## What is out of scope for the product
+
+- **Operating-system account security.** The account the server runs as is the account every library's file and process operators run as, and the server does not reduce its own privileges; give it no more than the instance needs.
+- **The back-end databases a device federates.** Each has its own account model and its own credentials, which Dataphor keeps as device users; a right in Dataphor is not a permission in SQL Server or PostgreSQL. Whether a device's or the catalog store's own connection is encrypted is that back end's setting, given in the device's connection parameters or the catalog store's connection string — see [Dataphor Service](dataphor-service.md).
+- **Physical and backup security**, which is where the catalog store's contents actually land.
+- **The security of application D4 code.** An application's own libraries run inside the server with the same reach the shipped ones have: they can define rights and grant them, read and write the server's file system where the grants allow it, and reach the network. Installing a library is installing code on the server, not loading data into it.

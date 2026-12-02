@@ -1,7 +1,7 @@
 description: The plan says the installer should ask for an administrator password when a new Dataphor server is set up, but the installer never creates the thing that holds the password, and four of the five ways a server comes into existence do not involve the installer at all — so this needs a decision about which of them must demand a password and what happens when one is not given.
 prereq: security-admin-password-warning
 architecture: docs/modernization-plan.md#ws11-security
-files: src/engine/DAE/Server/Engine.cs, src/engine/Server/Server/Server.cs, src/engine/Server.Hosting/DataphorServiceHost.cs, src/hosts/Cli/ServerCommands.cs, installer/msi/Service.wxs, src/windows/Dataphoria/Dataphoria.cs, tests/TestFixtures/HostedInstance.cs
+files: src/engine/DAE/Server/Engine.cs, src/engine/Server/Server/Server.cs, src/engine/Server.Hosting/DataphorServiceHost.cs, src/hosts/Cli/ServerCommands.cs, installer/msi/Service.wxs, src/windows/Dataphoria/Dataphoria.cs, tests/TestFixtures/HostedInstance.cs, docs/users-guide/security-posture.md
 ----
 **Blocked on:** an owner decision. The specification names a mechanism the architecture cannot deliver, and the question underneath it is a change to login behaviour. **Unblocked by** choosing one of the three options below (A is recommended) — after which this becomes an ordinary implement ticket.
 
@@ -74,3 +74,5 @@ and the `security-admin-default` row's scope with:
 ## What to do once a decision lands
 
 Move this file to `tickets/implement/`, keeping the slug, and rewrite the body as the chosen option's implementation, with its own edge cases. The ones already known and worth carrying over whichever option is chosen: a password must never be echoed or logged (the warning this builds on names the account, never a password); `--admin-password` on a command line is visible in process listings, so the prompt is the documented route and the switch the scripted compromise; the in-process engine and every fixture must stay on today's behaviour exactly; and `Engine.ConnectAs` recovers a user's plaintext password from the catalog to run a library upgrade as the library's owner, so anything that changes how an administrator password is stored has to be sequenced against `security-password-storage-design` rather than guessed at here.
+
+One documentation obligation is already known: [docs/users-guide/security-posture.md](../../docs/users-guide/security-posture.md) has a *The built-in `Admin` account is created with no password* section stating the 4.0 behaviour, which ends by saying that whether a new instance must have one is an open question for a later release. Whichever option is chosen, that section owes an amendment in the same commit.
