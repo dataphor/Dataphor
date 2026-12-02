@@ -236,3 +236,20 @@ select
 **See Also**
 
 [System.Integration.Copy](System.Integration.md#systemintegrationcopy)
+
+## Default rights
+
+`Copy` and `Insert` are granted to `role User`. The library defines no role of its own, so that name resolves to `System.User` — the role every account joins as it is created — and both operators are open to every ordinary account. Nothing follows from that for the server's surroundings: both take D4 expressions over table variables the server already holds, not connection strings, so this library reaches nothing outside the server. That is what makes it the uninteresting member of the set; `System.Platform` and `System.Internet` are the two that reach past the database.
+
+| Objects | Granted to | Open to an ordinary account? |
+|---|---|---|
+| `Copy` (all four signatures, the two deprecated string forms included) and `Insert` | `System.User` | yes |
+| `CopyTables` (both signatures) | nobody | no — granted to no role, so only `Admin`, `System` and the owner |
+
+The grant on the operator only allows the call. Which rows it can then read and write is still governed by the rights on the table variables the expressions name, by the rules in [Determination of Rights](../../users-guide/security.md#determination-of-rights). Measured 2026-12-01 from the register script and against a server started from these sources.
+
+[Who a grant to a role reaches](../../users-guide/security.md#who-a-grant-to-a-role-reaches) in the User's Guide puts this beside the other two libraries.
+
+**See Also**
+
+[Libraries](README.md) | [Working With Libraries](../../developers-guide/working-with-libraries.md) | [Security](../../users-guide/security.md)

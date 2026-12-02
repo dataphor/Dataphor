@@ -48,12 +48,6 @@ Protects invocation of the create reference statement.
 **`System.CreateRole`**  
 Protects invocation of the create role statement.
 
-**`System.CreateRight`**  
-Protects invocation of the create right statement.
-
-**`System.CreateReference`**  
-Protects invocation of the create reference statement.
-
 **`System.CreateUser`**  
 Protects the creation of users.
 
@@ -72,18 +66,70 @@ Protects configuration of user sessions through the System.Sessions and System.P
 **`System.HostImplementation`**  
 Protects the use of host implementation structures. Without this right, a user cannot specify that a given D4 structure is implemented by a specified host implementation structure.
 
+#### Rights the server checks but never creates
+
+Two further rights are checked by the compiler and **are not among the rights a server creates**: `System.CreateRight`, checked for the create right statement, and `System.CreateServer`, checked for the create server statement that defines a server link. A right that is not in the catalog is *implicitly granted* — the catalog store answers granted for a right it cannot find, so that objects the server creates only in its own cache are never refused — so both statements are open to every account, and no right assignment can close them, there being no right object to revoke.
+
+An administrator who needs one of them closed can create the missing right by hand, once per catalog:
+
+```d4
+create right System.CreateServer;
+```
+
+It then exists like any other right, granted to its owner (and to `Admin` and `System`, which no right constrains), and the statement is refused for everyone else. Measured 2026-12-01 against a server started from the 4.0 sources: before that statement, an account created with `CreateUser` can define a server link and make the server open an outbound connection to a host and port of its choosing through `EvaluateOn`; after it, the same account is refused, naming `System.CreateServer`.
+
 ### Roles
 
 A role is a group of right assignments in the Dataphor Server. The Dataphor Server defines several system roles which it uses to manage basic system rights. Users can be assigned to any number of roles. When a user is a member of a role, the right assignments in that role are applied to the user. A role is a catalog object with rights and ownership.
 
-The Dataphor Server defines the following roles:
+The Dataphor Server and the shipped libraries define the following roles (measured 2026-12-01 on a catalog with `Frontend`, `System.Platform`, `System.Internet`, `System.Integration` and `Security` registered):
 
-- `System.Admin`
 - `System.User`
 - `System.CatalogUser`
-- `Security.SecurityUser`
 - `Frontend.User`
 - `Frontend.Developer`
+- `System.Platform.PlatformUser`
+- `Security.SecurityUser`
+
+There is no `System.Admin` role. `Admin` is a *user*, and the section below says why no role is needed to give it anything.
+
+### Who a grant to a role reaches
+
+The list above does not say how many accounts are in each role, and that is what decides what a grant actually opens. On a catalog as created, one role has every account in it and the rest have none:
+
+| Role | Members on a new catalog | What it holds |
+|---|---|---|
+| `System.User` | **every account** | What the engine and most libraries grant for ordinary use. `CreateUser` and `CreateUserWithEncryptedPassword` add each account to this role as they create it, so there is no such thing as an account outside it. |
+| `System.CatalogUser` | none | The catalog-administration grants: `CreateUser`, `SetPassword`, `CreateRole`, `GrantRightToRole`, `AddUserToRole`, and read and write on the catalog device. |
+| `System.Platform.PlatformUser` | none | Every grant in the `System.Platform` library — the server's files, directories, drives and child processes. |
+| `Security.SecurityUser` | none | The account-administration table views and forms the `Security` library adds. |
+| `Frontend.User`, `Frontend.Developer` | none | The `Frontend` library's own grants: its catalog tables for ordinary use, and library registration and the debugger operators for development. |
+
+So **a grant to `System.User` is a grant to every account**, and a grant to any other role reaches nobody until an administrator puts an account in it — with `AddUserToRole('<account>', '<role>')`, or through the Role page of the `Security` library's user-administration form.
+
+Three consequences are worth stating outright.
+
+**`role User` in a library's script does not always mean `System.User`.** A role name is resolved along the library's name resolution path, nearest library first, so a library that defines a `User` role of its own captures the name. `Frontend` creates `Frontend.User`, and every `grant … to role User` in its scripts therefore grants to that empty role rather than to the one every account joins. A library that defines no `User` role of its own — `System.Internet` and `System.Integration` below — gets `System.User`, and its grants are open to everybody. So when reading a register script, check first whether the library creates a role called `User`.
+
+**Every statement here is about the accounts an administrator creates.** `Admin` and `System` are outside the right system: a right check answers granted for both whatever the grants say, which is the same rule as "it is not possible to revoke any right from the System or Admin users" above. No grant table on this page constrains either of them, which is why guarding access to `Admin` matters more than any grant on this page does.
+
+**`System.HostImplementation` is granted to no role**, so no ordinary account has it — only `Admin`, `System` and its owner. That is what keeps a class a library's assembly registers out of an ordinary account's reach when no shipped operator exposes it: without this right an account cannot write a `create operator … class "…"` of its own, so the host implementations it can reach are exactly the ones some library already declared an operator for. It is also why the operators a library grants are the whole of what its assembly offers an ordinary account.
+
+### Default rights in the libraries that reach outside the server
+
+Three shipped libraries are worth reading as a worked example, because they reach past the database and they do not agree on how open to be. Measured 2026-12-01 from each library's own register and upgrade scripts and confirmed against a running server:
+
+| Library | What it can reach | Granted to | Open to an ordinary account? |
+|---|---|---|---|
+| [`System.Platform`](../reference/libraries/System.Platform.md) | the server's file system, directories, drives and child processes, including `PlatformExecute` with a user name, password and domain | `System.Platform.PlatformUser` | **No.** That role has no members, so every operator in the library is closed until an administrator opens it. |
+| [`System.Internet`](../reference/libraries/System.Internet.md) | outbound network: `SendEmail`, `HTTP`, `PostHTTP` and nine FTP operators | `System.User` | **Yes.** Every account can send mail and make the server fetch from and post to a URL or an FTP site. |
+| [`System.Integration`](../reference/libraries/System.Integration.md) | nothing outside the server: `Copy` and `Insert` move rows between D4 expressions | `System.User` | Yes, and nothing follows from it — there is no outside reach to open. |
+
+So the file and process surface is closed by default and the network surface is open by default. That asymmetry is not a decision anyone took; it is what the libraries have always done. Revoking a grant a shipped library has always made would stop an application that uses the operator today, with no warning an administrator could act on, so these grants stay as they are until a release is allowed to change a default. Each library's own reference page carries the same table for that library.
+
+`Security` shows both the pattern a library should follow and the one deliberate exception to it: it defines `Security.SecurityUser` for the administration forms it adds and puts nobody in it, and it grants exactly one object to `System.User` — the `ChangePassword` form, which lets an account change its own password.
+
+To find out what one account can actually do, ask the server rather than reading scripts: `UserHasRight('<account>', '<right name>')` answers for a single right, and the `UserRights` and `RoleRights` views in the `Security` library present the same answer as a table.
 
 ## Security Management
 

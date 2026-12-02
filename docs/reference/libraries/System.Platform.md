@@ -42,6 +42,20 @@ The library registers its classes in the `System.Platform` namespace, built by r
 - **Attribute and timestamp operators**: `GetAttributes`, `SetAttributes`, `GetCreationTime`, `SetCreationTime`, `GetLastAccessTime`, `SetLastAccessTime`, `GetLastWriteTime`, `SetLastWriteTime`.
 - **`PlatformExecute`**, which runs a program on the server.
 
+## Default rights
+
+Every grant in the register script names the role `PlatformUser`, which the same script creates — and **nothing in the product ever puts an account in that role**. So on a catalog as shipped, no ordinary account can call anything in this library at all. That is the other half of the sentence this page opens with: everything here runs with the server process's rights, and by default nobody is allowed to ask for it.
+
+| What it reaches | Granted to | Members of that role on a new catalog |
+|---|---|---|
+| the server's files, directories, drives and child processes, including `PlatformExecute` with a user name, password and domain | `System.Platform.PlatformUser` | none |
+
+An administrator opens the library by putting accounts in the role — `AddUserToRole('<account>', 'System.Platform.PlatformUser')`, or the Role page of the `Security` library's user-administration form — and closes it again by taking them out. The upgrade scripts under `Upgrades/` grant the operators they add to the same role, so a catalog that was upgraded from an earlier version is in the same position as one created fresh.
+
+This is a statement about the accounts an administrator creates. `Admin` and `System` are outside the right system and can call everything here whatever the grants say. Measured 2026-12-01 from the register and upgrade scripts and against a server started from these sources: an account created with `CreateUser` is refused `PlatformExecute`, by right name.
+
+[Who a grant to a role reaches](../../users-guide/security.md#who-a-grant-to-a-role-reaches) in the User's Guide puts this beside `System.Internet`, which makes the opposite choice.
+
 **See Also**
 
-[Libraries](README.md) | [Working With Libraries](../../developers-guide/working-with-libraries.md)
+[Libraries](README.md) | [Working With Libraries](../../developers-guide/working-with-libraries.md) | [Security](../../users-guide/security.md)

@@ -3,6 +3,7 @@
 	© Copyright 2000-2008 Alphora
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
+// NOTE: accepted tradeoff - the operators below that reach the network (SendEmail, HTTP, PostHTTP and the nine FTP operators) are granted to role User, which resolves to System.User here, and System.CreateUser puts every account it creates in that role: so this library's network surface is open to every ordinary account, while System.Platform's file and process surface is closed. Reviewed 2026-12-01 by security-operator-rights-review and deliberately kept as it is: revoking a grant this library has always made would stop an application that uses the operator today, with no warning and no error anyone could act on. Revisit when a release is allowed to change a default grant. The measured grants are written down in docs/reference/libraries/System.Internet.md and docs/users-guide/security.md.
 create operator SendEmail
 (
 	const ASMTPServer: System.String,
