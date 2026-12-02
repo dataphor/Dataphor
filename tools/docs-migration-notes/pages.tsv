@@ -64,7 +64,7 @@ docs/migration-notes/catalog-and-libraries.md	ad111829829b	A library's assembly 
 docs/migration-notes/catalog-and-libraries.md	12d50afb6428	`DropLibrary` - and a `delete` against the `System.Libraries`
 docs/migration-notes/catalog-and-libraries.md	6d02d3c525c1	A catalog built from scripts has one client
 docs/migration-notes/catalog-and-libraries.md	982373f1682f	`AttachLibrary(name, directory)` raises error 113252, "Library "{0}" cannot
-docs/migration-notes/catalog-and-libraries.md	32f7ed555a6b	The server-state script carries every right granted to
+docs/migration-notes/catalog-and-libraries.md	32ce17fd8594	The server-state script carries the rights an administrator
 docs/migration-notes/devices-and-connections.md	a48757e80bc0	The D4 class `Connection.SQLCEConnection` no longer exists; the
 docs/migration-notes/devices-and-connections.md	c9b83acef4ed	The MySQL, DB2, DB2/400, InterSystems Caché, Linter and
 docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connections for Oracle (through the Microsoft

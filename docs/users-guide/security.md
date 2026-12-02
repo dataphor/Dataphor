@@ -216,6 +216,8 @@ Alter, Drop
 
 The created right is named by concatenating the name of the object with the name of the right. For example, a table named Employee will have a right named EmployeeSelect.
 
+**An operator's rights are named for the catalog it was created in.** An operator's catalog name carries the identifier the server gave it, so an operator declared as `MyOperator` is named `MyOperator0000002222` and its execute right `MyOperator0000002222Execute` - and the same declaration in another catalog, or in the same catalog rebuilt from its scripts, gets a different number. A right assignment on an operator is therefore specific to one catalog: a server-state script replayed into a catalog that numbers its objects differently names a right that is not there, and the grant or revoke it carries has no effect. Re-apply by hand, after a rebuild, the grants and revokes a role or an account has on an operator; the assignments on a system right, a table's rights or a view's rights are carried, those names having no number in them. Measured 2026-12-02.
+
 ## Managing Security
 
 The Dataphor Server exposes all the functionality for managing the security system through the Security API. The D4 language then includes several shorthands for various calls in this API, and finally, the Dataphoria environment exposes the functionality visually using the Security library.

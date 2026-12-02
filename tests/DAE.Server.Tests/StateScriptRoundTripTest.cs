@@ -27,6 +27,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	///
 	/// The assertions compare whole tables rather than the handful of rows the case creates, deliberately: that is what makes
 	/// this fixture catch the *next* piece of security state the script forgets as well as the one it was written for.
+	///
+	/// Both servers here are created from nothing and so number their catalog objects identically, which is what lets the
+	/// comparison be whole-table: most of a role right assignment's right name is an operator name with that operator's object
+	/// ID in it. A rebuild of an evolved catalog is the case this fixture therefore cannot show, and it is still broken - see
+	/// bug-a-rebuild-still-loses-role-permissions-on-operators.
 	/// </remarks>
 	[TestFixture]
 	public class StateScriptRoundTripTest

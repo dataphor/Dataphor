@@ -475,49 +475,40 @@ namespace Alphora.Dataphor.DAE.Server
 			result.Append("// User Right Assignments\r\n");
 
 			// UserRightAssignments
-			cursor = localProcess.OpenCursor("select UserRightAssignments", null);
-			try
-			{
-				using (IRow row = cursor.Plan.RequestRow())
-				{
-					while (cursor.Next())
-					{
-						cursor.Select(row);
-
-						if ((bool)row[2/*"IsGranted"*/])
-							result.AppendFormat("GrantRightToUser('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"User_ID"*/]);
-						else
-							result.AppendFormat("RevokeRightFromUser('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"User_ID"*/]);
-					}
-				}
-			}
-			finally
-			{
-				localProcess.CloseCursor(cursor);
-			}
+			SaveRightAssignments(localProcess, result, "select UserRightAssignments", "GrantRightToUser", "RevokeRightFromUser");
 
 			result.Append("\r\n");
 			result.Append("// Role Right Assignments\r\n");
 
 			// RoleRightAssignments
-			// NOTE: every row is emitted, granted and revoked alike, and deliberately without the Role_Name <> 'System.User'
-			// filter the User Roles cursor above carries. A membership of System.User is automatic - CreateUser puts every
-			// account in it - but a right granted to or revoked from System.User is exactly the administrator decision this
-			// block exists to carry, and that role is where most such decisions live. The cost is size: a first-run catalog
-			// holds 1,185 role right assignments, every one of them made by a grant usage statement in SystemCatalog.d4 or by
-			// InternalRegisterCoreSystemObjects, so this block emits about 86 KB where the rest of the script takes under 1 KB
-			// (measured 2026-12-02). Filtering registration's own grants out by guessing from the role and the right was
-			// considered and rejected: an administrator can grant a system right to a system role - granting
-			// System.CreateUser to System.User is an ordinary thing to want - and this table holds only the role, the right and
-			// the flag, with nothing saying who made the assignment, so any such filter silently loses a class of administrator
-			// decision, which is the defect this block exists to fix. If the script's size ever becomes a problem, the sound
-			// fix is to record which assignments registration made - a column on DAERoleRightAssignments across the three
-			// stores - not to guess from the names. One further property, shared with the user block above since 3.x:
-			// GrantRightToRole does not require the right to exist (measured), so replaying this script onto a catalog whose
-			// objects are numbered differently writes rows naming rights that are not there; they authorize nothing. A reverted
-			// assignment needs no statement at all - RevertRightForRole deletes the row, so the cursor never sees it, which is
-			// why there are two arms here and not three.
-			cursor = localProcess.OpenCursor("select RoleRightAssignments", null);
+			// NOTE: every row is emitted, and deliberately without the Role_Name <> 'System.User' filter the User Roles cursor
+			// above carries: a membership of System.User is automatic, but a right granted to or revoked from System.User is
+			// exactly the administrator decision this block exists to carry, and that role is where most such decisions live.
+			// The cost is size: a first-run catalog already holds about 1,186 role right assignments, all of them registration's
+			// own, so this block is about 86 KB where the rest of the script is under 1 KB (measured 2026-12-02). Filtering
+			// registration's grants out by guessing from the role and the right was rejected - the table holds only the role,
+			// the right and the flag, so nothing distinguishes an administrator's assignment from registration's, and any such
+			// filter silently loses the class of decision this block exists to carry. Shrinking the script soundly means
+			// recording provenance: a column on DAERoleRightAssignments across the three stores.
+			// NOTE: a right whose name embeds a catalog object ID - every operator right, 969 of those 1,186 - does not survive
+			// a replay into a catalog that numbers its objects differently. GrantRightToRole and RevokeRightFromRole both
+			// accept a right that does not exist (measured), so such a statement writes an inert row and the decision is not
+			// applied: a revoke leaves the role holding the right its library's own grant usage statement re-granted. The user
+			// block above has had the same hole since 3.x. See bug-a-rebuild-still-loses-role-permissions-on-operators.
+			SaveRightAssignments(localProcess, result, "select RoleRightAssignments", "GrantRightToRole", "RevokeRightFromRole");
+
+			result.Append("\r\n");
+			return result.ToString();
+		}
+
+		/// <summary>Appends one statement per row of a right-assignment table: the granting operator where the assignment is granted, the revoking one where it is not.</summary>
+		/// <remarks>
+		/// An assignment reverted with RevertRightForUser or RevertRightForRole is deleted rather than flagged, so the cursor
+		/// never sees it and there is no third arm here.
+		/// </remarks>
+		private static void SaveRightAssignments(IServerProcess localProcess, StringBuilder result, string expression, string grantOperatorName, string revokeOperatorName)
+		{
+			IServerCursor cursor = localProcess.OpenCursor(expression, null);
 			try
 			{
 				using (IRow row = cursor.Plan.RequestRow())
@@ -526,10 +517,13 @@ namespace Alphora.Dataphor.DAE.Server
 					{
 						cursor.Select(row);
 
-						if ((bool)row[2/*"IsGranted"*/])
-							result.AppendFormat("GrantRightToRole('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"Role_Name"*/]);
-						else
-							result.AppendFormat("RevokeRightFromRole('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"Role_Name"*/]);
+						result.AppendFormat
+						(
+							"{0}('{1}', '{2}');\r\n",
+							(bool)row[2/*"IsGranted"*/] ? grantOperatorName : revokeOperatorName,
+							(string)row[1/*"Right_Name"*/],
+							(string)row[0/*"User_ID" or "Role_Name"*/]
+						);
 					}
 				}
 			}
@@ -537,9 +531,6 @@ namespace Alphora.Dataphor.DAE.Server
 			{
 				localProcess.CloseCursor(cursor);
 			}
-
-			result.Append("\r\n");
-			return result.ToString();
 		}
 
 		/// <summary>Returns a script to recreate the server state.</summary>
