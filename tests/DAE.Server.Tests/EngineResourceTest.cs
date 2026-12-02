@@ -13,6 +13,9 @@ using System.Runtime.Loader;
 
 using NUnit.Framework;
 
+using Alphora.Dataphor.DAE.Language;
+using Alphora.Dataphor.DAE.Language.D4;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
@@ -30,16 +33,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// breaks starting an engine, and a renamed <c>Alphora.Dataphor.DAE.SystemStoreCatalog.sql</c> breaks creating a
 	/// SQLite catalog store. The build keeps the legacy names with
 	/// <c>EmbeddedResourceUseDependentUponConvention=false</c> in <c>Directory.Build.props</c>, whose comment there says
-	/// why - the SDK's own convention renames resources that this code looks up by name. These two cases are what makes
-	/// a change to that setting, or to a project's <c>EmbeddedResource</c> items, a failure here instead of a silent one.
+	/// why - the SDK's own convention renames resources that this code looks up by name. These cases are what makes a
+	/// change to that setting, or to a project's <c>EmbeddedResource</c> items, a failure here instead of a silent one.
 	/// </para>
 	/// <para>
 	/// Ported by <c>test-engine-resource-names</c> out of <c>tools/net-spike/EngineCheck</c>, the throwaway harness that
-	/// carried this check while the projects were being converted and which <c>hygiene-remove-net-spike</c> deletes. The
-	/// rest of what that harness did is covered elsewhere and was deliberately not ported: starting an engine and
-	/// evaluating D4 is what this project's in-process fixtures do throughout, and its check that a parser error resolves
-	/// its message rather than a placeholder is covered more thoroughly by the <c>Exceptions</c> coverage script, whose
-	/// <c>TestExceptions</c> operator walks every code of every exception class.
+	/// carried these checks while the projects were being converted and which <c>hygiene-remove-net-spike</c> deletes.
+	/// All three of the harness's resource checks are here: the name table, the <c>System.Platform</c> string table, and
+	/// a parser error carrying its message rather than a placeholder. What was deliberately not ported is the harness's
+	/// fourth part, starting an engine and evaluating D4, which is what this project's in-process fixtures do throughout.
 	/// </para>
 	/// <para>
 	/// NOTE: eight assemblies this repository builds carry embedded resources and are covered by neither this fixture nor
@@ -49,9 +51,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <c>SystemStoreCatalog.sql</c> under the same name the SQLite store does, and read it the same way - the PGSQL
 	/// device, the WPF control library and the service configuration utility. Measured 2026-12-01 by reading the manifest
 	/// resource names off every assembly in the runtime layout and subtracting these five fixtures' assemblies. A
-	/// resource renamed in one of those eight fails nothing. They are out of scope here because there is no legacy record
-	/// of their expected names to assert against, and a table taken from today's build would be a snapshot of the current
-	/// build dressed up as a compatibility claim; <c>debt-uncovered-assembly-resource-names</c> carries that decision.
+	/// resource renamed in one of those eight fails nothing. They are out of scope here only because this ticket ported
+	/// one harness's table rather than widening it; the legacy names for seven of the eight are derivable the same way
+	/// the table above was, from their pre-port project files in history (<c>git show 02013156:&lt;old path&gt;</c>, the
+	/// last .NET Framework state), each carrying its <c>RootNamespace</c> and its <c>EmbeddedResource</c> items with
+	/// their <c>DependentUpon</c> metadata. Only <c>Alphora.Dataphor.DAE.Host</c> has no legacy state, being an assembly
+	/// this port created. <c>debt-uncovered-assembly-resource-names</c> carries the decision.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -278,6 +283,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 
 			Assert.That(result, Is.EqualTo("{0} Rows Copied, {1} Rows Failed"));
+		}
+
+		/// <summary>
+		/// The engine's side of what the test above shows for a library: a name in the table is not evidence that the
+		/// lookup reaches it. <see cref="DataphorException.GetMessage"/> answers a miss with placeholder text rather than
+		/// failing, so a renamed message table reaches a user as <c>DataphorException: Message (109117) not found in "..."</c>
+		/// and nothing else fails. This is <c>tools/net-spike/EngineCheck</c>'s own check, kept on a real parse as it made
+		/// it: the message asserted takes a parameter, so the resource is both found and formatted.
+		/// </summary>
+		/// <remarks>
+		/// One error code of one class, not the sweep over every code of every exception class the <c>Exceptions</c>
+		/// coverage script is for: that script is a recorded known failure in <c>coverage-manifest.json</c> - the
+		/// <c>TestExceptions</c> operator it calls is commented out of <c>DiagnosticsLogic.d4</c>, so it does not run - and
+		/// <c>test-pre-3-1-scripts-policy</c> owns making it pass. Widening this test instead would decide that question
+		/// here, which is not this fixture's to decide.
+		/// </remarks>
+		[Test]
+		public void AParserErrorCarriesItsMessageRatherThanThePlaceholder()
+		{
+			ParserException raised = Assert.Throws<ParserException>(() => new Parser().ParseScript("select 1 +;", null));
+			Assert.That(raised.Code, Is.EqualTo((int)ParserException.Codes.InvalidIdentifier));
+			Assert.That(raised.Message, Is.EqualTo("\";\" is not a valid identifier."));
 		}
 	}
 }

@@ -1,7 +1,7 @@
 description: Decide whether to record the names of the pictures, message tables and scripts packaged inside the eight shipped assemblies that no test currently records, so that renaming one of them fails a test run instead of showing up as a blank message or a program that will not start.
 architecture: docs/modernization-plan.md#ws3-test-suite
 files: tests/DAE.Server.Tests/EngineResourceTest.cs, tests/UI.Tests/ControlResourceTest.cs, src/client/DAE.Client/, src/client/DAE.Client.Provider/, src/hosts/Host/, src/engine/Store.MSSQL/, src/engine/Store.PGSQL/, libraries/PGSQLDevice/, src/windows/Frontend.Client.WPF/, src/windows/ConfigurationUtility/
-tradeoffs: There is no record of what these names were before the port, so the table would have to be taken from today's build - which guards against a future rename but proves nothing about the past, and is the kind of test a maintainer may reasonably call a tripwire rather than a safety net.
+tradeoffs: Deriving each assembly's expected names from its pre-port project file in history is careful, one-at-a-time reading for eight assemblies, and a maintainer may reasonably judge that the renames it guards against are rare enough to live with - the five fixtures that already do this cover the assemblies whose resources a user meets most.
 ----
 # The assemblies whose packaged file names nothing records
 
@@ -28,9 +28,13 @@ The two catalog-store entries are worth singling out: both carry their SQL under
 
 ## Why this was left out of `test-engine-resource-names`
 
-That ticket ported a table of names that was **derived from the legacy build during the conversion** - the record of what these files were called before the port, which is what makes asserting them a compatibility claim. There is no such record for these eight. A table built now would be a snapshot of today's build: it would catch the *next* rename, which is worth something, but it would not tell anyone whether a rename has already happened. Writing it anyway, under the same fixture and the same remarks, would quietly blur those two claims, and that is the reason this is a separate decision rather than eight more rows.
+That ticket ported a table of names that already existed, carried by a throwaway harness and derived during the conversion from the legacy naming rules. It did not widen it, and that is the whole reason these eight are not in it.
 
-So the decision this ticket asks for is a judgement, not a mechanism: **is a guard against future renames worth a table that says nothing about the past?** If yes, the shape is settled - it is the same fixture shape, five times over, and the honest version keeps the two kinds of table visibly apart (one headed "verified against the legacy build", one headed "taken from the build of" and a date).
+**Corrected in review (2026-12-01).** The ticket originally said there was no record of what these files were called before the port, and that a table built now could therefore only be a snapshot of today's build. That is wrong. The project files as they stood before the port are in history - the last .NET Framework state of the tree is commit `02013156`, and each project file there carries its `RootNamespace` and lists its packaged files explicitly, with the `DependentUpon` metadata the legacy naming rules read. That is the same input the ported table was computed from, so the legacy names for these assemblies can be derived exactly the same way, and the result is a compatibility claim and not a snapshot. Seven of the eight have such a file; the eighth, `Alphora.Dataphor.DAE.Host`, is an assembly this port created and so has no earlier state to compare with - its one file is new, and today's build is the only record there can be.
+
+Spot-checked while correcting this, as evidence that the comparison is not empty: the legacy data-access client packaged five files and today's packages two. The three that went are small pictures for the design-time components that `ui-client-layering` removed; the files are gone from the tree and nothing refers to them, so this is a deliberate removal and not a defect. But it is the kind of difference the comparison surfaces, and nobody had looked.
+
+So the work is a reading job, and the question for a maintainer is whether it is worth doing for eight assemblies at once or at all. If yes, the shape is settled: the same fixture shape as the five that exist, with each table saying which pre-port project file its names were derived from, and `Alphora.Dataphor.DAE.Host`'s kept visibly apart as taken from the build of a given date.
 
 ## What it is not
 
