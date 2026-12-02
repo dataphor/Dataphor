@@ -74,8 +74,11 @@ namespace Alphora.Dataphor.DAE.Server
 	/// <summary> Dataphor DAE Server class. </summary>
 	/// <remarks>
 	///		Provides an instance of a Dataphor DAE Server.  This object is usually accessed
-	///		through the IServerXXX common interfaces which make up the DAE CLI.  Instances
-	///		are usually created and obtained through the <see cref="ServerFactory"/> class.
+	///		through the IServerXXX common interfaces which make up the DAE CLI.  A caller does
+	///		not normally construct one: it builds an Alphora.Dataphor.DAE.Client.ServerConnection
+	///		from a server alias and takes its Server property, which for an in-process alias is a
+	///		Server (the subclass of this class in the server assembly) and for a connection alias
+	///		is a LocalServer over the wire.
 	/// </remarks>
 	public class Engine : ServerObject, IDisposable, IServer
 	{

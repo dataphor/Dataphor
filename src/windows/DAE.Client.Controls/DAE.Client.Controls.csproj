@@ -8,17 +8,13 @@
     views do place a DBGrid through the Visual Studio designer, which is why the controls keep [ToolboxItem(true)].
     Directory.Build.props says why WFO1000 is suppressed there rather than answered with 35 attributes here.
 
-    Two things the item lists below carry deliberately:
-
-    - Each EmbeddedResource keeps its legacy DependentUpon metadata, because EmbeddedResourceUseDependentUponConvention
-      is false in Directory.Build.props and a resource named in that metadata takes the name of the first class in the
-      named file. That is how Design\Editor.resx becomes ...Controls.Design.GridColumnNameEditor.resources and
-      Design\AdornExpressionDesigner.resx becomes ...Controls.Design.TagCollectionEditor.resources. Strings.Get and
-      ControlsException look their resources up by hard-coded base name, so a rename breaks every message in the
-      library silently; UI.Tests asserts the 39 manifest names against a checked-in list.
-    - Design\GridColumnCollectionEditor.cs and Design\GridColumnsSerializer.cs are on disk and are deliberately NOT
-      compiled, as in the legacy project: each re-declares a type that Design\Editor.cs or Design\Serializer.cs already
-      declares, so compiling them is CS0101. build-globbing-cleanup owns the strays.
+    One thing the item lists below carry deliberately: each EmbeddedResource keeps its legacy DependentUpon metadata,
+    because EmbeddedResourceUseDependentUponConvention is false in Directory.Build.props and a resource named in that
+    metadata takes the name of the first class in the named file. That is how Design\Editor.resx becomes
+    ...Controls.Design.GridColumnNameEditor.resources and Design\AdornExpressionDesigner.resx becomes
+    ...Controls.Design.TagCollectionEditor.resources. Strings.Get and ControlsException look their resources up by
+    hard-coded base name, so a rename breaks every message in the library silently; UI.Tests asserts the 39 manifest
+    names against a checked-in list.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
