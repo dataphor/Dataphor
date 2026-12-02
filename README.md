@@ -87,8 +87,8 @@ Dataphor has been in production since the early 2000s and open source since 2008
 Where that stands, honestly:
 
 - The engine, compiler, server libraries and SQL Server device compile on .NET 10 essentially unchanged, and the engine boots and runs D4 there on a SQLite catalog. 62 of 76 existing D4 regression scripts pass untouched.
-- The Windows client and Dataphoria compile on .NET 10 but have not yet been run there; that is the largest remaining piece of work.
-- `dotnet build Dataphor.slnx` builds the engine, the client protocol libraries and four system libraries. Everything else is still being converted. The .NET Framework solution that stood at the repository root, `Dataphor.sln`, is deleted: nothing here needs Visual Studio or .NET Framework 4.5.2 targeting packs any more.
+- The Windows client and Dataphoria run on .NET 10. The sample applications have been driven end to end against a hosted server, and every one of the 70 shipped user-interface node types has been exercised; what was checked is recorded in [the node type checklist](docs/contributing/node-type-checklist.md).
+- `dotnet build Dataphor.slnx` builds every live project on .NET 10 - the engine, the hosts, the client and Windows user-interface assemblies, the system libraries and the test projects. No project outside the parked `legacy/` folder is in the old format any more, so the .NET Framework solution that stood at the repository root, `Dataphor.sln`, is deleted: nothing here needs Visual Studio or .NET Framework 4.5.2 targeting packs any more.
 
 The full plan, with evidence and sequencing, is in [docs/modernization-plan.md](docs/modernization-plan.md). How the system fits together is in [docs/architecture.md](docs/architecture.md). Changes that existing applications will notice are tracked in [docs/migration-notes.md](docs/migration-notes.md).
 
