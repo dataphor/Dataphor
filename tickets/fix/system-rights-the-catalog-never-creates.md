@@ -51,3 +51,7 @@ Both instances found so far are the evidence for the guard; file nothing further
 - Replace the *Rights the server checks but never creates* passage in `docs/users-guide/security.md` and add the two rights to the system-rights list on that page.
 - Add a migration-notes entry if the chosen default can make a statement that works today fail.
 - Build, then run the guard test, `tests/libraries/TestFramework.Coverage.Scripts/Documents/SecurityLibrary.d4` and the `ServerLink` coverage script, which is the one script that actually creates server links. Name the filters in the handoff.
+
+## Gardener note (2026-12-02)
+
+Take the first option: create both rights and grant them to role `User`. The owner's standing preference on this board is not to change what an existing application sees without an explicit decision (see `backlog/NEXT/bug-type-change-handler-never-runs-for-a-client`), and granting to `User` changes nothing an application does today while making both rights visible in `Rights` and revocable per account or per role - which closes the hole for any site that wants it closed. Write a `docs/migration-notes/` entry (with its `Look for:` line) saying the rights now exist and how an administrator revokes them, and say in `docs/users-guide/security.md` that a site exposing its server to untrusted accounts should revoke them. Tightening the default to "granted to nobody" is a separate decision for the owner; record it as a follow-up in `backlog/NEXT/` rather than doing it here.
