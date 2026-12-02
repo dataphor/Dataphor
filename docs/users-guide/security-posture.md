@@ -73,7 +73,7 @@ A catalog created before this release has neither right, and nothing on a later 
 - **Leave `System.HostImplementation` granted to nobody,** as it is on a catalog as shipped. It is what keeps an ordinary account from reaching a class a library's assembly registers but no shipped operator exposes.
 - **Put the server on a network segment you trust,** or supply your own secured connection. Expose neither an instance's port nor the listener port to a network you do not trust.
 - **Choose long passwords.** Case does not count towards one.
-- **Revoke `System.CreateServer` from `System.User`** where an ordinary account must not be able to define a server link — it is granted to every account on a new catalog, so that nothing an application does today stops working, and a catalog created before this release needs the right created by hand before there is anything to revoke.
+- **Revoke `System.CreateServer` from `System.User`** where an ordinary account must not be able to define a server link — it is granted to every account on a new catalog, so that nothing an application does today stops working, and a catalog created before this release needs the right created by hand before there is anything to revoke. Re-run the revoke after a catalog rebuild from scripts: a server-state script carries no role's right assignments, so a rebuilt catalog has the right granted again.
 
 ## What is out of scope for the product
 

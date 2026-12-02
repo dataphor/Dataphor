@@ -87,6 +87,8 @@ RevokeRightFromRole('System.CreateServer', 'System.User');
 RevokeRightFromRole('System.CreateRight', 'System.User');
 ```
 
+**A revoke of this kind is not carried by a catalog rebuild script.** It is stored in the catalog and survives a restart, but `ScriptServerState()` - what `dataphor catalog export --server-state` writes, and what a rebuild replays - emits each account's right assignments and no role's, so a catalog rebuilt from scripts has every role right assignment back as the server creates it, these two among them. Re-run the revokes after a rebuild until that is fixed. Measured 2026-12-02 on a catalog whose `RoleRightAssignments` held the revoke.
+
 Weigh the second one first: an application that defines its own rights at run time runs `create right`, and defining application rights is something this chapter's summary invites applications to do. Work out which accounts need each statement and grant it back to them in the same sitting — `GrantRightToUser` or `GrantRightToRole`.
 
 **A catalog created before this release does not have the two rights at all**, and both statements stay open on it. The rights are created on a server's first start for a given catalog store and on no later start, so an upgraded instance never gains them. Create them by hand, once, as an administrator:
