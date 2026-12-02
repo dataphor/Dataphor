@@ -1,6 +1,6 @@
 # Migration notes: 3.1 → 4.0
 
-A running list of every change that an existing application, a deployment or a custom C# extension can notice when moving from Dataphor 3.1 (.NET Framework) to 4.0 (.NET 10). It exists so that moving an application later is a checklist, not an investigation. It will be turned into a proper guide before release (`docs-migration-guide-custom-code` in the [plan](modernization-plan.md)).
+A running list of every change that an existing application, a deployment or a custom C# extension can notice when moving from Dataphor 3.1 (.NET Framework) to 4.0 (.NET 10). It exists so that moving an application later is a checklist, not an investigation. The ordered path through it is [Migrating an application to Dataphor 4.0](migrating-to-4.0.md), which says what to do in the order to do it and sends a reader to the pages below at each step. **The two documents are for different readers.** This one is the record: written as each change lands, filed by the kind of artifact it affects, and read by searching it for what an application actually contains. The guide is the plan: read once, front to back, by someone with an application in front of them, and it links these pages rather than restating any entry - so a change that lands with its own note here owes that page nothing.
 
 **This page is the index.** The entries are on the pages listed below, one page per kind of thing an application contains.
 

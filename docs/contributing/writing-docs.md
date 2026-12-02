@@ -19,11 +19,12 @@ It replaces the old *Authoring Documentation* appendix, which described editing 
 |---|---|
 | `users-guide/`, `developers-guide/`, `reference/` | The three converted books. A page here is part of the product documentation: what Dataphor does and how to use it. `reference/` is the per-subject material — the D4 grammar, tags, error codes, the library references. |
 | `architecture/` | How this codebase is built: one page per subsystem. See the rule below. |
-| `admin/` | Installing, configuring and running a deployment. Not written yet; the plan's `docs-admin-guide` work item adds it. |
 | `contributing/` | This folder: how to build, test and document the project. |
 | `images/` | Every image, for every page. |
 
-Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/`, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
+**There is no `admin/` folder.** Installing, configuring and running a deployment is in the User's Guide - [administration.md](../users-guide/administration.md), [installing-dataphor.md](../users-guide/installing-dataphor.md), [dataphor-service.md](../users-guide/dataphor-service.md), [command-line-tools.md](../users-guide/command-line-tools.md) and [troubleshooting.md](../users-guide/troubleshooting.md) - for two reasons WS8 of the plan records: there is no administrator guide in this suite, and the installer takes `users-guide/`, `developers-guide/`, `reference/` and `images/` by folder, so a page added to one of those is installed with the product where a new folder under `docs/` would not be.
+
+Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/` with the [migration guide](../migrating-to-4.0.md) that orders them, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
 
 ## One folder is generated, and must not be edited by hand
 
