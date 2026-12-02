@@ -81,10 +81,20 @@ jobs:
       # project with nothing to report is an object carrying only `path`; a project with a finding gains a
       # `frameworks` array holding `topLevelPackages` and/or `transitivePackages`. Transitive is not optional - the
       # one historical finding in this tree arrived through CoreWCF.NetTcp's own dependency chain, not as a direct
-      # reference. The step also fails when the advisory data could not have been fetched at all: without
-      # nuget.org in the sources list the command reports nothing found rather than erroring, which would make this
-      # gate pass silently on a runner that cannot reach it. `--output-version` pins the JSON shape, and the version
-      # is asserted, so an SDK that changes it fails here instead of quietly reporting nothing.
+      # reference. `--output-version` pins the JSON shape, and the version is asserted, so an SDK that changes it
+      # fails here instead of quietly reporting nothing.
+      #
+      # Two different checks keep the gate from passing without advisory data, and both are needed (measured
+      # 2026-12-01, each against a real feed). nuget.org *not configured*: the command reports nothing found and
+      # exits 0, so the sources list it echoes back is asserted. nuget.org configured but *unreachable*: the command
+      # errors ("Unable to load the service index for source ...") and exits non-zero, so the exit-code check is what
+      # catches that one - do not drop it on the grounds that the sources check covers reachability, because it
+      # cannot.
+      #
+      # NOTE: that makes every Debug build depend on nuget.org being up, with no retry - a transient outage is a red
+      # run, not a skipped check. Fail-closed is the right default for a security gate and the trade was taken
+      # deliberately; if outages ever make this the flakiest step in the workflow, add a retry around the command
+      # rather than softening what it does with its answer.
       #
       # NOTE: the workflow's paths-ignore skips tickets/ and docs/ pushes, so this is not a daily heartbeat: an
       # advisory published against an unchanged dependency is caught on the next code push, not the next day. Weighed
@@ -121,8 +131,10 @@ jobs:
       # package versions on purpose that a stricter gate would reject: the four WiX 5.0.2 packages are held at 5.x for
       # the licensing reason recorded in Directory.Packages.props, where raising them is stated to be an owner's
       # decision, and a gate that failed on a deliberate hold would make that recorded decision un-buildable. What
-      # the report actually shows today (read 2026-12-01) is the test SDK's own Microsoft.Testing.Extensions.* 2.4.1,
-      # deprecated as Legacy, which nothing here chose and nothing here can raise on its own. So: visible, not fatal.
+      # the report actually shows today (read 2026-12-01) is the test SDK's own Microsoft.Testing.* 2.4.1 - the three
+      # Microsoft.Testing.Extensions.* packages plus Microsoft.Testing.Platform and Microsoft.Testing.Platform.MSBuild,
+      # all deprecated as Legacy - which nothing here chose and nothing here can raise on its own, in the three test
+      # projects. So: visible, not fatal.
       - name: Report deprecated packages
         if: matrix.configuration == 'Debug'
         continue-on-error: true
