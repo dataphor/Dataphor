@@ -19,13 +19,6 @@
     <ProjectReference Include="..\Server\Server.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="MSSQLStore.cs" />
-    <Compile Include="MSSQLStoreConnection.cs" />
-    <Compile Include="MSSQLStoreCursor.cs" />
-  </ItemGroup>
-
   <!-- Loaded by name, Alphora.Dataphor.DAE.SystemStoreCatalog.sql (src\engine\DAE\Device.Catalog\CatalogStore.cs). -->
   <ItemGroup>
     <EmbeddedResource Include="SystemStoreCatalog.sql" />

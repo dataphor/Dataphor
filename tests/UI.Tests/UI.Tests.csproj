@@ -38,42 +38,6 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="AttachedDataViewTest.cs" />
-    <Compile Include="ClipboardActionTest.cs" />
-    <Compile Include="ContextMenuTest.cs" />
-    <Compile Include="ControlConstruction.cs" />
-    <Compile Include="ControlConstructionTest.cs" />
-    <Compile Include="ControlResourceTest.cs" />
-    <Compile Include="DataphoriaFormConstructionTest.cs" />
-    <Compile Include="DataphoriaNativeStructTest.cs" />
-    <Compile Include="DataphoriaResourceTest.cs" />
-    <Compile Include="DataphoriaSyntaxModeTest.cs" />
-    <Compile Include="DebuggerPauseWaitTest.cs" />
-    <Compile Include="DesignerRegistrationTest.cs" />
-    <Compile Include="DisplayScaleTest.cs" />
-    <Compile Include="FormDocumentNodeTreeTest.cs" />
-    <Compile Include="FormDocumentRoundTripTest.cs" />
-    <Compile Include="FrontendClientEditorAttributeTest.cs" />
-    <Compile Include="FrontendClientResourceTest.cs" />
-    <Compile Include="FrontendClientSerializationTest.cs" />
-    <Compile Include="HardCodedResourceNameTest.cs" />
-    <Compile Include="ImageCaptureFormTest.cs" />
-    <Compile Include="NodeTypeChecklistTest.cs" />
-    <Compile Include="NodeTypes.cs" />
-    <Compile Include="NodeTypeRegistrationTest.cs" />
-    <Compile Include="ObjectTreeMenuTest.cs" />
-    <Compile Include="PlanSurfaceGeometryTest.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ScalingBaselineTest.cs" />
-    <Compile Include="ScriptCompilerTest.cs" />
-    <Compile Include="WindowsClientResourceTest.cs" />
-    <Compile Include="WindowsClientProcess.cs" />
-    <Compile Include="WindowsClientSmokeTest.cs" />
-    <Compile Include="WindowsFormConstructionTest.cs" />
-    <Compile Include="WindowsFormsSetUp.cs" />
-  </ItemGroup>
-
   <!--
     CoreWCF.NetTcp and the framework reference: AttachedDataViewTest hosts a server, so this project references
     Server.Hosting, which carries both - and a project that gets CoreWCF.NetTcp only through a project reference reports

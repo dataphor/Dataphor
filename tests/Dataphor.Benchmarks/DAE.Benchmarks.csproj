@@ -57,15 +57,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="BenchmarkServerInstance.cs" />
-    <Compile Include="CatalogLoadBenchmarks.cs" />
-    <Compile Include="EngineBenchmarks.cs" />
-    <Compile Include="ExpressionCompilationBenchmarks.cs" />
-    <Compile Include="Program.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-
   <!--
     The runtime layout of the configuration being built, which BenchmarkServerInstance reads at run time, and the
     build output root, under which BenchmarkDotNet writes its own artifacts (artifacts/ is git-ignored, so its export

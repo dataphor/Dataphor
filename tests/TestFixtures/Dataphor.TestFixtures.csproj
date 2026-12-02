@@ -22,14 +22,6 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="HostedInstance.cs" />
-    <Compile Include="OutOfProcessInstance.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="TestFixtureEnvironment.cs" />
-    <Compile Include="TestInstanceLayout.cs" />
-  </ItemGroup>
-
   <!--
     NUnit for TestContext.Progress, which is where a directory this code could not delete is reported: the message
     belongs to the test that was running, not to the console. No test adapter and no Microsoft.NET.Test.Sdk - this

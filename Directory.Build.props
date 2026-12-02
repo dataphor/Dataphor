@@ -18,9 +18,46 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
 
-  <!-- Explicit item lists: each project lists its Compile and EmbeddedResource items, copied from the legacy project file, because source files that are not compiled sit next to ones that are. -->
+  <!--
+    Default items: source files are globbed, every other item type is listed. `EnableDefaultItems` is the master
+    switch over *all* of the SDK's default item globs, so it is on here and each type but the compile items is then
+    turned off by name. It was off for the whole repository until `build-globbing-cleanup`, because converting a
+    project meant keeping the exact `Compile` list its legacy project file had, and source files that nothing compiled
+    sat beside ones that did; `build-dead-source-files` deleted the last of those strays on 2026-12-01, so that reason
+    no longer holds, and the 955 `<Compile Include=...>` items went with it.
+
+    Embedded resources are the exception and stay listed in every project. A manifest resource name is a
+    compatibility surface here - code looks resources up by name - and the names follow the legacy rules rather than
+    the SDK's, because EmbeddedResourceUseDependentUponConvention is off below and that rule reads the `DependentUpon`
+    metadata only an explicit item carries. Globbing them would both duplicate the explicit items and put the names
+    at risk.
+
+    `None`, `Content`, `PRIResource`, `Page` and `ApplicationDefinition` are off for the plainer reason that nothing
+    asked for them: what each project lists is what its legacy project file listed, and a glob on top of that either
+    duplicates those items (the SDK reports NETSDK1022) or adds files no legacy project ever named. `Page` and
+    `ApplicationDefinition` are the WPF XAML items, from the Windows Desktop SDK, and the three projects that hold
+    `.xaml` list it. Of the SDK's remaining `EnableDefault*` properties, some are not item gates at all
+    (`EnableDefaultCompressionFormats`, `EnableDefaultRunWorkingDirectory`, `EnableDefaultWindowsPlatform`,
+    `EnableDefaultRazorTargetAssemblyInfoAttributes`) and the rest gate globs in the Web, Razor and Windows App SDKs,
+    which no project here imports; a project that starts importing one of those must turn its item gates off here too.
+
+    One project turns the master switch back off for itself - installer/msi/Dataphor.Installer.wixproj, whose own
+    comment says why - so read that before changing the value below.
+
+    NOTE: a `.cs` file added to a project folder now joins that assembly with no project-file diff to review. That is
+    the point of the change and also its cost, and nothing guards the compile set; what guards the one item type left
+    explicit is the resource-name fixtures - ControlResourceTest, DataphoriaResourceTest, FrontendClientResourceTest
+    and WindowsClientResourceTest in tests/UI.Tests - which fail on a renamed or dropped embedded resource.
+  -->
   <PropertyGroup>
-    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultItems>true</EnableDefaultItems>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <EnableDefaultPRIResourceItems>false</EnableDefaultPRIResourceItems>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
   </PropertyGroup>
 
   <!-- Legacy resource names: a .resx takes the name of the first class in a .cs file only when the item names that file in DependentUpon metadata, as legacy MSBuild did; the SDK convention would rename resources that are looked up by name. -->

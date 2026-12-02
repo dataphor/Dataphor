@@ -51,14 +51,28 @@
   </PropertyGroup>
 
   <!--
-    Items are listed, not globbed. Directory.Build.props sets EnableDefaultItems=false for the whole repository -
-    every project here lists its own Compile items, because uncompiled files sit next to compiled ones - and that
-    property also suppresses the WiX SDK's own glob of *.wxs. A wixproj that relies on the glob therefore compiles
-    nothing and fails with a thoroughly misleading "MSB3030: Could not copy the file ... because it was not found",
-    naming the MSI that was never built. Measured 2026-12-01; the other properties that file sets are harmless here.
-    The alternative - a stub Directory.Build.props in this folder - also works and costs the installer the
-    repository's version properties and central package management, so listing two files is the cheaper answer.
+    Items are listed, not globbed, and that is this project's own choice rather than something it inherits. Default
+    compile items are on for the repository since `build-globbing-cleanup`, so `EnableDefaultItems` is set back to
+    false here: it is the switch the WiX SDK's own glob of *.wxs reads as well, and with it on these three files
+    would be globbed a second time and the build would fail with NETSDK1022 duplicate-item errors. False reproduces
+    exactly the state this project built in before that change; the other properties Directory.Build.props sets are
+    harmless here (measured 2026-12-01).
+
+    The alternative not taken is to delete the three items and let the glob find them. The reason it was not is that
+    the installer is one project whose three files are listed with a reason beside them, while changing WiX's item
+    behaviour is a risk of its own and separate from the C# cleanup: the glob is WiX 5's rather than the .NET SDK's,
+    the same switch also globs `.wxl` localization files, and a `.wxs` dropped into this folder would then join the
+    package with no project-file diff to review.
+
+    Whoever does change it should know the failure it is guarding against, because the message does not say: with no
+    glob and no list, a wixproj compiles nothing and fails with "MSB3030: Could not copy the file ... because it was
+    not found", naming the MSI that was never built. A stub Directory.Build.props in this folder stops the glob too,
+    and costs the installer the repository's version properties and central package management.
   -->
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Include="Package.wxs" />
     <Compile Include="Files.wxs" />

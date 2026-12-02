@@ -56,77 +56,11 @@
     <ProjectReference Include="..\Frontend.Client.WPF\Frontend.Client.WPF.csproj" />
   </ItemGroup>
 
-  <!-- EnableDefaultItems is false repository-wide, so the XAML is listed too. Schedule.xaml is a ResourceDictionary
-       rather than a control's template; Schedule.GetStyle() asks the compiled dictionary for DefaultSchedulerStyle. -->
+  <!-- Source files are globbed but the XAML is listed: EnableDefaultPageItems is off repository-wide (see
+       Directory.Build.props). Schedule.xaml is a ResourceDictionary rather than a control's template;
+       Schedule.GetStyle() asks the compiled dictionary for DefaultSchedulerStyle. -->
   <ItemGroup>
     <Page Include="Schedule.xaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="AssemblyInfo.cs" />
-    <Compile Include="NotifyAction.cs" />
-    <Compile Include="BaseElement.cs" />
-    <Compile Include="ClipboardAction.cs" />
-    <Compile Include="Container.cs" />
-    <Compile Include="DataElement.cs" />
-    <Compile Include="DocumentExpression.cs" />
-    <Compile Include="Element.cs" />
-    <Compile Include="ErrorListView.cs" />
-    <Compile Include="Exposed.cs" />
-    <Compile Include="File.cs" />
-    <Compile Include="Form.cs" />
-    <Compile Include="FormAction.cs" />
-    <Compile Include="Forms\ApplicationListForm.cs" />
-    <Compile Include="Forms\BaseForm.cs" />
-    <Compile Include="Forms\BaseForm.Designer.cs">
-      <DependentUpon>BaseForm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Forms\EditInstanceForm.cs" />
-    <Compile Include="Forms\DialogForm.cs" />
-    <Compile Include="Forms\EditAliasForm.cs" />
-    <Compile Include="Forms\EditFilterForm.cs" />
-    <Compile Include="Forms\EditInstanceForm.Designer.cs">
-      <DependentUpon>EditInstanceForm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Forms\ErrorListForm.cs" />
-    <Compile Include="Forms\ExceptionForm.cs" />
-    <Compile Include="Forms\ImageCaptureForm.cs" />
-    <Compile Include="Forms\ImageCaptureForm.Designer.cs">
-      <DependentUpon>ImageCaptureForm.cs</DependentUpon>
-    </Compile>
-    <Compile Include="Forms\ServerConnectForm.cs" />
-    <Compile Include="Forms\StatusForm.cs" />
-    <Compile Include="Frame.cs" />
-    <Compile Include="General.Designer.cs">
-      <DependentUpon>General.resx</DependentUpon>
-    </Compile>
-    <Compile Include="Grid.cs" />
-    <Compile Include="Interface.cs" />
-    <Compile Include="Lookup.cs" />
-    <Compile Include="Menu.cs" />
-    <Compile Include="NativeMethods.cs" />
-    <Compile Include="Notebook.cs" />
-    <Compile Include="Panel.cs" />
-    <Compile Include="Schedule.cs" />
-    <Compile Include="Search.cs" />
-    <Compile Include="Session.cs" />
-    <Compile Include="StaticButton.cs" />
-    <Compile Include="StaticElement.cs" />
-    <Compile Include="Strings.Designer.cs">
-      <DependentUpon>Strings.resx</DependentUpon>
-    </Compile>
-    <Compile Include="TextBox.cs" />
-    <Compile Include="TextEditor\DBTextEdit.cs" />
-    <Compile Include="TextEditor\FindReplaceForm.cs" />
-    <Compile Include="TextEditor\TextEdit.cs" />
-    <Compile Include="TextEditor\TextEditor.cs" />
-    <Compile Include="Theme.cs" />
-    <Compile Include="Tree.cs" />
-    <Compile Include="UnsafeNativeMethods.cs" />
-    <Compile Include="Utilities.cs" />
-    <Compile Include="Utility\ClipboardChangeNotifier.cs" />
-    <Compile Include="Utility\WPFInteropUtility.cs" />
-    <Compile Include="WindowsInterfaces.cs" />
   </ItemGroup>
 
   <!--

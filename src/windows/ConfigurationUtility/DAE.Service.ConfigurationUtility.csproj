@@ -69,21 +69,11 @@
     framework's FolderBrowserDialog. Both are kept so that the port changes what the program is built with and not
     what it contains.
   -->
-  <ItemGroup>
-    <Compile Include="ApplicationForm.cs" />
-    <Compile Include="ConfigForm.cs" />
-    <Compile Include="ConfigurationUtilitySettings.cs" />
-    <Compile Include="FolderBrowser.cs" />
-    <Compile Include="MainForm.cs" />
-    <Compile Include="Program.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="StatusForm.cs" />
-  </ItemGroup>
-
   <!--
     The three tray-icon images are looked up by manifest resource name (ApplicationForm's RunningIconName and its
     five siblings), so the names must stay $(RootNamespace).Images.<file>; that is what the SDK produces here because
-    EnableDefaultItems and EmbeddedResourceUseDependentUponConvention are both off in Directory.Build.props. The .ico
+    EnableDefaultEmbeddedResourceItems and EmbeddedResourceUseDependentUponConvention are both off in
+    Directory.Build.props, which is why these items are listed where the source files are globbed. The .ico
     files are embedded as well as named by ApplicationIcon above - the tray icon reads them out of the assembly.
   -->
   <ItemGroup>

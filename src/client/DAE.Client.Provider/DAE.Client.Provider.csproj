@@ -23,16 +23,6 @@
     <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Command.cs" />
-    <Compile Include="Connection.cs" />
-    <Compile Include="DAEDataAdapter.cs" />
-    <Compile Include="DataReader.cs" />
-    <Compile Include="ProviderException.cs" />
-    <Compile Include="Transaction.cs" />
-  </ItemGroup>
-
   <!-- The resource name is the legacy manifest name, which ProviderException looks up; see Directory.Build.props. -->
   <ItemGroup>
     <EmbeddedResource Include="ProviderException.resx" />

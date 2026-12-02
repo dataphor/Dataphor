@@ -34,19 +34,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="Device.PGSQL\PostgreSQLDeviceSession.cs" />
-    <Compile Include="Device.PGSQL\PostgreSQLConnectionStringBuilder.cs" />
-    <Compile Include="Device.PGSQL\PostgreSQLDevice.cs" />
-    <Compile Include="Device.PGSQL\PostgreSQLInstructionNodes.cs" />
-    <Compile Include="Device.PGSQL\PostgreSQLOperators.cs" />
-    <Compile Include="Device.PGSQL\PostgreSQLTypes.cs" />
-    <Compile Include="Device.PGSQL\Register.cs" />
-    <Compile Include="Language.PGSQL\Emitter.cs" />
-    <Compile Include="Language.PGSQL\Language.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="SystemCatalog.d4" />
     <EmbeddedResource Include="SystemCatalog.sql" />
   </ItemGroup>

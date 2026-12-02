@@ -14,42 +14,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="AssemblyNameUtility.cs" />
-    <Compile Include="BitArrayEqualityComparer.cs" />
-    <Compile Include="BOP\Attributes.cs" />
-    <Compile Include="BOP\Deserializer.cs" />
-    <Compile Include="BOP\Persistence.cs" />
-    <Compile Include="BOP\Structures.cs" />
-    <Compile Include="IndexedDictionary.cs" />
-    <Compile Include="ProperFraction.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Base.cs" />
-    <Compile Include="BaseException.cs" />
-    <Compile Include="BaseList.cs" />
-    <Compile Include="BOP\BOPException.cs" />
-    <Compile Include="BOP\Dilx.cs" />
-    <Compile Include="BOP\Inheritance.cs" />
-    <Compile Include="BOP\Serializer.cs" />
-    <Compile Include="BOP\Settings.cs" />
-    <Compile Include="ByteArrayUtility.cs" />
-    <Compile Include="CRC32.cs" />
-    <Compile Include="DataphorException.cs" />
-    <Compile Include="DisposableList.cs" />
-    <Compile Include="ExceptionUtility.cs" />
-    <Compile Include="FixedSizeCache.cs" />
-    <Compile Include="ReferenceEqualityComparer.cs" />
-    <Compile Include="Set.cs" />
-    <Compile Include="MemoryUtility.cs" />
-    <Compile Include="NonNullList.cs" />
-    <Compile Include="NotifyingBaseList.cs" />
-    <Compile Include="ReflectionUtility.cs" />
-    <Compile Include="StreamUtility.cs" />
-    <Compile Include="ThreadUtility.cs" />
-    <Compile Include="TimingUtility.cs" />
-    <Compile Include="ValidatingBaseList.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="Base.resx" DependentUpon="Base.cs" />
     <EmbeddedResource Include="BaseException.resx" />
     <EmbeddedResource Include="BOP\BOPException.resx" DependentUpon="BOPException.cs" />

@@ -36,25 +36,6 @@
     <ProjectReference Include="..\..\engine\Server\Server.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Alias.cs" />
-    <Compile Include="AliasManager.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ClientException.cs" />
-    <Compile Include="DAEDataSet.cs" />
-    <Compile Include="DataphorConnectionFactory.cs" />
-    <Compile Include="DataSet.cs" />
-    <Compile Include="EditorDocumentTypeAttribute.cs" />
-    <Compile Include="FieldDataLink.cs" />
-    <Compile Include="ScriptExecutionUtility.cs" />
-    <Compile Include="ServerConnection.cs" />
-    <Compile Include="Session.cs" />
-    <Compile Include="Strings.cs" />
-    <Compile Include="TableDataSet.cs" />
-    <Compile Include="TerminalServices.cs" />
-    <Compile Include="View.cs" />
-  </ItemGroup>
-
   <!-- Resource names are looked up by their legacy manifest names (Strings.Get, ClientException), which EmbeddedResourceUseDependentUponConvention=false in Directory.Build.props preserves. -->
   <ItemGroup>
     <EmbeddedResource Include="ClientException.resx" />

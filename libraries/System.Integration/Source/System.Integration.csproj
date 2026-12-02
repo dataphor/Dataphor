@@ -18,13 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="IntegrationNodes.cs" />
-    <Compile Include="Register.cs" />
-    <Compile Include="Strings.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="Strings.resx" />
   </ItemGroup>
 

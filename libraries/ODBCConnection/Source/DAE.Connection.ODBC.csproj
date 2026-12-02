@@ -25,10 +25,4 @@
   </ItemGroup>
 
   <!-- Default items are off (Directory.Build.props), so the compiled files are listed. -->
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ODBCConnection.cs" />
-    <Compile Include="Register.cs" />
-  </ItemGroup>
-
 </Project>

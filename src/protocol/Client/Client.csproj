@@ -25,30 +25,4 @@
     <PackageReference Include="System.ServiceModel.Primitives" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Client\ClientBatch.cs" />
-    <Compile Include="Client\ClientCursor.cs" />
-    <Compile Include="Client\ClientObject.cs" />
-    <Compile Include="Client\ClientPlan.cs" />
-    <Compile Include="Client\ClientProcess.cs" />
-    <Compile Include="Client\ClientScript.cs" />
-    <Compile Include="Client\ClientSession.cs" />
-    <Compile Include="Client\ClientStream.cs" />
-    <Compile Include="Contracts\IClientDataphorService.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Client\ClientConnection.cs" />
-    <Compile Include="Client\ClientServer.cs" />
-    <Compile Include="Server\LocalBatch.cs" />
-    <Compile Include="Server\LocalCursor.cs" />
-    <Compile Include="Server\LocalPlan.cs" />
-    <Compile Include="Server\LocalProcess.cs" />
-    <Compile Include="Server\LocalScript.cs" />
-    <Compile Include="Server\LocalServer.cs" />
-    <Compile Include="Server\LocalServerObject.cs" />
-    <Compile Include="Server\LocalServerStructures.cs" />
-    <Compile Include="Server\LocalSession.cs" />
-    <Compile Include="Streams\LocalStream.cs" />
-    <Compile Include="Streams\LocalStreamManager.cs" />
-  </ItemGroup>
-
 </Project>

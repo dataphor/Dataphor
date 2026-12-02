@@ -40,10 +40,4 @@
     <PackageReference Include="Microsoft.Data.SqlClient.SNI.runtime" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ProbeNodes.cs" />
-    <Compile Include="Register.cs" />
-  </ItemGroup>
-
 </Project>

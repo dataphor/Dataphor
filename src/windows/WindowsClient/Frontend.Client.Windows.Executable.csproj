@@ -96,9 +96,4 @@
   </ItemGroup>
 
   <!-- The other icon and DataphorFrontendLogo.gif sit beside these files and are neither compiled nor embedded, as in the legacy project; only WinClient2.ico is used, as ApplicationIcon above. -->
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Start.cs" />
-  </ItemGroup>
-
 </Project>

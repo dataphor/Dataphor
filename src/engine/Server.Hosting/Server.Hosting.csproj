@@ -34,13 +34,4 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="DataphorServiceHost.cs" />
-    <Compile Include="DataphorServiceHostBinding.cs" />
-    <Compile Include="DataphorServiceHostHooks.cs" />
-    <Compile Include="ListenerServiceHost.cs" />
-    <Compile Include="NetTcpServiceHost.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-
 </Project>

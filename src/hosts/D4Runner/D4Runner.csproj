@@ -34,10 +34,4 @@
     <ProjectReference Include="..\..\engine\Store.SQLite\DAE.SQLite.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="D4Runner.cs" />
-    <Compile Include="D4RunnerCommandLine.cs" />
-  </ItemGroup>
-
 </Project>

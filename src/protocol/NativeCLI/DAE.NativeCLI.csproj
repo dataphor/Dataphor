@@ -23,18 +23,4 @@
     <PackageReference Include="System.ServiceModel.Primitives" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="IClientNativeCLIService.cs" />
-    <Compile Include="NativeCLI.cs" />
-    <Compile Include="NativeCLIFault.cs" />
-    <Compile Include="NativeCLIFaultUtility.cs" />
-    <Compile Include="NativeCLISession.cs" />
-    <Compile Include="NativeCLIException.cs" />
-    <Compile Include="NativeCLIHelper.cs" />
-    <Compile Include="NativeSessionInfo.cs" />
-    <Compile Include="NativeStructures.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="SecurityUtility.cs" />
-  </ItemGroup>
-
 </Project>

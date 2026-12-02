@@ -12,11 +12,4 @@
     <DefineConstants Condition="'$(Configuration)' == 'Debug'">DEBUG;TRACE</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="AssemblyUtility.cs" />
-    <Compile Include="LibraryAssemblyResolver.cs" />
-    <Compile Include="PathUtility.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-  </ItemGroup>
-
 </Project>

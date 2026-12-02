@@ -69,18 +69,4 @@
     <PackageReference Include="System.ServiceProcess.ServiceController" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="CatalogCommands.cs" />
-    <Compile Include="CommandLine.cs" />
-    <Compile Include="ConnectionOptions.cs" />
-    <Compile Include="D4Commands.cs" />
-    <Compile Include="LibraryCommands.cs" />
-    <Compile Include="LineReader.cs" />
-    <Compile Include="Program.cs" />
-    <Compile Include="ReplCommand.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="ScriptResultWriter.cs" />
-    <Compile Include="ServerCommands.cs" />
-  </ItemGroup>
-
 </Project>

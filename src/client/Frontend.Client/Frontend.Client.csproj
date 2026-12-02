@@ -58,44 +58,6 @@
     <ProjectReference Include="..\DAE.Client\DAE.Client.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Compile Include="Action.cs" />
-    <Compile Include="ActionInterfaces.cs" />
-    <Compile Include="ActionNode.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Cache.cs" />
-    <Compile Include="ClientException.cs" />
-    <Compile Include="Data.cs" />
-    <Compile Include="DataAction.cs" />
-    <Compile Include="DataInterfaces.cs" />
-    <Compile Include="DesignerHelpers.cs" />
-    <Compile Include="ElementInterfaces.cs" />
-    <Compile Include="FormAction.cs" />
-    <Compile Include="Host.cs" />
-    <Compile Include="IdentifierIndex.cs" />
-    <Compile Include="Interfaces.cs" />
-    <Compile Include="LookupAction.cs" />
-    <Compile Include="Module.cs" />
-    <Compile Include="Node.cs" />
-    <Compile Include="Pipe.cs" />
-    <Compile Include="Serializer.cs" />
-    <Compile Include="Session.cs" />
-    <Compile Include="Strings.Designer.cs">
-      <DependentUpon>Strings.resx</DependentUpon>
-    </Compile>
-    <Compile Include="Timer.cs" />
-    <Compile Include="Utility.cs" />
-    <Compile Include="Action.Image.cs" />
-    <Compile Include="DesignerAttributes.cs" />
-    <Compile Include="IDocumentCache.cs" />
-    <Compile Include="ImageUtility.cs" />
-    <Compile Include="LookupUtility.cs" />
-    <Compile Include="ScriptAction.cs" />
-    <Compile Include="ScriptCompiler.cs" />
-    <Compile Include="SetPropertyAction.cs" />
-    <Compile Include="ShowLinkAction.cs" />
-  </ItemGroup>
-
   <!-- Both resources are looked up by hard-coded base name - Strings.Designer.cs and ClientException's own
        ResourceManager name Alphora.Dataphor.Frontend.Client.Strings and ...ClientException - so these keep the
        legacy names, which for a .resx at the project root is RootNamespace plus the file name. Neither carried

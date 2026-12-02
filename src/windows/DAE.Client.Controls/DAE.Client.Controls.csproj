@@ -8,7 +8,7 @@
     views do place a DBGrid through the Visual Studio designer, which is why the controls keep [ToolboxItem(true)].
     Directory.Build.props says why WFO1000 is suppressed there rather than answered with 35 attributes here.
 
-    One thing the item lists below carry deliberately: each EmbeddedResource keeps its legacy DependentUpon metadata,
+    One thing the EmbeddedResource list below carries deliberately: each item keeps its legacy DependentUpon metadata,
     because EmbeddedResourceUseDependentUponConvention is false in Directory.Build.props and a resource named in that
     metadata takes the name of the first class in the named file. That is how Design\Editor.resx becomes
     ...Controls.Design.GridColumnNameEditor.resources and Design\AdornExpressionDesigner.resx becomes
@@ -41,51 +41,6 @@
     <ProjectReference Include="..\..\engine\Base.Windows\Base.Windows.csproj" />
     <ProjectReference Include="..\..\engine\DAE\DAE.csproj" />
     <ProjectReference Include="..\..\client\DAE.Client\DAE.Client.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="DateTimeExtension.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="BitmapButton.cs" />
-    <Compile Include="BorderedControl.cs" />
-    <Compile Include="ControlColor.cs" />
-    <Compile Include="ControlsException.cs" />
-    <Compile Include="DBCheckBox.cs" />
-    <Compile Include="DBDateLookup.cs" />
-    <Compile Include="DBDateTextBox.cs" />
-    <Compile Include="DBFile.cs" />
-    <Compile Include="DBFileForm.cs" />
-    <Compile Include="DBGrid.cs" />
-    <Compile Include="DBImageAspect.cs" />
-    <Compile Include="DBLookupButton.cs" />
-    <Compile Include="DBNumericScrollBox.cs" />
-    <Compile Include="DBNumericTextBox.cs" />
-    <Compile Include="DBRadioButtonGroup.cs" />
-    <Compile Include="DBText.cs" />
-    <Compile Include="DBTextBox.cs" />
-    <Compile Include="DBTreeView.cs" />
-    <Compile Include="DisplayScale.cs" />
-    <Compile Include="Design\AdornExpressionDesigner.cs" />
-    <Compile Include="Design\ColumnNameEditor.cs" />
-    <Compile Include="Design\DesignException.cs" />
-    <Compile Include="Design\Editor.cs" />
-    <Compile Include="Design\MultiLineEditForm.cs" />
-    <Compile Include="Design\PasswordEdit.cs" />
-    <Compile Include="Design\PasswordEditor.cs" />
-    <Compile Include="Design\Serializer.cs" />
-    <Compile Include="ImageAspect.cs" />
-    <Compile Include="IncrementalCheckBox.cs" />
-    <Compile Include="IncrementalSearch.cs" />
-    <Compile Include="IncrementalTextBox.cs" />
-    <Compile Include="LookupBase.cs" />
-    <Compile Include="LookupBox.cs" />
-    <Compile Include="LookupPanel.cs" />
-    <Compile Include="NativeMethods.cs" />
-    <Compile Include="Notebook.cs" />
-    <Compile Include="RadioButtonGroup.cs" />
-    <Compile Include="Strings.cs" />
-    <Compile Include="ToolBar.cs" />
-    <Compile Include="UnsafeNativeMethods.cs" />
   </ItemGroup>
 
   <ItemGroup>
