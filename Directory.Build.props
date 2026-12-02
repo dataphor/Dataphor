@@ -24,7 +24,11 @@
     turned off by name. It was off for the whole repository until `build-globbing-cleanup`, because converting a
     project meant keeping the exact `Compile` list its legacy project file had, and source files that nothing compiled
     sat beside ones that did; `build-dead-source-files` deleted the last of those strays on 2026-12-01, so that reason
-    no longer holds, and the 955 `<Compile Include=...>` items went with it.
+    no longer holds, and the 955 `<Compile Include=...>` items went with it. A glob also changes the order the
+    compiler sees a project's files in, from the legacy list order to directory order, and that order is what decides
+    which part of a partial type initializes its fields first when more than one part has initializers. Measured at
+    review: five partial types in the tree have initializers in two parts, and in each of them the second part's are
+    side-effect-free and read no other field, so the order is not observable.
 
     Embedded resources are the exception and stay listed in every project. A manifest resource name is a
     compatibility surface here - code looks resources up by name - and the names follow the legacy rules rather than
@@ -36,10 +40,17 @@
     asked for them: what each project lists is what its legacy project file listed, and a glob on top of that either
     duplicates those items (the SDK reports NETSDK1022) or adds files no legacy project ever named. `Page` and
     `ApplicationDefinition` are the WPF XAML items, from the Windows Desktop SDK, and the three projects that hold
-    `.xaml` list it. Of the SDK's remaining `EnableDefault*` properties, some are not item gates at all
-    (`EnableDefaultCompressionFormats`, `EnableDefaultRunWorkingDirectory`, `EnableDefaultWindowsPlatform`,
-    `EnableDefaultRazorTargetAssemblyInfoAttributes`) and the rest gate globs in the Web, Razor and Windows App SDKs,
-    which no project here imports; a project that starts importing one of those must turn its item gates off here too.
+    `.xaml` list it. The SDK defines eighteen `EnableDefault*` properties, and the eight set below are the item gates
+    that reach these projects. Four of the other ten are not item gates at all (`EnableDefaultCompressionFormats`,
+    `EnableDefaultRunWorkingDirectory`, `EnableDefaultWindowsPlatform`,
+    `EnableDefaultRazorTargetAssemblyInfoAttributes`); four gate globs in the Razor and static-web-assets SDKs, which
+    no project here imports (`EnableDefaultRazorComponentItems`, `EnableDefaultRazorGenerateItems`,
+    `EnableDefaultScopedCssItems`, `EnableDefaultCompressedItems`), and a project that starts importing one of those
+    must turn them off here too. The last two, `EnableDefaultWindowsAppSdkContentItems` and
+    `EnableDefaultWindowsAppSdkPRIResourceItems`, are the pair worth knowing about: their globs are in this SDK's own
+    Microsoft.NET.Sdk.DefaultItems.props, not in an SDK nothing here imports, and what makes them harmless is that
+    only the `Microsoft.WindowsAppSDK` package sets them and that each glob also requires the `Content` or
+    `PRIResource` gate above, which is false.
 
     One project turns the master switch back off for itself - installer/msi/Dataphor.Installer.wixproj, whose own
     comment says why - so read that before changing the value below.
