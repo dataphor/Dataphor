@@ -78,6 +78,15 @@ namespace Alphora.Dataphor.DAE.Service
 		/// </remarks>
 		public bool IsListening { get { return _listenerServiceHost != null && _listenerServiceHost.IsStarted; } }
 
+		private string _unsetAdministratorPasswordWarning;
+		/// <summary>The warning <see cref="Start()"/> wrote because this instance's administrator account has no password, or null when it wrote none.</summary>
+		/// <remarks>
+		/// Beside <see cref="IsListening"/> and for the same kind of reason: Start writes it to the server's log, and this is
+		/// how a caller - or a test - reads it without the log. There is no log for a test to read, this suite running its
+		/// servers with logging off because a logging server in an elevated process also writes the Windows event log.
+		/// </remarks>
+		public string UnsetAdministratorPasswordWarning { get { return _unsetAdministratorPasswordWarning; } }
+
 		private void CheckInactive()
 		{
 			if (IsActive)
@@ -228,6 +237,7 @@ namespace Alphora.Dataphor.DAE.Service
 					try
 					{
 						ReportUnhonouredSecuritySettings(instance);
+						ReportUnsetAdministratorPassword();
 
 						_server.LogMessage("Creating WCF Service...");
 						_service = new DataphorService(_remoteServer, _connectionIdleTimeInSeconds);
@@ -317,6 +327,47 @@ namespace Alphora.Dataphor.DAE.Service
 					settings
 				)
 			);
+		}
+
+		/// <summary>Writes one warning to the server's log when this instance's administrator account has no password.</summary>
+		/// <remarks>
+		/// <para>
+		/// The built-in <c>Admin</c> account is created with an empty password - <c>Engine.InternalRegisterCoreSystemObjects</c>,
+		/// on the first start against a new catalog - and no right can ever be revoked from it, so an instance nobody has
+		/// hardened accepts a full-rights login from anyone who can reach its port. Until now the only way to find that out
+		/// was to look.
+		/// </para>
+		/// <para>
+		/// Here rather than in the engine, because a blank administrator password is an exposure only once something is
+		/// listening: the in-process test harness and every server fixture start a full server - <c>Server.IsEngine</c> is
+		/// false - create a catalog and log in as <c>Admin</c> with no password, and are reachable by nobody. Warning from
+		/// the engine would fire on every one of those and teach everyone to ignore the message.
+		/// </para>
+		/// <para>
+		/// Nothing about login behaviour changes: a blank-password <c>Admin</c> login keeps working exactly as it did. Whether
+		/// a new instance should be <i>required</i> to have an administrator password, and which of the ways an instance comes
+		/// into existence that would cover, is a separate question for the product's owner - the WS11 work item
+		/// <c>security-admin-default</c> in docs/modernization-plan.md - and this warning stays useful for the instances that
+		/// already exist whichever way it is settled.
+		/// </para>
+		/// </remarks>
+		// NOTE: unlike ReportUnhonouredSecuritySettings above, this has no DataphorServiceHostHooks.HasCustomBinding escape,
+		// and the asymmetry is deliberate: that warning reports the channel, which a site-supplied binding may well have
+		// secured, whereas a blank administrator password is weak over any channel, secured or not.
+		private void ReportUnsetAdministratorPassword()
+		{
+			// The same test Server.SaveSecurity makes to decide whether a catalog rebuild script has to carry the
+			// administrator's password, and it has to stay the same test: Schema.SecurityUtility.Encrypt returns String.Empty
+			// unchanged, so the empty string is the stored form of no password. AdminUser is the user the catalog store
+			// resolved on a later start, and SetUserPassword mutates that same instance, so this is the current stored value
+			// rather than first-run state.
+			if (_server.AdminUser.Password != String.Empty)
+				return;
+
+			_unsetAdministratorPasswordWarning =
+				"This instance's Admin account has no password, and this instance is about to be served on the network: anyone who can reach its port can then log in as Admin, from which no right can be revoked. Set a password for it - execute SetPassword('Admin', '<the password>') against this instance, or edit the Admin user in Dataphoria's Manage Users form - and this warning stops at the next start. Nothing is refused in the meantime: a login as Admin with no password keeps working exactly as it did.";
+
+			_server.LogMessage(LogEntryType.Warning, _unsetAdministratorPasswordWarning);
 		}
 
 		/// <summary>
@@ -420,6 +471,7 @@ namespace Alphora.Dataphor.DAE.Service
 
 			_nativeService = null;
 			_nativeServer = null;
+			_unsetAdministratorPasswordWarning = null;
 
 			if (_remoteServer != null)
 			{

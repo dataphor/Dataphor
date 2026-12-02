@@ -30,6 +30,7 @@ A running list of every change that an existing application, a deployment or a c
 - [Extensions: the user interface](migration-notes/extensions-user-interface.md): the controls, the Frontend client, the development environment's public surface.
 - [Extensions: assemblies and the platform](migration-notes/extensions-platform.md): assembly names and versions, .NET APIs that are gone or throw, package versions.
 - [Deployment and hosting](migration-notes/deployment-and-hosting.md): the host executables and the Windows service, instance folders and settings, ports.
+  - [Installing Dataphor and registering the service](migration-notes/deployment-and-hosting/installing-and-the-service.md): what an installation and a Windows service registration contain.
 - [Command-line tools](migration-notes/command-line-tools.md): the `dataphor` tool's commands and the five 3.1 executables.
 - [Building from source](migration-notes/building-from-source.md): the repository layout, the projects, the packages.
 
