@@ -1,0 +1,83 @@
+description: Permissions given to a group of accounts are lost when a database is rebuilt from its own scripts, so a restriction an administrator put in place quietly disappears and a permission an application depends on can disappear with it. Add the missing statements to the script a rebuild replays, and a test that catches the next kind of state the script forgets.
+architecture: docs/modernization-plan.md#ws4-catalog-store
+files: src/engine/Server/Server/Server.cs, tests/DAE.Server.Tests/StateScriptRoundTripTest.cs, tests/DAE.Server.Tests/StoreRebuildWorkflowTest.cs, docs/users-guide/security.md, docs/users-guide/security-posture.md, docs/migration-notes/catalog-and-libraries.md, docs/modernization-plan.md
+repro: verified
+difficulty: medium
+----
+## What to change
+
+`Server.SaveSecurity` in [src/engine/Server/Server/Server.cs](../../src/engine/Server/Server/Server.cs) (line 390 at the time of writing) builds the security half of the script that `ScriptServerState()` returns - the script `dataphor catalog export --server-state` writes and a rebuild replays. It opens four cursors and writes a statement per row of each: accounts, device credentials, role memberships, and the permissions given to each **account**. There is a fifth catalog table with exactly the same shape that it does not read, `RoleRightAssignments` (role, permission, granted or not), and the same pair of operators to replay it with. So every permission an administrator gave to or took away from a *role* is dropped by the export, silently, and a rebuilt catalog has the role permissions a brand new one is created with.
+
+Add a fifth block, `// Role Right Assignments`, a near-copy of the account one directly above it: open `select RoleRightAssignments`, and per row - `row[0]` is `Role_Name`, `row[1]` is `Right_Name`, `row[2]` is `IsGranted` - write `GrantRightToRole('<Right_Name>', '<Role_Name>');` where it is granted and `RevokeRightFromRole('<Right_Name>', '<Role_Name>');` where it is not.
+
+Six points of detail, each measured rather than assumed - see *What was measured* below for the runs behind them:
+
+- **Emit every row, granted and revoked alike, with no exclusion.** In particular do **not** copy the `where Role_Name <> 'System.User'` filter from the `// User Roles` cursor immediately above. That filter is there because membership of `System.User` is automatic - `CreateUser` adds every account to it - whereas a permission given to or taken from `System.User` is exactly the state this ticket exists to carry. The engine grants the permissions it creates to `System.User`, so that role is where most of the administrator decisions worth carrying live.
+- **The argument order is permission first, role second** - `GrantRightToRole(const ARightName : Name, const ARoleName : Name)` - the same order as the account statements above.
+- **Write the role name exactly as the cursor returns it, in a single-quoted string literal.** A role created by a library or by an application's own script comes back qualified (`General.MyRole`); the engine's own roles come back as `System.User` and `System.CatalogUser`. Both resolve from a string literal. This is what the `// User Roles` block above already does for memberships, and the two should stay the same shape.
+- **A reverted assignment needs no statement.** `RevertRightForRole` deletes the row (`ServerCatalogDeviceSession.RevertRightForRole` calls `CatalogStoreConnection.DeleteRoleRightAssignment`), so a reverted assignment is not in the table and the cursor never sees it. The same is true of the account half, which is why it has only two arms. Nothing to add, but the implementer should not go looking for a third arm.
+- **Put the new block last, after `// User Right Assignments`.** Neither block depends on the other, so the position is free; appending means nothing in the script moves, which keeps a diff of two exports from one deployment readable.
+- **Nothing changes about where the state script sits in a rebuild.** A role must exist before a permission can be given to it, and the state script's own `AddUserToRole` already has that dependency - so a state script already has to run after the libraries and after the `--library General` export that carries the roles an application's own scripts created. That is the order [the user's guide](../../docs/users-guide/command-line-tools.md) already documents ("the no-selection export, plus one `--library` export per registered library, plus `--server-state`"). No ordering change, and nothing to document about ordering.
+
+## What was measured
+
+All of it 2026-12-02, on this build, through `artifacts/layout/debug/bin/dataphor.exe` in process, each server on its own copy of the runtime layout's `Libraries` folder with `DATAPHOR_INSTANCE_DIRECTORY` pointed at its own temporary folder.
+
+**The defect, reproduced.** On a server where an administrator had run `RevokeRightFromRole('System.CreateServer', 'System.User')`, created a role, given it one permission and taken another away, and created an account with a direct permission and a membership of that role, `dataphor catalog export --server-state` wrote 455 characters: the account, the membership (`AddUserToRole('U1', 'General.RRReader')`), the account's own `GrantRightToUser`, and not one statement about any of the three role decisions.
+
+**What a brand new server has.** `RoleRightAssignments` is not nearly empty on a new catalog, which is the fact that shapes the rest of this ticket. On a first-run catalog with no libraries registered beyond the automatic ones it holds **1,185 rows** - 899 for `System.User` and 286 for `System.CatalogUser` - and every one of them is produced by a `grant usage on <object> to role User|CatalogUser` statement in [src/engine/DAE/Schema/SystemCatalog.d4](../../src/engine/DAE/Schema/SystemCatalog.d4) (662 and 153 such statements respectively) or by the grant block in `Server.InternalRegisterCoreSystemObjects`. Two first-run catalogs of the same build hold **identical** sets, row for row, including the permission names that carry a generated object number (`System.iSubtraction0000000489Execute`). The administrator's catalog above differed from a fresh one in exactly three rows - the three decisions the export dropped. For contrast, `UserRightAssignments` holds only what someone granted explicitly, which is why the account half of the method has never had this problem.
+
+**The fix, proved end to end.** Replaying all 1,187 rows of the administrator's catalog as `GrantRightToRole` / `RevokeRightFromRole` statements into a brand new server - after creating the two roles, standing in for the library export - reproduced that server's `RoleRightAssignments` **exactly**: 1,187 rows, no row missing and no row extra. The replay ran in 2.9 s. This is the check the new test should automate.
+
+**What emitting every row costs.** The 1,187 statements are 86,202 bytes, against the 455 bytes the state script holds today on that same catalog. A deployment that has registered the shipped libraries adds up to about 236 more rows (counted: `grant usage` statements in `libraries/*/Documents/*.d4`) plus whatever its own libraries grant, so a realistic state script goes from under a kilobyte to something above 100 KB, of which on a typical catalog three statements carry an administrator's actual decisions. That cost is accepted here; *Why not filter* says why, and the implementer should record it as a `NOTE:` tripwire at the site.
+
+## Why not filter the engine's own grants out
+
+It is tempting, and it was the first design considered: skip a granted row whose role is a system role and whose permission belongs to a system object, on the grounds that a new catalog creates exactly those for itself. It would keep the script small and it would drop the ~850 permission names that carry a generated object number, which are the rows most likely to be stale on a catalog whose objects are numbered differently.
+
+Reject it, because it keeps a narrower version of the defect being fixed. An administrator can grant a *system* permission to a *system* role - `GrantRightToRole('System.CreateUser', 'System.User')`, letting every account create accounts, is an ordinary thing to want - and that row is indistinguishable in the catalog from the ones registration makes. The store table holds only the role, the permission and the granted flag: no origin, no `IsSystem`, nothing that says who made the assignment. So any filter of this kind silently loses a class of administrator decision, which is exactly the failure this ticket exists to stop.
+
+Record it as a tripwire at the site rather than as a ticket: it is fine now and only becomes work if the size of the state script becomes a problem, and the only sound way to shrink it then is to record *which* assignments registration made - a column on `DAERoleRightAssignments` across the three stores - rather than to guess from the role and the permission.
+
+One more fact for the same `NOTE:`, because it is the other half of why the script is bigger than it looks: `GrantRightToRole` does **not** require the permission to exist. Measured - `GrantRightToRole('System.iNoSuchOperator0000009999Execute', 'General.RRReader')` reported success and left the row in the table. So replaying a state script onto a catalog whose objects are numbered differently writes rows naming permissions that do not exist. They authorize nothing, and the account half of the method has carried the same property since 3.x for `GrantRightToUser`, so this is not a new hazard - but it should be written down where the next reader of the method will meet it.
+
+## The test
+
+One new fixture, `tests/DAE.Server.Tests/StateScriptRoundTripTest.cs`, with one case. It is the reproduction of this bug and, at the same time, the generalized check that closes the class: the suite has nowhere today that exports a server's state and replays it into a different server, so nothing catches the next kind of security state the script forgets, or the next statement that stops reproducing the state it was meant to.
+
+It is deliberately a different shape from `StoreRebuildWorkflowTest`, which stops and starts *one* server and so proves only that the catalog store round-trips - which is why this defect stayed invisible. Put the new file beside it.
+
+- Stand up two servers, each a `TestServerInstance` of its own (two can coexist; mind the `NOTE:` at the top of `TestServerInstance` about engine state that is shared between two servers in one process). No extra libraries: `System` and `General` are enough and keep the case short.
+- On the first server, make a representative set of security decisions: a role with one permission granted and another revoked; a permission revoked from `System.User`; a second role whose permission is granted and then reverted (so the case also pins that a reverted assignment needs no statement); an account with a password, a membership of the first role, and one permission granted directly.
+- Evaluate `ScriptServerState()` on the first server.
+- On the second server, create the two roles first - that stands in for the library and `--library General` exports a real rebuild replays before the state script, and the state script's own `AddUserToRole` needs the role for the same reason - then run the script.
+- Assert the two servers' `Users`, `UserRoles`, `UserRightAssignments` and `RoleRightAssignments` hold the same rows. Read each through `IServerProcess.OpenCursor`, as the method under test does, into a sorted list of strings and compare with `Is.EquivalentTo`, naming the table in the failure message. Comparing whole tables rather than the handful of rows the case created is the point: it is what makes the fixture catch the next omission as well as this one.
+- Before the fix, the `RoleRightAssignments` comparison fails on the three rows above and the other three comparisons pass.
+
+Add nothing to `StoreRebuildWorkflowTest`: it already asserts that a role's permissions survive a restart, which is the behaviour next door and is not what is broken. The file is in `files:` only because its remarks should point at the new fixture for the export-and-replay half.
+
+## Documentation
+
+Three places say this defect is open and must stop saying so in the same commit as the fix.
+
+- [docs/users-guide/security.md](../../docs/users-guide/security.md): the paragraph beginning "**A revoke of this kind is not carried by a catalog rebuild script.**" comes out. Check the surrounding section still reads correctly without it.
+- [docs/users-guide/security-posture.md](../../docs/users-guide/security-posture.md): on the administrator's-checklist item that tells the reader to revoke `System.CreateServer`, the clause beginning "Re-run the revoke after a catalog rebuild from scripts" comes out.
+- [docs/modernization-plan.md](../../docs/modernization-plan.md): the WS11 bullet about the two system rights ends by recording this as the third fact that fix could not close and naming this ticket. Rewrite that ending to say it has landed.
+
+One migration-notes entry is owed, on [docs/migration-notes/catalog-and-libraries.md](../../docs/migration-notes/catalog-and-libraries.md) - that page owns the catalog and what is scripted out of it. A deployment notices this: its state script gains a block and grows by two orders of magnitude, and a rebuilt catalog now keeps role permissions it used to lose. The `Look for` cell should name the literal strings a deployment's own files would contain: `ScriptServerState`, `--server-state`, `GrantRightToRole`, `RevokeRightFromRole`. Run `python tools/docs-migration-notes/check_notes.py` afterwards. The page is 2,466 words against a 4,000-word cap, so there is room; `python tools/docs-size-check/check_size.py` confirms.
+
+No page under `docs/architecture/` owns the contents of the state script, so none is owed text.
+
+## One overlap worth knowing about
+
+`65-security-password-storage-design`, in `tickets/blocked/`, also edits `Server.SaveSecurity` - for a different reason: it changes the *form* the passwords in the script are written in. The two do not interact, and this ticket is deliberately not gated on it (it is blocked on an owner decision, and this fix should not wait for one). Two things worth knowing anyway: whichever lands second edits a method the other one changed, so read the other's diff first; and that design's own edge-case list asks for a round trip of `ScriptServerState()` and back in, which is exactly the fixture this ticket adds - so say so in the handoff, and name the fixture.
+
+## TODO
+
+- Add the `// Role Right Assignments` block to `Server.SaveSecurity`, after the account block, as described above.
+- Add the `NOTE:` tripwire at the new block: that every row is emitted on purpose and why a filter on "system role plus system permission" was rejected; that the only sound way to shrink the script is to record which assignments registration made; and that a permission need not exist for a grant to succeed, so a replay onto a differently numbered catalog can leave rows naming permissions that are not there - a property the account block above has always had.
+- Add `tests/DAE.Server.Tests/StateScriptRoundTripTest.cs` with the one round-trip case, and confirm it fails on the `RoleRightAssignments` comparison before the fix and passes after.
+- Point `StoreRebuildWorkflowTest`'s remarks at the new fixture for the export-and-replay half of the rebuild workflow.
+- Remove the three "not carried by a rebuild" statements from `docs/users-guide/security.md`, `docs/users-guide/security-posture.md` and the WS11 bullet in `docs/modernization-plan.md`.
+- Add the migration-notes entry on `docs/migration-notes/catalog-and-libraries.md` and run `python tools/docs-migration-notes/check_notes.py`, `python tools/docs-size-check/check_size.py` and `python tools/docs-link-check/check_links.py`.
+- Build (`dotnet build Dataphor.slnx`), then run the targeted set: `dotnet test tests/DAE.Server.Tests --no-build --filter "FullyQualifiedName~StateScriptRoundTripTest|FullyQualifiedName~StoreRebuildWorkflowTest|FullyQualifiedName~SystemRightRegistrationTest|FullyQualifiedName~SystemRightRevocationTest|FullyQualifiedName~CliCatalogCommandTest|Name=Security|Name=SecurityLibrary"`. The first four fixtures and the two scripts were green at `b8e379c9` before any change (5 cases, 22 s); `CliCatalogCommandTest` is added to the set because it is the only existing pass over the export verb. Expect no existing assertion to change: nothing in `tests/` reads `ScriptServerState()` today, which is the gap the new fixture closes. Name the filter in the handoff.
