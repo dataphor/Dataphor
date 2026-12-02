@@ -38,7 +38,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// <para>
 	/// Ported by <c>test-engine-resource-names</c> out of <c>tools/net-spike/EngineCheck</c>, the throwaway harness that
-	/// carried these checks while the projects were being converted and which <c>hygiene-remove-net-spike</c> deletes.
+	/// carried these checks while the projects were being converted and which <c>hygiene-remove-net-spike</c> deleted.
 	/// All three of the harness's resource checks are here: the name table, the <c>System.Platform</c> string table, and
 	/// a parser error carrying its message rather than a placeholder. What was deliberately not ported is the harness's
 	/// fourth part, starting an engine and evaluating D4, which is what this project's in-process fixtures do throughout.
