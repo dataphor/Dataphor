@@ -140,6 +140,7 @@ docs/migration-notes/extensions-client-and-protocol.md	3a6ad151961d	`RemoteServe
 docs/migration-notes/extensions-client-and-protocol.md	b2a7f87e0e8a	`Alphora.Dataphor.DAE.Server.RemoteSession.TransactionCount` reports the transaction levels the local process
 docs/migration-notes/extensions-client-and-protocol.md	d3f9a672b475	A non-embedded in-process connection alias - an alias
 docs/migration-notes/extensions-client-and-protocol.md	cff411203291	A host program that stops an in-process server
+docs/migration-notes/extensions-client-and-protocol.md	2f12f06411ff	`DataphorServiceHost` has the new read-only property `UnsetAdministratorPasswordWarning`: the
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e3f8112db66d	A client connection whose security mode is `Transport`
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e39ae94b801d	A client process can be pointed at an
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	0c372b4a3e0e	`NativeCLIClient`'s and `NativeSessionCLIClient`'s four-argument constructor `(hostName, instanceName, overridePortNumber,

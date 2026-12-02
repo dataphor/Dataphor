@@ -354,6 +354,9 @@ namespace Alphora.Dataphor.DAE.Service
 		// NOTE: unlike ReportUnhonouredSecuritySettings above, this has no DataphorServiceHostHooks.HasCustomBinding escape,
 		// and the asymmetry is deliberate: that warning reports the channel, which a site-supplied binding may well have
 		// secured, whereas a blank administrator password is weak over any channel, secured or not.
+		// NOTE: written before the endpoints open, as ReportUnhonouredSecuritySettings is, so a start that then fails to
+		// take its port leaves this warning in the log for an instance that never came up. Harmless while both reports sit
+		// here together; if an operator is ever misled by one, move both after _host.Start() rather than only this one.
 		private void ReportUnsetAdministratorPassword()
 		{
 			// The same test Server.SaveSecurity makes to decide whether a catalog rebuild script has to carry the
