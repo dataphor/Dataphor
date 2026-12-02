@@ -497,6 +497,48 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 
 			result.Append("\r\n");
+			result.Append("// Role Right Assignments\r\n");
+
+			// RoleRightAssignments
+			// NOTE: every row is emitted, granted and revoked alike, and deliberately without the Role_Name <> 'System.User'
+			// filter the User Roles cursor above carries. A membership of System.User is automatic - CreateUser puts every
+			// account in it - but a right granted to or revoked from System.User is exactly the administrator decision this
+			// block exists to carry, and that role is where most such decisions live. The cost is size: a first-run catalog
+			// holds 1,185 role right assignments, every one of them made by a grant usage statement in SystemCatalog.d4 or by
+			// InternalRegisterCoreSystemObjects, so this block emits about 86 KB where the rest of the script takes under 1 KB
+			// (measured 2026-12-02). Filtering registration's own grants out by guessing from the role and the right was
+			// considered and rejected: an administrator can grant a system right to a system role - granting
+			// System.CreateUser to System.User is an ordinary thing to want - and this table holds only the role, the right and
+			// the flag, with nothing saying who made the assignment, so any such filter silently loses a class of administrator
+			// decision, which is the defect this block exists to fix. If the script's size ever becomes a problem, the sound
+			// fix is to record which assignments registration made - a column on DAERoleRightAssignments across the three
+			// stores - not to guess from the names. One further property, shared with the user block above since 3.x:
+			// GrantRightToRole does not require the right to exist (measured), so replaying this script onto a catalog whose
+			// objects are numbered differently writes rows naming rights that are not there; they authorize nothing. A reverted
+			// assignment needs no statement at all - RevertRightForRole deletes the row, so the cursor never sees it, which is
+			// why there are two arms here and not three.
+			cursor = localProcess.OpenCursor("select RoleRightAssignments", null);
+			try
+			{
+				using (IRow row = cursor.Plan.RequestRow())
+				{
+					while (cursor.Next())
+					{
+						cursor.Select(row);
+
+						if ((bool)row[2/*"IsGranted"*/])
+							result.AppendFormat("GrantRightToRole('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"Role_Name"*/]);
+						else
+							result.AppendFormat("RevokeRightFromRole('{0}', '{1}');\r\n", (string)row[1/*"Right_Name"*/], (string)row[0/*"Role_Name"*/]);
+					}
+				}
+			}
+			finally
+			{
+				localProcess.CloseCursor(cursor);
+			}
+
+			result.Append("\r\n");
 			return result.ToString();
 		}
 

@@ -34,6 +34,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	///
 	/// The device user's Data column stores whatever Schema.SecurityUtility.EncryptPassword puts there; this test asserts the
 	/// store round-trips the stored form, not that the form is secure (security-password-storage-design owns changing it).
+	///
+	/// This fixture covers one half of a rebuild - that the catalog store round-trips across a restart. The other half, that an
+	/// exported server-state script replayed into a *different* server reproduces the state it was taken from, is
+	/// StateScriptRoundTripTest: a restart reads the store rather than the script, so nothing here can see what the script
+	/// leaves out.
 	/// </remarks>
 	[TestFixture]
 	public class StoreRebuildWorkflowTest
