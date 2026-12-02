@@ -71,6 +71,63 @@ jobs:
       - name: Restore
         run: dotnet restore Dataphor.slnx
 
+      # The package vulnerability gate (WS11). It runs after Restore because it reads the restore's assets, and
+      # before Build because a vulnerable dependency is worth knowing about even when the build then fails for an
+      # unrelated reason. Debug only: the restore graph is the same in both configurations, so running it in Release
+      # too would double the findings and the nuget.org requests for no extra coverage.
+      #
+      # `dotnet list package --vulnerable` is a *report*, not a check: it exits 0 whether or not it finds anything
+      # (measured 2026-12-01). So this step parses the machine-readable output and decides for itself. In that JSON a
+      # project with nothing to report is an object carrying only `path`; a project with a finding gains a
+      # `frameworks` array holding `topLevelPackages` and/or `transitivePackages`. Transitive is not optional - the
+      # one historical finding in this tree arrived through CoreWCF.NetTcp's own dependency chain, not as a direct
+      # reference. The step also fails when the advisory data could not have been fetched at all: without
+      # nuget.org in the sources list the command reports nothing found rather than erroring, which would make this
+      # gate pass silently on a runner that cannot reach it. `--output-version` pins the JSON shape, and the version
+      # is asserted, so an SDK that changes it fails here instead of quietly reporting nothing.
+      #
+      # NOTE: the workflow's paths-ignore skips tickets/ and docs/ pushes, so this is not a daily heartbeat: an
+      # advisory published against an unchanged dependency is caught on the next code push, not the next day. Weighed
+      # and accepted - a scheduled run is its own change, not this one.
+      - name: Audit packages for known vulnerabilities
+        if: matrix.configuration == 'Debug'
+        run: |
+          $output = dotnet list Dataphor.slnx package --vulnerable --include-transitive --format json --output-version 1
+          if ($LASTEXITCODE -ne 0) { throw "dotnet list package failed with exit code $LASTEXITCODE." }
+          $report = $output | ConvertFrom-Json
+          if ($report.version -ne 1) { throw "Unexpected report shape: version $($report.version), expected 1. Update this step for the new shape." }
+          if (-not ($report.sources | Where-Object { $_ -like '*nuget.org*' })) {
+            throw "nuget.org is not in the package sources ($($report.sources -join ', ')); no advisory data could have been fetched, so a clean result here means nothing."
+          }
+          $affected = @($report.projects | Where-Object { $_.frameworks })
+          if ($affected.Count -eq 0) {
+            Write-Host "No vulnerable packages in any of $($report.projects.Count) projects."
+            exit 0
+          }
+          foreach ($project in $affected) {
+            Write-Host "::error::Vulnerable package(s) in $($project.path)"
+            foreach ($framework in $project.frameworks) {
+              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if (-not $package) { continue }
+                $severities = ($package.vulnerabilities | ForEach-Object { $_.severity }) -join ', '
+                Write-Host "  $($framework.framework): $($package.id) $($package.resolvedVersion) [$severities]"
+                foreach ($vulnerability in $package.vulnerabilities) { Write-Host "    $($vulnerability.advisoryurl)" }
+              }
+            }
+          }
+          throw "$($affected.Count) project(s) reference a package with a known vulnerability."
+
+      # Deprecation is not vulnerability, and this report deliberately does not fail the run. This repository holds
+      # package versions on purpose that a stricter gate would reject: the four WiX 5.0.2 packages are held at 5.x for
+      # the licensing reason recorded in Directory.Packages.props, where raising them is stated to be an owner's
+      # decision, and a gate that failed on a deliberate hold would make that recorded decision un-buildable. What
+      # the report actually shows today (read 2026-12-01) is the test SDK's own Microsoft.Testing.Extensions.* 2.4.1,
+      # deprecated as Legacy, which nothing here chose and nothing here can raise on its own. So: visible, not fatal.
+      - name: Report deprecated packages
+        if: matrix.configuration == 'Debug'
+        continue-on-error: true
+        run: dotnet list Dataphor.slnx package --deprecated --include-transitive
+
       # ContinuousIntegrationBuild is switched on by Directory.Build.props when GITHUB_ACTIONS is true.
       - name: Build
         run: dotnet build Dataphor.slnx -c ${{ matrix.configuration }} --no-restore -p:DataphorBuildNumber=${{ github.run_number }}
