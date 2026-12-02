@@ -15,7 +15,7 @@ For what Dataphor is and what it does, read the [repository README](../../README
 
 `Dataphor.slnx`, at the repository root.
 
-The older `Dataphor.sln` beside it is the .NET Framework solution. It no longer builds — its projects reference the converted `net10.0` ones — and it is deleted when the legacy build goes. Always name the `.slnx`.
+It is the only solution the build uses. The .NET Framework solution that used to stand beside it, `Dataphor.sln`, is deleted; the one `.sln` left in the tree is inside parked `legacy/` and is part of no build.
 
 ## Where the build puts things
 

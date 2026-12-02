@@ -235,8 +235,8 @@ docs/migration-notes/command-line-tools.md	472be63b9580	The `dataphor` command-l
 docs/migration-notes/command-line-tools.md	2a7689d34f1c	The `dataphor` command-line program gained an interactive D4
 docs/migration-notes/command-line-tools.md	e391d092112e	`D4Runner.exe` is unchanged in everything a script can
 docs/migration-notes/command-line-tools.md	2611ba7013d1	`DAEServer.exe` rejects a command line it does not
-docs/migration-notes/building-from-source.md	a029e47621ce	The repository is reorganized: the product code is
-docs/migration-notes/building-from-source.md	bd1b20f3230e	The repository builds with `dotnet build`; the old
+docs/migration-notes/building-from-source.md	5325e85b25ba	The repository is reorganized: the product code is
+docs/migration-notes/building-from-source.md	0fd588464b9d	The repository builds with `dotnet build Dataphor.slnx`, which
 docs/migration-notes/building-from-source.md	fd25d7a952ad	The data-access client (`Alphora.Dataphor.DAE.Client`), the ADO.NET provider (`Alphora.Dataphor.DAE.Client.Provider`)
 docs/migration-notes/building-from-source.md	92d6f39aa70b	The engine (Base, Base.Windows, DAE), the server and
 docs/migration-notes/building-from-source.md	01f79af644b1	The client-neutral Frontend user-interface layer (`Alphora.Dataphor.Frontend.Client`) and the
