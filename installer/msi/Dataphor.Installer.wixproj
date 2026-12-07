@@ -163,13 +163,18 @@
     fresh clone and every CI runner, and no developer machine where the documented image build has ever run (the
     assets file, once written, stays written - which is why this went unnoticed through 39 red Installer runs).
 
-    It has to be its own task call: NuGet's restore and a build need different evaluations of the project (restore
-    deliberately skips the package imports a build needs), which is why `dotnet build` runs restore as a separate
-    pass. Asking one call for both targets does not work. The restore walks the image's whole reference graph -
-    the image references tools\layout\Layout.csproj, which references everything that ships - so on a checkout
-    that is already restored it is a no-op costing about a third of a second. Passing the `no-restore` switch to
-    `dotnet build` on this project does not suppress it: nothing here reads a property that would, and at a third of
-    a second it is not worth one.
+    It is a task call of its own, rather than Targets="Restore;Build" on one call, because restore and build in one
+    build submission is the shape NuGet and MSBuild both document as unsupported: the targets of a submission share
+    one evaluation of the project, so a build needing an import the restore has only just written - the props and
+    targets a package contributes - would get the pre-restore evaluation. Measured 2026-12-07 against a deleted
+    artifacts\obj\InstallImage\, the combined form does succeed here, because this project references no package
+    that contributes build logic and the one thing it needs from the restore (the assets file) is read when the
+    target runs and not when the project is evaluated. Two calls cost nothing and do not rest on that. The restore
+    walks the image's whole reference graph - the image references tools\layout\Layout.csproj, which references
+    everything that ships, and deleting any of those projects' obj folder has this restore write it again (measured
+    the same day) - so on a checkout that is already restored it is a no-op costing about a third of a second.
+    Passing the `no-restore` switch to `dotnet build` on this project does not suppress it: nothing here reads a
+    property that would, and at a third of a second it is not worth one.
   -->
   <Target Name="DataphorBuildInstallImage" BeforeTargets="CoreCompile">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\image\InstallImage.csproj"
