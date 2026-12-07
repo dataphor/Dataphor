@@ -70,9 +70,11 @@ jobs:
       # concerned - Windows Installer reads only the first three fields of a product version - and the
       # NOTE at the Upgrade element in installer/msi/Package.wxs says what follows from that.
       #
-      # The solution is built first because the image's publish needs every project restored and built; the
-      # wixproj then builds the image itself, so the second command alone would also work from a clean
-      # checkout - it would just do the restore inside the publish, which is slower and harder to read.
+      # The solution is built first because the "Check the MSI" step below runs the test suite with --no-build,
+      # so the test assembly has to exist already. The second command alone also works from a clean checkout:
+      # the wixproj restores and builds the image project itself (its DataphorBuildInstallImage target says why
+      # the restore is spelled out there). It used to fail with NETSDK1004 instead, which is why no run of this
+      # workflow got past this point until bug-installer-workflow-never-restores-the-install-image.
       - name: Build the solution
         run: dotnet build Dataphor.slnx -c Release -p:DataphorBuildNumber=${{ github.run_number }}
 

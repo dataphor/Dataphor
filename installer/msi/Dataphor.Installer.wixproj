@@ -154,8 +154,27 @@
     target of its own so that it can be run - and therefore tested - without building a 231 MB image first:
 
       dotnet msbuild installer/msi/Dataphor.Installer.wixproj -t:DataphorCheckInstallImage -p:DataphorImageDir=<a folder>
+
+    The restore call is there because an MSBuild task call builds a project but does not restore it, and nothing
+    else restores this one: the restore `dotnet build` runs for you covers the project named on the command line
+    and whatever it reaches through ProjectReference, and the image project is reached through neither - it is not
+    in Dataphor.slnx and, for the reason above, not a ProjectReference of this project. Without it a checkout that
+    has never built the image fails here with NETSDK1004, naming the missing project.assets.json; which is every
+    fresh clone and every CI runner, and no developer machine where the documented image build has ever run (the
+    assets file, once written, stays written - which is why this went unnoticed through 39 red Installer runs).
+
+    It has to be its own task call: NuGet's restore and a build need different evaluations of the project (restore
+    deliberately skips the package imports a build needs), which is why `dotnet build` runs restore as a separate
+    pass. Asking one call for both targets does not work. The restore walks the image's whole reference graph -
+    the image references tools\layout\Layout.csproj, which references everything that ships - so on a checkout
+    that is already restored it is a no-op costing about a third of a second. Passing the `no-restore` switch to
+    `dotnet build` on this project does not suppress it: nothing here reads a property that would, and at a third of
+    a second it is not worth one.
   -->
   <Target Name="DataphorBuildInstallImage" BeforeTargets="CoreCompile">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\image\InstallImage.csproj"
+             Targets="Restore"
+             Properties="Configuration=$(Configuration)" />
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\image\InstallImage.csproj"
              Targets="Build"
              Properties="Configuration=$(Configuration)" />
