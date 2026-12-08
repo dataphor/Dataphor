@@ -165,7 +165,7 @@ docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	69225
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	c9d317ae9470	The ADO.NET provider's `DAEDataReader.GetSchemaTable()` returns a schema table
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	2631265e4c66	Posting a change through a remote cursor works.
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9d2e3d2e3267	The ADO.NET provider opens a connection over a
-docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e7e848cca500	An error a client is told about now arrives
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	ccfc00521527	An error a client is told about now arrives
 docs/migration-notes/extensions-user-interface.md	31be894857b9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
 docs/migration-notes/extensions-user-interface.md	2d7c80476d36	`Alphora.Dataphor.DAE.Client.Design.ColumnNameEditor` moved from assembly `Alphora.Dataphor.DAE.Client` to `Alphora.Dataphor.DAE.Client.Controls`. Its
 docs/migration-notes/extensions-user-interface.md	0170101be3be	Design-time-only types are removed from the two client

@@ -19,6 +19,10 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 			fault.Message = exception.Message;
 			fault.Details = exception.Details;
 			fault.ServerContext = exception.ServerContext;
+			// NOTE: the cast is safe by construction - every NativeCLIException reaching here was built by
+			// NativeCLIUtility.WrapException or by FaultToException below, both of which only ever put another
+			// NativeCLIException in the inner position. If a new call site ever constructs one over a foreign
+			// inner exception, this cast throws inside a service's catch block; wrap the inner there instead.
 			if (exception.InnerException != null)
 				fault.InnerFault = ExceptionToFault((NativeCLIException)exception.InnerException);
 				

@@ -926,7 +926,7 @@ namespace Alphora.Dataphor.DAE.Service
 				RemoteServerScript localScript = (RemoteServerScript)_handleManager.GetObject<RemoteServerProcess>(processHandle).PrepareScript(script, locator);
 				ScriptDescriptor descriptor = new ScriptDescriptor(_handleManager.GetHandle(localScript));
 				foreach (Exception exception in localScript.Messages)
-					descriptor.Messages.Add(DataphorFaultUtility.ExceptionToFault(exception is DataphorException ? (DataphorException)exception : new DataphorException(exception)));
+					descriptor.Messages.Add(DataphorFaultUtility.ExceptionToFault(exception));
 				foreach (RemoteServerBatch batch in localScript.Batches)
 					descriptor.Batches.Add(new BatchDescriptor(_handleManager.GetHandle(batch), batch.IsExpression(), batch.Line));
 				return descriptor;
