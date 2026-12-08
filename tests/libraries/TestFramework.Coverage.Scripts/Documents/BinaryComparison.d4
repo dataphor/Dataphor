@@ -155,7 +155,9 @@ begin
 		raise Error('Comparing "' + ALeft + '" with "' + ARight + '" left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
 end;
 
-// Equal, including a value compared with itself, which is the case that opens one value's stream twice at once.
+// Two equal values. Each operand is its own select, so these are two streams holding the same bytes rather than
+// one stream read twice - a variable compared with itself takes the byte-array path below, and StreamValues.d4
+// covers it on the stream path with a large value.
 TestBinaryComparison('qrvM3Q==', 'qrvM3Q==', 0);
 // Differing in their last byte, both ways round.
 TestBinaryComparison('AAEC', 'AAED', -1);

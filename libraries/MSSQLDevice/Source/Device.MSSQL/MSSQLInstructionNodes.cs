@@ -16,18 +16,18 @@ using Alphora.Dataphor.DAE.Streams;
 using Alphora.Dataphor.DAE.Runtime;
 using Alphora.Dataphor.DAE.Runtime.Instructions;
 
-// NOTE: nothing shipped names these seven classes any more. The engine has its own Binary comparisons since
-// bug-binary-comparison-needs-the-mssql-device, and libraries/SQLDevice/Documents/Register.d4 points
-// SQLDevice.MSSQLBinary's operators at those (System.BinaryCompareNode and its siblings) so that a server with
-// SQLDevice and without this library can still compare two binary values. They stay registered because
-// "MSSQLDevice.MSSQLMSSQLBinaryCompareNode" and its six siblings are D4 class names an application's own script
-// could name, which is a compatibility surface.
-// NOTE: this Compare and the engine's BinaryCompareNode.Compare are two implementations of the same ordering, and
-// nothing holds them in agreement - a coverage script that compared values of SQLDevice.MSSQLBinary would reach only
-// the engine's. That costs nothing while neither changes; if one is ever edited, change the other with it or make
-// this one call the engine's.
 namespace Alphora.Dataphor.DAE.Device.MSSQL
 {
+    // NOTE: nothing shipped names these seven classes any more. The engine has its own Binary comparisons since
+    // bug-binary-comparison-needs-the-mssql-device, and libraries/SQLDevice/Documents/Register.d4 points
+    // SQLDevice.MSSQLBinary's operators at those (System.BinaryCompareNode and its siblings) so that a server with
+    // SQLDevice and without this library can still compare two binary values. They stay registered because
+    // "MSSQLDevice.MSSQLMSSQLBinaryCompareNode" and its six siblings are D4 class names an application's own script
+    // could name, which is a compatibility surface.
+    // NOTE: this Compare and the engine's BinaryCompareNode.Compare are two implementations of the same ordering, and
+    // nothing holds them in agreement - a coverage script that compared values of SQLDevice.MSSQLBinary would reach only
+    // the engine's. That costs nothing while neither changes; if one is ever edited, change the other with it or make
+    // this one call the engine's.
     public class MSSQLMSSQLBinaryCompareNode : BinaryInstructionNode
     {
         public static int Compare(Program program, object leftValue, object rightValue)

@@ -291,6 +291,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"bug-mssql-device-live-coverage-failures",
 				new Regex(@"current time values were not retrieved properly", RegexOptions.CultureInvariant)
 			),
+			// NOTE: this family is expected to be gone, and to have been replaced. bug-binary-comparison-needs-the-mssql-device
+			// has landed - the engine now orders Binary, so the keyless table device case 70 creates infers its Binary column as its
+			// key and no longer takes the duplicate below. What it does instead was measured without a server, through the recording
+			// device of DeviceTranslationGoldenTests: SQLDevice.CheckSupported refuses the table at compile time, because no SQL
+			// device maps a comparison for System.Binary and a device will not store a table whose key holds a column it cannot
+			// compare. So expect the fixture to fail on this entry with a "does not support comparison for the type" message in the
+			// roll-up instead; bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device owns that, and this entry moves to it
+			// once someone with a PostgreSQL server has seen the new message.
 			(
 				"bug-binary-comparison-needs-the-mssql-device",
 				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
