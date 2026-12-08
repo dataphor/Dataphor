@@ -28,7 +28,7 @@ namespace Alphora.Dataphor.DAE.Contracts
 		{
 			DataphorException dataphorException = exception as DataphorException;
 			if (dataphorException == null)
-				dataphorException = new DataphorException(exception);
+				dataphorException = new DataphorException(exception, exception.InnerException);
 
 			return ExceptionToFault(dataphorException);
 		}
@@ -91,7 +91,7 @@ namespace Alphora.Dataphor.DAE.Contracts
 			{
 				DataphorException dataphorException = exception as DataphorException;
 				if (dataphorException == null)
-					dataphorException = new DataphorException(exception);
+					dataphorException = new DataphorException(exception, exception.InnerException);
 				result.Add(ExceptionToFault(dataphorException));
 			}
 			
