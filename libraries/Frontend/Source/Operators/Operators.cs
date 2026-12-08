@@ -464,6 +464,9 @@ namespace Alphora.Dataphor.Frontend.Server
 				}
 			}
 			
+			// NOTE: no record is kept of the libraries already walked, so a library required by several others is walked once per
+			// path to it. The result is still correct - the table de-duplicates by its Name key - but the work is repeated; if a
+			// deployment's requisite graph ever makes this slow, give it a visited set as Server.GetFileNames has.
 			foreach (Schema.LibraryReference localLibrary in library.Libraries)
 				PopulateRequiredFiles(program, environment, program.Catalog.Libraries[localLibrary.Name], table, row);
 		}

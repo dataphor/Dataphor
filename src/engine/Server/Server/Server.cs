@@ -1078,27 +1078,36 @@ namespace Alphora.Dataphor.DAE.Server
 			Catalog.DataTypes.SystemName = (Schema.ScalarType)_systemProcess.CatalogDeviceSession.ResolveName(Schema.DataTypes.SystemNameName, _systemLibrary.GetNameResolutionPath(_systemLibrary), new List<string>());
 		}
 
+		/// <summary>The files of <paramref name="library"/> and of every library it requires that are marked for the given client environment.</summary>
+		/// <remarks>
+		/// A file is reported once, under the first library the walk below finds it in, because ServerFileInfos de-duplicates by
+		/// file name alone and the client's cache is flat - LocalServer.GetLocalFileName puts every assembly in one folder per
+		/// server - so two libraries declaring a file of the same name could not both reach it anyway.
+		/// </remarks>
 		internal ServerFileInfos GetFileNames(Schema.Library library, string environment)
 		{
-			ServerFileInfos fileInfos = new ServerFileInfos();
-			Schema.Libraries libraries = new Schema.Libraries();
-			libraries.Add(library);
+			Schema.Libraries order = new Schema.Libraries();
+			CollectRequiredLibraries(library, order);
 			
-			while (libraries.Count > 0)
+			ServerFileInfos fileInfos = new ServerFileInfos();
+			// Walked backwards, because CollectRequiredLibraries emits each library after everything it requires: this visits the
+			// root first and every library ahead of its requisites, which is the order RemoteServerProcess.GetFileNames reverses so
+			// that a client loads a dependency before whatever needs it. The de-duplication below keeps a file's first position, so
+			// the direction of this walk is what decides the order the client ends up with.
+			for (int index = order.Count - 1; index >= 0; index--)
 			{
-				Schema.Library localLibrary = libraries[0];
-				libraries.RemoveAt(0);
+				Schema.Library localLibrary = order[index];
 				
-				foreach (Schema.FileReference reference in library.Files)
+				foreach (Schema.FileReference reference in localLibrary.Files)
 				{
 					if (reference.Environments.Contains(environment) && !fileInfos.Contains(reference.FileName))
 					{
-						string fullFileName = GetFullFileName(library, reference.FileName);
+						string fullFileName = GetFullFileName(localLibrary, reference.FileName);
 						fileInfos.Add
 						(
 							new ServerFileInfo 
 							{ 
-								LibraryName = library.Name, 
+								LibraryName = localLibrary.Name, 
 								FileName = reference.FileName, 
 								FileDate = File.GetLastWriteTimeUtc(fullFileName), 
 								IsDotNetAssembly = FileUtility.IsAssembly(fullFileName), 
@@ -1107,13 +1116,28 @@ namespace Alphora.Dataphor.DAE.Server
 						);
 					} 
 				}
-				
-				foreach (Schema.LibraryReference reference in localLibrary.Libraries)
-					if (!libraries.Contains(reference.Name))
-						libraries.Add(Catalog.Libraries[reference.Name]);
 			}
 			
 			return fileInfos;
+		}
+		
+		/// <summary>Appends to <paramref name="order"/> every library <paramref name="library"/> requires, directly or indirectly, and then the library itself.</summary>
+		/// <remarks>
+		/// A post-order walk, so that a library is emitted before everything that requires it however many requisite paths reach
+		/// it. A work list whose "already seen" test is what is still pending cannot promise that: a library reachable both from
+		/// the root and through one of its siblings would be taken off the list at the shallower position, ahead of the sibling
+		/// that needs it. Depth is not a concern - LibraryUtility.CheckCircularLibraryReference refuses a circular requisite as it
+		/// is added, and a library graph is tens of entries.
+		/// </remarks>
+		private void CollectRequiredLibraries(Schema.Library library, Schema.Libraries order)
+		{
+			if (order.Contains(library.Name))
+				return;
+				
+			foreach (Schema.LibraryReference reference in library.Libraries)
+				CollectRequiredLibraries(Catalog.Libraries[reference.Name], order);
+				
+			order.Add(library);
 		}
 
 		public string GetFullFileName(Schema.Library library, string fileName)
