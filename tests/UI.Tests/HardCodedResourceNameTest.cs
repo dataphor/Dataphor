@@ -41,32 +41,25 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string SourceRoot = "src/windows";
 
 		/// <summary>
-		/// The assemblies this fixture can look in: the three Windows Forms assemblies <c>UI.Tests</c> references.
+		/// The assemblies this fixture can look in: the four Windows Forms assemblies <c>UI.Tests</c> references.
 		/// </summary>
 		private static readonly string[] _assemblies =
 		{
 			"Alphora.Dataphor.DAE.Client.Controls",
 			"Alphora.Dataphor.Frontend.Client.Windows",
-			"Dataphoria"
+			"Dataphoria",
+			"DAEConfigUtil"
 		};
 
 		/// <summary>
-		/// The names whose own assembly is not one of the three above, recorded rather than skipped so that a fourth
+		/// The names whose own assembly is not one of the four above, recorded rather than skipped so that a fifth
 		/// program starting to load images this way is a diff here instead of going unchecked.
 		/// </summary>
 		/// <remarks>
-		/// All six belong to the service configuration utility, which <c>UI.Tests</c> does not reference. Give this
-		/// fixture that reference and the six move out of this list and into the pass.
+		/// Empty since <c>bug-config-utility-needs-elevation</c> gave this project a reference to the service
+		/// configuration utility: its six image names were the whole of this list and are now in the pass.
 		/// </remarks>
-		private static readonly string[] _inAnAssemblyNotReferencedHere =
-		{
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Running.gif",
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Running.ico",
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Stopped.gif",
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Stopped.ico",
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Unavailable.gif",
-			"Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.Unavailable.ico"
-		};
+		private static readonly string[] _inAnAssemblyNotReferencedHere = new string[0];
 
 		/// <summary> A string literal that looks like one of this product's manifest resource names for an image. </summary>
 		private static readonly Regex _resourceName =

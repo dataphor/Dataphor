@@ -27,12 +27,18 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		public const string StartupScriptBrowseTitle = "Open Startup Script";
 		public const string StartupScriptBrowseFilter = "D4 Script Files (*.d4)|*.d4|All Files (*.*)|*.*";
 		public const string RestartToApply = "The new settings will not apply until the service has been re-started.";
+		public const string AdministratorRightsNeeded = "Administrator rights are needed to install, start or stop the service.";
+		public const string AdministratorRightsTitle = "Administrator Rights Needed";
 
 		// Do not localize
 		public const string WindowIconName = "Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.ConfigUtil-big.ico";
 		public const string StartupScriptDefaultExtension = ".d4";
 		public const string AppAutoStartRegKeyName = @"Software\Microsoft\Windows\CurrentVersion\Run";
 		public const string AppAutoStartRegValueName = "Dataphor Service Manager";
+
+		// ERROR_ACCESS_DENIED (winerror.h): what the service control manager answers to a process without
+		// administrative rights.
+		private const int ErrorAccessDenied = 5;
 
 		public System.Windows.Forms.CheckBox ServiceAutoStart;
 		public System.Windows.Forms.PictureBox ServerStatusPicture;
@@ -47,6 +53,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		private Button NewInstanceButton;
 		private Label label1;
 		public Button InstallButton;
+		private System.Windows.Forms.Label _elevationNotice;
 		private IContainer components;
 
 		#region Windows Form Designer generated code
@@ -71,6 +78,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			this.NewInstanceButton = new System.Windows.Forms.Button();
 			this.label1 = new System.Windows.Forms.Label();
 			this.InstallButton = new System.Windows.Forms.Button();
+			this._elevationNotice = new System.Windows.Forms.Label();
 			this.ServiceStatus.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.ServerStatusPicture)).BeginInit();
 			this.SuspendLayout();
@@ -187,6 +195,15 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			this.InstallButton.UseVisualStyleBackColor = true;
 			this.InstallButton.Click += new System.EventHandler(this.InstallButton_Click);
 			// 
+			// _elevationNotice
+			// 
+			this._elevationNotice.Location = new System.Drawing.Point(12, 170);
+			this._elevationNotice.Name = "_elevationNotice";
+			this._elevationNotice.Size = new System.Drawing.Size(222, 36);
+			this._elevationNotice.TabIndex = 19;
+			this._elevationNotice.Text = AdministratorRightsNeeded;
+			this._elevationNotice.Visible = false;
+			// 
 			// MainForm
 			// 
 			//this.AutoScaleBaseSize = new System.Drawing.Size(5, 13);
@@ -196,6 +213,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			this.Controls.Add(this.cbInstance);
 			this.Controls.Add(this.ServiceStatus);
 			this.Controls.Add(this.mainMenu1);
+			// Last, so that the menu strip keeps the accessible name it has always had. Windows Forms names a control
+			// with no name of its own - a MenuStrip has none - after the nearest Label before it in this collection, so
+			// the menu bar is announced as "Instance" either way; added above the strip, this notice became its name.
+			this.Controls.Add(this._elevationNotice);
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
 			this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
 			this.MainMenuStrip = this.mainMenu1;
@@ -223,10 +244,13 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
 			_appForm = LAppForm;
 
+			if (!_appForm.IsElevated)
+				ShowAdministratorRightsNotice();
+
 			LoadInstances(InstanceManager.LoadConfiguration());
 			cbInstance.Text = _appForm.SelectedInstanceName;
 			ShowTrayIcon.Checked = _appForm._configurationUtilitySettings.ShowTrayIcon;
-			AppAutoStart.Checked = _appForm._configurationUtilitySettings.AppAutoStart;
+			ShowAppAutoStartState();
 		}
 	
 		/// <summary> Grows the form by the menu strip's height and moves everything else down by the same amount. </summary>
@@ -249,6 +273,89 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			ClientSize = new Size(ClientSize.Width, ClientSize.Height + menuHeight);
 		}
 
+		/// <summary> Shows the administrator-rights notice and grows the window by exactly the room it needs. </summary>
+		/// <remarks>
+		/// A disabled control gives no reason and Windows Forms shows no tooltip on one, so the reason is a line of its
+		/// own below the Service Status group. Called only where the process is not elevated, so that an elevated window
+		/// is exactly the size it has always been.
+		/// <para>
+		/// Separate from <see cref="MakeRoomForTheMenuStrip"/> and called after it, and the label is positioned
+		/// absolutely like every other control here so that that method moves it down with the rest. The growth is the
+		/// notice's own height plus the gap the designed window already leaves below the group.
+		/// </para>
+		/// </remarks>
+		private void ShowAdministratorRightsNotice()
+		{
+			_elevationNotice.Visible = true;
+			int bottomMargin = ClientSize.Height - ServiceStatus.Bottom;
+			ClientSize = new Size(ClientSize.Width, _elevationNotice.Bottom + bottomMargin);
+		}
+
+		/// <summary> Sets the Run-at-startup menu item from what the registry holds and from this process's rights. </summary>
+		/// <remarks>
+		/// Checked comes from the registry rather than from the stored setting, which is the only honest answer: the
+		/// setting can say on while nothing will start at logon - the drift the start-up reconciliation exists to
+		/// repair - and an unelevated process cannot repair it. Where the two agree, as they do after a reconciliation,
+		/// it is the same answer either way.
+		/// </remarks>
+		private void ShowAppAutoStartState()
+		{
+			AppAutoStart.Enabled = _appForm.IsElevated;
+			AppAutoStart.Checked = AppAutoStartRegistration.IsRegistered();
+		}
+
+		/// <summary> Whether this process may carry out an operation that needs administrative rights; says so if not. </summary>
+		/// <remarks>
+		/// Defence in depth: the four controls these operations hang off are disabled without those rights, but a
+		/// mnemonic can still reach a disabled item's handler in some shells, and rights can differ by policy rather
+		/// than by elevation. A refused click on the Auto Start Service box leaves its tick where the click put it; the
+		/// next five-second status tick sets it back from the service.
+		/// </remarks>
+		private bool CheckAdministratorRights()
+		{
+			if (_appForm.IsElevated)
+				return true;
+
+			MessageBox.Show(AdministratorRightsNeeded, AdministratorRightsTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			return false;
+		}
+
+		/// <summary> Reports a failed service or registry operation. </summary>
+		/// <remarks>
+		/// A rights failure arrives as the operating system's own wording - "Access is denied", or "Requested registry
+		/// access is not allowed" - which names no remedy and was most of what made an unelevated session unreadable,
+		/// so it is reported as the same sentence the window's notice carries. Everything else goes to the usual
+		/// exception dialog, which has the detail.
+		/// </remarks>
+		private static void ReportOperationFailure(Exception exception)
+		{
+			if (IsAccessDenied(exception))
+				MessageBox.Show(AdministratorRightsNeeded, AdministratorRightsTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			else
+				Application.OnThreadException(exception);
+		}
+
+		/// <summary> Whether <paramref name="exception"/> is the operating system refusing for want of rights. </summary>
+		/// <remarks>
+		/// The chain is walked rather than one level unwrapped, because how deeply a failure is wrapped is the
+		/// framework's business and not a contract: ServiceController, for one, wraps the service control manager's
+		/// Win32Exception in an InvalidOperationException.
+		/// </remarks>
+		private static bool IsAccessDenied(Exception exception)
+		{
+			for (Exception cause = exception; cause != null; cause = cause.InnerException)
+			{
+				if ((cause is System.Security.SecurityException) || (cause is UnauthorizedAccessException))
+					return true;
+
+				Win32Exception win32 = cause as Win32Exception;
+				if ((win32 != null) && (win32.NativeErrorCode == ErrorAccessDenied))
+					return true;
+			}
+
+			return false;
+		}
+
 		private void ShowTrayIcon_Click(object sender, System.EventArgs args)
 		{
 			_appForm._configurationUtilitySettings.ShowTrayIcon = !_appForm._configurationUtilitySettings.ShowTrayIcon;
@@ -261,25 +368,24 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
 		private void AppAutoStart_Click(object sender, System.EventArgs args)
 		{
+			if (!CheckAdministratorRights())
+				return;
+
 			try
 			{
 				_appForm._configurationUtilitySettings.AppAutoStart = !_appForm._configurationUtilitySettings.AppAutoStart;
-				AppAutoStart.Checked = _appForm._configurationUtilitySettings.AppAutoStart;
-
 				_appForm.Serialize();
 
-				using (Microsoft.Win32.RegistryKey regKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(AppAutoStartRegKeyName, true))
-				{
-					if (AppAutoStart.Checked)
-                        regKey.SetValue(AppAutoStartRegValueName, Application.ExecutablePath + " " + Program.SilentMode);
-					else
-						regKey.DeleteValue(AppAutoStartRegValueName, false);
-				}
+				AppAutoStartRegistration.Reconcile(_appForm._configurationUtilitySettings.AppAutoStart, _appForm.IsElevated);
 			}
-			catch(Exception e)
+			catch (Exception exception)
 			{
-				MessageBox.Show(e.Message);
+				ReportOperationFailure(exception);
 			}
+
+			// Outside the handler above, so that a write which failed leaves the item showing what the registry really
+			// holds rather than what was asked for.
+			ShowAppAutoStartState();
 		}
 
 		protected override void OnClosing(CancelEventArgs args)
@@ -307,18 +413,24 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		
 		private void ServiceAutoStart_Click(object sender, System.EventArgs args)
 		{
+			if (!CheckAdministratorRights())
+				return;
+
 			try
 			{
 				ServiceUtility.SetServiceAutoStart(_appForm.SelectedInstanceName, ServiceAutoStart.Checked);
 			}
-			catch(Exception e)
+			catch (Exception exception)
 			{
-				MessageBox.Show(e.Message);
+				ReportOperationFailure(exception);
 			}
 		}
 
 		private void StartStopButton_Click(object sender, System.EventArgs e)
 		{
+			if (!CheckAdministratorRights())
+				return;
+
 			if (_appForm._serviceStatus == DAE.Service.ServiceStatus.Stopped)
 				StartService();
 			else
@@ -346,7 +458,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			}
 			catch (Exception AException)
 			{
-				Application.OnThreadException(AException);
+				ReportOperationFailure(AException);
 			}
 			finally
 			{
@@ -377,7 +489,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			}
 			catch (Exception AException)
 			{
-				Application.OnThreadException(AException);
+				ReportOperationFailure(AException);
 			}
 			finally
 			{
@@ -395,6 +507,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
 		private void NewInstanceButton_Click(object sender, EventArgs e)
 		{
+			// NOTE: this and Configure... below write the machine's instance list under %ProgramData%\Alphora\Dataphor\,
+			// so they share the folder-writability question recorded at ApplicationForm.Serialize. Both are left enabled
+			// without administrative rights on purpose: writing that file is not an elevation question, and it succeeds
+			// wherever the folder is writable by the user.
 			InstanceConfiguration configuration = InstanceManager.LoadConfiguration();
 			try
 			{
@@ -438,6 +554,9 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
 		private void InstallButton_Click(object sender, EventArgs e)
 		{
+			if (!CheckAdministratorRights())
+				return;
+
 			switch (_appForm._serviceStatus)
 			{
 				case DAE.Service.ServiceStatus.Running:
@@ -456,7 +575,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 						}
 						catch (Exception exception)
 						{
-							Application.OnThreadException(exception);
+							ReportOperationFailure(exception);
 						}
 						finally
 						{
@@ -478,7 +597,7 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 						}
 						catch (Exception exception)
 						{
-							Application.OnThreadException(exception);
+							ReportOperationFailure(exception);
 						}
 						finally
 						{
