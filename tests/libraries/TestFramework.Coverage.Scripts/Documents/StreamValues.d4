@@ -703,27 +703,36 @@ end;
 drop operator TestRaiseOn(Binary, String);
 
 /*
-	Distinct over a list of stream-backed values. The operator builds a set to find the duplicates with, and that set
-	releases every element it holds when it is dropped, so what goes into it has to be a copy rather than the source
-	list's own element. Given the element itself, the drop released a value both the source list and the result were
-	still pointing at: before a list released its elements that produced a result whose elements read as released
-	streams, and afterwards a second release of one stream, reported as "StreamID (n) not found". Both lists are read
-	back here for that reason.
+	Distinct over a list of stream-backed values, in two blocks: the first that the duplicate goes and the streams
+	balance, the second that a nil element is not compared away.
 
-	What this block deliberately does not assert is the number of elements the result has. Distinct does not in fact
-	remove the duplicate from a list of Binary or Graphic - the set hashes a value by where it is stored rather than by
-	what it contains, so two equal values never meet to be compared - and that is
-	bug-distinct-leaves-duplicate-pictures-in-a-list, met while writing this block and filed with its measurement. The
-	count is left unasserted rather than pinned to today's wrong answer, so that this block keeps saying something true
-	when that defect is fixed.
+	The operator builds a set to find the duplicates with, and that set releases every element it holds when it is
+	dropped, so what goes into it has to be a copy rather than the source list's own element. Given the element itself,
+	the drop released a value both the source list and the result were still pointing at: before a list released its
+	elements that produced a result whose elements read as released streams, and afterwards a second release of one
+	stream, reported as "StreamID (n) not found". Both lists are read back here for that reason.
+
+	The element count is what pins the deduplication itself. A stream-backed value is held as the identifier of its
+	stream, so nothing about the value the engine has in hand says what the value contains: the set puts every such
+	value in one bucket and lets the element type's own = operator decide, which is the only thing that can. Hashing
+	them by what .NET makes of the identifier put two equal values in different buckets, where they never met to be
+	compared, and Distinct over a list of Binary or Graphic returned the duplicate -
+	bug-distinct-leaves-duplicate-pictures-in-a-list, met while writing this block and fixed with the count asserted
+	here.
+
+	Nils are kept, every one of them, because the set can never prove a nil equal to anything: Binary(x) = nil is nil
+	rather than true, and an answer the engine cannot give is not equality. That follows the neighbouring operators -
+	nil in <list> and <list>.IndexOf(nil) answer nil too - and it is what the second block asserts. It matters at this
+	call site because a nil shares that one bucket with every other stream-backed value, so it is compared against a
+	real value on every insert.
 */
 begin
 	var LBefore : Integer := StreamCount();
 	begin
 		var LL : list(Binary) := { Binary(LEight), Binary(LFour), Binary(LEight) };
 		var LD : list(Binary) := LL.Distinct();
-		if LD.Count() < 2 then
-			raise Error('Distinct over a list of three held ' + ToString(LD.Count()) + ' element(s); the two distinct values must both be in it.');
+		if LD.Count() <> 2 then
+			raise Error('Distinct over a list of three holding two distinct values held ' + ToString(LD.Count()) + ' element(s) rather than two.');
 		if LD[0].Value <> LEight then
 			raise Error('The first element of a distinct list did not read back as the value selected.');
 		if LD[1].Value <> LFour then
@@ -733,6 +742,63 @@ begin
 	end;
 	if StreamCount() <> LBefore then
 		raise Error('Distinct over a list left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LL : list(Binary) := { Binary(LEight), nil as Binary, Binary(LEight), Binary(LFour) };
+		var LD : list(Binary) := LL.Distinct();
+		if LD.Count() <> 3 then
+			raise Error('Distinct over a list of four holding a nil, a duplicate and two distinct values held ' + ToString(LD.Count()) + ' element(s) rather than three.');
+		if not(IsNil(LD[1])) then
+			raise Error('The nil element of a distinct list did not read back as nil.');
+		if LD[2].Value <> LFour then
+			raise Error('The element after a nil in a distinct list did not read back as the value selected.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('Distinct over a list holding a nil left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+/*
+	The same operator over an element type the engine does not keep natively on the stack: a list of rows and a list of
+	lists, each with a Binary inside. The set is handed a host value (a Row, a ListValue) rather than a stream
+	identifier for such an element, and it has to release that representation rather than the native one - the
+	native-only release casts, and failed with "Unable to cast object of type 'Row' to type 'NativeRow'" before the
+	element could be released at all. The streams inside the element are what says the release was right and happened
+	once: a release that did nothing would leave them behind, and one that happened twice would raise
+	"StreamID (n) not found" on the read-back.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LL : list(row { B : Binary }) := { row { Binary(LEight) B }, row { Binary(LFour) B }, row { Binary(LEight) B } };
+		var LD : list(row { B : Binary }) := LL.Distinct();
+		if LD.Count() <> 2 then
+			raise Error('Distinct over a list of three rows holding two distinct values held ' + ToString(LD.Count()) + ' element(s) rather than two.');
+		if LD[0].B.Value <> LEight then
+			raise Error('The first element of a distinct list of rows did not read back as the value selected.');
+		if LL[2].B.Value <> LEight then
+			raise Error('Distinct released a row element of the list it read.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('Distinct over a list of rows left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LL : list(list(Binary)) := { { Binary(LEight) }, { Binary(LEight) }, { Binary(LFour) } };
+		var LD : list(list(Binary)) := LL.Distinct();
+		if LD.Count() <> 2 then
+			raise Error('Distinct over a list of three lists holding two distinct values held ' + ToString(LD.Count()) + ' element(s) rather than two.');
+		if LD[0][0].Value <> LEight then
+			raise Error('The first element of a distinct list of lists did not read back as the value selected.');
+		if LL[1][0].Value <> LEight then
+			raise Error('Distinct released a list element of the list it read.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('Distinct over a list of lists left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
 end;
 
 // A list an operator built and returned: the result is handed to the caller rather than released, and the caller's

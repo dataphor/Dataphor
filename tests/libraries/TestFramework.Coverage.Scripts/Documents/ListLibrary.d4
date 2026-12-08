@@ -148,6 +148,78 @@ begin
 	LList.Clear();
 end;
 
+/*
+	Distinct over a list - one block per element representation, because what the operator has in hand differs by
+	representation and the deduplication used to work for only one of them.
+
+	Distinct builds a set of the elements it has already seen and asks it whether each next one is in it. A set needs a
+	hash that agrees with the equality it compares with, and that equality is the element type's own = operator. For a
+	value the engine keeps inline - an Integer, a String - what .NET makes of the value is a hash of its contents, and
+	the two agree. For every other element type it was a hash of where the value lives, so two equal values landed in
+	different buckets and were never compared: a list of Binary or Graphic kept its duplicate, and a list of rows, of
+	lists or of tables failed outright while releasing the set. Every such value shares one bucket instead and the =
+	operator decides alone. The counts below are what pins that, which is why there is a block per representation
+	rather than one for whichever type the operator happened to be written against.
+
+	Nils are kept, every one of them. The set can never prove a nil equal to anything - 'a' = nil is nil rather than
+	true, and an answer the engine cannot give is not equality - so a list of two nils keeps both, as nil in <list>
+	and <list>.IndexOf(nil) also answer nil rather than true. A nil *inside* a row or a table is a different question,
+	answered by that type's own equality: two rows nil in the same column are equal and collapse, as do two such
+	tables, while two one-element lists each holding a nil are not ({ nil } = { nil } is nil) and both survive. Each of
+	those is asserted below, because it is the behaviour and not an accident of the set.
+*/
+begin
+	// Inline scalar element types, the ones whose deduplication already worked: the regression case for any change to
+	// how the set hashes.
+	if { 1, 2, 1 }.Distinct() <> { 1, 2 } then
+		raise Error('List Distinct over a list of Integer failed.');
+
+	if { 'a', 'b', 'a' }.Distinct() <> { 'a', 'b' } then
+		raise Error('List Distinct over a list of String failed.');
+
+	if list(Integer){ }.Distinct() <> list(Integer){ } then
+		raise Error('List Distinct over an empty list failed.');
+
+	if { nil as String, nil as String }.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list of two nils did not keep both.');
+
+	if { 'a', nil as String, 'a' }.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list holding a nil and a duplicate did not keep the distinct value and the nil.');
+end;
+
+begin
+	// Row elements, which the operator reads out of the list as a host Row.
+	var LList : list(row { ID : Integer }) := { row { 1 ID }, row { 2 ID }, row { 1 ID } };
+	if LList.Distinct() <> { row { 1 ID }, row { 2 ID } } then
+		raise Error('List Distinct over a list of rows failed.');
+
+	var LNilList : list(row { ID : Integer }) := { row { nil as Integer ID }, row { 1 ID }, row { nil as Integer ID } };
+	if LNilList.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list of rows nil in the same column did not collapse them.');
+end;
+
+begin
+	// List elements, read as a host ListValue.
+	var LList : list(list(Integer)) := { { 1, 2 }, { 1, 2 }, { 3 } };
+	if LList.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list of lists failed.');
+
+	var LNilList : list(list(Integer)) := { { nil as Integer }, { nil as Integer } };
+	if LNilList.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list of lists each holding a nil did not keep both.');
+end;
+
+begin
+	// Table elements, read as a host TableValue.
+	var LList : list(table { ID : Integer }) := { table { row { 1 ID } }, table { row { 1 ID } }, table { row { 2 ID } } };
+	if LList.Distinct().Count() <> 2 then
+		raise Error('List Distinct over a list of tables failed.');
+
+	var LNilList : list(table { ID : Integer }) := { table { row { nil as Integer ID } }, table { row { nil as Integer ID } } };
+	if LNilList.Distinct().Count() <> 1 then
+		raise Error('List Distinct over a list of tables nil in the same column did not collapse them.');
+end;
+
 create operator Test() : list(Integer)
 begin
 	result := {1, 2, 3};

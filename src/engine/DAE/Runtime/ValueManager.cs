@@ -165,7 +165,19 @@ namespace Alphora.Dataphor.DAE.Runtime
 				program.Stack.Push(compareValue);
 				try
 				{
-					return (bool)sort.CompareNode.Execute(program);
+					// An equality sort is an ordinary D4 expression, so it answers nil whenever it cannot tell: 'a' =
+					// nil is nil, and so is row { nil ID } = row { 1 ID }. Casting that to bool threw a
+					// NullReferenceException, which the engine reported as "A nil was encountered where a value was
+					// expected". An answer the engine cannot give is not equality, which is the only reading a set or
+					// an index can act on.
+					// NOTE: the other caller, NativeRowMap.CompareKeys, guards nil itself at the top of each key
+					// column - two nil columns compare equal and one nil unequal, neither reaching here - so it only
+					// meets a nil answer for a non-scalar key column whose own contents include a nil, or a scalar
+					// type whose = answers nil for two non-nil operands. Both of those threw before and now compare
+					// unequal; nothing can depend on a crash. If an in-memory index ever needs two such keys to
+					// collide, that decision belongs in NativeRowMap rather than here.
+					var result = sort.CompareNode.Execute(program);
+					return (result is bool booleanResult) && booleanResult;
 				}
 				finally
 				{
