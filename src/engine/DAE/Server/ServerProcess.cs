@@ -862,6 +862,12 @@ namespace Alphora.Dataphor.DAE.Server
 				Compile(plan.Plan, plan.Program, statement, paramsValue, false, sourceContext);
 				plan.SourceStatement = statement;
 				plan.SourceContext = sourceContext;
+				// Stamped at compilation and not only on admission to the shared plan memo (PlanCache.Add, which deliberately
+				// re-stamps there): ServerPlan.IsStale reads this, and a plan the memo never admits would otherwise carry 0 and
+				// read as infinitely stale. Every batch plan is one - ServerBatch comes straight here - and so is every plan of a
+				// session with the plan cache off (ServerSession.AddCachedPlan names the four ways). Measured 2026-12-07 with
+				// this line taken out: the engine does not start at all, the load of its own system catalog failing part-way.
+				plan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
 				_plans.Add(plan);
 				return plan;
 			}
@@ -919,6 +925,50 @@ namespace Alphora.Dataphor.DAE.Server
 
 				// Re-stamped so the plan cache's staleness check stays truthful for what the plan now holds: this compilation
 				// is against the catalog as it is now, whatever has bumped the timestamp since the plan was first compiled.
+				serverPlan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
+			}
+			finally
+			{
+				if (abandonedPlan != null)
+					abandonedPlan.Dispose();
+			}
+		}
+
+		/// <summary>Compiles the given query plan's expression afresh and swaps the new compilation in for the one the plan holds, where the two describe the same result.</summary>
+		/// <remarks>
+		/// <para>
+		/// For a plan the caller is holding whose compilation is stale (ServerExpressionPlan.RecompileIfStale says what goes
+		/// wrong without this). Built to the same shape as RecompileStatementPlan above, and its remarks' two notes apply here
+		/// unchanged: compiling writes into the statement it compiles at a few sites, each of them converging, and the
+		/// recompilation binds the execution's context rather than the prepare's. The difference is the equivalence gate: a
+		/// query plan has published the shape of its result, so the new compilation is checked against the old one and refused
+		/// where they disagree (ServerExpressionPlan.CheckRecompilationPublishesTheSameResult, error 106214), leaving the plan
+		/// exactly as it was.
+		/// </para>
+		/// <para>
+		/// Where the compilation itself fails - the expression names an object that has been dropped, say - the compiler's own
+		/// error is what the caller gets, which is what preparing the expression again would have given, and nothing is swapped
+		/// in, so the plan is left as executable as it was.
+		/// </para>
+		/// </remarks>
+		internal void RecompileExpressionPlan(ServerExpressionPlan serverPlan, DataParams paramsValue)
+		{
+			Plan plan = new Plan(this);
+
+			// The compilation to dispose on the way out: the new one until the swap goes through, the one the swap displaces
+			// afterwards. As in RecompileStatementPlan, disposal is kept out of the swap itself.
+			Plan abandonedPlan = plan;
+			try
+			{
+				Program program = new Program(this, serverPlan.ID);
+				program.ShouldPushLocals = true;
+				program.IsCached = serverPlan.Program.IsCached;
+
+				Compile(plan, program, serverPlan.SourceStatement, paramsValue, true, serverPlan.SourceContext);
+				plan.CheckCompiled();
+				abandonedPlan = serverPlan.CheckAndSwapCompilation(plan, program);
+
+				// Re-stamped so one catalog change costs one recompilation and not one per use, as RecompileStatementPlan does.
 				serverPlan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
 			}
 			finally
@@ -1124,6 +1174,12 @@ namespace Alphora.Dataphor.DAE.Server
 				Compile(plan.Plan, plan.Program, expression, paramsValue, true, sourceContext);
 				plan.SourceStatement = expression;
 				plan.SourceContext = sourceContext;
+				// Stamped at compilation and not only on admission to the shared plan memo (PlanCache.Add, which deliberately
+				// re-stamps there): ServerPlan.IsStale reads this, and a plan the memo never admits would otherwise carry 0 and
+				// read as infinitely stale. Every batch plan is one - ServerBatch comes straight here - and so is every plan of a
+				// session with the plan cache off (ServerSession.AddCachedPlan names the four ways). Measured 2026-12-07 with
+				// this line taken out: the engine does not start at all, the load of its own system catalog failing part-way.
+				plan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
 				_plans.Add(plan);
 				return plan;
 			}

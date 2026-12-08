@@ -340,6 +340,9 @@ namespace Alphora.Dataphor.DAE.Server
 
 			/// <summary>Error code 106213: "A previous commit of this transaction failed after part of it had already been committed; the transaction can now only be rolled back."</summary>
 			TransactionCanOnlyBeRolledBack = 106213,
+
+			/// <summary>Error code 106214: "The catalog has changed since this expression was prepared, and the result the expression now describes no longer matches the one this plan reported; prepare the expression again."</summary>
+			RecompiledPlanResultChanged = 106214,
 			
 		}
 		

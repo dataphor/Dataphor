@@ -75,6 +75,19 @@ namespace Alphora.Dataphor.DAE.Server
 		// PlanCacheTimeStamp
 		public long PlanCacheTimeStamp; // Server.PlanCacheTimeStamp when the plan was compiled
 
+		// IsStale
+		/// <summary>True if the catalog has changed since this plan was compiled, so that what the compilation resolved may no longer be what its statement means.</summary>
+		/// <remarks>
+		/// The one place the two counters are compared. Every statement that changes the catalog advances
+		/// Catalog.PlanCacheTimeStamp, and a plan carries the value it had when the plan was compiled
+		/// (ServerProcess.CompileStatement and CompileExpression, and PlanCache.Add again at admission), so a plan whose stamp
+		/// is behind the catalog's was compiled against a catalog that has since moved. Greater-than rather than not-equal
+		/// because the counter only ever goes up (Schema.Catalog.UpdatePlanCacheTimeStamp). This is the same question
+		/// PlanCache.Get asks of a plan it is about to hand out of the shared memo; what nothing asked it of until K49 is a
+		/// plan the caller is already holding, which is what the callers of this property are for.
+		/// </remarks>
+		public bool IsStale { get { return _process.Catalog.PlanCacheTimeStamp > PlanCacheTimeStamp; } }
+
 		// NOTE: both setters below are internal because nothing outside this assembly sets either one, and a plan is a type a
 		// custom extension can see; widen them if an extension ever needs to build a plan of its own.
 
@@ -119,8 +132,10 @@ namespace Alphora.Dataphor.DAE.Server
 		/// holds a PlanDescriptor carrying the ID, and the statement text, library, context and application-transaction flag
 		/// the header records belong to the same statement. What the caller does see afterwards is the new compilation's
 		/// Messages, PlanStatistics and ProgramStatistics, which are this plan's by way of the pair.
+		/// Virtual so that a derived plan can drop whatever it has cached out of the compilation being displaced
+		/// (ServerExpressionPlan.SwapCompilation); an override must not throw either, for the reason above.
 		/// </remarks>
-		protected internal Plan SwapCompilation(Plan plan, Program program)
+		protected internal virtual Plan SwapCompilation(Plan plan, Program program)
 		{
 			Plan displacedPlan = _plan;
 			_plan = plan;
@@ -260,23 +275,44 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <summary>True once this compilation has been executed; a compilation that changes the catalog is good for one execution.</summary>
 		private bool _compilationExecuted;
 		
-		// Null until the first execution asks, and then kept: a recompilation compiles the same statement, so a tree that
-		// holds a statement changing the catalog holds one again.
-		private bool? _needsRecompilation;
-		
-		/// <summary>True if executing this plan again has to compile its statement afresh first.</summary>
+		/// <summary>True if executing this plan now has to compile its statement afresh first.</summary>
 		/// <remarks>
-		/// DDLNode is the engine's own name for the set of statements that change the catalog - what InternalBeforeExecute
-		/// already relies on - so no list of node kinds has to be drawn up here and no statement added later can be left off
-		/// one. A plan with no statement keeps the single-compilation behaviour it has always had: the only plans built that
-		/// way assign Program.Code and execute the program directly (ServerSession.DropSessionObjects), never through here,
-		/// and refusing such a plan would be a new error for no caller.
+		/// Two arms, and either one is enough. A plan with no statement keeps the single-compilation behaviour it has always
+		/// had: the only plans built that way assign Program.Code and execute the program directly
+		/// (ServerSession.DropSessionObjects), never through here, and refusing such a plan would be a new error for no caller.
 		/// </remarks>
 		private bool NeedsRecompilation()
 		{
-			if (_needsRecompilation == null)
-				_needsRecompilation = (SourceStatement != null) && (_program.Code != null) && DDLNode.ContainsDDL(_program.Code);
-			return _needsRecompilation.Value;
+			if (SourceStatement == null)
+				return false;
+				
+			// K49: the catalog has moved since this compilation, so what it resolved - which operator overload a call takes,
+			// which conversion path a value follows, the sort a scalar type orders by, which parts of the plan a storage device
+			// said it can run - may no longer be what the statement means. On the *first* execution as much as a later one: a
+			// held insert whose better operator overload arrived between the prepare and the execution wrote the worse
+			// overload's answer, which is why this arm's trigger is the timestamp and not an execution count.
+			if (IsStale)
+				return true;
+				
+			// K46: a compiled statement that changes the catalog is good for one execution whether or not anything else has
+			// moved the catalog since - Execute below says what a second execution of such a plan would otherwise put back.
+			return _compilationExecuted && ContainsDDL();
+		}
+		
+		// Null until the first execution asks, and then kept: a recompilation compiles the same statement, so a tree that
+		// holds a statement changing the catalog holds one again.
+		private bool? _containsDDL;
+		
+		/// <summary>True if this plan's node tree holds a statement that changes the catalog.</summary>
+		/// <remarks>
+		/// DDLNode is the engine's own name for that set - what InternalBeforeExecute already relies on - so no list of node
+		/// kinds has to be drawn up here and no statement added later can be left off one.
+		/// </remarks>
+		private bool ContainsDDL()
+		{
+			if (_containsDDL == null)
+				_containsDDL = (_program.Code != null) && DDLNode.ContainsDDL(_program.Code);
+			return _containsDDL.Value;
 		}
 		
 		public void Execute(DataParams paramsValue)
@@ -292,10 +328,13 @@ namespace Alphora.Dataphor.DAE.Server
 				// keeps it, so executing that node again would put the same object back - same identity, same object id, and
 				// carrying whatever an alter had made of it since - rather than building what the statement describes. A
 				// compiled drop holds the object the compiler resolved, with the same consequence once that object has been
-				// dropped and created afresh. Compiling the statement again is what makes the second and later executions
-				// mean what the statement says. The recompilation runs inside the transactional call, which is ordinary:
-				// every ExecuteScript and every library registration compiles inside a running program.
-				if (_compilationExecuted && NeedsRecompilation())
+				// dropped and created afresh. And a plan compiled before a catalog change of any kind holds whatever the
+				// catalog said then, however ordinary its own statement. Compiling the statement again is what makes such an
+				// execution mean what the statement says. The recompilation runs inside the transactional call, which is
+				// ordinary: every ExecuteScript and every library registration compiles inside a running program.
+				// A statement plan publishes no result, so there is no equivalence gate here as there is for a query plan
+				// (ServerExpressionPlan.CheckRecompilationPublishesTheSameResult): nothing about it was promised to a caller.
+				if (NeedsRecompilation())
 					_process.RecompileStatementPlan(this, paramsValue);
 				
 				// Marked before the execution and not after: a statement that threw half-way may already have registered its
@@ -345,6 +384,7 @@ namespace Alphora.Dataphor.DAE.Server
 			try
 			{
 				CheckCompiled();
+				RecompileIfStale(paramsValue);
 				object result = _program.Execute(paramsValue);
 				DataValue dataValue = result as DataValue;
 				if (dataValue != null)
@@ -372,6 +412,7 @@ namespace Alphora.Dataphor.DAE.Server
 			try
 			{
 				CheckCompiled();
+				RecompileIfStale(paramsValue);
 
 				#if TIMING
 				DateTime startTime = DateTime.Now;
@@ -406,6 +447,89 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 			//ServerProcess.RaiseTraceEvent(TraceCodes.EndOpenCursor, "End Open Cursor");
 			return serverCursor;
+		}
+		
+		/// <summary>Compiles this plan's expression afresh if the catalog has changed since the compilation it holds.</summary>
+		/// <remarks>
+		/// <para>
+		/// A plan the caller is holding answers as often as the caller likes, and a compilation captures a great deal of the
+		/// catalog as it stood: a scalar type's ordering resolved into the plan's order and key columns, which parts of the plan
+		/// a storage device said it can run and how it translates them, which operator overload a call resolves to, which
+		/// conversion path a value takes. Nothing consulted the timestamp for a held plan before K49, so every answer after a
+		/// catalog change was worked out from a catalog that was gone, with no error and nothing to tell the caller.
+		/// </para>
+		/// <para>
+		/// NOTE: skipped while a cursor from this plan is open, because ServerCursor reads _plan.SourceNode and
+		/// _plan.CursorNode live rather than copying them, so swapping the compilation would move the tree out from under it.
+		/// That is the invariant being protected; Open cannot reach that state anyway, since SetActiveCursor refuses a second
+		/// cursor from one plan (ServerException.Codes.PlanCursorActive), so the guard is Evaluate's.
+		/// </para>
+		/// </remarks>
+		private void RecompileIfStale(DataParams paramsValue)
+		{
+			if ((ActiveCursor == null) && (SourceStatement != null) && IsStale)
+				_process.RecompileExpressionPlan(this, paramsValue);
+		}
+		
+		/// <summary>Raises error 106214 unless the given compilation describes the same result as the one this plan has published.</summary>
+		/// <remarks>
+		/// <para>
+		/// The gate a query plan's recompilation has to pass and a statement plan's does not. A caller that has read DataType,
+		/// TableVar, Capabilities, CursorType, Isolation or Order has been told the shape of the result, and a remote caller was
+		/// sent a whole PlanDescriptor and a copy of the plan's catalog at prepare time (RemoteServerProcess.GetPlanDescriptor);
+		/// none of that can be allowed to change underneath it. So the new compilation is accepted only where every published
+		/// part agrees, and otherwise the plan is left exactly as it was and the caller told to prepare the expression again.
+		/// </para>
+		/// <para>
+		/// The data type by Schema.IDataType.Equivalent, which for a table type is "the same columns, same types, left to
+		/// right" - the right notion here because it is what a row buffer and the wire format are sized from (the comment at
+		/// Schema.Columns.Equivalent says as much). The order by its *name*, which is the whole order definition and is what
+		/// the descriptor sends a remote caller, rather than by Schema.Order.Equals: a name carries the column names, their
+		/// directions and any sort the order definition itself named, and leaves out a default sort the compiler filled in from
+		/// the column's type - which is exactly what a create sort changes and what this recompilation exists to put right, so
+		/// comparing that would refuse the case the fix is for.
+		/// </para>
+		/// </remarks>
+		private void CheckRecompilationPublishesTheSameResult(Program program)
+		{
+			bool isCursor = _program.Code.DataType is Schema.ICursorType;
+			if (((program.Code.DataType is Schema.ICursorType) != isCursor) || !_program.DataType.Equivalent(program.DataType))
+				throw new ServerException(ServerException.Codes.RecompiledPlanResultChanged);
+				
+			if (isCursor)
+			{
+				TableNode replacement = (TableNode)program.Code.Nodes[0];
+				if 
+				(
+					(SourceNode.CursorCapabilities != replacement.CursorCapabilities)
+						|| (SourceNode.CursorType != replacement.CursorType)
+						|| (SourceNode.CursorIsolation != replacement.CursorIsolation)
+						|| (OrderName(SourceNode.Order) != OrderName(replacement.Order))
+				)
+					throw new ServerException(ServerException.Codes.RecompiledPlanResultChanged);
+			}
+		}
+		
+		/// <summary>The order's whole definition, or the empty string where there is no order, as a plan descriptor reports it.</summary>
+		private static string OrderName(Schema.Order order)
+		{
+			return order == null ? String.Empty : order.Name;
+		}
+		
+		/// <summary>Checks the given compilation against what this plan has published and then swaps it in.</summary>
+		/// <remarks>Called only by ServerProcess.RecompileExpressionPlan, which owns the disposal of whichever compilation is left over.</remarks>
+		protected internal Plan CheckAndSwapCompilation(Plan plan, Program program)
+		{
+			CheckRecompilationPublishesTheSameResult(program);
+			return SwapCompilation(plan, program);
+		}
+		
+		protected internal override Plan SwapCompilation(Plan plan, Program program)
+		{
+			// The table variable the getter below caches is this plan's entry in the displaced compilation's plan catalog and
+			// goes with it; the new compilation has one of its own, under the same name.
+			_tableVar = null;
+			return base.SwapCompilation(plan, program);
 		}
 		
 		public void Close(IServerCursor cursor)

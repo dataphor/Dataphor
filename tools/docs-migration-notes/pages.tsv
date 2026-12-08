@@ -16,6 +16,7 @@ docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row
 docs/migration-notes/d4-language.md	8bb1ade126ce	A statement plan the caller compiled once with
 docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
+docs/migration-notes/d4-language.md	d691c4cb8711	A query plan an application prepared once with
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
