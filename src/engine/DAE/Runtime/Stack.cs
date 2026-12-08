@@ -106,11 +106,14 @@ namespace Alphora.Dataphor.DAE.Runtime
 
 		/// <summary>Pushes a window that carries no locator of its own.</summary>
 		/// <remarks>
-		/// The windows this pushes are the implementation detail of a single operator, with no source text of their own: the
-		/// comparison the compiler generates for two rows or two tables, and the base of the private stack a cursor runs its
-		/// operations on. There is nothing to give them a locator from, so Program.GetLocation walks outward for one instead
-		/// (see CurrentLocator). It used to read the current window's locator directly and dereferenced a null for these,
-		/// losing the error it was asked to place (bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message).
+		/// The four windows this pushes are the implementation detail of a single operator, with no source text of their own:
+		/// the comparison the compiler generates for two rows (RowEqualNode), for a compound scalar type
+		/// (CompoundScalarEqualNode) and for the two inclusion tests of a table comparison (TableComparisonNode). There is
+		/// nothing to give them a locator from, so Program.GetLocation walks outward for one instead (see CurrentLocator). It
+		/// used to read the current window's locator directly and dereferenced a null for these, losing the error it was asked
+		/// to place (bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message). Everything else that pushes a
+		/// run-time window has a source text to name and uses the overload below - the base of the private stack a cursor runs
+		/// its operations on included, which names the text the cursor was written in.
 		/// </remarks>
 		public override void PushWindow(int count)
 		{

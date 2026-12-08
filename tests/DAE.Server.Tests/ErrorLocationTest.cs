@@ -16,8 +16,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A handful of run-time stack windows carry no locator: the base of the private stack a cursor runs its operations on,
-	/// and the windows the generated comparison of two rows, two tables or a compound scalar type runs under. Building the
+	/// Four run-time stack windows carry no locator: the ones the generated comparison of two rows, of a compound scalar
+	/// type and of the two inclusion tests of a table comparison run under. The base of the private stack a cursor runs its
+	/// operations on was a fifth until this fix gave it the locator current where the cursor was created. Building the
 	/// location of an error raised under one of those read the current window's locator straight into
 	/// <c>DebugLocator(DebugLocator, int, int)</c>, which dereferences it, and the handler that was asked to *place* the
 	/// error threw instead - so the error and everything under it were replaced by "Could not determine the current

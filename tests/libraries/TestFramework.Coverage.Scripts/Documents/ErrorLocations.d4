@@ -7,9 +7,10 @@
 	Where a run-time error is reported from
 
 	Every error the engine reports carries a source location, built from the locator of the stack window that is current
-	when the error is raised. Several run-time windows carry no locator of their own: they are the implementation detail of
-	a single operator - the comparison the compiler generates for two rows or two tables - or the base of the private stack
-	a cursor runs its operations on. Reading the current window's locator dereferenced a null for those, and the failure to
+	when the error is raised. Several run-time windows carried no locator of their own: the comparison the compiler
+	generates for two rows, for a compound scalar type and for the two inclusion tests of a table comparison, which are the
+	implementation detail of a single operator and have no source text to name, and the base of the private stack a cursor
+	runs its operations on. Reading the current window's locator dereferenced a null for those, and the failure to
 	build a location replaced the error being reported with "Could not determine the current location for program <guid>",
 	so an error raised inside a cursor operation lost its own message whatever its severity: an ordinary user error such as
 	a value that will not fit the type it is being converted to read as a nil dereference attributed to the wrong place
@@ -24,7 +25,7 @@
 	can raise reaches them: a conversion between differing column types is hoisted out of the generated comparison, a
 	user-defined = for a scalar type cannot be declared because the generated one already occupies the signature, and a
 	table-valued column's rows are materialised before the comparison runs. ErrorLocationTest in tests/DAE.Server.Tests
-	covers them at the layer they share with the cursor window instead.
+	covers all four at the layer they share instead: a window pushed with no locator, and a real plan node raising under it.
 */
 
 // An error raised inside a cursor operation keeps its own message. The base window of the private stack a cursor runs
@@ -99,6 +100,13 @@ begin
 		raise Error('The error raised inside a cursor operation in an operator body was reported as: ' + LThroughCursor);
 	if IndexOf(LDirect, 'outside the range of System.Byte values') < 0 then
 		raise Error('The error raised directly in an operator body was reported as: ' + LDirect);
+	// Both arms have to carry a location at all for the comparison below to mean anything: TestErrorLocationOf hands back
+	// the whole message when it finds none, and the two arms raise the same error, so a run that lost every location would
+	// compare two equal messages and pass having asserted nothing.
+	if TestErrorLocationOf(LThroughCursor) = LThroughCursor then
+		raise Error('The error raised inside a cursor created in an operator body carries no location: ' + LThroughCursor);
+	if TestErrorLocationOf(LDirect) = LDirect then
+		raise Error('The error raised directly in an operator body carries no location: ' + LDirect);
 	if TestErrorLocationOf(LThroughCursor) <> TestErrorLocationOf(LDirect) then
 		raise Error('The error raised inside a cursor created in an operator body was reported at ' + TestErrorLocationOf(LThroughCursor) + ', where the same error raised directly in that operator body, on the same line of it, was reported at ' + TestErrorLocationOf(LDirect) + '.');
 end;

@@ -442,6 +442,17 @@ namespace Alphora.Dataphor.DAE.Debug
 						PlanNode currentNode = program.CurrentNode;
 						bool afterNode = program.AfterNode;
 						
+						// NOTE: window.Locator is read straight into DebugLocator(DebugLocator, int, int) below, which dereferences
+						// it, and the four windows Stack.PushWindow(int) pushes carry no locator - so one of those on this list throws
+						// instead of reporting a frame, which is the defect
+						// bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message fixed in Program.GetLocation and not
+						// here. Not reachable today: this needs the debugger paused, a pause needs a breakable node, and the only
+						// nodes under those windows are the host-implemented comparison the compiler emits, which is not breakable.
+						// If a comparison operator written in D4 ever becomes reachable from a generated comparison - a scalar type
+						// with no representation, whose = a library declares itself - a breakpoint in its body puts a comparison
+						// window on this list and the call stack stops being readable. The fix then is the one Stack.CurrentLocator
+						// makes for GetLocation: take a window with no locator of its own from the next window outward, which on this
+						// list is the one after it.
 						foreach (RuntimeStackWindow window in program.Stack.GetCallStack())
 						{
 							callStack.Add
