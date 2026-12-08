@@ -111,6 +111,7 @@ docs/migration-notes/extensions-engine/value-ownership.md	b9bfd174789b	Passing a
 docs/migration-notes/extensions-engine/value-ownership.md	727613fc5b0d	`IfNil` now gives back the value it was
 docs/migration-notes/extensions-engine/value-ownership.md	df95ff5407dc	A D4 cursor left open is now closed
 docs/migration-notes/extensions-engine/value-ownership.md	e23d6de520ff	Row equality now gives back the rows it
+docs/migration-notes/extensions-engine/value-ownership.md	85e77bdb0e85	A `foreach` over one of an operator's own
 docs/migration-notes/extensions-catalog.md	3f2441f93257	`Alphora.Dataphor.DAE.Device.Catalog.ClassLoader` gained the static method `TryGetProperty(object, string, out
 docs/migration-notes/extensions-catalog.md	8452a1c2dce0	`SQLStoreConnection.BeginTransaction` calls the protected virtual `InternalBeginTransaction` for the
 docs/migration-notes/extensions-catalog.md	8675527533a5	Catalog store transactions begin when a process transaction

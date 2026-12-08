@@ -1420,9 +1420,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						}
 						finally
 						{
-							// Hand each operand slot's value back to the instruction, so that InstructionNode's cleanup
-							// sees the value the slot holds now rather than the one the call started with. Every operand,
-							// not just the var ones, and on the way out of a raise as well as a return, because an
+							// Hand an in or var operand's slot value back to the instruction, so that InstructionNode's
+							// cleanup sees the value the slot holds now rather than the one the call started with. Those
+							// two modifiers and no others, and on the way out of a raise as well as a return, because an
 							// assignment in the body released the value it replaced (Stack.PokeOwned) and that value is
 							// what arguments[index] still named: cleanup would release a var operand's value a second
 							// time through the caller's slot, and an in operand's copy a second time directly. It is
@@ -1431,8 +1431,28 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							// takes program.Stack.Count as it is now, so a body that left the stack deeper than it
 							// started still reads its own operands; nothing pops the operands themselves before the
 							// window pops, above this frame.
+							//
+							// A const operand is not handed back at all, because its slot cannot be assigned to - the
+							// compiler makes its symbol constant, and both sites that write a slot at a resolved variable
+							// location refuse a constant one (AssignmentNode.DetermineDataType, and the var branch of
+							// InstructionNodeBase.DetermineDataType, which is what stops a const parameter reaching a
+							// nested call's var operand). So the value the argument node produced is the whole of the
+							// ownership question for a const operand, and re-reading the slot can only lose it: the one
+							// thing a body can do to that slot is a foreach lending it and leaving it nil on the way out,
+							// which handed the cleanup's const branch that nil instead of the value the call owned - one
+							// orphaned stream per call over a computed Binary or Graphic
+							// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument).
+							// NOTE: the hand-back that remains is for the two modifiers whose slot a body can write, and
+							// those balance only because every construct that lends such a slot releases what it displaces
+							// first - ForEachNode.ReleaseTargetBeforeLending and its two siblings, which the compiler sets
+							// for exactly those slots (Compiler.LendForEachTarget). A future construct that lent an in or
+							// var operand's slot without that release would orphan the displaced value the way const did;
+							// the in shape of AForEachOverAConstOperandReleasesTheValueComputedForIt is what would catch it.
 							for (int index = 0; index < Operator.Operands.Count; index++)
 							{
+								if (Operator.Operands[index].Modifier == Modifier.Const)
+									continue;
+
 								object slotValue = program.Stack[program.Stack.Count - stackDepth + (Operator.Operands.Count + (_allocateResultNode != null ? 1 : 0) - 1 - index)];
 
 								// An operand given a copy because the caller's slot holds a value it does not own is

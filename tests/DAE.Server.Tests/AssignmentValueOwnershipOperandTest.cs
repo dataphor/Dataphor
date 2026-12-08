@@ -35,8 +35,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// are about, and the case that fixing them turned up: a loop over one of the enclosing operator's own operands,
 	/// where the value displaced may be the caller's. A const operand's value is never the loop's to release - the
 	/// call site settles whether the call owns it - and an in operand's is, because the loop writing the slot is what
-	/// stops the compiler promoting the operand to const and passing it by reference. The var shape of that case
-	/// passes only because the caller's slot owns the value it passed, and
+	/// stops the compiler promoting the operand to const and passing it by reference.
+	/// AForEachOverAConstOperandReleasesTheValueComputedForIt is that loop where the caller computed the argument
+	/// instead of reading it out of a variable, and the shape in which leaving a const operand's value alone went
+	/// wrong: the loop leaves the slot it borrowed nil on every path out, so the hand-back after the call gave the
+	/// cleanup that nil and the computed value the call owned was released by nobody - one stream for the life of
+	/// the session per call over a Binary or a Graphic
+	/// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument). A const operand's slot cannot be
+	/// assigned to, so the call no longer hands it back at all and the cleanup reads the value the argument node
+	/// produced, which is where that question was already settled; that case's five shapes are the three
+	/// constructs that lend a loop variable's slot and the two loans - an in operand, and a row read out of a
+	/// variable - that have to go on balancing either side of the change.
+	/// The var shape of the lent-argument case passes only because the caller's slot owns the value it passed, and
 	/// AVarOperandGivenTheCallersLoopVariableLeavesTheLoopsValueAlone is the shape where it does not: the caller's own
 	/// loop variable as the argument, holding a row or element the iterator owns and the loop goes on reading. A var
 	/// operand's slot used to be an alias of the caller's whatever the caller passed, so an assignment in the body -
@@ -75,12 +85,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// How the stream counting works, and why every case whose script raises also asserts on its error, is on
 	/// <see cref="AssignmentValueOwnershipTestBase"/>.
 	/// </summary>
-	// NOTE: 1,241 lines and 21 cases at the split - the largest of the three, and the one a new operand-ownership
-	// case lands in. If it passes the roughly 1,500 lines at which the undivided fixture was split, the next
-	// partition is already visible in the summary above: the ownership decision at the call site (the const, in and
-	// var operand cases), the two nodes that override InternalExecute and so sit outside that machinery (IfNil and
-	// row equality), and the error path (a later argument raising). Split along those rather than growing the
-	// summary.
+	// NOTE: 1,241 lines and 21 cases at the split, 1,352 and 22 now - the largest of the three, and the one a new
+	// operand-ownership case lands in. If it passes the roughly 1,500 lines at which the undivided fixture was
+	// split, the next partition is already visible in the summary above: the ownership decision at the call site
+	// (the const, in and var operand cases), the two nodes that override InternalExecute and so sit outside that
+	// machinery (IfNil and row equality), and the error path (a later argument raising). Split along those rather
+	// than growing the summary.
 	[TestFixture]
 	public class AssignmentValueOwnershipOperandTest : AssignmentValueOwnershipTestBase
 	{
@@ -261,6 +271,107 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 									raise Error('The loop did not see both elements.');
 								if not(IsNil(LB)) then
 									raise Error('A loop over a var parameter must hand the caller back the nil the slot holds once the loop has finished.');
+							end;
+						"
+					);
+				}
+			);
+		}
+
+		/// <summary>
+		/// The same loop over the enclosing operator's own operand, where the caller computed the argument rather
+		/// than reading it out of a variable - the shape in which not releasing a const operand's value lost it. A
+		/// foreach leaves the slot it borrowed nil on every path out, which is what makes the loop variable nil once
+		/// the loop has finished, and the call used to hand its cleanup the slot's final value: the cleanup was given
+		/// that nil, released nothing, and the value the call owned was left with no owner - one managed stream for
+		/// the life of the session per call over a picture or document value
+		/// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument). A const operand's slot cannot be
+		/// assigned to, so the call no longer hands it back at all and the cleanup reads the value the argument node
+		/// produced, which is where the ownership question was already settled.
+		/// </summary>
+		/// <remarks>
+		/// Three of the shapes are the defect, one per construct that lends a loop variable's slot and is reachable
+		/// from the compiler: the foreach statement over a list, the foreach expression over a list
+		/// (ListForEachNode) and the foreach statement over a cursor, the last of them over a row rather than a
+		/// scalar. The other two balanced before the fix and have to go on balancing: the in operand, whose slot a
+		/// body can write and whose hand-back is therefore load-bearing, and the cursor shape with the row read out
+		/// of a variable, which is the loan - the caller still owns that value and nothing here may release it.
+		/// There is deliberately no var shape with a computed argument: a var argument must be a variable
+		/// (ConstantObjectCannotBePassedByReference), so the shape does not exist.
+		/// Each shape asserts what the loop saw as well as the count, because a change that balanced the count by
+		/// not running the loop at all would otherwise pass.
+		/// </remarks>
+		[Test]
+		public void AForEachOverAConstOperandReleasesTheValueComputedForIt()
+		{
+			ExecuteScript("create operator ZWalkIn(AB : Binary) : Integer begin var LCount : Integer := 0; foreach AB in { Binary('0001'), Binary('0002') } do LCount := LCount + 1; result := LCount; end;");
+			ExecuteScript("create operator ZWalkConst(const AB : Binary) : Integer begin var LCount : Integer := 0; foreach AB in { Binary('0001'), Binary('0002') } do LCount := LCount + 1; result := LCount; end;");
+			ExecuteScript("create operator ZWalkConstExpression(const AB : Binary) : Integer begin var LL : list(Integer) := foreach AB in { Binary('0001'), Binary('0002') } do 1; result := LL.Count(); end;");
+			ExecuteScript("create operator ZWalkConstRow(const ARow : row { ID : Integer, B : Binary }) : Integer begin var LCount : Integer := 0; foreach ARow in cursor(table { row { 1 ID, Binary('00F1') B }, row { 2 ID, Binary('00F2') B }, key { ID } }) do LCount := LCount + 1; result := LCount; end;");
+
+			Assert.Multiple
+			(
+				() =>
+				{
+					AssertShapeLeavesNoStreams
+					(
+						"an in operand, the argument computed",
+						@"
+							begin
+								var LI : Integer := ZWalkIn(Binary('00FF'));
+								if LI <> 2 then
+									raise Error('The loop did not see both elements.');
+							end;
+						"
+					);
+
+					AssertShapeLeavesNoStreams
+					(
+						"a const operand walked by a list foreach, the argument computed",
+						@"
+							begin
+								var LI : Integer := ZWalkConst(Binary('00FF'));
+								if LI <> 2 then
+									raise Error('The loop did not see both elements.');
+							end;
+						"
+					);
+
+					AssertShapeLeavesNoStreams
+					(
+						"a const operand walked by the foreach expression form, the argument computed",
+						@"
+							begin
+								var LI : Integer := ZWalkConstExpression(Binary('00FF'));
+								if LI <> 2 then
+									raise Error('The loop did not see both elements.');
+							end;
+						"
+					);
+
+					AssertShapeLeavesNoStreams
+					(
+						"a const row operand walked by a cursor foreach, the argument computed",
+						@"
+							begin
+								var LI : Integer := ZWalkConstRow(row { 9 ID, Binary('00FF') B });
+								if LI <> 2 then
+									raise Error('The loop did not see both rows.');
+							end;
+						"
+					);
+
+					AssertShapeLeavesNoStreams
+					(
+						"a const row operand walked by a cursor foreach, the row lent by a variable",
+						@"
+							begin
+								var LR : row { ID : Integer, B : Binary } := row { 9 ID, Binary('00FF') B };
+								var LI : Integer := ZWalkConstRow(LR);
+								if LI <> 2 then
+									raise Error('The loop did not see both rows.');
+								if LR.B.Value <> '00FF' then
+									raise Error('The call did not leave the caller''s row alone.');
 							end;
 						"
 					);
