@@ -106,6 +106,7 @@ docs/migration-notes/extensions-engine.md	0cfbabe77d4b	`Alphora.Dataphor.DAE.Run
 docs/migration-notes/extensions-engine.md	c9ae1824a757	The public types `Alphora.Dataphor.DAE.REST.RESTResult` (assembly `Alphora.Dataphor.DAE`) and `Alphora.Dataphor.DAE.REST.RESTMarshal`
 docs/migration-notes/extensions-engine.md	f5bbe551be0c	Five public types that nothing in the product
 docs/migration-notes/extensions-engine.md	ec8e1d32c7a2	A native value wrapped for a slot whose
+docs/migration-notes/extensions-engine.md	f4c6d03421bb	`IValueManager.EvaluateEqualitySort` answers `false` where the comparison it
 docs/migration-notes/extensions-engine/value-ownership.md	37a64d2195d2	New public member `Alphora.Dataphor.DAE.Runtime.Stack.PokeOwned(int offset, object value, IValueManager
 docs/migration-notes/extensions-engine/value-ownership.md	cd5aa7a5a1fd	New public member `Alphora.Dataphor.DAE.Runtime.Stack.ReleaseAbove(int depth, IValueManager manager)`: it
 docs/migration-notes/extensions-engine/value-ownership.md	a4e9c13dbcb4	Removed public members: the plan node `Alphora.Dataphor.DAE.Runtime.Instructions.DeallocateVariableNode` and

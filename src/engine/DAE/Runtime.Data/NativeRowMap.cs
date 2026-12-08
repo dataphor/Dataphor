@@ -46,6 +46,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				return _nativeRowMap.CompareEqual(_nativeRowMap._manager, left, right);
 			}
 
+			// NOTE: this hashes each key column by what .NET makes of the value the engine holds, which is a hash of
+			// the contents only for a value kept inline (a string, a boxed scalar) and a hash of where the value
+			// lives for everything else - a StreamID, a NativeRow, NativeList or NativeTable - so two keys the
+			// Equals above calls equal would land in different buckets and never be compared. That is the defect
+			// bug-distinct-leaves-duplicate-pictures-in-a-list fixed in NativeSet.GetHashCode; it is left here
+			// because nothing builds a NativeRowMap (see the NOTE at ValueManager.EvaluateEqualitySort for why,
+			// read 2026-12-08), so there is no behaviour to fix and no test that could hold a fix. Whoever wires
+			// ProjectTableMap or DistinctTable up owes this the same answer NativeSet got: one bucket for every
+			// value .NET cannot hash by contents, leaving the key's own = operator to decide.
 			public int GetHashCode(NativeRow row)
 			{
 				var result = 17;

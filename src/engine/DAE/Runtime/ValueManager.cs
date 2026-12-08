@@ -136,6 +136,15 @@ namespace Alphora.Dataphor.DAE.Runtime
 					program.Stack.Push(compareValue);
 					try
 					{
+						// NOTE: this cast is the one EvaluateEqualitySort below no longer makes, and for the same
+						// reason it is still safe here: an ordering sort is an iCompare expression, which answers nil
+						// if it cannot tell. Its caller NativeRowTree.Compare guards a nil key column itself, and the
+						// non-scalar branch it guards into cannot be built - a row, list or table type resolves no
+						// iLess, so no ordering sort exists for one (verified 2026-12-08: a key over a row-typed
+						// column fails to compile with "Unable to construct a sort"), where an equality sort does.
+						// So only a scalar type whose own iCompare answers nil for two non-nil operands reaches it,
+						// and no built-in type does. Revisit if one ever can: an order has three answers rather than
+						// two, so what a nil means here is a decision and not the false below.
 						return ((int)orderColumn.Sort.CompareNode.Execute(program)) * (orderColumn.Ascending ? 1 : -1);
 					}
 					finally
@@ -170,12 +179,19 @@ namespace Alphora.Dataphor.DAE.Runtime
 					// NullReferenceException, which the engine reported as "A nil was encountered where a value was
 					// expected". An answer the engine cannot give is not equality, which is the only reading a set or
 					// an index can act on.
-					// NOTE: the other caller, NativeRowMap.CompareKeys, guards nil itself at the top of each key
-					// column - two nil columns compare equal and one nil unequal, neither reaching here - so it only
-					// meets a nil answer for a non-scalar key column whose own contents include a nil, or a scalar
-					// type whose = answers nil for two non-nil operands. Both of those threw before and now compare
-					// unequal; nothing can depend on a crash. If an in-memory index ever needs two such keys to
-					// collide, that decision belongs in NativeRowMap rather than here.
+					// NOTE: NativeSet is the only caller a D4 script can reach, so Distinct over a list is the whole
+					// of what this answers for today. The other caller, NativeRowMap.CompareKeys, is unreachable:
+					// the only two things that build a NativeRowMap are ProjectTableMap, gated on a
+					// ProjectNodeBase.EqualitySorts nothing ever assigns, and DistinctTable, built only from
+					// DistinctNode, which is reached only through Compiler.EmitDistinctNode - itself uncalled, and
+					// resolving an operator iDistinct that no library registers (read 2026-12-08). An in-memory table
+					// does not come through here at all: NativeTable keeps its indexes as NativeRowTrees, which order
+					// through EvaluateSort above. Were NativeRowMap wired up, it guards nil itself at the top of each
+					// key column - two nil columns compare equal and one nil unequal, neither reaching here - so it
+					// would meet a nil answer only for a non-scalar key column whose own contents include a nil, or a
+					// scalar type whose = answers nil for two non-nil operands; both threw before and now compare
+					// unequal. If an index ever needs two such keys to collide, that decision belongs in
+					// NativeRowMap rather than here.
 					var result = sort.CompareNode.Execute(program);
 					return (result is bool booleanResult) && booleanResult;
 				}

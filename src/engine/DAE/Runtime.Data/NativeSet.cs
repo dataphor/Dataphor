@@ -90,29 +90,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		
 		public bool CompareEqual(IValueManager manager, object index, object compare)
 		{
-			// If AIndexKeyRowType is null, the index key must have the structure of an index key,
-			// Otherwise, the IndexKey row could be a subset of the actual index key.
-			// In that case, AIndexKeyRowType is the RowType for the IndexKey row.
-			// It is the caller's responsibility to ensure that the passed IndexKey RowType 
-			// is a subset of the actual IndexKey with order intact.
-			//Row LIndexKey = new Row(AManager, AIndexKeyRowType, AIndexKey);
-
-			// If ACompareContext is null, the compare key must have the structure of an index key,
-			// Otherwise the CompareKey could be a subset of the actual index key.
-			// In that case, ACompareContext is the RowType for the CompareKey row.
-			// It is the caller's responsibility to ensure that the passed CompareKey RowType 
-			// is a subset of the IndexKey with order intact.
-			//Row LCompareKey = new Row(AManager, ACompareKeyRowType, ACompareKey);
-
 			return manager.EvaluateEqualitySort(_equalitySort, index, compare);
-
-			//using (var indexValue = DataValue.FromNative(manager, _listType.ElementType, index))
-			//{
-			//	using (var compareValue = DataValue.FromNative(manager, _listType.ElementType, compare))
-			//	{
-			//		return manager.EvaluateEqualitySort(_equalitySort, indexValue, compareValue);
-			//	}
-			//}
 		}
 		
 		public void Drop(IValueManager manager)
@@ -149,6 +127,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		// NOTE: null is both a nil element and "not found" here, so a nil member can never be reported - Contains
+		// reads this as absent whatever the set holds. Harmless while a nil is equal to nothing (every nil is kept,
+		// which is what the engine's other list operators answer), but it is the second place to change, with
+		// CompareEqual, should that reading ever change.
 		private object InternalGet(IValueManager manager, object value)
 		{
 			_manager = manager;
