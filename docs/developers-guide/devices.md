@@ -177,6 +177,8 @@ This script creates the Shipping device, and the device user mappings for the Sy
 
 Note that the authentication information for the device can also be specified using the UserID and Password attributes of the device class definition.
 
+By default, a device looks for a device user mapping for the Dataphor user that is connecting, and only falls back to the UserID and Password attributes when no mapping is defined. Setting the RequiresAuthentication attribute of the device class definition to False turns that lookup off altogether, so the device always connects using its own UserID and Password; this is what the devices managed internally by the Dataphor Server do.
+
 ### Default Device
 
 In addition to creating the Shipping device, the Shipping library specifies that the device is to be used as the default device for the library. This is specified on the library edit form, or by invoking the SetDefaultDeviceName operator.

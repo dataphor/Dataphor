@@ -1251,7 +1251,7 @@ namespace Alphora.Dataphor.DAE.Schema
         public bool RequiresAuthentication
         {
 			get { return _requiresAuthentication; }
-			set { _requiresAuthentication = false; }
+			set { _requiresAuthentication = value; }
 		}
         
         // DeviceUsers

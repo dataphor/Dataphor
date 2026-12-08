@@ -263,3 +263,4 @@ docs/migration-notes/extensions-user-interface.md	14efb8d22862	**The development
 docs/migration-notes/extensions-user-interface.md	33a2f9bc279f	**The four collection browse dialogs show what they
 docs/migration-notes/extensions-user-interface.md	c420eb71110f	`MetaDataEditForm` (same assembly) no longer adds another pair
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
+docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
