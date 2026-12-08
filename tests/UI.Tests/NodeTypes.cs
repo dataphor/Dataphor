@@ -37,6 +37,30 @@ namespace Alphora.Dataphor.UI.Tests
 			return Path.Combine(Directory, relativePath.Replace('/', Path.DirectorySeparatorChar));
 		}
 
+		/// <summary>
+		/// The C# this product is built from, as checked in, under each repository-relative root given. Ordinal order,
+		/// so that a fixture recording what it found records the same order on every machine.
+		/// </summary>
+		/// <remarks>
+		/// A copy under obj or bin is a build output and would be counted twice. The enumeration is qualified because
+		/// <see cref="Directory"/> here is this class's own string property, which hides System.IO.Directory.
+		/// </remarks>
+		public static IEnumerable<string> CheckedInSources(params string[] roots)
+		{
+			char separator = Path.DirectorySeparatorChar;
+			return
+				roots
+					.SelectMany(root => System.IO.Directory.EnumerateFiles(Resolve(root), "*.cs", SearchOption.AllDirectories))
+					.Where(path => !path.Contains(separator + "obj" + separator) && !path.Contains(separator + "bin" + separator))
+					.OrderBy(path => path, StringComparer.Ordinal);
+		}
+
+		/// <summary>A path on this machine as the repository-relative path a fixture reports it by.</summary>
+		public static string RelativePath(string path)
+		{
+			return Path.GetRelativePath(Directory, path).Replace(Path.DirectorySeparatorChar, '/');
+		}
+
 		/// <remarks>
 		/// Thrown rather than asserted, as the sibling in DAE.Server.Tests throws: an unrecorded root is a project built
 		/// the wrong way rather than a failed expectation, and this is reached from a TestCaseSource, where an assertion

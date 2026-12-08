@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -133,14 +132,14 @@ namespace Alphora.Dataphor.UI.Tests
 			List<string> carrying = new List<string>();
 			List<string> modeNotFirst = new List<string>();
 
-			foreach (string path in WindowsSources())
+			foreach (string path in TestRepository.CheckedInSources(SourceRoot))
 			{
 				string[] lines = File.ReadAllLines(path);
 				List<int> baselines = LinesMatching(lines, _baseline);
 				if (baselines.Count == 0)
 					continue;
 
-				string source = RepositoryRelative(path);
+				string source = TestRepository.RelativePath(path);
 				carrying.Add(source);
 
 				List<int> modes = LinesMatching(lines, _mode);
@@ -186,7 +185,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			List<string> statingAnOuterSize = new List<string>();
 
-			foreach (string path in WindowsSources())
+			foreach (string path in TestRepository.CheckedInSources(SourceRoot))
 			{
 				string[] lines = File.ReadAllLines(path);
 				if (LinesMatching(lines, _baseline).Count == 0)
@@ -195,7 +194,7 @@ namespace Alphora.Dataphor.UI.Tests
 				// One entry per source rather than one per line: a line number would move with every edit above it, and the
 				// list is a thing a reader keeps.
 				if (LinesMatching(lines, _outerSize).Count > 0)
-					statingAnOuterSize.Add(RepositoryRelative(path));
+					statingAnOuterSize.Add(TestRepository.RelativePath(path));
 			}
 
 			Assert.That(statingAnOuterSize, Is.EquivalentTo(_statingAnOuterSize), "sources carrying a baseline that state a size with Size rather than with ClientSize");
@@ -208,21 +207,6 @@ namespace Alphora.Dataphor.UI.Tests
 				if (pattern.IsMatch(lines[index]))
 					found.Add(index);
 			return found;
-		}
-
-		/// <summary> Sources as checked in: a build output under obj or bin is a copy and would be counted twice. </summary>
-		private static IEnumerable<string> WindowsSources()
-		{
-			char separator = Path.DirectorySeparatorChar;
-			return
-				Directory.EnumerateFiles(TestRepository.Resolve(SourceRoot), "*.cs", SearchOption.AllDirectories)
-					.Where(path => !path.Contains(separator + "obj" + separator) && !path.Contains(separator + "bin" + separator))
-					.OrderBy(path => path, StringComparer.Ordinal);
-		}
-
-		private static string RepositoryRelative(string path)
-		{
-			return Path.GetRelativePath(TestRepository.Directory, path).Replace(Path.DirectorySeparatorChar, '/');
 		}
 	}
 }

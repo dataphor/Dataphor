@@ -276,4 +276,4 @@ docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a 
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
 docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
-docs/migration-notes/extensions-user-interface.md	14eac16856ef	**The development environment's three Help-menu links to the
+docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the

@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -29,22 +28,36 @@ namespace Alphora.Dataphor.UI.Tests
 	/// both ways, so that one appearing <em>or disappearing</em> is a diff here.
 	/// </para>
 	/// <para>
-	/// The recorded list matters more than the links do. The three remaining occurrences are XML namespace
-	/// <em>identities</em> rather than addresses: every <c>.dfd</c>, <c>.dfdx</c> and <c>.d4l</c> document in every
-	/// deployment carries them, the project's compatibility rules forbid changing those formats, and so a well-meant
+	/// The recorded list matters more than the links do. Every remaining occurrence is an XML namespace
+	/// <em>identity</em> rather than an address: every <c>.dfd</c>, <c>.dfdx</c> and <c>.d4l</c> document in every
+	/// deployment carries one, the project's compatibility rules forbid changing those formats, and so a well-meant
 	/// sweep of the retired address - exactly the sweep that fix performed - would break every form document in
-	/// existence. Recording them here is how the next such sweep meets the warning instead of the strings.
+	/// existence. Recording them here is how the next such sweep meets the warning instead of the strings. The two in
+	/// the derived-form builder are the sharpest of them: that is the product <em>writing</em> the namespace into a
+	/// document it generates, so a sweep there would be invisible until a derived form failed to load.
+	/// </para>
+	/// <para>
+	/// A fourth such identity is outside any scan of C#: <c>http://www.alphora.com/schemas/nodetypes</c>, the element
+	/// a <c>.dnt</c> node-type document is served inside, is built as a string by <c>Frontend.GetNodeTypes</c> in the
+	/// Frontend library's own D4 (<c>libraries/Frontend/Documents/Register.d4</c> and its upgrade script). It is named
+	/// here because the warning is what the next sweep needs, and nothing mechanical will give it.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
 	public class RetiredDomainTest
 	{
 		/// <summary>
-		/// The product's own source. The samples' documents and the prose under <c>docs/</c> also name the address and
-		/// are deliberately outside this scan: each is content a reader judges rather than something the product opens,
-		/// and what should replace it is a question of its own.
+		/// The product's own C#, which is not all under <c>src</c>: the Frontend library's server half is compiled from
+		/// <c>libraries/Frontend/Source</c> and is where derived forms are generated. The samples' documents and the
+		/// prose under <c>docs/</c> also name the address and are deliberately outside this scan: each is content a
+		/// reader judges rather than something the product opens, and what should replace it is a question of its own.
 		/// </summary>
-		private const string SourceRoot = "src";
+		/// <remarks>
+		/// NOTE: C# only, because that is where an address something opens can hide. A URL written into a
+		/// <c>.resx</c>, an <c>app.config</c> or a <c>.d4l</c> under these roots would not be seen; if one ever is,
+		/// widen the pattern of <see cref="Sources"/> rather than adding a second fixture.
+		/// </remarks>
+		private static readonly string[] _sourceRoots = { "src", "libraries" };
 
 		/// <summary>
 		/// The retired address with whatever unquoted, unspaced text surrounds it, so that what is reported is the whole
@@ -54,19 +67,27 @@ namespace Alphora.Dataphor.UI.Tests
 		/// The word boundary after <c>com</c> is load-bearing: without it this matches <c>Alphora.Common</c>, the
 		/// namespace of the WCF helpers under <c>src/protocol/Common</c>, in nine files that hold no address at all.
 		/// Requiring a scheme instead would be the wrong fix - it misses a displayed address written with none, as the
-		/// About box's first link was, and it misses two of the three namespace names below, which is the half of the
+		/// About box's first link was, and it misses four of the five namespace names below, which is the part of the
 		/// recorded list that carries the warning.
 		/// </remarks>
 		private static readonly Regex _retiredDomain =
 			new Regex(@"[^\s""']*alphora\.com\b[^\s""']*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
 		/// <summary>
-		/// Where the address is allowed to stay, as <c>path: what was found</c>. All three are XML namespace names - the
-		/// identity of the BOP serializer's two namespaces and of a DILX document's - which existing documents carry and
+		/// Where the address is allowed to stay, as <c>path: what was found</c>. All five are XML namespace names - the
+		/// identity of the BOP serializer's two namespaces and of a DILX document's, and the BOP one twice more in the
+		/// derived-form builder, which writes it into every document it generates - which existing documents carry and
 		/// which therefore may never change; the remarks above say what changing one would cost.
 		/// </summary>
+		/// <remarks>
+		/// The builder appears twice because the namespace is in a comment quoting the document shape it produces and
+		/// again in the <c>SetAttribute</c> call that writes it. Both are recorded rather than collapsed: the point of
+		/// asserting this both ways is that one of them disappearing is a diff here.
+		/// </remarks>
 		private static readonly string[] _namespaceIdentities =
 		{
+			"libraries/Frontend/Source/Production/DocumentBuilder.cs: www.alphora.com/schemas/bop",
+			"libraries/Frontend/Source/Production/DocumentBuilder.cs: www.alphora.com/schemas/bop",
 			"src/engine/Base/BOP/Dilx.cs: http://www.alphora.com/schemas/dilx",
 			"src/engine/Base/BOP/Inheritance.cs: www.alphora.com/schemas/ibop",
 			"src/engine/Base/BOP/Persistence.cs: www.alphora.com/schemas/bop"
@@ -80,24 +101,14 @@ namespace Alphora.Dataphor.UI.Tests
 			foreach (string path in Sources())
 				foreach (string line in File.ReadAllLines(path))
 					foreach (Match match in _retiredDomain.Matches(line))
-						found.Add(RepositoryRelative(path) + ": " + match.Value);
+						found.Add(TestRepository.RelativePath(path) + ": " + match.Value);
 
-			Assert.That(found, Is.EquivalentTo(_namespaceIdentities), "occurrences of the retired vendor address under " + SourceRoot);
+			Assert.That(found, Is.EquivalentTo(_namespaceIdentities), "occurrences of the retired vendor address in the C# under " + String.Join(" and ", _sourceRoots));
 		}
 
-		/// <summary> Sources as checked in: a build output under obj or bin is a copy and would be counted twice. </summary>
 		private static IEnumerable<string> Sources()
 		{
-			char separator = Path.DirectorySeparatorChar;
-			return
-				Directory.EnumerateFiles(TestRepository.Resolve(SourceRoot), "*.cs", SearchOption.AllDirectories)
-					.Where(path => !path.Contains(separator + "obj" + separator) && !path.Contains(separator + "bin" + separator))
-					.OrderBy(path => path, StringComparer.Ordinal);
-		}
-
-		private static string RepositoryRelative(string path)
-		{
-			return Path.GetRelativePath(TestRepository.Directory, path).Replace(Path.DirectorySeparatorChar, '/');
+			return TestRepository.CheckedInSources(_sourceRoots);
 		}
 	}
 }

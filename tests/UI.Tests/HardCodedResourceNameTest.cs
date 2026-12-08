@@ -75,7 +75,7 @@ namespace Alphora.Dataphor.UI.Tests
 			List<string> unresolved = new List<string>();
 			List<string> elsewhere = new List<string>();
 
-			foreach (string path in WindowsSources())
+			foreach (string path in TestRepository.CheckedInSources(SourceRoot))
 				foreach (string line in File.ReadAllLines(path))
 				{
 					// A line comment is prose rather than a lookup, and prose quoting a name it is explaining - the remarks on
@@ -92,7 +92,7 @@ namespace Alphora.Dataphor.UI.Tests
 						if (_inAnAssemblyNotReferencedHere.Contains(name))
 							elsewhere.Add(name);
 						else
-							unresolved.Add(RepositoryRelative(path) + ": " + name);
+							unresolved.Add(TestRepository.RelativePath(path) + ": " + name);
 					}
 				}
 
@@ -104,21 +104,6 @@ namespace Alphora.Dataphor.UI.Tests
 					Assert.That(elsewhere.Distinct(), Is.EquivalentTo(_inAnAssemblyNotReferencedHere), "names whose assembly this fixture does not reference");
 				}
 			);
-		}
-
-		/// <summary> Sources as checked in: a build output under obj or bin is a copy and would be counted twice. </summary>
-		private static IEnumerable<string> WindowsSources()
-		{
-			char separator = Path.DirectorySeparatorChar;
-			return
-				Directory.EnumerateFiles(TestRepository.Resolve(SourceRoot), "*.cs", SearchOption.AllDirectories)
-					.Where(path => !path.Contains(separator + "obj" + separator) && !path.Contains(separator + "bin" + separator))
-					.OrderBy(path => path, StringComparer.Ordinal);
-		}
-
-		private static string RepositoryRelative(string path)
-		{
-			return Path.GetRelativePath(TestRepository.Directory, path).Replace(Path.DirectorySeparatorChar, '/');
 		}
 	}
 }
