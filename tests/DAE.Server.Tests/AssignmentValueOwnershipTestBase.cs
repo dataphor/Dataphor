@@ -25,6 +25,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// Every case whose script raises also asserts on the error - that it reached the caller, or that the script's own
 	/// handler saw it - because a case that silently stopped raising would otherwise pass while testing nothing.
 	/// </remarks>
+	// NOTE: each fixture's class summary enumerates its own cases, and names some of them by ordinal - "the second
+	// case", "the four cases from X through Y". Inserting a case invalidates every count and ordinal after it,
+	// silently: two groups of the operand fixture's summary were stale by one when the undivided fixture was split,
+	// because bug-row-equality-change-breaks-implicitconversions had added a case to each without renumbering. A case
+	// added to any of the three has to be read against that fixture's summary, not only appended.
 	public abstract class AssignmentValueOwnershipTestBase : InProcessTestFixture
 	{
 		/// <summary>How many times the loop cases assign, enough that a per-assignment leak is unmistakable.</summary>
@@ -32,15 +37,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>The row cases are an order of magnitude smaller: a row costs a stream per stream-backed column plus the row itself.</summary>
 		protected const int RowAssignmentCount = 10;
-
-		/// <summary>
-		/// Runs one of the loop forms of the slot fixture's foreach cases, failing with the form's name rather than only
-		/// the engine's error.
-		/// </summary>
-		protected void AssertForEachSeesBothRows(string form, string script)
-		{
-			Assert.That(() => ExecuteScript(script), Throws.Nothing, form + ": the loop did not survive an assignment to its variable.");
-		}
 
 		/// <summary>
 		/// Runs one shape of a case inside an Assert.Multiple, naming the shape in both assertions. Neither assertion

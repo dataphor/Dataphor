@@ -1,6 +1,6 @@
 description: When an operator walks a list or a table using one of its own read-only parameters as the loop variable, and the caller passed a value it had just computed rather than a variable, the server keeps that picture or document for the rest of the session.
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
-files: src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/InstructionNode.cs, tests/DAE.Server.Tests/AssignmentValueOwnershipTest.cs
+files: src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/InstructionNode.cs, tests/DAE.Server.Tests/AssignmentValueOwnershipOperandTest.cs
 repro: verified
 severity: edge-case
 likelihood: contrived
@@ -36,7 +36,7 @@ A `foreach` leaves the slot it borrowed **nil**, on every path out. That is what
 
 A call hands each operand slot's **current** value back to its own cleanup on the way out (`CallNode.InternalExecute`, the `finally` that fills `arguments`), and the cleanup then releases that value unless the plan node that produced the argument says it only lent it (`InstructionNodeBase.CleanupOperand`, the `const` branch). Handing back the slot's current value is what keeps an assignment in the body from being released twice: an assignment releases what it displaced itself, so the cleanup must see the replacement rather than the original.
 
-Put together: the loop nulls the slot, the cleanup is handed nil, and the computed value the call owned is released by nobody. The loop cannot release it instead, because for a `const` operand that same value may belong to a caller's variable that lent it - releasing it there leaves the caller naming a released stream, which is what `AForEachOverAnOperandLeavesTheCallersValueAlone` in `tests/DAE.Server.Tests/AssignmentValueOwnershipTest.cs` pins.
+Put together: the loop nulls the slot, the cleanup is handed nil, and the computed value the call owned is released by nobody. The loop cannot release it instead, because for a `const` operand that same value may belong to a caller's variable that lent it - releasing it there leaves the caller naming a released stream, which is what `AForEachOverAnOperandLeavesTheCallersValueAlone` in `tests/DAE.Server.Tests/AssignmentValueOwnershipOperandTest.cs` pins.
 
 ## The class behind it, which is the more interesting half
 

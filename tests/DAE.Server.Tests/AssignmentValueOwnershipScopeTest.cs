@@ -13,8 +13,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// ran it, and a raise, an exit, a break or a continue left every value behind
 	/// (bug-an-error-inside-a-block-leaks-its-binary-values). The first six cases are those exits: a raise out of a
 	/// block, a raise out of a block caught by the script's own handler, a continue out of a foreach body, a raise out
-	/// of an operator body, and - the last two - the one variable such a release can miss, an operator's result, which
-	/// the paths that do reach the caller hand over rather than release.
+	/// of an operator body, and - the last two of those six - the one variable such a release can miss, an operator's
+	/// result, which the paths that do reach the caller hand over rather than release.
 	/// AForEachOverACursorReleasesTheStackItCopied is a fourth owner of values on the stack, beside a slot, a call and
 	/// a scope: a cursor, which takes a private copy of the whole stack window it is opened over so that its plan can
 	/// read the variables it was compiled against after the scope that opened it has gone. Closing the cursor threw

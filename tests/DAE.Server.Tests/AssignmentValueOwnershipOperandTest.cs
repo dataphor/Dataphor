@@ -47,19 +47,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// measured against the equivalent direct assignment to a loop variable rather than against nought, because the
 	/// write-back hands the caller's loop variable the operator's output and the next plain store into that slot
 	/// displaces it without releasing it - the same accepted tradeoff as the direct assignment, and now the same size.
-	/// The two IfNil cases are the same ownership decision at the one site that sits outside the machinery enforcing
+	/// The three IfNil cases are the same ownership decision at the one site that sits outside the machinery enforcing
 	/// it: a node that overrides InternalExecute(Program) itself is never reached by CleanupOperand, and IfNil copied
 	/// the argument it chose and released nothing, so every call over a value the call owned held a stream for the
-	/// life of the session (bug-ifnil-leaks-the-value-it-copies); the second of the two is the loan, which that fix
-	/// must not start releasing.
-	/// The three row-equality cases are the same site again, and the pair of nodes that missed both halves of the rule
+	/// life of the session (bug-ifnil-leaks-the-value-it-copies); the second is the loan, which that fix must not
+	/// start releasing, and the third is that loan where the compiler has rewritten IfNil's own arguments, because
+	/// the loan is granted to whichever node sits in the operand slot when the question is asked and asking before
+	/// the rewrite granted it to the node underneath a conversion.
+	/// The four row-equality cases are the same site again, and the pair of nodes that missed both halves of the rule
 	/// at once: nothing asked either argument node to lend, so both copied the row they were handed, and the execute
 	/// override then released neither copy - a stream per stream-backed column per side on every comparison, whether
 	/// the rows were computed or read out of a variable (bug-row-equality-leaks-the-rows-it-compares). The first
 	/// case's four shapes each reach a different part of that fix, the generic row operand among them, which is the
 	/// run-time branch that plans a second comparison over the values it has just evaluated; the second case is the
-	/// loan, read rather than counted; and the third is the equality the compiler generates for a compound scalar
-	/// type, which leaked over the compound row behind the value for the same two reasons.
+	/// loan, read rather than counted; the third is that loan with the same rewritten argument the IfNil case above
+	/// covers, which is where the defect was first found
+	/// (bug-row-equality-change-breaks-implicitconversions); and the fourth is the equality the compiler generates
+	/// for a compound scalar type, which leaked over the compound row behind the value for the same two reasons.
 	/// ACallWhoseLaterArgumentRaisesReleasesTheArgumentsAlreadyEvaluated is the error path of the same operand
 	/// cleanup: it used to be skipped altogether when an argument of a call raised, because the execute shapes
 	/// evaluated their arguments before entering the try whose finally cleans them up, so every argument evaluated
@@ -71,7 +75,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// How the stream counting works, and why every case whose script raises also asserts on its error, is on
 	/// <see cref="AssignmentValueOwnershipTestBase"/>.
 	/// </summary>
-	// NOTE: 1,237 lines and 21 cases at the split - the largest of the three, and the one a new operand-ownership
+	// NOTE: 1,241 lines and 21 cases at the split - the largest of the three, and the one a new operand-ownership
 	// case lands in. If it passes the roughly 1,500 lines at which the undivided fixture was split, the next
 	// partition is already visible in the summary above: the ownership decision at the call site (the const, in and
 	// var operand cases), the two nodes that override InternalExecute and so sit outside that machinery (IfNil and

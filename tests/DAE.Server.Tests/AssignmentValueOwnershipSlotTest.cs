@@ -398,5 +398,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				)
 			);
 		}
+
+		/// <summary>Runs one of the loop forms above, failing with the form's name rather than only the engine's error.</summary>
+		private void AssertForEachSeesBothRows(string form, string script)
+		{
+			Assert.That(() => ExecuteScript(script), Throws.Nothing, form + ": the loop did not survive an assignment to its variable.");
+		}
 	}
 }
