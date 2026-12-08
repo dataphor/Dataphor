@@ -338,6 +338,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The value the byte-array case below writes and reads back, as D4 spells one - the base64 the MSSQLBinary selector takes.</summary>
 		private const string ByteArrayValue = "07f9b0d7ea0843708a9e24245b19e12e";
 
+		/// <summary>The table the byte-array case creates, qualified: Evaluate runs on a session with no default library.</summary>
+		private const string ByteArrayTableName = DeviceLibraryName + ".ByteArrayColumnTest";
+
 		/// <summary>
 		/// A column of the shared SQL-device scalar type <c>SQLDevice.MSSQLBinary</c> can be created on the device, written to
 		/// and read back. Both halves were broken, and each in a place nothing else in the tree touches: the device declared
@@ -349,8 +352,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// A case in C# rather than one in the corpus because the corpus cannot reach it: its MSSQLBinary cases are named for
 		/// the SQL Server device's own scalar type, so they are not applicable to this device, and the translation goldens pin
 		/// a corpus shared by both devices that has no column of this type. The read-back compares the bytes in the engine
-		/// rather than in D4, so that what is asserted is the device's own round trip and not the pushed-down comparison of
-		/// this type, which is a separate open question (bug-binary-comparison-needs-the-mssql-device). The table is dropped
+		/// rather than in D4 - through TestServerInstance.Evaluate, which the SQL Server sibling uses too - so that what is
+		/// asserted is the device's own round trip and not the pushed-down comparison of this type, which is a separate open
+		/// question (bug-binary-comparison-needs-the-mssql-device). The table is dropped
 		/// again, because this fixture's database is emptied only at the start of a run.
 		/// </remarks>
 		[Test]
@@ -375,7 +379,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				Assert.That
 				(
-					ReadTheByteArrayColumn(),
+					_instance.Evaluate(String.Format("{0}[1 by {{ ID }}].Payload", ByteArrayTableName)),
 					Is.EqualTo(Convert.FromBase64String(ByteArrayValue)),
 					"the value read back from the SQLDevice.MSSQLBinary column is not the one that was written."
 				);
@@ -383,38 +387,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
-			}
-		}
-
-		/// <summary>The one byte-array value the case above wrote, read back off the device through the engine.</summary>
-		private byte[] ReadTheByteArrayColumn()
-		{
-			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, DeviceLibraryName));
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					IServerCursor cursor = process.OpenCursor("select ByteArrayColumnTest", null);
-					try
-					{
-						Assert.That(cursor.Next(), Is.True, "the row inserted into ByteArrayColumnTest is not there.");
-						using (IRow row = cursor.Select())
-							return ((IScalar)row.GetValue("Payload")).AsByteArray;
-					}
-					finally
-					{
-						process.CloseCursor(cursor);
-					}
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				_instance.Server.Disconnect(session);
 			}
 		}
 

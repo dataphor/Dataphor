@@ -471,27 +471,34 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	/// MSSQL type : binary(Storage.Length)
 	/// D4 Type : MSSQLBinary
 	/// </summary>
-	public class MSSQLMSSQLBinary : SQLScalarType
+	/// <remarks>
+	/// <para>
+	/// Derived from <see cref="SQLBinary"/> rather than from SQLScalarType, which is what it was. D4's MSSQLBinary is
+	/// declared <c>like System.Binary</c> (libraries/SQLDevice/Documents/Register.d4), so a value of it carries the same
+	/// shapes a System.Binary value does - a byte array for a small one and a StreamID for a stream-backed one - and this
+	/// type used to cast both straight to <c>byte[]</c>. That threw "Unable to cast object of type StreamID to type
+	/// System.Byte[]" on the first insert of a value selected in D4, which is every insert: the engine hands a selected
+	/// Binary over stream-backed whatever its length, so the column could be created but never written to. SQLBinary
+	/// already converts both shapes in both directions, and allocates a stream for a value at or above its own threshold
+	/// on the way back, so the three operators this class used to carry - ToLiteral, ToScalar and FromScalar, each a cast
+	/// to <c>byte[]</c> - are now its. Only the column type and the SQL parameter type below are this device's business.
+	/// (That threshold is 32767 bytes and so unreachable here: T-SQL <c>binary</c> tops out at 8000.)
+	/// Reproduction: LiveDeviceTest.TheDeviceRoundTripsAByteArrayColumn. The PostgreSQL device's twin,
+	/// PostgreSQLMSSQLBinary, was repaired the same way first.
+	/// </para>
+	/// <para>
+	/// NOTE: the inherited ToLiteral emits base64 inside a cast, and T-SQL accepts that and silently misreads it - it
+	/// stores the ASCII bytes of the base64 text, truncated to the column width, rather than the value. It is unreachable
+	/// with this device's own default, because a scalar type's ToLiteral is only substituted into a statement when the
+	/// command has parameters off, which for a cursor follows SQLDevice.UseParametersForCursors, and this device sets that
+	/// on; but that is a settable device attribute, so it is a real latent defect rather than a theoretical one, and it is
+	/// wrong in SQLBinary for both devices rather than being this class's slip.
+	/// bug-sql-device-binary-literals-are-base64-text owns it; do not fix it here.
+	/// </para>
+	/// </remarks>
+	public class MSSQLMSSQLBinary : SQLBinary
 	{
 		public MSSQLMSSQLBinary(int AID, string AName) : base(AID, AName) { }
-
-		public override string ToLiteral(IValueManager AManager, object AValue)
-		{
-			if (AValue == null)
-				return String.Format("cast(null as {0})", DomainName());
-
-			return String.Format("cast('{0}' as {1})", Convert.ToBase64String((byte[])AValue), DomainName());
-		}
-
-		public override object ToScalar(IValueManager AManager, object AValue)
-		{
-			return (byte[])AValue;
-		}
-
-		public override object FromScalar(IValueManager AManager, object AValue)
-		{
-			return (byte[])AValue;
-		}
 
 		protected int GetLength(MetaData AMetaData)
 		{

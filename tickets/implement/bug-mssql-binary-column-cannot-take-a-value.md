@@ -4,6 +4,13 @@ files: libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLTypes.cs, libraries/SQLDev
 difficulty: easy
 repro: verified
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-08T20:03:40.651Z (agent: claude)
+  Log file: c:\Projects\DataphorModernized\modernization\tickets\.logs\bug-mssql-binary-column-cannot-take-a-value.implement.2026-12-08T20-03-40-651Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 ## What is wrong
 
 `SQLDevice.MSSQLBinary` is a D4 scalar type the shared SQL-device library publishes - `create type MSSQLBinary like System.Binary` in `libraries/SQLDevice/Documents/Register.d4` - for a fixed-length binary column. Each SQL device maps it with a scalar-type class of its own, and the SQL Server device's is `MSSQLMSSQLBinary` in `libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLTypes.cs`. All three of its conversion operators cast the value straight to a byte array, and a D4 value of a type declared `like System.Binary` reaches a device in one of two shapes - a byte array, or a `StreamID` naming a stream the engine holds. A value written in D4 arrives stream-backed whatever its length, so the cast throws and the insert never reaches the server. The column can be created; it cannot be given a value.

@@ -864,32 +864,51 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     }
     
     /// <summary>
+    /// Turns either shape a D4 value of a <c>System.Binary</c>-like scalar type arrives in - a byte array, or a
+    /// <see cref="StreamID"/> naming a stream the engine holds - into a byte array.
+    /// </summary>
+    /// <remarks>
+    /// One copy, called by <see cref="SQLBinary"/> and <see cref="SQLGraphic"/>, which each carried a character-identical
+    /// private copy of it. That duplication is why bug-mssql-binary-column-cannot-take-a-value could exist at all: a device
+    /// scalar type that wanted this behaviour had nowhere to get it from and cast straight to <c>byte[]</c> instead, which
+    /// throws on the stream-backed shape. Deliberately a free helper rather than a <c>protected</c> member of
+    /// <see cref="SQLScalarType"/>: a custom C# extension deriving from that class and declaring a member of the same name
+    /// would start getting a hide warning in its own build.
+    /// </remarks>
+    internal static class SQLBinaryValue
+    {
+		public static byte[] ToByteArray(IValueManager AManager, Schema.IScalarType AScalarType, object AValue)
+		{
+			if (AValue is byte[])
+				return (byte[])AValue;
+				
+			using (Scalar LScalar = new Scalar(AManager, AScalarType, (StreamID)AValue))
+			{
+				return LScalar.AsByteArray;
+			}
+		}
+    }
+    
+    /// <summary>
     /// SQL type : blob
     /// D4 type : System.Binary
     /// </summary>
+    // NOTE: this class and SQLGraphic below are otherwise character-identical, down to GetSQLType and the "blob" domain
+    // name - only the D4 type they map differs. Collapsing them (one deriving from the other, or both from a shared base)
+    // is a base-class change on two published classes that custom C# extensions derive from, so it is not a tidy-up; it
+    // needs its own ticket if anyone wants it.
     public class SQLBinary : SQLScalarType
     {
 		public const int CStreamAllocationThreshold = 32767;
 		
 		public SQLBinary(int AID, string AName) : base(AID, AName) {}
 		
-		private byte[] GetNativeValue(IValueManager AManager, object AValue)
-		{
-			if (AValue is byte[])
-				return (byte[])AValue;
-				
-			using (Scalar LScalar = new Scalar(AManager, ScalarType, (StreamID)AValue))
-			{
-				return LScalar.AsByteArray;
-			}
-		}
-
 		public override string ToLiteral(IValueManager AManager, object AValue)
 		{
 			if (AValue == null)
 				return String.Format("cast(null as {0})", DomainName());
 				
-			return String.Format("cast('{0}' as {1})", Convert.ToBase64String(GetNativeValue(AManager, AValue)), DomainName());
+			return String.Format("cast('{0}' as {1})", Convert.ToBase64String(SQLBinaryValue.ToByteArray(AManager, ScalarType, AValue)), DomainName());
 		}
 
 		public override object ToScalar(IValueManager AManager, object AValue)
@@ -912,7 +931,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public override object FromScalar(IValueManager AManager, object AValue)
 		{
-			return GetNativeValue(AManager, AValue);
+			return SQLBinaryValue.ToByteArray(AManager, ScalarType, AValue);
 		}
 		
 		public override SQLType GetSQLType(D4.MetaData AMetaData)
@@ -936,23 +955,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public SQLGraphic(int AID, string AName) : base(AID, AName) {}
 
-		private byte[] GetNativeValue(IValueManager AManager, object AValue)
-		{
-			if (AValue is byte[])
-				return (byte[])AValue;
-				
-			using (Scalar LScalar = new Scalar(AManager, ScalarType, (StreamID)AValue))
-			{
-				return LScalar.AsByteArray;
-			}
-		}
-
 		public override string ToLiteral(IValueManager AManager, object AValue)
 		{
 			if (AValue == null)
 				return String.Format("cast(null as {0})", DomainName());
 				
-			return String.Format("cast('{0}' as {1})", Convert.ToBase64String(GetNativeValue(AManager, AValue)), DomainName());
+			return String.Format("cast('{0}' as {1})", Convert.ToBase64String(SQLBinaryValue.ToByteArray(AManager, ScalarType, AValue)), DomainName());
 		}
 
 		public override object ToScalar(IValueManager AManager, object AValue)
@@ -975,7 +983,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public override object FromScalar(IValueManager AManager, object AValue)
 		{
-			return GetNativeValue(AManager, AValue);
+			return SQLBinaryValue.ToByteArray(AManager, ScalarType, AValue);
 		}
 		
 		public override SQLType GetSQLType(D4.MetaData AMetaData)

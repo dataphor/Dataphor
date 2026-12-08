@@ -218,6 +218,66 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.Warn(String.Format("known-failure ({0}): {1} failed with: {2}", KnownFailureTicket, ScriptName, error));
 		}
 
+		/// <summary>The value the byte-array case below writes and reads back, as D4 spells one - the base64 the MSSQLBinary selector takes.</summary>
+		/// <remarks>
+		/// Thirty bytes - 1 to 30 - because thirty is the default of the Storage.Length tag the device reads, so the column is
+		/// <c>binary(30)</c> and a value of exactly that length round-trips byte for byte. A shorter value comes back zero-padded
+		/// to the declared length, which SQL Server does to every fixed-length binary column, and the assertion would then be
+		/// about that padding rather than about the device.
+		/// </remarks>
+		private const string ByteArrayValue = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0e";
+
+		/// <summary>The table the byte-array case creates, qualified: Evaluate runs on a session with no default library.</summary>
+		private const string ByteArrayTableName = DeviceLibraryName + ".ByteArrayColumnTest";
+
+		/// <summary>
+		/// A column of the shared SQL-device scalar type <c>SQLDevice.MSSQLBinary</c> can be created on the device, written to
+		/// and read back. Writing to one never worked: MSSQLMSSQLBinary cast the value straight to <c>byte[]</c>, and a D4 value
+		/// of a type declared <c>like System.Binary</c> reaches a device stream-backed - as a StreamID - whatever its length, so
+		/// every insert failed with an internal cast error before reaching the server.
+		/// </summary>
+		/// <remarks>
+		/// A case in C# rather than one in the corpus because the corpus cannot reach it: the translation goldens pin a corpus
+		/// shared by both SQL devices and so built from system scalar types only, and the device-coverage corpus's own
+		/// MSSQLBinary cases do not insert a value selected in D4. The read-back compares the bytes in the engine rather than in
+		/// D4, so that what is asserted is the device's own round trip and not the pushed-down comparison of this type, which is
+		/// a separate question (see the note at the top of MSSQLInstructionNodes.cs). The table is dropped again, because this
+		/// fixture's database is emptied only at the start of a run. The sibling of
+		/// <see cref="LivePGSQLDeviceTest.TheDeviceRoundTripsAByteArrayColumn"/>.
+		/// </remarks>
+		[Test]
+		public void TheDeviceRoundTripsAByteArrayColumn()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("write and read an SQLDevice.MSSQLBinary column on a SQL Server device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table ByteArrayColumnTest in {1} {{ ID : Integer, Payload : SQLDevice.MSSQLBinary, key {{ ID }} }};\r\n" +
+						"insert table {{ row {{ 1 ID, SQLDevice.MSSQLBinary(\"{2}\") Payload }} }} into ByteArrayColumnTest;\r\n",
+					DeviceLibraryName,
+					DeviceUnderTestName,
+					ByteArrayValue
+				)
+			);
+			try
+			{
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("{0}[1 by {{ ID }}].Payload", ByteArrayTableName)),
+					Is.EqualTo(Convert.FromBase64String(ByteArrayValue)),
+					"the value read back from the SQLDevice.MSSQLBinary column is not the one that was written."
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
 		/// <summary>Runs the script and returns null, or its whole error text with the newlines the roll-up puts in it.</summary>
 		private string RunTheScript()
 		{
