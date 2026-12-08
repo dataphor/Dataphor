@@ -303,6 +303,14 @@ namespace Alphora.Dataphor.DAE.Server
 			ProgramNotExecuting = 106200,
 			
 			/// <summary>Error code 106201: "Could not determine the current location for program {0}."</summary>
+			/// <remarks>
+			/// NOTE: nothing raises this, and nothing should. It was raised when building the location of an error being
+			/// reported failed, which replaced that error and everything under it; Program.GetLocation now returns a
+			/// best-effort location instead, and says there why it must never throw
+			/// (bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message). Kept registered rather than removed:
+			/// an error code is a compatibility surface an application's handlers may test, as its never-raised sibling
+			/// CouldNotDetermineProcessLocation above already is.
+			/// </remarks>
 			CouldNotDetermineProgramLocation = 106201,
 			
 			/// <summary>Error code 106202: "Invalid debug locator: "{0}". Only program and operator locators may be used to obtain program context."</summary>

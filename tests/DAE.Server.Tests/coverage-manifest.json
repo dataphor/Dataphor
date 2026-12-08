@@ -32,6 +32,7 @@
 { "script": "Domains", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "Unknown create directive \"domain\"" },
 { "script": "DynamicEvaluation", "status": "pass" },
 { "script": "EntryLibrary", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "LexerException: \";\" expected" },
+{ "script": "ErrorLocations", "status": "pass", "note": "the reproduction of bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message: an error raised inside a cursor operation runs with a stack window that carries no locator current, and building its location dereferenced that null and replaced the error with \"Could not determine the current location for program <guid>\". Two cases - that the error keeps its own message, and that one raised inside a cursor created in an operator body is reported against that operator's source rather than the caller's, which is what the locator the cursor's private stack is given decides. Needs no preamble: it reads no catalog table" },
 { "script": "EventHandlers", "status": "pass" },
 { "script": "Exceptions", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "Unable to resolve operator reference \"TestExceptions\"", "note": "the helper library's create operator TestExceptions is commented out of DiagnosticsLogic.d4" },
 { "script": "Exists", "status": "pass" },

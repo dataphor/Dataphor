@@ -151,7 +151,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				_contextValueManager = program.ValueManager;
 				_contextProcess = program.ServerProcess;
 				_context = new Stack(program.Stack.MaxStackDepth, program.Stack.MaxCallDepth);
-				_context.PushWindow(0);
+				// With the locator current in the program's own stack at this moment, because nothing on the copied stack can
+				// supply one later: this window is its base, and Program.GetLocation walks outward from whatever window is
+				// current for the source text to report an error inside a cursor operation against. The plan nodes those
+				// operations run belong to the text the cursor was written in, so for a cursor created in an operator body the
+				// fallback - the locator of whichever program is executing the operation - would name a different source text
+				// from the failing expression's, and one the error could not be found in. Null originator, as Program.Start does.
+				_context.PushWindow(0, null, program.Stack.CurrentLocator ?? program.Locator);
 				for (int index = program.Stack.Count - 1; index >= 0; index--)
 					_context.Push(DataValue.CopyValue(program.ValueManager, program.Stack.Peek(index)));
 			}

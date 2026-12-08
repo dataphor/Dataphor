@@ -104,6 +104,14 @@ namespace Alphora.Dataphor.DAE.Runtime
 			return Object.ReferenceEquals(left, right);
 		}
 
+		/// <summary>Pushes a window that carries no locator of its own.</summary>
+		/// <remarks>
+		/// The windows this pushes are the implementation detail of a single operator, with no source text of their own: the
+		/// comparison the compiler generates for two rows or two tables, and the base of the private stack a cursor runs its
+		/// operations on. There is nothing to give them a locator from, so Program.GetLocation walks outward for one instead
+		/// (see CurrentLocator). It used to read the current window's locator directly and dereferenced a null for these,
+		/// losing the error it was asked to place (bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message).
+		/// </remarks>
 		public override void PushWindow(int count)
 		{
 			_windows.Push(new RuntimeStackWindow(_count - count));
@@ -112,6 +120,28 @@ namespace Alphora.Dataphor.DAE.Runtime
 		public void PushWindow(int count, PlanNode originator, DebugLocator locator)
 		{
 			_windows.Push(new RuntimeStackWindow(_count - count, originator, locator));
+		}
+		
+		/// <summary>The locator of the innermost window that has one, or null when no window on the stack carries one.</summary>
+		/// <remarks>
+		/// Which source text an error raised under the current node is reported against. The window list is indexed from the
+		/// innermost window outward, so this is the enclosing source nearest the error: for a window PushWindow(int) pushed,
+		/// which has no locator, that is the operator body or script the cursor or the comparison was written in. The usual
+		/// path costs one iteration - the current window has a locator and the loop ends at index zero - and only those
+		/// windows pay a walk, one or two deep.
+		/// </remarks>
+		public DebugLocator CurrentLocator
+		{
+			get
+			{
+				for (int index = 0; index < _windows.Count; index++)
+				{
+					RuntimeStackWindow window = _windows[index] as RuntimeStackWindow;
+					if ((window != null) && (window.Locator != null))
+						return window.Locator;
+				}
+				return null;
+			}
 		}
 		
 		protected object _errorVar;

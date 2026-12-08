@@ -438,6 +438,15 @@ namespace Alphora.Dataphor.DAE.Runtime
 				throw new ServerException(ServerException.Codes.ProcessAborted);
 		}
 		
+		/// <summary>Where to report an error raised under the given node: the node's line and position, against the locator of the innermost stack window that carries one.</summary>
+		/// <remarks>
+		/// Resolved by walking outward (Stack.CurrentLocator) rather than read off the current window, because several
+		/// run-time windows carry no locator at all - Stack.PushWindow(int) names them. Walking is also what names the right
+		/// source rather than merely a non-null one: a node in an operator body belongs to that operator's text, which the
+		/// operator's own window locator names, and not to the text of whatever program is calling it. The program's own
+		/// locator is the fallback for a stack whose windows all lack one, and Program.Locator builds one rather than
+		/// returning null.
+		/// </remarks>
 		public DebugLocator GetLocation(PlanNode planNode, bool afterNode)
 		{
 			try
@@ -446,14 +455,18 @@ namespace Alphora.Dataphor.DAE.Runtime
 				return 
 					new DebugLocator
 					(
-						((RuntimeStackWindow)_stack.CurrentStackWindow).Locator, 
+						_stack.CurrentLocator ?? Locator, 
 						planNode == null ? -1 : (afterNode && planNode.EndLine >= 0 ? planNode.EndLine : planNode.Line), 
 						planNode == null ? -1 : ((afterNode && planNode.Line != planNode.EndLine && planNode.EndLinePos >= 0) ? planNode.EndLinePos : planNode.LinePos)
 					);
 			}
-			catch (Exception E)
+			catch
 			{
-				throw new ServerException(ServerException.Codes.CouldNotDetermineProgramLocation, E, _iD);
+				// This is called to *place* the error being reported, so a failure here must never replace it: every caller is
+				// already handling an error, and one that threw from here reported "Could not determine the current location"
+				// in place of the error and everything under it. A locator with no line costs precision in the reported
+				// position, which is what Program.Locator itself falls back to; throwing costs the error.
+				return new DebugLocator(DebugLocator.ProgramLocator(_iD), -1, -1);
 			}
 		}
 		

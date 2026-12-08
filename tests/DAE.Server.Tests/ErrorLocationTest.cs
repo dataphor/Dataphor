@@ -1,0 +1,91 @@
+﻿/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+using System;
+
+using NUnit.Framework;
+
+using Alphora.Dataphor.DAE.Runtime;
+
+namespace Alphora.Dataphor.DAE.Server.Tests
+{
+	/// <summary>
+	/// That an error raised while a stack window carrying no locator is current keeps its own message.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A handful of run-time stack windows carry no locator: the base of the private stack a cursor runs its operations on,
+	/// and the windows the generated comparison of two rows, two tables or a compound scalar type runs under. Building the
+	/// location of an error raised under one of those read the current window's locator straight into
+	/// <c>DebugLocator(DebugLocator, int, int)</c>, which dereferences it, and the handler that was asked to *place* the
+	/// error threw instead - so the error and everything under it were replaced by "Could not determine the current
+	/// location for program &lt;guid&gt;"
+	/// (bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message).
+	/// </para>
+	/// <para>
+	/// The cursor half is covered by the <c>ErrorLocations</c> D4 coverage script, which is the lowest layer that shows it.
+	/// The comparison half has no error a D4 script can raise inside it: a conversion between differing column types is
+	/// hoisted out of the generated comparison by <c>DetermineDataType</c>, a user-defined <c>=</c> for a scalar type
+	/// cannot be declared because the one generated from its representation already occupies the signature, and a
+	/// table-valued column's rows are materialised before the comparison runs. What was observed there was an
+	/// engine-internal failure - a read of a row another defect had destroyed. So this case covers the comparison sites at
+	/// the layer all four share, which is the only thing they differ in: a window pushed with no locator, and a real plan
+	/// node raising under it. Nothing is mocked; the state is built exactly as <c>RowEqualNode.InternalCompare</c> builds
+	/// it.
+	/// </para>
+	/// </remarks>
+	[TestFixture]
+	public class ErrorLocationTest : InProcessTestFixture
+	{
+		/// <summary>
+		/// One case, not four: <c>RowEqualNode</c>, <c>CompoundScalarEqualNode</c> and <c>TableComparisonNode</c>'s two
+		/// inclusion tests differ only in which operator pushed the window.
+		/// </summary>
+		[Test]
+		public void AnErrorUnderAWindowWithNoLocatorKeepsItsOwnMessage()
+		{
+			ServerExpressionPlan plan = (ServerExpressionPlan)Process.PrepareExpression("ToByte(300)", null);
+			try
+			{
+				Program program = plan.Program;
+				program.Start(null);
+				try
+				{
+					// The one-argument overload, which is what the four comparison sites push with: a window whose Locator is null.
+					program.Stack.PushWindow(0);
+					try
+					{
+						Exception caught = Assert.Catch(() => program.Code.Execute(program));
+
+						Assert.That(
+							FindError(caught, (int)ServerException.Codes.CouldNotDetermineProgramLocation),
+							Is.Null,
+							"The failure to build a location replaced the error it was asked to place: " + caught.ToString());
+
+						RuntimeException error = (RuntimeException)FindError(caught, (int)RuntimeException.Codes.GeneralConstraintViolation);
+						Assert.That(error, Is.Not.Null, caught.ToString());
+						Assert.That(error.Message, Does.Contain("outside the range of System.Byte values"));
+						// And the error was placed rather than merely survived: the location walked out to the program's own base
+						// window, which is the enclosing window with a locator, and carries the failing node's line.
+						Assert.That(error.Locator, Does.StartWith(Debug.DebugLocator.ProgramLocatorPrefix + ":"));
+						Assert.That(error.Line, Is.GreaterThan(0));
+					}
+					finally
+					{
+						program.Stack.PopWindow();
+					}
+				}
+				finally
+				{
+					program.Stop(null);
+				}
+			}
+			finally
+			{
+				Process.UnprepareExpression(plan);
+			}
+		}
+	}
+}

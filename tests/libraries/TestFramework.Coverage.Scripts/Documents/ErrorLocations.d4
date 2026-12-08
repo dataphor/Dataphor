@@ -1,0 +1,104 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	Where a run-time error is reported from
+
+	Every error the engine reports carries a source location, built from the locator of the stack window that is current
+	when the error is raised. Several run-time windows carry no locator of their own: they are the implementation detail of
+	a single operator - the comparison the compiler generates for two rows or two tables - or the base of the private stack
+	a cursor runs its operations on. Reading the current window's locator dereferenced a null for those, and the failure to
+	build a location replaced the error being reported with "Could not determine the current location for program <guid>",
+	so an error raised inside a cursor operation lost its own message whatever its severity: an ordinary user error such as
+	a value that will not fit the type it is being converted to read as a nil dereference attributed to the wrong place
+	(bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message).
+
+	A location is now resolved by walking outward to the innermost window that carries a locator, and the private stack a
+	cursor runs its operations on carries the locator that was current where the cursor was created. The two cases below
+	are those two halves: that the error keeps its own message, and that it is reported against the source the cursor was
+	written in rather than the source of whatever called it.
+
+	The row and table comparison windows are the other half of the defect and are not here, because no error a D4 script
+	can raise reaches them: a conversion between differing column types is hoisted out of the generated comparison, a
+	user-defined = for a scalar type cannot be declared because the generated one already occupies the signature, and a
+	table-valued column's rows are materialised before the comparison runs. ErrorLocationTest in tests/DAE.Server.Tests
+	covers them at the layer they share with the cursor window instead.
+*/
+
+// An error raised inside a cursor operation keeps its own message. The base window of the private stack a cursor runs
+// its operations on is one of the windows with no locator, and it is current for every plan node those operations
+// execute - so this is the whole of a construct D4 programs use directly. Next() goes inside an if so that the script
+// does not also emit the "Possibly incorrect use of expression as a statement" warning a bare call does.
+begin
+	var LMessage := '';
+	try
+		var LCursor := cursor(table { row { 300 V } } add { ToByte(V) B });
+		try
+			if LCursor.Next() then
+				var LRow := LCursor.Select();
+		finally
+			LCursor.Close();
+		end;
+	except
+		on E : Error do
+			LMessage := E.GetErrorDescription();
+	end;
+	if IndexOf(LMessage, 'outside the range of System.Byte values') < 0 then
+		raise Error('The error raised inside a cursor operation was reported as: ' + LMessage);
+end;
+
+// The locator and line an error carries, out of the message: the engine formats a located error as
+// "<message> (<locator>@<line>:<position>)". The last '(' is the one that opens the location, because the location is
+// last, and the last ':' is the one before the position, because the position ends the message - a locator of its own
+// may hold either character. The position itself is dropped: the two cases below are two expressions in one line of
+// source, so they share a line but not a column.
+create operator TestErrorLocationOf(const AMessage : String) : String
+begin
+	var LStart := LastIndexOf(AMessage, '(') + 1;
+	var LEnd := LastIndexOf(AMessage, ':');
+	result := if (LStart < 1) or (LEnd < LStart) then AMessage else SubString(AMessage, LStart, LEnd - LStart);
+end;
+
+// The same cursor inside an operator body, for the location rather than the message. A cursor created in an operator
+// body runs plan nodes that belong to that operator's source, and the window those nodes run under is the base of the
+// cursor's own private stack - so without a locator of its own the location would fall back to the locator of whatever
+// program happened to be executing the cursor's operations, naming a different source text from the one the failing
+// expression was written in. Asserted by comparing the two arms rather than by spelling a line out: the arm that goes
+// through the cursor and the arm that does not are two expressions on one line of this operator's body, so whatever
+// line that is, both have to be reported at it.
+create operator TestErrorLocationCursor(const AUseCursor : Boolean)
+begin
+	var LCursor := cursor(table { row { 300 V } } add { ToByte(V) B });	var LDirect := if AUseCursor then ToByte(0) else ToByte(300);
+	try
+		if AUseCursor then
+			if LCursor.Next() then
+				var LRow := LCursor.Select();
+	finally
+		LCursor.Close();
+	end;
+end;
+
+begin
+	var LThroughCursor := '';
+	var LDirect := '';
+	try
+		TestErrorLocationCursor(true);
+	except
+		on E : Error do
+			LThroughCursor := E.GetErrorDescription();
+	end;
+	try
+		TestErrorLocationCursor(false);
+	except
+		on E : Error do
+			LDirect := E.GetErrorDescription();
+	end;
+	if IndexOf(LThroughCursor, 'outside the range of System.Byte values') < 0 then
+		raise Error('The error raised inside a cursor operation in an operator body was reported as: ' + LThroughCursor);
+	if IndexOf(LDirect, 'outside the range of System.Byte values') < 0 then
+		raise Error('The error raised directly in an operator body was reported as: ' + LDirect);
+	if TestErrorLocationOf(LThroughCursor) <> TestErrorLocationOf(LDirect) then
+		raise Error('The error raised inside a cursor created in an operator body was reported at ' + TestErrorLocationOf(LThroughCursor) + ', where the same error raised directly in that operator body, on the same line of it, was reported at ' + TestErrorLocationOf(LDirect) + '.');
+end;
