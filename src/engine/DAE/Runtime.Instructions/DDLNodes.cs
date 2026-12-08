@@ -1117,8 +1117,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// created or altered one is applied to the instance below; whether a drop should put the property back to the class's
 				// default is filed as bug-dropped-class-attribute-stays-on-the-live-object.
 				// The attribute is read through the indexer, which raises ClassAttributeNotFound for a name this definition does not
-				// carry - the same error the alter arm below raises for it - and the read happens before the removal, so a bad name
-				// leaves the definition untouched.
+				// carry - the same error the alter arm below raises for it - so a removal that tolerated a missing name would put the
+				// old array failure back. A statement whose later drop fails is undone by CatalogDeviceSession's alter-class instruction.
 				foreach (ClassAttributeDefinition attributeDefinition in alterClassDefinition.DropAttributes)
 					classDefinition.Attributes.Remove(classDefinition.Attributes[attributeDefinition.AttributeName]);
 					

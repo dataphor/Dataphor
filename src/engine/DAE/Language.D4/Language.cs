@@ -5187,6 +5187,12 @@ namespace Alphora.Dataphor.DAE.Language.D4
 			set { base[index] = value; }
 		}
 		
+		// NOTE: this getter names the name it could not find, which is why the alter and drop arms of alter class both read through
+		// it; the engine's other name-keyed collections mostly do not - `grep -rn "this\[IndexOf(" --include=*.cs src/` finds eight
+		// getters that hand a -1 to the indexer and so report "Index was outside the bounds of the array" instead of the name. No bad
+		// name was shown to reach any of those eight (checked 2026-12-08: the one that looked reachable, FileReferences from
+		// SystemSetLibraryDescriptorNode.RemoveLibraryFile, is fed names off rows of the table it is removing from); if one ever
+		// surfaces as an array error, this is the shape to give it.
 		public ClassAttributeDefinition this[string name]
 		{
 			get
