@@ -175,21 +175,13 @@ docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	c9d31
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	2631265e4c66	Posting a change through a remote cursor works.
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9d2e3d2e3267	The ADO.NET provider opens a connection over a
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	ccfc00521527	An error a client is told about now arrives
-docs/migration-notes/extensions-user-interface.md	31be894857b9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
 docs/migration-notes/extensions-user-interface.md	2d7c80476d36	`Alphora.Dataphor.DAE.Client.Design.ColumnNameEditor` moved from assembly `Alphora.Dataphor.DAE.Client` to `Alphora.Dataphor.DAE.Client.Controls`. Its
 docs/migration-notes/extensions-user-interface.md	0170101be3be	Design-time-only types are removed from the two client
-docs/migration-notes/extensions-user-interface.md	9f214bf84be4	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
-docs/migration-notes/extensions-user-interface.md	75b2b8089f43	A new public member on the same class,
-docs/migration-notes/extensions-user-interface.md	aa8cf615fc80	The three drag-and-drop menus of the development environment
 docs/migration-notes/extensions-user-interface.md	0893368eecdf	The development environment's `app.config` and application manifest are
 docs/migration-notes/extensions-user-interface.md	27e08ebfeb6f	`ListInDesignerAttribute.IsListed` (assembly `Alphora.Dataphor.Frontend.Client`) can be set. Its setter
 docs/migration-notes/extensions-user-interface.md	60ef16e32ff3	Four Win32 interop structures of the development environment
 docs/migration-notes/extensions-user-interface.md	6c12bbe0c48e	Five Windows Forms classes now reach `Control.Dispose(bool)` when
 docs/migration-notes/extensions-user-interface.md	809eba0278a7	The development environment's debugger no longer holds a
-docs/migration-notes/extensions-user-interface.md	cc3668c40c50	`DBGrid.HeaderContextMenu` (assembly `Alphora.Dataphor.DAE.Client.Controls`) is a `System.Windows.Forms.ContextMenuStrip`; it was
-docs/migration-notes/extensions-user-interface.md	e6878a78e828	`DBFileMenuItem` and `DBImageAspectMenuItem` (same assembly) derive from `System.Windows.Forms.ToolStripMenuItem`;
-docs/migration-notes/extensions-user-interface.md	463877fecb31	`DBFile.BuildContextMenu()` and `DBImageAspect.BuildContextMenu()` are `protected`; they were `private`.
-docs/migration-notes/extensions-user-interface.md	5f6aa12b3161	`DBFile` and `DBImageAspect` dispose the `ContextMenuStrip` they created,
 docs/migration-notes/extensions-user-interface.md	93108f524eb6	A subclass of `DBFile` declared in another assembly
 docs/migration-notes/extensions-user-interface.md	97b3fd0ffdcc	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
 docs/migration-notes/extensions-user-interface.md	4521c70e00ac	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
@@ -202,6 +194,14 @@ docs/migration-notes/extensions-user-interface/resolution-and-dots.md	5e2d66c982
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	aa8758ccfcb8	**The tag editor and the metadata editor are
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	31be894857b9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	9f214bf84be4	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	75b2b8089f43	A new public member on the same class,
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	aa8cf615fc80	The three drag-and-drop menus of the development environment
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	cc3668c40c50	`DBGrid.HeaderContextMenu` (assembly `Alphora.Dataphor.DAE.Client.Controls`) is a `System.Windows.Forms.ContextMenuStrip`; it was
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	e6878a78e828	`DBFileMenuItem` and `DBImageAspectMenuItem` (same assembly) derive from `System.Windows.Forms.ToolStripMenuItem`;
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	463877fecb31	`DBFile.BuildContextMenu()` and `DBImageAspect.BuildContextMenu()` are `protected`; they were `private`.
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	5f6aa12b3161	`DBFile` and `DBImageAspect` dispose the `ContextMenuStrip` they created,
 docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
 docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
 docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.

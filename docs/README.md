@@ -159,6 +159,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [Client and provider](migration-notes/extensions-client-and-protocol/client-and-provider.md): what a program that *connects* to one contains, the ADO.NET provider included.
   - [Extensions: the user interface](migration-notes/extensions-user-interface.md): the controls, the Frontend client, the development environment's public surface.
     - [Drawing at the display's resolution](migration-notes/extensions-user-interface/resolution-and-dots.md): what is drawn at the display's own dots rather than at 96 per inch, and the members whose sizes moved with it.
+    - [The menu and toolbar classes](migration-notes/extensions-user-interface/menus-and-toolbars.md): the menu, toolbar and status bar classes that throw on .NET 10, what replaced them, and the members whose types changed.
   - [Extensions: assemblies and the platform](migration-notes/extensions-platform.md): assembly names and versions, .NET APIs that are gone or throw, package versions.
   - [Deployment and hosting](migration-notes/deployment-and-hosting.md): the host executables and the Windows service, instance folders and settings, ports.
     - [Installing Dataphor and registering the service](migration-notes/deployment-and-hosting/installing-and-the-service.md): what an installation and a Windows service registration contain.
