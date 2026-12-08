@@ -661,8 +661,9 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			private List<KeyValuePair<string, string>> _originalProperties = new List<KeyValuePair<string, string>>();
 
 			// An unreadable attribute name is left out rather than reported, because this recording runs before the alteration: a name
-			// the instance has no property of at all is one the alteration raises PropertyNotFound for itself, and raising here would
-			// move that failure.
+			// the instance has no property of at all is one the alteration raises for itself - PropertyNotFound from the create and
+			// alter arms, ClassAttributeNotFound from the drop arm - and raising here would move that failure. The skip is right for a
+			// drop either way: a drop that raises has changed nothing to undo.
 			// NOTE: a name it has a property of but no *getter* for is a different case the same skip swallows - the undo is then
 			// silently unable to restore it, which is the defect this instruction exists to close - and a property type that does not
 			// round-trip through a string is restored only approximately. Neither is reachable here (checked 2026-11-23: no write-only

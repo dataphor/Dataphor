@@ -1115,9 +1115,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					
 				// NOTE: a dropped attribute leaves the live instance's property set to the value the dropped attribute gave it, where a
 				// created or altered one is applied to the instance below; whether a drop should put the property back to the class's
-				// default is filed as backlog/bug-dropped-class-attribute-stays-on-the-live-object.
+				// default is filed as bug-dropped-class-attribute-stays-on-the-live-object.
+				// The attribute is read through the indexer, which raises ClassAttributeNotFound for a name this definition does not
+				// carry - the same error the alter arm below raises for it - and the read happens before the removal, so a bad name
+				// leaves the definition untouched.
 				foreach (ClassAttributeDefinition attributeDefinition in alterClassDefinition.DropAttributes)
-					classDefinition.Attributes.RemoveAt(classDefinition.Attributes.IndexOf(attributeDefinition.AttributeName));
+					classDefinition.Attributes.Remove(classDefinition.Attributes[attributeDefinition.AttributeName]);
 					
 				foreach (ClassAttributeDefinition attributeDefinition in alterClassDefinition.AlterAttributes)
 				{
