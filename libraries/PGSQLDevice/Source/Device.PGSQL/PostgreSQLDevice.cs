@@ -19,8 +19,6 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
     
     public class PostgreSQLDevice : SQLDevice
     {
-        public const string PostgreSQLBinaryScalarType = "SQLDevice.PostgreSQLBinary";
-
         public static string CEnsureDatabase =
 			@"select count(*) from pg_database where datname = '{0}'";
         public static string CCreateDatabase =
@@ -351,13 +349,16 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 case "numeric":
                 case "float":
                 case "real":
+                case "double precision":
                 case "datetime":
 				case "date":
                 case "smalldatetime":
                 case "money":
                 case "smallmoney":
                 case "uniqueidentifier":
+                case "uuid":
                 case "char":
+                case "character":
                 case "varchar":
                 case "nchar":
                 case "nvarchar":
@@ -365,11 +366,29 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 case "text":
                 case "ntext":
                 case "image":
-                case "binary":
+                case "bytea":
                 case "varbinary":
                 case "timestamp":
 				case "timestamp without time zone":
                     return true;
+                // Deliberately absent, each because the D4 side of the mapping is unsettled rather than because the
+                // PostgreSQL spelling was overlooked. "time without time zone" is what this device creates for a D4
+                // Time column, and bug-pgsql-device-time-is-timestamp owns it: the device declares that column time
+                // while every operator it registers over it is translated to SQL written against timestamp, so a
+                // Time value can be written but not compared on the server - mapping the column here first would
+                // reconcile it into a table variable that cannot be restricted or joined on. The commented-out time
+                // arm in FindScalarType is the other half of the same question. "timestamp with time zone" and
+                // "time with time zone" are absent because D4 has no time-zone-aware type to map them to at all -
+                // the same gap datetimeoffset is on the SQL Server device, where feat-mssql-datetime2-column-mapping
+                // is where a device-level type for both would come from. A column of any of the three is excluded,
+                // and SQLDevice reports the exclusion in the server log and in the reconciled table variable's
+                // Storage.ExcludedColumns tag.
+                //
+                // The T-SQL spellings above - datetime, smalldatetime, smallmoney, uniqueidentifier, nchar,
+                // nvarchar, ntext, image, varbinary - are dead on a PostgreSQL server, which reports none of them.
+                // They are kept because each has a matching arm in FindScalarType, so no column can fail through
+                // one, and because a PostgreSQL-compatible server may report one; DeviceColumnTypeMappingTests
+                // records which names are which.
                 default:
                     return false;
             }
@@ -389,26 +408,40 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                     return plan.DataTypes.SystemInteger;
                 case "bigint":
                     return plan.DataTypes.SystemLong;
+                // NOTE: a double precision value whose magnitude or precision a D4 Decimal cannot hold does not
+                // survive the read. The float and real arms have had that hazard in both SQL devices since they
+                // were written, so it is pre-existing behaviour rather than something double precision introduces;
+                // if a deployment ever stores such magnitudes, the read is where it fails.
                 case "decimal":
                 case "numeric":
                 case "float":
                 case "real":
+                case "double precision":
                     return plan.DataTypes.SystemDecimal;
 				case "date":
 					return plan.DataTypes.SystemDate;
-				// TODO: Support time type
+				// TODO: Support time type. "time without time zone" is what PostgreSQL reports for the column this
+				// device creates for a D4 Time, and ShouldIncludeColumn excludes both spellings until
+				// bug-pgsql-device-time-is-timestamp settles what a Time column on this device means.
 				//case "time":
 				//    return plan.DataTypes.SystemTime;
 				case "datetime":
                 case "smalldatetime":
+                // timestamp is T-SQL's name for a row version rather than PostgreSQL's for a date and time, and
+                // PostgreSQL reports the long form below instead - so this arm is belt and braces. It is here
+                // because a server that did report it would mean a date and time, and because the arm it used to
+                // share resolved a D4 type that does not exist (see the deleted binary case).
+                case "timestamp":
 				case "timestamp without time zone":
                     return plan.DataTypes.SystemDateTime;
                 case "money":
                 case "smallmoney":
                     return plan.DataTypes.SystemMoney;
                 case "uniqueidentifier":
+                case "uuid":
                     return plan.DataTypes.SystemGuid;
                 case "char":
+                case "character":
                 case "varchar":
                 case "nchar":
 				case "character varying":
@@ -418,14 +451,18 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 case "text":
                 case "ntext":
                     return (ScalarType)Compiler.ResolveCatalogIdentifier(plan, SQLTextScalarType, true);
-                case "binary":
-                case "timestamp":
-                    metaData.Tags.Add(new Tag("Storage.Length", length.ToString()));
-                    return (ScalarType)Compiler.ResolveCatalogIdentifier(plan, PostgreSQLBinaryScalarType, true);
                 case "varbinary":
                     metaData.Tags.Add(new Tag("Storage.Length", length.ToString()));
                     return plan.DataTypes.SystemBinary;
+                // bytea takes no declared length - PostgreSQL rejects bytea(n) outright - so no Storage.Length tag
+                // goes on the column, and the reconciliation query already reports a bytea column as
+                // deferred-access, which is the shape a System.Binary column has. This is what the device creates
+                // for a D4 Binary, so a table the device itself created reconciles back to the type it was written
+                // from. A column a server reports as binary is now excluded instead: that case resolved the D4 type
+                // SQLDevice.PostgreSQLBinary, which has never existed in any library, so it raised an identifier
+                // error rather than mapping anything.
                 case "image":
+                case "bytea":
                     return plan.DataTypes.SystemBinary;
                 default:
                     throw new SQLException(SQLException.Codes.UnsupportedImportType, domainName);
