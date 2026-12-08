@@ -272,3 +272,5 @@ docs/migration-notes/extensions-user-interface.md	0dc18d11f7a1	`Deserializer` an
 docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer` (namespace `Alphora.Dataphor.BOP`, assembly `Alphora.Dataphor`) reports a qualified
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
+docs/migration-notes/forms-and-the-windows-client.md	1b8c0aa753e5	**A form saved in the designer no longer
+docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and

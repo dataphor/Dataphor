@@ -56,20 +56,25 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			}
 		}
 
+		/// <summary> Records which page the tab control is showing, and tells the two pages so. </summary>
+		/// <remarks>
+		/// Writes <see cref="SelectedPage"/> rather than <see cref="ActivePage"/>: a user clicking a tab is not the
+		/// author choosing the page the form opens on, and the form designer shows a live form whose tree it saves.
+		/// </remarks>
 		private void SetActive(IBaseNotebookPage page)
 		{
-			if (page != _activePage)
+			if (page != _selectedPage)
 			{
-				IBaseNotebookPage oldPage = _activePage;
-				_activePage = page;
+				IBaseNotebookPage oldPage = _selectedPage;
+				_selectedPage = page;
 
 				BeginUpdate();
 				try
 				{
 					if (oldPage != null)
 						((BaseNotebookPage)oldPage).Unselected();
-					if (_activePage != null)
-						((BaseNotebookPage)_activePage).Selected();
+					if (_selectedPage != null)
+						((BaseNotebookPage)_selectedPage).Selected();
 				}
 				finally
 				{
@@ -83,28 +88,51 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// ActivePage
 
 		private IBaseNotebookPage _activePage;
+		/// <summary> The page the form opens on: the author's setting, and the only one a document holds. </summary>
+		/// <remarks>
+		/// The getter answers what the author chose, not which page is on top - <see cref="SelectedPage"/> answers
+		/// that.  Assigning this member is a choice about the document, so it is recorded whether the form is running
+		/// or not: the form designer's property grid edits a tree that is already active, and recording only while
+		/// inactive would leave an author unable to set the opening page at all.  What must not be recorded is the
+		/// user clicking a tab, and that reaches <see cref="SetActive"/> through the tab control, never this setter.
+		/// </remarks>
 		[TypeConverter(typeof(NodeReferenceConverter))]
-		[Description("The currently active notebook page.")]
+		[Description("The notebook page the form opens on.  Defaults to the first page.")]
 		public IBaseNotebookPage ActivePage
 		{
 			get { return _activePage; }
 			set
 			{
-				if (_activePage != value)
+				if ((value != null) && (!IsChildNode(value)))
+					throw new ClientException(ClientException.Codes.InvalidActivePage);
+				_activePage = value;
+				// Driven through the control rather than assigned to SelectedPage, so that the pages are told and the
+				// layout runs; the control answers with the selection-changed event SetActive listens to.
+				if (Active && (value != _selectedPage))
 				{
-					if ((value != null) && (!IsChildNode(value)))
-						throw new ClientException(ClientException.Codes.InvalidActivePage);
-					if (Active)
-					{
-						if (value == null)
-							TabControl.Selected = null;
-						else
-							TabControl.Selected = ((BaseNotebookPage)value).TabPageControl;
-					}
+					if (value == null)
+						TabControl.Selected = null;
 					else
-						_activePage = value;
+						TabControl.Selected = ((BaseNotebookPage)value).TabPageControl;
 				}
 			}
+		}
+
+		// SelectedPage
+
+		private IBaseNotebookPage _selectedPage;
+		/// <summary> The page that is showing: run-time state, kept out of the document. </summary>
+		/// <remarks>
+		/// On this class rather than on <c>INotebook</c>: adding a member to a published interface breaks every
+		/// extension that implements it, a script action's field for a node is declared with the node's own class, and
+		/// Dataphoria holds this class too.  Not cleared on deactivation, so that a caller can read which page the user
+		/// ended on after a modal form has closed.
+		/// </remarks>
+		[Browsable(false)]
+		[Publish(PublishMethod.None)]
+		public IBaseNotebookPage SelectedPage
+		{
+			get { return _selectedPage; }
 		}
 
 		private bool IsChildNode(INode node)
@@ -142,16 +170,19 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		protected override void Activate()
 		{
-			// Use the first child if there is not an explicit active page set (do this before calling base so the child will know that it will be active)
-			if ((_activePage == null) && (Children.Count > 0))
-				_activePage = (IBaseNotebookPage)Children[0];
+			// The page to show is the one the author named, or the first child.  Computed into SelectedPage rather than
+			// recorded in ActivePage, so that a notebook the author gave no activepage does not gain one in the document
+			// the form designer saves.  Done before calling base so the child will know that it will be active.
+			_selectedPage = _activePage;
+			if ((_selectedPage == null) && (Children.Count > 0))
+				_selectedPage = (IBaseNotebookPage)Children[0];
 
 			base.Activate();
 
-			if (_activePage != null)
+			if (_selectedPage != null)
 			{
-				((BaseNotebookPage)_activePage).Selected();
-				TabControl.Selected = ((BaseNotebookPage)_activePage).TabPageControl;
+				((BaseNotebookPage)_selectedPage).Selected();
+				TabControl.Selected = ((BaseNotebookPage)_selectedPage).TabPageControl;
 			}
 		}
 
@@ -165,8 +196,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected override void ChildrenChanged()
 		{
 			base.ChildrenChanged();
-			if ((_activePage == null) && (Children.Count > 0))
-				_activePage = (IBaseNotebookPage)Children[0];
+			// A page that has left the tree is no longer one this notebook can name: an authored reference left in
+			// place would be saved as a name no document can resolve, the designer being where pages are deleted.
+			if ((_activePage != null) && !IsChildNode(_activePage))
+				_activePage = null;
+			if ((_selectedPage != null) && !IsChildNode(_selectedPage))
+				_selectedPage = null;
+			if ((_selectedPage == null) && (Children.Count > 0))
+				_selectedPage = (IBaseNotebookPage)Children[0];
 		}
 
 
@@ -188,7 +225,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 			foreach (BaseNotebookPage page in Children)
 			{
-				if (page == _activePage)
+				if (page == _selectedPage)
 					LayoutPage(page);
 				else
 					((BaseNotebookPage)page).InvalidateLaidOut();
@@ -527,7 +564,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private bool IsSelected()
 		{
-			return ((Notebook)Parent).ActivePage == this;
+			return ((Notebook)Parent).SelectedPage == this;
 		}
 
 		private bool ShouldLoad()

@@ -15,6 +15,7 @@ using Alphora.Dataphor.DAE.Language;
 using Alphora.Dataphor.DAE.Runtime;
 using Alphora.Dataphor.Frontend.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
+using Alphora.Dataphor.TestFixtures;
 
 namespace Alphora.Dataphor.UI.Tests
 {
@@ -39,11 +40,17 @@ namespace Alphora.Dataphor.UI.Tests
 	/// members rather than to change the serializer.
 	/// </para>
 	/// <para>
-	/// No server, no session and no window, for the same reason <see cref="FormDocumentRoundTripTest"/> needs none:
-	/// deserializing only sets properties, a node's setters guard on <c>Active</c>, and <c>EmbedErrors</c> reaches the
-	/// window only when the interface is active. A host must not be given one either - the Windows session's
-	/// <c>ReportErrors</c> falls through to a modal <c>ErrorListForm</c> under <c>#if DEBUG</c> when it cannot find a
-	/// form interface, and nothing in a test run would close that dialog.
+	/// The first three cases need no server, no session and no window, for the same reason
+	/// <see cref="FormDocumentRoundTripTest"/> needs none: deserializing only sets properties, a node's setters guard on
+	/// <c>Active</c>, and <c>EmbedErrors</c> reaches the window only when the interface is active.
+	/// </para>
+	/// <para>
+	/// The two after them cover members an author does use - <c>Source.Enabled</c> and <c>Notebook.ActivePage</c> - which
+	/// no attribute can suppress, so each has to keep the author's value while the run time carries its own state
+	/// elsewhere. Activation is the step that introduces that state, so those two need a real server, a session and a
+	/// form that builds its window. Their root must be a form interface: the Windows session's <c>ReportErrors</c> falls
+	/// through to a modal <c>ErrorListForm</c> under <c>#if DEBUG</c> when it cannot find one, and nothing in a test run
+	/// would close that dialog.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -61,10 +68,86 @@ namespace Alphora.Dataphor.UI.Tests
 
 		private NodeTypeTable _nodeTypes;
 
+		/// <summary>One server for the fixture, started by the first case that needs one.</summary>
+		/// <remarks>
+		/// Lazily rather than in the one-time setup, so that the three cases which need no server do not pay for a server
+		/// start and a catalog store creation. <see cref="AttachedDataViewTest"/> starts one in its setup because every
+		/// case there needs it, and the reasoning about ports and aliases is recorded there.
+		/// </remarks>
+		private HostedInstance _instance;
+
+		/// <summary>The client session a host belongs to: the Windows one, which is the client that has these nodes.</summary>
+		private Alphora.Dataphor.Frontend.Client.Windows.Session _frontendSession;
+
 		[OneTimeSetUp]
 		public void LoadTheNodeTypeTable()
 		{
 			_nodeTypes = NodeTypes.Load();
+		}
+
+		[OneTimeTearDown]
+		public void TearDownFixture()
+		{
+			try
+			{
+				if (_frontendSession != null)
+				{
+					// Owns the data session, so this disposes that too.
+					_frontendSession.Dispose();
+					_frontendSession = null;
+				}
+			}
+			finally
+			{
+				if (_instance != null)
+				{
+					_instance.Dispose();
+					_instance = null;
+				}
+			}
+		}
+
+		/// <summary>A host on the fixture's session, starting the server and the session if this is the first caller.</summary>
+		/// <remarks>
+		/// The session's own node-type table is left empty: the deserializer each case builds is given the table read from
+		/// the repository, and nothing on the activation path asks the session for one - <c>ScriptAction</c> is the only
+		/// member that does, and no document here has a script action.
+		/// </remarks>
+		private IHost NewHost()
+		{
+			if (_frontendSession == null)
+			{
+				_instance = new HostedInstance("UIFormSaveRuntimeState", false, 0);
+				DAE.Client.DataSession dataSession = new DAE.Client.DataSession();
+				try
+				{
+					dataSession.Alias = NewAlias();
+					dataSession.Open();
+					// True: the frontend session takes the data session with it when it is disposed.
+					_frontendSession = new Alphora.Dataphor.Frontend.Client.Windows.Session(dataSession, true);
+				}
+				catch
+				{
+					dataSession.Dispose();
+					throw;
+				}
+			}
+			return _frontendSession.CreateHost();
+		}
+
+		/// <summary>An alias carrying the instance's host name, instance name and port - never an alias name.</summary>
+		/// <remarks>
+		/// A name would resolve through this machine's and this user's Aliases.config and create both folders;
+		/// <see cref="AttachedDataViewTest"/>'s NewAlias records that at length (known defect K18).
+		/// </remarks>
+		private DAE.Client.ConnectionAlias NewAlias()
+		{
+			DAE.Client.ConnectionAlias alias = new DAE.Client.ConnectionAlias();
+			alias.Name = "FormSaveRuntimeStateCase";
+			alias.InstanceName = _instance.InstanceName;
+			alias.HostName = HostedInstance.LoopbackAddress;
+			alias.OverridePortNumber = _instance.PortNumber;
+			return alias;
 		}
 
 		/// <summary>
@@ -186,6 +269,256 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				((IDisposable)root)?.Dispose();
 			}
+		}
+
+		/// <summary>
+		/// Neither of two sources on a running form is saved as disabled: not the one whose view could not be opened, and
+		/// not the one that was given its expression after the form was already up. The second one is open, too.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Source.Enabled</c> is an ordinary published setting - the shipped <c>DropDependents</c> form carries
+		/// <c>enabled="False"</c> deliberately - so it cannot be suppressed; what had to go is the run time writing it.
+		/// A failed open latched the source off, and so did activation when the source had no expression yet. Both
+		/// reached the saved document as <c>enabled="False"</c>, which is permanent: the source then stays off on every
+		/// later load, with nothing in the document saying why.
+		/// </para>
+		/// <para>
+		/// The second write is an everyday designer gesture rather than a failure. A source dropped into the tree of a
+		/// live form is activated at once - a child added to an active node is activated by the child collection - and at
+		/// that moment it has no expression. Every property setter on a source guarded on <c>Enabled</c>, so typing the
+		/// expression afterwards did nothing at all and the save wrote a source that was dead from the moment it was
+		/// created. Hence the assertion that the second source has a view: the saved document being clean is not enough.
+		/// </para>
+		/// <para>
+		/// <c>host.Open()</c> does not throw for the failing source. <c>Node.AfterActivate</c> collects each child's
+		/// exception and hands the list to the session, which embeds it in the form - so the case must not be written as
+		/// if the open reports itself.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ASaveDoesNotWriteWhyASourceCouldNotOpen()
+		{
+			const string Document =
+				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
+				"  <source bop:name=\"Failing\" expression=\"NoSuchTableInThisCatalog\" />\r\n" +
+				"  <source bop:name=\"Added\" />\r\n" +
+				"  <column bop:name=\"Root\"><statictext bop:name=\"Text\" text=\"Probe\" /></column>\r\n" +
+				"</interface>";
+
+			IHost host = NewHost();
+			try
+			{
+				Deserializer deserializer = new Deserializer(_nodeTypes);
+				INode root = (INode)deserializer.Deserialize(Document, _nodeTypes.CreateInstance(RootClassName));
+				root.Owner = host;
+				host.Open();
+
+				ISource failing = (ISource)root.FindNode("Failing");
+				ISource added = (ISource)root.FindNode("Added");
+				Assert.That
+				(
+					failing.DataView, Is.Null,
+					"the source named a table that is not there and opened a view anyway, so this case proves nothing"
+				);
+
+				// The designer gesture: the expression typed into a source that was created a moment ago.
+				added.Expression = "TableDee";
+				Assert.That
+				(
+					added.DataView, Is.Not.Null,
+					"the source did not open once it had an expression, so it is still latched off and dead for the session"
+				);
+
+				XElement saved = Save(root, deserializer);
+				Assert.That
+				(
+					SourceNames(saved), Is.EqualTo(new[] { "Failing", "Added" }),
+					String.Format("the save did not write both sources, so this case proves nothing:{0}{1}", Environment.NewLine, saved)
+				);
+				Assert.That
+				(
+					EnabledAttributes(saved), Is.Empty,
+					String.Format("the save wrote why the run time disabled a source:{0}{1}", Environment.NewLine, saved)
+				);
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// A notebook the author gave no opening page does not gain one when the form it is on is saved - not from being
+		/// activated, and not from the tab the designer's user was looking at last.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Notebook.ActivePage</c> is the page a tabbed form opens on, which authors do set: all 15 notebook elements
+		/// in this repository carry <c>activepage</c>. It used to double as the page that is showing, so activation wrote
+		/// the first child into it and a tab click wrote whatever the user clicked - and the designer shows a live form,
+		/// so the tab the designer's user last looked at became every user's opening page. <c>SelectedPage</c> carries
+		/// the showing page now, and is not published.
+		/// </para>
+		/// <para>
+		/// The tab is changed through the tab control rather than through <c>ActivePage</c>, because the control is what a
+		/// click reaches: it raises the selection-changed event the notebook listens to. Driving a real click would need a
+		/// shown form and a message loop, which is a hang rather than a failure when a step does not complete.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ASaveDoesNotWriteWhichNotebookPageWasBeingLookedAt()
+		{
+			const string Document =
+				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
+				"  <notebook bop:name=\"Tabs\">\r\n" +
+				"    <notebookpage bop:name=\"First\" title=\"First\"><statictext bop:name=\"Text1\" text=\"one\" /></notebookpage>\r\n" +
+				"    <notebookpage bop:name=\"Second\" title=\"Second\"><statictext bop:name=\"Text2\" text=\"two\" /></notebookpage>\r\n" +
+				"  </notebook>\r\n" +
+				"</interface>";
+
+			IHost host = NewHost();
+			try
+			{
+				Deserializer deserializer = new Deserializer(_nodeTypes);
+				INode root = (INode)deserializer.Deserialize(Document, _nodeTypes.CreateInstance(RootClassName));
+				root.Owner = host;
+				host.Open();
+
+				Notebook notebook = (Notebook)root.FindNode("Tabs");
+				Assert.That
+				(
+					notebook.SelectedPage, Is.SameAs(notebook.Children[0]),
+					"the notebook is not showing its first page, so neither assertion below means anything"
+				);
+				Assert.That
+				(
+					notebook.ActivePage, Is.Null,
+					"activating the notebook gave it an opening page the author never wrote"
+				);
+
+				// What a user clicking the second tab reaches.
+				Assert.That(notebook.TabControl.SelectNextPage(), Is.True, "the tab control did not change pages");
+				Assert.That
+				(
+					notebook.SelectedPage, Is.SameAs(notebook.Children[1]),
+					"the notebook did not follow the tab control, so the case below is not testing a tab change"
+				);
+				Assert.That
+				(
+					notebook.ActivePage, Is.Null,
+					"looking at a tab made it the page the form opens on"
+				);
+
+				XElement saved = Save(root, deserializer);
+				Assert.That
+				(
+					saved.Descendants().Select(element => element.Name.LocalName), Does.Contain("notebook"),
+					String.Format("the save did not write the notebook at all, so this case proves nothing:{0}{1}", Environment.NewLine, saved)
+				);
+				Assert.That
+				(
+					ActivePageAttributes(saved), Is.Empty,
+					String.Format("the save wrote an opening page the author never chose:{0}{1}", Environment.NewLine, saved)
+				);
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// The opening page an author sets in the designer survives the designer's user then clicking another tab to
+		/// look at it: the save writes the page the author chose, not the page that was showing.
+		/// </summary>
+		/// <remarks>
+		/// The other half of the notebook fix, and the reason assigning <c>ActivePage</c> records the value even while
+		/// the form is running. The designer's tree <em>is</em> running - <c>FormDesigner.HostFromDocumentData</c> calls
+		/// <c>host.Open()</c> and the property grid is bound straight to the node - so a member that recorded only while
+		/// inactive would leave an author no way to set an opening page at all. The author's gesture and the user's are
+		/// told apart by the path rather than by a flag: a property set reaches the setter, a tab click reaches the tab
+		/// control. Before the fix this case could not be written at all, the two being the same member.
+		/// </remarks>
+		[Test]
+		public void ASaveWritesTheOpeningPageTheAuthorChoseAfterAnotherTabWasLookedAt()
+		{
+			const string Document =
+				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
+				"  <notebook bop:name=\"Tabs\">\r\n" +
+				"    <notebookpage bop:name=\"First\" title=\"First\"><statictext bop:name=\"Text1\" text=\"one\" /></notebookpage>\r\n" +
+				"    <notebookpage bop:name=\"Second\" title=\"Second\"><statictext bop:name=\"Text2\" text=\"two\" /></notebookpage>\r\n" +
+				"  </notebook>\r\n" +
+				"</interface>";
+
+			IHost host = NewHost();
+			try
+			{
+				Deserializer deserializer = new Deserializer(_nodeTypes);
+				INode root = (INode)deserializer.Deserialize(Document, _nodeTypes.CreateInstance(RootClassName));
+				root.Owner = host;
+				host.Open();
+
+				Notebook notebook = (Notebook)root.FindNode("Tabs");
+
+				// The author's gesture, which is what the designer's property grid performs on the live node.
+				notebook.ActivePage = (IBaseNotebookPage)notebook.Children[1];
+				Assert.That
+				(
+					notebook.SelectedPage, Is.SameAs(notebook.Children[1]),
+					"setting the opening page did not bring that page to the front, which is what an author is shown"
+				);
+
+				// The designer's user, looking at the other tab afterwards.
+				Assert.That(notebook.TabControl.SelectPriorPage(), Is.True, "the tab control did not change pages");
+				Assert.That(notebook.SelectedPage, Is.SameAs(notebook.Children[0]), "the notebook did not follow the tab control");
+				Assert.That
+				(
+					notebook.ActivePage, Is.SameAs(notebook.Children[1]),
+					"looking at another tab overwrote the opening page the author chose"
+				);
+
+				XElement saved = Save(root, deserializer);
+				Assert.That
+				(
+					ActivePageAttributes(saved), Is.EqualTo(new[] { "notebook=Second" }),
+					String.Format("the save did not write the opening page the author chose:{0}{1}", Environment.NewLine, saved)
+				);
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>The names of the saved document's source elements, in document order.</summary>
+		private static IEnumerable<string> SourceNames(XElement saved)
+		{
+			return
+				saved.Descendants()
+					.Where(element => String.Equals(element.Name.LocalName, "source", StringComparison.OrdinalIgnoreCase))
+					.Select(element => (string)element.Attribute(XName.Get("name", "www.alphora.com/schemas/bop")));
+		}
+
+		/// <summary>Every <c>enabled</c> attribute in the saved document, as "&lt;element&gt;=&lt;value&gt;".</summary>
+		private static IEnumerable<string> EnabledAttributes(XElement saved)
+		{
+			return AttributeValues(saved, "enabled");
+		}
+
+		/// <summary>Every <c>activepage</c> attribute in the saved document, as "&lt;element&gt;=&lt;value&gt;".</summary>
+		private static IEnumerable<string> ActivePageAttributes(XElement saved)
+		{
+			return AttributeValues(saved, "activepage");
+		}
+
+		private static IEnumerable<string> AttributeValues(XElement saved, string attributeName)
+		{
+			return
+				saved.DescendantsAndSelf()
+					.SelectMany(element => element.Attributes())
+					.Where(attribute => String.Equals(attribute.Name.LocalName, attributeName, StringComparison.OrdinalIgnoreCase))
+					.Select(attribute => ((XElement)attribute.Parent).Name.LocalName + "=" + attribute.Value);
 		}
 
 		/// <summary>

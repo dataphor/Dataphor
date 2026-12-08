@@ -1135,11 +1135,16 @@ namespace Alphora.Dataphor.Frontend.Client
 		{
 			ClearDataView();
 
+			// A disabled source and a source with nothing to open are different things.  Enabled is the author's
+			// setting; an empty expression with no surrogate is simply nothing to build a view from, so the setting
+			// stays true and the next expression that arrives opens the view.  A source dropped into the form
+			// designer is activated before it has an expression, and latching Enabled off there left it dead for the
+			// rest of the session and dead in the document the designer saved.
 			if (Enabled)
 			{
 				if ((_surrogate != null) && _surrogate.Enabled)
 					DataSource.DataSet = _surrogate.DataView;
-				else
+				else if (_expression != String.Empty)
 				{
 					_dataView = CreateDataView();
 					_dataView.OnValidate += new EventHandler(ValidatedAction);
@@ -1169,7 +1174,13 @@ namespace Alphora.Dataphor.Frontend.Client
 					{
 						try
 						{
-							Enabled = false;
+							// What Enabled = false did by its re-entrant route, without writing the author's setting into a
+							// form the designer may save: the view is gone - which is the state every consumer of a source
+							// actually reads - and the form is told the view changed.  A later property set on this source
+							// therefore retries the open rather than silently doing nothing.
+							ClearDataView();
+							if (OnUpdateView != null)
+								OnUpdateView(this, null);
 						}
 						catch
 						{
@@ -1774,8 +1785,8 @@ namespace Alphora.Dataphor.Frontend.Client
 
 		protected override void Activate()
 		{
-			if (_expression == String.Empty) 
-				Enabled = false;
+			// An empty expression does not disable the source: InternalUpdateView declines to build a view when there
+			// is nothing to build it from, which leaves Enabled meaning only what the author wrote.
 			try
 			{
 				base.Activate();

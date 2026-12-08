@@ -28,7 +28,10 @@ namespace Alphora.Dataphor.Dataphoria
 			Frontend.Client.Windows.IWindowsFormInterface form = dataphoria.FrontendSession.LoadForm(null, ".Frontend.Form('Frontend', 'DocumentExpressionEditor')", new Frontend.Client.FormInterfaceHandler(SetEditOpenState));
 			try
 			{
-				Frontend.Client.INotebook notebook = (Frontend.Client.INotebook)form.FindNode("Notebook");
+				// The concrete class rather than INotebook: which page is showing is SelectedPage, which is deliberately
+				// not on the interface - a member added to a published interface breaks every extension implementing it.
+				// Writes still go through ActivePage, whose setter selects a page while the form is running.
+				Frontend.Client.Windows.Notebook notebook = (Frontend.Client.Windows.Notebook)form.FindNode("Notebook");
 				Frontend.Client.ISource source = form.MainSource;
 				switch (documentExpression.Type)
 				{
@@ -52,13 +55,13 @@ namespace Alphora.Dataphor.Dataphoria
 				}
 				if (form.ShowModal(Frontend.Client.FormMode.Edit) != DialogResult.OK)
 					throw new AbortException();
-				if ((notebook.ActivePage.Name) == "nbpLoad")
+				if ((notebook.SelectedPage.Name) == "nbpLoad")
 				{	
 					documentExpression.Type = DocumentType.Document;
 					documentExpression.DocumentArgs.LibraryName = form.MainSource.DataView["Library_Name"].AsString;
 					documentExpression.DocumentArgs.DocumentName = form.MainSource.DataView["Document_Name"].AsString;
 				}
-				else if ((notebook.ActivePage.Name) == "nbpDerive")
+				else if ((notebook.SelectedPage.Name) == "nbpDerive")
 				{	
 					documentExpression.Type = DocumentType.Derive;
 					documentExpression.DeriveArgs.Query = form.MainSource.DataView["Query"].AsString;
@@ -67,7 +70,7 @@ namespace Alphora.Dataphor.Dataphoria
 					documentExpression.DeriveArgs.DetailKeyNames = form.MainSource.DataView["DKN"].AsString;
 					documentExpression.DeriveArgs.Elaborate = form.MainSource.DataView["Elaborate"].AsBoolean;
 				}
-				else if ((notebook.ActivePage.Name) == "nbpOther")
+				else if ((notebook.SelectedPage.Name) == "nbpOther")
 				{	
 					documentExpression.Type = DocumentType.Other;
 					documentExpression.Expression = form.MainSource.DataView["Expression"].AsString;
