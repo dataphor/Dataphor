@@ -28,16 +28,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The assertions compare whole tables rather than the handful of rows the case creates, deliberately: that is what makes
 	/// this fixture catch the *next* piece of security state the script forgets as well as the one it was written for.
 	///
-	/// Both servers here are created from nothing and so number their catalog objects identically, which is what lets the
-	/// comparison be whole-table: most of a role right assignment's right name is an operator name with that operator's object
-	/// ID in it. A rebuild of an evolved catalog is the case this fixture therefore cannot show, and it is still broken - see
-	/// bug-a-rebuild-still-loses-role-permissions-on-operators.
+	/// The first case's two servers are created from nothing and so number their catalog objects identically, which is what
+	/// lets its comparison be whole-table: most of a role right assignment's right name is an operator name with that
+	/// operator's object ID in it. The second case is the rebuild of an evolved catalog, where those numbers disagree: it
+	/// shifts the target's numbering first and then compares the two catalogs' assignments under a key that the numbering
+	/// cannot change. The third case needs one server: it is about the one row the script deliberately does not carry.
 	/// </remarks>
 	[TestFixture]
 	public class StateScriptRoundTripTest
 	{
 		/// <summary>The security tables the server-state script is responsible for carrying.</summary>
 		private static readonly string[] SecurityTables = ["Users", "UserRoles", "UserRightAssignments", "RoleRightAssignments"];
+
+		/// <summary>The two of those whose rows name no catalog object, and so read the same in two differently numbered catalogs.</summary>
+		private static readonly string[] NumberingFreeSecurityTables = ["Users", "UserRoles"];
 
 		/// <summary>
 		/// The roles the case needs, as a rebuild would create them: a real rebuild replays the libraries and the per-library
@@ -92,26 +96,251 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		/// <summary>The object whose creation shifts the target catalog's numbering, created in a run of its own.</summary>
+		private const string ShiftScript = "create table Shifter { ID : Integer, key { ID } };";
+
+		/// <summary>The operator the renumbered case is about, and the role whose permission on it the rebuild has to carry.</summary>
+		private const string ProbeCreationScript =
+			"create role ProbeReporters;"
+				+ " create operator Probe(const AValue : Integer) : Integer begin result := AValue; end;";
+
+		/// <summary>What a library's own registration script does, and so what both catalogs do for themselves.</summary>
+		private const string ProbeGrantScript = "grant usage on Probe(const Integer) to role ProbeReporters;";
+
+		/// <summary>The administrator's decision, made in the exporting catalog only: the one the rebuild used to lose.</summary>
+		private const string ProbeRevokeScript = "revoke { Execute } on Probe(const Integer) from role ProbeReporters;";
+
+		/// <summary>The account whose answer the case ends on, carried to the target by the state script rather than created there.</summary>
+		private const string ProbeUserScript =
+			"CreateUser('ProbeUser', 'Probe User', 'secret');"
+				+ " AddUserToRole('ProbeUser', 'ProbeReporters');";
+
 		/// <summary>
-		/// Every row of a catalog table as a sorted list of strings, read through IServerProcess.OpenCursor as
-		/// Server.SaveSecurity itself does. Every column is included, named in the text, so that a column added to one of these
-		/// tables is compared without this fixture being told about it.
+		/// The rebuild of an evolved catalog: the target numbers its catalog objects differently from the server the state
+		/// script came from, so a statement naming a right by name - which for an operator's rights embeds that number - means
+		/// nothing there. The case asserts the numbering really diverged, that the replay raised nothing, that the two catalogs'
+		/// right assignments agree under a key no numbering can change, and that a member of the role is denied the operator in
+		/// the rebuilt catalog as it is in the exporting one.
+		/// </summary>
+		[Test]
+		public void StateScriptReplayedIntoARenumberedServerAppliesOperatorPermissions()
+		{
+			using (TestServerInstance source = new TestServerInstance(nameof(StateScriptReplayedIntoARenumberedServerAppliesOperatorPermissions) + ".Source"))
+			using (TestServerInstance target = new TestServerInstance(nameof(StateScriptReplayedIntoARenumberedServerAppliesOperatorPermissions) + ".Target"))
+			{
+				// The shift has to be made by an earlier run: creating the extra object in the same run that declares the operator
+				// moves the identifier generator past the declaration as well, and the two catalogs then happen to number Probe
+				// identically (measured 2026-12-07). A stop raises the generator from the store's own maximum on the way back up.
+				target.Server.Start();
+				target.ExecuteScript(ShiftScript);
+				target.Server.Stop();
+				target.Server.Start();
+
+				source.Server.Start();
+				source.ExecuteScript(ProbeCreationScript);
+				source.ExecuteScript(ProbeGrantScript);
+				source.ExecuteScript(ProbeRevokeScript);
+				source.ExecuteScript(ProbeUserScript);
+
+				// The rebuild's own order: the libraries and the per-library scripts first, which is what re-grants the right the
+				// exporting catalog's administrator took away, and the state script after.
+				target.ExecuteScript(ProbeCreationScript);
+				target.ExecuteScript(ProbeGrantScript);
+
+				string sourceRight = ProbeExecuteRight(source);
+				string targetRight = ProbeExecuteRight(target);
+				TestContext.WriteLine("Probe's execute right is {0} in the exporting catalog and {1} in the rebuilt one", sourceRight, targetRight);
+				Assert.That
+				(
+					targetRight,
+					Is.Not.EqualTo(sourceRight),
+					"the two catalogs numbered Probe identically, so nothing below is a test of a rebuild into a renumbered catalog"
+				);
+
+				string stateScript = (string)source.Evaluate("ScriptServerState()");
+				TestContext.WriteLine("ScriptServerState() = {0} characters", stateScript.Length);
+				Assert.DoesNotThrow(() => target.ExecuteScript(stateScript), "replaying the state script into the renumbered catalog failed");
+
+				foreach (string table in NumberingFreeSecurityTables)
+					Assert.That
+					(
+						ReadTable(target, table),
+						Is.EquivalentTo(ReadTable(source, table)),
+						table + " differs between the exported server and the server the state script was replayed into"
+					);
+
+				Assert.That
+				(
+					ReadRightAssignments(target, "UserRightAssignments", "User_ID"),
+					Is.EquivalentTo(ReadRightAssignments(source, "UserRightAssignments", "User_ID")),
+					"the account right assignments differ between the exported server and the server the state script was replayed into"
+				);
+				Assert.That
+				(
+					ReadRightAssignments(target, "RoleRightAssignments", "Role_Name"),
+					Is.EquivalentTo(ReadRightAssignments(source, "RoleRightAssignments", "Role_Name")),
+					"the role right assignments differ between the exported server and the server the state script was replayed into"
+				);
+
+				// The assertion a reader believes without reading the key above: the decision the exporting catalog's administrator
+				// made is the decision the rebuilt catalog applies.
+				Assert.That(source.Evaluate(String.Format("UserHasRight('ProbeUser', '{0}')", sourceRight)), Is.False, "the exporting catalog did not revoke the operator's execute right from the role");
+				Assert.That(target.Evaluate(String.Format("UserHasRight('ProbeUser', '{0}')", targetRight)), Is.False, "the rebuilt catalog still lets a member of the role execute the operator, so the revoke did not survive the rebuild");
+
+				// The other half of the fix: where the object is not there, the statement fails rather than writing a row nothing
+				// will consult. Only the statement that names the operator is replayed, because the ones before it would fail for
+				// reasons of their own against a catalog the script has already been replayed into.
+				string[] probeStatements = Array.FindAll(stateScript.Split('\n'), line => line.Contains(".General.Probe("));
+				Assert.That(probeStatements, Has.Length.EqualTo(1), "the state script does not carry exactly one statement naming the operator");
+				target.ExecuteScript("drop operator Probe(const Integer);");
+				Assert.That
+				(
+					Assert.Catch(() => target.ExecuteScript(probeStatements[0]), "replaying the statement into a catalog without the operator succeeded").Message,
+					Does.Contain("General.Probe"),
+					"the failure does not name the operator the statement could not resolve"
+				);
+			}
+		}
+
+		/// <summary>The right assignment the renumbered case's defect left behind in deployed catalogs, which the script must not pass on.</summary>
+		private const string InertAssignmentScript =
+			"create role InertReader;"
+				+ " GrantRightToRole('General.NoSuchRight0000009999Execute', 'InertReader');";
+
+		/// <summary>
+		/// The third form the script has for a right assignment: one whose right the Rights table does not hold authorizes
+		/// nothing where it stands, so the script says which assignment it dropped rather than carrying a statement that would
+		/// write the same dead row into the next catalog - and each export would otherwise add its predecessor's. GrantRightToRole
+		/// accepts a right that does not exist, which is how this case makes such a row and how the exports that wrote one made it.
+		/// </summary>
+		[Test]
+		public void StateScriptDropsARightAssignmentThatAuthorizesNothing()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(StateScriptDropsARightAssignmentThatAuthorizesNothing)))
+			{
+				instance.Server.Start();
+				instance.ExecuteScript(InertAssignmentScript);
+				Assert.That
+				(
+					instance.Evaluate("exists (RoleRightAssignments where Right_Name = 'General.NoSuchRight0000009999Execute')"),
+					Is.True,
+					"the assignment this case is about was not written, so nothing below is a test of what the script does with one"
+				);
+
+				string stateScript = (string)instance.Evaluate("ScriptServerState()");
+				Assert.That
+				(
+					stateScript,
+					Does.Not.Contain("GrantRightToRole('General.NoSuchRight0000009999Execute'"),
+					"the script carries a statement that would write the dead row into the catalog it is replayed into"
+				);
+				Assert.That
+				(
+					stateScript,
+					Does.Contain("// Not carried forward: the grant of right General.NoSuchRight0000009999Execute to role "),
+					"the script does not say which assignment it dropped"
+				);
+			}
+		}
+
+		/// <summary>The name of Probe's execute right in this catalog: the operator's catalog name, identifier and all, plus the suffix.</summary>
+		private static string ProbeExecuteRight(TestServerInstance instance)
+		{
+			List<string> names = ReadCursor(instance, "select Operators where OperatorName = 'General.Probe'", row => Text(row, "Name"));
+			Assert.That(names, Has.Count.EqualTo(1), "General.Probe is not declared exactly once in this catalog");
+			return names[0] + "Execute";
+		}
+
+		/// <summary>
+		/// Every row of a right-assignment table as a sorted list of strings, each describing its grantee, its flag and its
+		/// right in terms two catalogs with different object numbering agree on.
+		/// </summary>
+		private static List<string> ReadRightAssignments(TestServerInstance instance, string table, string granteeColumn)
+		{
+			Dictionary<string, string> rightDescriptions = StableRightDescriptions(instance);
+			List<string> rows = [];
+			foreach (string[] assignment in ReadCursor(instance, "select " + table, row => new string[] { Text(row, granteeColumn), Text(row, "Right_Name"), Text(row, "IsGranted") }))
+			{
+				string description;
+				if (!rightDescriptions.TryGetValue(assignment[1], out description))
+					description = assignment[1] + " (no Rights row)";
+				rows.Add(String.Format("{0} = {1}, Right = {2}, IsGranted = {3}", granteeColumn, assignment[0], description, assignment[2]));
+			}
+
+			rows.Sort(StringComparer.Ordinal);
+			return rows;
+		}
+
+		/// <summary>
+		/// Every right of the catalog, keyed by the name it has here and described in terms that survive a rebuild: an object
+		/// right by the stable identity of its object plus the suffix that made it a right of that object, a standalone right by
+		/// its own name, which is author-given and so already stable.
+		/// </summary>
+		/// <remarks>
+		/// An object right's name is its object's catalog name plus the suffix, and of the object kinds that own rights only an
+		/// operator's catalog name embeds the identifier the server handed it - which is the whole subject of the renumbered
+		/// case - so an operator is identified the way its declaration names it, by operator name and signature.
+		/// </remarks>
+		private static Dictionary<string, string> StableRightDescriptions(TestServerInstance instance)
+		{
+			Dictionary<string, string> objectNames = ReadPairs(instance, "select CatalogObjects { ID, Name }", "ID", "Name");
+			Dictionary<string, string> operatorIdentities = ReadPairs(instance, "select Operators add { (OperatorName + Signature) Identity } { ID, Identity }", "ID", "Identity");
+
+			Dictionary<string, string> descriptions = [];
+			foreach (string[] right in ReadCursor(instance, "select Rights { Name, Catalog_Object_ID }", row => new string[] { Text(row, "Name"), Text(row, "Catalog_Object_ID") }))
+			{
+				string objectName;
+				if (!objectNames.TryGetValue(right[1], out objectName))
+				{
+					// A standalone right, whose Catalog_Object_ID is -1 and so matches no catalog object.
+					descriptions.Add(right[0], right[0]);
+					continue;
+				}
+
+				string identity;
+				if (!operatorIdentities.TryGetValue(right[1], out identity))
+					identity = objectName;
+				descriptions.Add(right[0], identity + right[0].Substring(objectName.Length));
+			}
+			return descriptions;
+		}
+
+		/// <summary>
+		/// Every row of a catalog table as a sorted list of strings. Every column is included, named in the text, so that a
+		/// column added to one of these tables is compared without this fixture being told about it.
 		/// </summary>
 		private static List<string> ReadTable(TestServerInstance instance, string table)
 		{
-			List<string> rows = [];
+			List<string> rows = ReadCursor(instance, "select " + table, Describe);
+			rows.Sort(StringComparer.Ordinal);
+			return rows;
+		}
+
+		/// <summary>A two-column read as a dictionary, for the lookups the stable right description is built from.</summary>
+		private static Dictionary<string, string> ReadPairs(TestServerInstance instance, string expression, string keyColumn, string valueColumn)
+		{
+			Dictionary<string, string> pairs = [];
+			foreach (string[] pair in ReadCursor(instance, expression, row => new string[] { Text(row, keyColumn), Text(row, valueColumn) }))
+				pairs.Add(pair[0], pair[1]);
+			return pairs;
+		}
+
+		/// <summary>Reads every row of a D4 expression through IServerProcess.OpenCursor, as Server.SaveSecurity itself does.</summary>
+		private static List<T> ReadCursor<T>(TestServerInstance instance, string expression, Func<IRow, T> read)
+		{
+			List<T> rows = [];
 			IServerSession session = instance.Connect();
 			try
 			{
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 				try
 				{
-					IServerCursor cursor = process.OpenCursor("select " + table, null);
+					IServerCursor cursor = process.OpenCursor(expression, null);
 					try
 					{
 						while (cursor.Next())
 							using (IRow row = cursor.Select())
-								rows.Add(Describe(row));
+								rows.Add(read(row));
 					}
 					finally
 					{
@@ -128,7 +357,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				instance.Server.Disconnect(session);
 			}
 
-			rows.Sort(StringComparer.Ordinal);
 			return rows;
 		}
 
@@ -142,9 +370,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					description.Append(", ");
 				description.Append(row.DataType.Columns[index].Name);
 				description.Append(" = ");
-				description.Append(row.HasValue(index) ? Convert.ToString(row[index], CultureInfo.InvariantCulture) : "<nil>");
+				description.Append(Text(row, index));
 			}
 			return description.ToString();
+		}
+
+		/// <summary>One column of a row as text, by name.</summary>
+		private static string Text(IRow row, string columnName)
+		{
+			return Text(row, row.IndexOfColumn(columnName));
+		}
+
+		/// <summary>One column of a row as text, with a nil distinguishable from every value these tables hold.</summary>
+		private static string Text(IRow row, int index)
+		{
+			return row.HasValue(index) ? Convert.ToString(row[index], CultureInfo.InvariantCulture) : "<nil>";
 		}
 	}
 }

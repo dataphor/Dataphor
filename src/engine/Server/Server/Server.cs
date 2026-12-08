@@ -475,7 +475,7 @@ namespace Alphora.Dataphor.DAE.Server
 			result.Append("// User Right Assignments\r\n");
 
 			// UserRightAssignments
-			SaveRightAssignments(localProcess, result, "select UserRightAssignments", "GrantRightToUser", "RevokeRightFromUser");
+			SaveRightAssignments(process, result, UserRightAssignmentsExpression, GranteeType.User);
 
 			result.Append("\r\n");
 			result.Append("// Role Right Assignments\r\n");
@@ -484,30 +484,43 @@ namespace Alphora.Dataphor.DAE.Server
 			// NOTE: every row is emitted, and deliberately without the Role_Name <> 'System.User' filter the User Roles cursor
 			// above carries: a membership of System.User is automatic, but a right granted to or revoked from System.User is
 			// exactly the administrator decision this block exists to carry, and that role is where most such decisions live.
-			// The cost is size: a first-run catalog already holds about 1,186 role right assignments, all of them registration's
-			// own, so this block is about 86 KB where the rest of the script is under 1 KB (measured 2026-12-02). Filtering
-			// registration's grants out by guessing from the role and the right was rejected - the table holds only the role,
-			// the right and the flag, so nothing distinguishes an administrator's assignment from registration's, and any such
-			// filter silently loses the class of decision this block exists to carry. Shrinking the script soundly means
-			// recording provenance: a column on DAERoleRightAssignments across the three stores.
-			// NOTE: a right whose name embeds a catalog object ID - every operator right, 969 of those 1,186 - does not survive
-			// a replay into a catalog that numbers its objects differently. GrantRightToRole and RevokeRightFromRole both
-			// accept a right that does not exist (measured), so such a statement writes an inert row and the decision is not
-			// applied: a revoke leaves the role holding the right its library's own grant usage statement re-granted. The user
-			// block above has had the same hole since 3.x. See bug-a-rebuild-still-loses-role-permissions-on-operators.
-			SaveRightAssignments(localProcess, result, "select RoleRightAssignments", "GrantRightToRole", "RevokeRightFromRole");
+			// The cost is size: a first-run catalog already holds about 1,185 role right assignments, all of them registration's
+			// own, so this block is about 109 KB where the rest of the script is under 1 KB (re-measured 2026-12-07, after the
+			// object-anchored form below; it was 85 KB in the form that named each right). Filtering registration's grants out
+			// by guessing from the role and the right was rejected - the table holds only the role, the right and the flag, so
+			// nothing distinguishes an administrator's assignment from registration's, and any such filter silently loses the
+			// class of decision this block exists to carry. Shrinking the script soundly means recording provenance: a column on
+			// DAERoleRightAssignments across the three stores.
+			// Both blocks read their assignments joined to Rights, because the object a right was named for is what the
+			// statement has to name rather than the right itself - RightAssignmentStatement below says why - and the join is a
+			// left one because an assignment whose right has no Rights row at all is junk the script must not carry forward.
+			SaveRightAssignments(process, result, RoleRightAssignmentsExpression, GranteeType.Role);
 
 			result.Append("\r\n");
 			return result.ToString();
 		}
 
-		/// <summary>Appends one statement per row of a right-assignment table: the granting operator where the assignment is granted, the revoking one where it is not.</summary>
+		/// <summary>The right assignments of an account, with the catalog object of each assignment's right where it has one.</summary>
+		/// <remarks>
+		/// A left join: an assignment whose right has no Rights row at all gets a nil Catalog_Object_ID rather than vanishing,
+		/// and such rows - which this server wrote itself, before the object-anchored form below - are exactly what the script
+		/// must notice. The grantee column is renamed so that one helper reads both tables by column name.
+		/// </remarks>
+		private const string UserRightAssignmentsExpression =
+			"select UserRightAssignments left join (Rights rename { Name Right_Name }) { User_ID Grantee, Right_Name, IsGranted, Catalog_Object_ID }";
+
+		/// <summary>The right assignments of a role, shaped as UserRightAssignmentsExpression shapes an account's.</summary>
+		private const string RoleRightAssignmentsExpression =
+			"select RoleRightAssignments left join (Rights rename { Name Right_Name }) { Role_Name Grantee, Right_Name, IsGranted, Catalog_Object_ID }";
+
+		/// <summary>Appends one statement per row of a right-assignment table: see RightAssignmentStatement for the forms they take.</summary>
 		/// <remarks>
 		/// An assignment reverted with RevertRightForUser or RevertRightForRole is deleted rather than flagged, so the cursor
-		/// never sees it and there is no third arm here.
+		/// never sees it and there is no revert arm here.
 		/// </remarks>
-		private static void SaveRightAssignments(IServerProcess localProcess, StringBuilder result, string expression, string grantOperatorName, string revokeOperatorName)
+		private static void SaveRightAssignments(ServerProcess process, StringBuilder result, string expression, GranteeType granteeType)
 		{
+			IServerProcess localProcess = (IServerProcess)process;
 			IServerCursor cursor = localProcess.OpenCursor(expression, null);
 			try
 			{
@@ -517,12 +530,17 @@ namespace Alphora.Dataphor.DAE.Server
 					{
 						cursor.Select(row);
 
-						result.AppendFormat
+						result.Append
 						(
-							"{0}('{1}', '{2}');\r\n",
-							(bool)row[2/*"IsGranted"*/] ? grantOperatorName : revokeOperatorName,
-							(string)row[1/*"Right_Name"*/],
-							(string)row[0/*"User_ID" or "Role_Name"*/]
+							RightAssignmentStatement
+							(
+								process,
+								granteeType,
+								(string)row["Grantee"],
+								(string)row["Right_Name"],
+								(bool)row["IsGranted"],
+								row.HasValue("Catalog_Object_ID") ? (int?)row["Catalog_Object_ID"] : null
+							)
 						);
 					}
 				}
@@ -531,6 +549,112 @@ namespace Alphora.Dataphor.DAE.Server
 			{
 				localProcess.CloseCursor(cursor);
 			}
+		}
+
+		/// <summary>The statement that carries one right assignment into another catalog, in one of three forms.</summary>
+		/// <remarks>
+		/// A right the server named after a catalog object - a table's Select right, an operator's Execute right - is emitted as
+		/// a grant or revoke anchored on the object (<c>revoke { Execute } on .General.Probe(const System.Integer) from role
+		/// .General.Reporters</c>), so that the compiler forms the right name from the object it resolves in whatever catalog the
+		/// statement is replayed into. Naming the right itself does not survive a rebuild: an operator's catalog name embeds the
+		/// object ID the server handed it (General.Probe0000002236), a catalog with a different history hands out a different one,
+		/// and all four of GrantRightToUser, RevokeRightFromUser, GrantRightToRole and RevokeRightFromRole accept a right that
+		/// does not exist - so such a statement writes a row nothing will consult and the administrator's decision is not applied.
+		/// The direction that matters is the revoke: a library's own registration script re-grants under the new numbering what
+		/// the revoke failed to take away, so the rebuilt catalog holds a right that was deliberately taken away. The
+		/// object-anchored form also fails its statement loudly where the object is not there, which a rebuild that replays the
+		/// state script before registering the libraries now sees (docs/migration-notes/catalog-and-libraries.md).
+		///
+		/// A standalone right - one with no catalog object, which is every System.* server right and every right an application
+		/// made with create right - keeps the operator-call form, because its name is author-given and so already stable.
+		///
+		/// The third form is a comment and nothing executable, for an assignment that authorizes nothing where it stands: one
+		/// whose right has no Rights row at all, or whose right is not among the rights of the object it is named for. Those are
+		/// rows the defect above already wrote into deployed catalogs, each export adding its predecessor's; carrying them
+		/// forward would only hand the junk to the next generation. Dropping an object deletes its rights and their assignments
+		/// (CatalogStore.DeletePersistentObject), so a live assignment cannot reach this form.
+		/// </remarks>
+		private static string RightAssignmentStatement(ServerProcess process, GranteeType granteeType, string grantee, string rightName, bool isGranted, int? catalogObjectID)
+		{
+			// What a Rights row that is about no catalog object carries, and Schema.Right's default.
+			const int NoCatalogObjectID = -1;
+
+			if (!catalogObjectID.HasValue)
+				return DroppedAssignmentComment(granteeType, grantee, rightName, isGranted, "the catalog has no right of that name");
+
+			if (catalogObjectID.Value == NoCatalogObjectID)
+				return
+					String.Format
+					(
+						"{0}('{1}', '{2}');\r\n",
+						(isGranted ? "GrantRightTo" : "RevokeRightFrom") + (granteeType == GranteeType.Role ? "Role" : "User"),
+						rightName,
+						grantee
+					);
+
+			// NOTE: this resolves - and so loads, where the session has not loaded it yet - the catalog object of every object
+			// right assignment. Measured 2026-12-07 in Debug, as the difference between evaluating ScriptServerState() and a
+			// constant on a freshly started in-process engine: about 1.0 s over a bare catalog's 1,176 object right assignments
+			// and about 1.8 s over the 1,351 of the five-library sample set. If the export of a large application catalog ever
+			// shows up as slow, this is the loop; the Operators table cannot stand in for the resolution, its Signature column
+			// carrying no operand modifiers, which GetObjectSpecifier below has to emit.
+			Schema.CatalogObject objectValue = process.CatalogDeviceSession.ResolveCatalogObject(catalogObjectID.Value);
+			if (objectValue == null)
+				return DroppedAssignmentComment(granteeType, grantee, rightName, isGranted, String.Format("catalog object {0}, which it is named for, is not in the catalog", catalogObjectID.Value));
+
+			// GetRights is where the server composed the name, as the object's own name plus one of Schema.RightNames' suffixes,
+			// so it both says whether this right is really the object's and gives the suffix the right list needs.
+			if (Array.IndexOf(objectValue.GetRights(), rightName) < 0)
+				return DroppedAssignmentComment(granteeType, grantee, rightName, isGranted, String.Format("it is not one of the rights of {0}, the catalog object it is named for", objectValue.Name));
+
+			RightStatementBase statement = isGranted ? (RightStatementBase)new GrantStatement() : new RevokeStatement();
+			statement.RightType = RightSpecifierType.List;
+			statement.Rights.Add(new RightSpecifier(rightName.Substring(objectValue.Name.Length)));
+			statement.Target = GetObjectSpecifier(objectValue);
+			statement.GranteeType = granteeType;
+			// A role grantee is emitted as an identifier and an account's as a string literal, so only the role needs rooting.
+			statement.Grantee = granteeType == GranteeType.Role ? Schema.Object.EnsureRooted(grantee) : grantee;
+			// A lone statement emits without its terminator; D4Emitter adds one only inside a Block.
+			return new D4TextEmitter().Emit(statement) + ";\r\n";
+		}
+
+		/// <summary>The comment the script carries in place of a right assignment that authorizes nothing where it stands.</summary>
+		private static string DroppedAssignmentComment(GranteeType granteeType, string grantee, string rightName, bool isGranted, string reason)
+		{
+			return
+				String.Format
+				(
+					"// Not carried forward: the {0} of right {1} {2} {3} - {4}.\r\n",
+					isGranted ? "grant" : "revoke",
+					rightName,
+					isGranted ? "to" : "from",
+					granteeType == GranteeType.Role ? "role " + grantee : String.Format("user '{0}'", grantee),
+					reason
+				);
+		}
+
+		/// <summary>Names a catalog object in a security statement: an operator by name and signature, anything else by name.</summary>
+		/// <remarks>
+		/// Rooted, so that the statement resolves against the catalog rather than against wherever the replaying session's name
+		/// resolution path happens to point. The operand modifiers are not decoration: Schema.SignatureElement.Equals
+		/// distinguishes var from the other modifiers, and shipped libraries declare operators with var operands
+		/// (Frontend.Applications_DefaultDescription(var ARow : ...)), so a specifier that left them out would not resolve. This
+		/// is the shape Schema.Operator.EmitDropStatement emits, for the same reason.
+		/// </remarks>
+		private static CatalogObjectSpecifier GetObjectSpecifier(Schema.CatalogObject objectValue)
+		{
+			CatalogObjectSpecifier specifier = new CatalogObjectSpecifier();
+			Schema.Operator operatorValue = objectValue as Schema.Operator;
+			if (operatorValue == null)
+				specifier.ObjectName = Schema.Object.EnsureRooted(objectValue.Name);
+			else
+			{
+				specifier.ObjectName = Schema.Object.EnsureRooted(operatorValue.OperatorName);
+				specifier.IsOperator = true;
+				foreach (Schema.Operand operand in operatorValue.Operands)
+					specifier.FormalParameterSpecifiers.Add(new FormalParameterSpecifier(operand.Modifier, operand.DataType.EmitSpecifier(EmitMode.ForCopy)));
+			}
+			return specifier;
 		}
 
 		/// <summary>Returns a script to recreate the server state.</summary>
