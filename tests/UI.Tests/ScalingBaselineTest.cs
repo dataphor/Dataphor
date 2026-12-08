@@ -109,8 +109,21 @@ namespace Alphora.Dataphor.UI.Tests
 		private static readonly Regex _mode = new Regex(@"AutoScaleMode\s*=\s*(System\.Windows\.Forms\.)?AutoScaleMode\.", RegexOptions.Compiled);
 
 		/// <remarks>
+		/// <para>
 		/// Line-anchored, and with no receiver but <c>this.</c> or <c>base.</c>, so that a child control's own
 		/// <c>_someControl.Size</c> assignment is not a hit: what is looked for is a window stating its own size.
+		/// </para>
+		/// <para>
+		/// NOTE: this matches the one spelling, and a window can state an outer size in several others that go straight
+		/// past it - <c>Width</c>, <c>Height</c>, <c>Bounds</c>, <c>SetBounds</c>, <c>MinimumSize</c>, <c>MaximumSize</c>,
+		/// and a <c>Size</c> assignment continued from the line above. It is a guard against the spelling that was
+		/// actually got wrong, not a proof that no other reaches the same end. Two of those spellings are in the tree and
+		/// are both correct: <c>ExceptionForm</c> computes a <c>Bounds</c> from live font metrics, which already carry the
+		/// display's resolution, and <c>Dataphoria</c> restores a <c>Bounds</c> saved in device coordinates.
+		/// <c>ServerConnectForm</c>'s <c>MinimumSize</c> is the one that is not - <c>bug-minimum-size-stated-as-design-dots</c>
+		/// carries it, and widening this regex is that ticket's second arm, to be done when the site it would report is
+		/// fixed rather than before.
+		/// </para>
 		/// </remarks>
 		private static readonly Regex _outerSize = new Regex(@"^\s*(this\.|base\.)?Size\s*=", RegexOptions.Compiled);
 

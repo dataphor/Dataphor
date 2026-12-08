@@ -91,15 +91,23 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		/// a given resolution, and the resolution asked for here is always <see cref="DesignDotsPerInch"/> - the
 		/// resolution a design dot count is written for - rather than the display's, which is the whole point: what comes
 		/// back is a client size in design dots, for the scale pass to multiply like any other coordinate in the form.
-		/// The style pair is a parameter rather than taken from a <see cref="Form"/> because <c>Control.CreateParams</c>
-		/// is protected: only the form itself can read its own style, so it passes the pair in. A false answer cannot
-		/// arise from valid arguments, and a guessed chrome would quietly restore the defect this exists to prevent, so
-		/// one throws rather than falling back.</para>
+		/// The window's own <see cref="CreateParams"/> is a parameter rather than taken from a <see cref="Form"/> because
+		/// <c>Control.CreateParams</c> is protected: only the form itself can read its own, so it passes the object in -
+		/// the whole object rather than the two style words it holds, which leaves no argument order for a caller to get
+		/// wrong. A false answer cannot arise from valid arguments, and a guessed chrome would quietly restore the defect
+		/// this exists to prevent, so one throws rather than falling back.</para>
+		/// <para>The chrome is always asked for without a menu bar, and that is not an omission. A native menu bar is
+		/// unreachable in this framework - <c>Form.Menu</c> and <c>MainMenu</c> are among the .NET 10 members that
+		/// compile and then throw - and a <c>MenuStrip</c> is an ordinary child control sitting inside the client area.
+		/// <c>Form.SizeFromClientSize</c>, the framework's own conversion in the other direction, likewise asks for a
+		/// menu-less chrome whatever the form carries, so a menu-less chrome is what makes this its exact inverse:
+		/// measured 2026-12-08, asking for one with a menu bar leaves a form 20 dots shorter than the size asked for,
+		/// and does so for a form carrying a <c>MenuStrip</c> just the same.</para>
 		/// </remarks>
-		public static Size ClientSizeForWindow(int style, int exStyle, bool hasMenu, int width, int height)
+		public static Size ClientSizeForWindow(CreateParams parameters, int width, int height)
 		{
 			NativeMethods.RECT chrome = NativeMethods.RECT.EmptyRECT();
-			if (!UnsafeNativeMethods.AdjustWindowRectExForDpi(ref chrome, style, hasMenu, exStyle, DesignDotsPerInch))
+			if (!UnsafeNativeMethods.AdjustWindowRectExForDpi(ref chrome, parameters.Style, false, parameters.ExStyle, DesignDotsPerInch))
 				throw new Win32Exception();
 			return new Size(width - (chrome.right - chrome.left), height - (chrome.bottom - chrome.top));
 		}

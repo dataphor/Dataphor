@@ -58,10 +58,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// The width and height above are a window's, so what is assigned is the client area that window leaves: an
 			// outer Size has the non-client chrome inside it, Windows has already sized that chrome for the display by
 			// now, and the scale pass below would then double whatever smaller area was left. This line therefore has to
-			// come after anything that changes the style the chrome is computed from - FormBorderStyle, or a menu - and
-			// nothing above it does.
-			CreateParams parameters = CreateParams;
-			ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, TagFormWidth, TagFormHeight);
+			// come after anything that changes the window style the chrome is computed from - FormBorderStyle above all -
+			// and nothing above it does.
+			ClientSize = DisplayScale.ClientSizeForWindow(CreateParams, TagFormWidth, TagFormHeight);
 			Text = "Tag Editor Dialog";
 			SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
 			_labelName = new Label();
@@ -195,8 +194,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			AutoScaleMode = AutoScaleMode.Dpi;
 			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			// A client area rather than an outer Size, for the reason NameValueEdit's own comment above gives.
-			CreateParams parameters = CreateParams;
-			ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, TagFormWidth, TagFormHeight);
+			ClientSize = DisplayScale.ClientSizeForWindow(CreateParams, TagFormWidth, TagFormHeight);
 			Text = "Metadata Edit";
 			_radioButtonNone = new RadioButton();
 			_radioButtonNone.Text = "None";

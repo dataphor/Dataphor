@@ -93,11 +93,11 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			using (StyleBearingForm form = new StyleBearingForm())
 			{
+				CreateParams parameters = form.WindowCreateParams;
 				// The two design-time dialogs' own published sizes first, then three more for shape.
 				foreach (Size outer in new Size[] { new Size(300, 200), new Size(323, 300), new Size(200, 150), new Size(640, 480), new Size(1024, 768) })
 				{
-					CreateParams parameters = form.WindowCreateParams;
-					form.ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, outer.Width, outer.Height);
+					form.ClientSize = DisplayScale.ClientSizeForWindow(parameters, outer.Width, outer.Height);
 					Assert.That(form.Size, Is.EqualTo(outer), "the window size left by the client size answered for " + outer);
 				}
 			}
@@ -148,8 +148,8 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>
 		/// A window that tells a case its own style. <c>Control.CreateParams</c> is protected, which is why
-		/// <see cref="DisplayScale.ClientSizeForWindow"/> takes the style pair rather than a form: only a form can read
-		/// its own, and the two dialogs that call it do exactly this from inside their constructors.
+		/// <see cref="DisplayScale.ClientSizeForWindow"/> takes one rather than a form: only a form can read its own, and
+		/// the two dialogs that call it do exactly this from inside their constructors.
 		/// </summary>
 		private class StyleBearingForm : Form
 		{
