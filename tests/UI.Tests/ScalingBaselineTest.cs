@@ -35,8 +35,11 @@ namespace Alphora.Dataphor.UI.Tests
 	/// opening one of these files in a designer and moving a control rewrites the pair in the designer's order and
 	/// silently undoes the change. The list is matched both ways as well, so a dialog that gains absolute coordinates
 	/// without a baseline - or loses the one it had - is a diff here rather than a surprise on someone's screen.
-	/// <c>BaseForm</c> is deliberately not in it: its contents are recomputed from live font metrics on every layout,
-	/// and <c>docs/architecture/high-resolution.md</c> says why scaling them once would only do harm.
+	/// Two forms are deliberately not in it, and <c>docs/architecture/high-resolution.md</c> says why for both.
+	/// <c>BaseForm</c>'s contents are recomputed from live font metrics on every layout, so scaling them once would only
+	/// do harm. <c>CalendarPopup</c> in <c>DBDateLookup.cs</c> takes its size from a <c>MonthCalendar</c> that has
+	/// already sized itself for the display, which is a physical size, so a baseline would double it - do not put that
+	/// file back in the list to make a diff here go away.
 	/// </para>
 	/// <para>
 	/// The pairs are matched in order - the i-th <c>AutoScaleMode</c> assignment must come before the i-th baseline -
@@ -54,7 +57,6 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>The sources carrying the baseline, repository-relative. Matched both ways.</summary>
 		private static readonly string[] _carryingAScalingBaseline =
 		{
-			"src/windows/DAE.Client.Controls/DBDateLookup.cs",
 			"src/windows/DAE.Client.Controls/DBFileForm.cs",
 			// The design-time dialogs the development environment's property grid opens, by file rather than by form:
 			// the twelve of them are two forms in AdornExpressionDesigner.cs, eight in Editor.cs and one each in the

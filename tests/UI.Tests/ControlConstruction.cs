@@ -213,10 +213,25 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Forcing the handle first is what makes <see cref="Control.CreateControl"/> do its work: CreateControl is a
-		/// no-op while the control's visible chain is false, which it is under a host form that is never shown, and it
-		/// ignores that only once the handle exists. Together they run the handle, layout and paint setup - so without
-		/// both, a geometry pass would read every child at the coordinates it was constructed with.
+		/// Reading the handle is what does the work: creating a control's window runs its layout, which is what puts the
+		/// children a geometry pass reads at the coordinates their parent computed rather than the ones they were
+		/// constructed with. <see cref="Control.CreateControl"/> adds nothing under a host form that is never shown - it
+		/// needs the control's visible chain, which is false there, and reading the handle does not change that. Measured
+		/// 2026-12-08 with this sequence exactly: <c>DateLookup</c> comes back with a window of its own and its
+		/// <c>SpeedButton</c> and <c>DBDateTextBox</c> with none, and a <c>MonthCalendar</c> on a form treated the same
+		/// way keeps its 178-by-155 placeholder size. The call stays because it is what would do the work if anything
+		/// here were ever shown, and it is held to not throwing like the step before it.
+		/// </para>
+		/// <para>
+		/// NOTE: so this pass does not see a child whose size is decided by its own native window, no child here getting
+		/// one. A <c>MonthCalendar</c> is the worked example - it reports a placeholder until it has a window and then
+		/// resizes itself to a real month, and <c>PreferredSize</c> and <c>GetPreferredSize</c> report the placeholder
+		/// too - and that is the second reason the calendar popup's size was wrong for as long as it was: had
+		/// <c>CalendarPopup</c> carried the parameterless constructor this pass needs, the pass would have read its
+		/// calendar at the placeholder size inside a client area with room for it and called it a fit.
+		/// <see cref="CalendarPopupGeometryTest"/> covers that one popup by showing it, and
+		/// <c>debt-geometry-pass-reads-children-before-they-have-windows</c> in <c>tickets/backlog</c> is making this
+		/// pass see the class.
 		/// </para>
 		/// <para>
 		/// The loop is inside a multiple-assertion block so that one run names every control that fails rather than

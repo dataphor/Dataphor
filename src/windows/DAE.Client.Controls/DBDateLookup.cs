@@ -118,20 +118,24 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			_calendar.MouseUp += new MouseEventHandler(CalendarMouseUp);
 			_calendar.Parent = this;
 
-			// A 96-dot-per-inch scaling baseline, which is the identity at 96 and doubles this popup at 192. Mode before
-			// dimensions - the mode setter discards dimensions already recorded. It is the right correction even though
-			// the two lines below read a live control: measured 2026-11-29, a MonthCalendar with no window handle yet
-			// reports 176 wide at 96 dots per inch and 178 at 192, so what is read here is a resolution-independent
-			// default rather than a physical size, and scaling it is what makes the popup fit at all. NOTE: it still
-			// does not quite fit. The calendar settles at 192x175 at 96 dots per inch and 404x317 at 192 once it has a
-			// handle, against a popup of 196x155 and 396x314, so the bottom of the calendar is cut by 20 pixels at 96
-			// and by 3 at 192 - a defect of this arithmetic rather than of the resolution, present at every resolution
-			// and far smaller after this change than the 2x shortfall before it;
-			// bug-calendar-popup-sized-from-a-stale-calendar owns it.
-			AutoScaleMode = AutoScaleMode.Dpi;
-			AutoScaleDimensions = new SizeF(96F, 96F);
-			Width = _calendar.Width + 20;
-			Height = _calendar.Height + 2;
+			// A MonthCalendar reports a placeholder size - 178x155 at 96 dots per inch, 180x157 at 192, and PreferredSize
+			// answers the same - until it has a window of its own; only then does it ask Windows how wide a month really is
+			// and resize itself. So both handles are forced here, the form's first so that ClientSize accounts for the
+			// one-pixel border CreateParams adds on each side. It has to happen in the constructor rather than on the
+			// calendar's SizeChanged or in OnHandleCreated or OnShown: those fit too, but the OnLayout below positions this
+			// window on the first layout, which with no size set here runs while the form is still at its default 300x300
+			// and drops the popup off the screen. Measured 2026-12-08 at 96 and 192 dots per inch, with visual styles and
+			// without.
+			IntPtr formHandle = Handle;
+			IntPtr calendarHandle = _calendar.Handle;
+
+			// NOTE: this is the one form in src/windows laid out in absolute coordinates that carries no 96-by-96 scaling
+			// baseline, and must not carry one - its size is read from a control that has already sized itself for the
+			// display, so scaling it again doubles a physical size: measured, an 810x636 popup around a 404x317 calendar at
+			// 192 dots per inch. docs/architecture/high-resolution.md states that with the rest of the rule.
+			// NOTE: the calendar is the only child and sits at the origin, which is why the client area simply is its size.
+			// A popup that ever gains a second child has to size itself from more than _calendar.
+			ClientSize = _calendar.Size;
 
 			ResumeLayout(false);
 		}
@@ -164,8 +168,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 				{
 					if (location.X < screen.WorkingArea.Left)
 						location.X = screen.WorkingArea.Left;
+					// location.Y is the bottom edge of the control this popup drops from, so taking that control's height
+					// and the popup's off it puts the popup's bottom edge on the control's top edge. Not Top, which is this
+					// form's own top edge and has never been set by the time the first layout runs.
 					if (location.Y + Height > screen.WorkingArea.Bottom)
-						location.Y = Top - _parent.Height - Height;
+						location.Y = location.Y - _parent.Height - Height;
 					if (location.X + Width > screen.WorkingArea.Right)
 						location.X = screen.WorkingArea.Right - Width;
 					if (location.Y < screen.WorkingArea.Top)
