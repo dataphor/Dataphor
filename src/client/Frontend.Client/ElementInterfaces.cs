@@ -805,15 +805,18 @@ namespace Alphora.Dataphor.Frontend.Client
 	{
 		// Published
 		
-		/// <summary> The currently active notebook page. </summary> <doc/>
+		/// <summary> The notebook page the form opens on.  Defaults to the first page. </summary> <doc/>
 		/// <value> IBaseNotebookPage</value>
-		/// <remarks> The name of one of the child pages. </remarks>
+		/// <remarks> The name of one of the child pages.  This is the author's setting and the only one a document
+		/// holds; it does not follow the user from tab to tab.  Which page is showing is the Windows client's
+		/// Notebook.SelectedPage, which no document carries.</remarks>
 		IBaseNotebookPage ActivePage { get; set; }
 
-		/// <summary> Action triggered when the active page changes. </summary> <doc/>
+		/// <summary> Action triggered when the page showing changes. </summary> <doc/>
 		/// <value> <para>IAction</para>
 		/// <para>Default: (None)</para></value>
-		/// <remarks> An action in the same node tree.</remarks>
+		/// <remarks> An action in the same node tree.  Triggered by the user changing tabs as well as by the page
+		/// being set, which is why the name says active rather than opening.</remarks>
 		IAction OnActivePageChange { get; set; }
 	}
 

@@ -1142,6 +1142,13 @@ namespace Alphora.Dataphor.Frontend.Client
 			// rest of the session and dead in the document the designer saved.
 			if (Enabled)
 			{
+				// NOTE: the one remaining reader of a source's Enabled flag, and it now means only what the author
+				// wrote: a surrogate whose own open failed stays enabled with a null view, so this source shares that
+				// null view where it used to fall through and open its own.  Nothing in the repository can reach it -
+				// measured 2026-12-08, all 39 sourcelinktype attributes in the 54 form documents and their
+				// customizations say Detail.  If a surrogate link is ever used, decide here whether sharing a source
+				// that has no view should mean sharing nothing (this) or opening one of our own (test the view, not
+				// the flag), and write the choice down.
 				if ((_surrogate != null) && _surrogate.Enabled)
 					DataSource.DataSet = _surrogate.DataView;
 				else if (_expression != String.Empty)

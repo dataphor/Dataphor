@@ -45,12 +45,17 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <c>Active</c>, and <c>EmbedErrors</c> reaches the window only when the interface is active.
 	/// </para>
 	/// <para>
-	/// The two after them cover members an author does use - <c>Source.Enabled</c> and <c>Notebook.ActivePage</c> - which
-	/// no attribute can suppress, so each has to keep the author's value while the run time carries its own state
-	/// elsewhere. Activation is the step that introduces that state, so those two need a real server, a session and a
+	/// The three after them cover members an author does use - <c>Source.Enabled</c> and <c>Notebook.ActivePage</c> -
+	/// which no attribute can suppress, so each has to keep the author's value while the run time carries its own state
+	/// elsewhere. Activation is the step that introduces that state, so those three need a real server, a session and a
 	/// form that builds its window. Their root must be a form interface: the Windows session's <c>ReportErrors</c> falls
 	/// through to a modal <c>ErrorListForm</c> under <c>#if DEBUG</c> when it cannot find one, and nothing in a test run
 	/// would close that dialog.
+	/// </para>
+	/// <para>
+	/// The last case needs no server again: keeping the author's page is a question about the node tree rather than
+	/// about a running form, and the two gestures that reach it - a page moved and a page deleted - are a change to the
+	/// notebook's children either way.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -488,6 +493,80 @@ namespace Alphora.Dataphor.UI.Tests
 			finally
 			{
 				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// Dragging a notebook page into a new position does not throw away the opening page the author chose, and
+		/// deleting the page that <em>is</em> the opening page does clear the setting rather than leaving the save a
+		/// name no document can resolve.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Both gestures reach the notebook as a removal from its children, so a reference dropped on removal cannot
+		/// tell them apart. <c>DesignerNode.InternalMoveNode</c> moves a node by disowning it from its parent and
+		/// re-inserting it, so a move arrives as a removal followed by an addition and the page is the same page
+		/// afterwards; <c>Delete</c> and <c>Cut</c> call <c>Node.Dispose</c>, and the child collection disowns a child
+		/// that reports itself disposed, which is a removal with nothing coming back. What tells them apart is reading
+		/// the member rather than watching the children: the getter answers a page that is still a child of this
+		/// notebook, and the gap in the middle of a move is a gap nothing reads.
+		/// </para>
+		/// <para>
+		/// No server: the removal reaches <c>ChildrenChanged</c> whether the tree is running or not, and the assertion
+		/// that matters is on the saved document. The designer's tree is running, and the two cases above cover what
+		/// activation does to this member.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void MovingANotebookPageKeepsTheOpeningPageAndDeletingItClearsIt()
+		{
+			const string Document =
+				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
+				"  <notebook activepage=\"Second\" bop:name=\"Tabs\">\r\n" +
+				"    <notebookpage bop:name=\"First\" title=\"First\"><statictext bop:name=\"Text1\" text=\"one\" /></notebookpage>\r\n" +
+				"    <notebookpage bop:name=\"Second\" title=\"Second\"><statictext bop:name=\"Text2\" text=\"two\" /></notebookpage>\r\n" +
+				"  </notebook>\r\n" +
+				"</interface>";
+
+			Deserializer deserializer = new Deserializer(_nodeTypes);
+			object root = null;
+			try
+			{
+				root = deserializer.Deserialize(Document, _nodeTypes.CreateInstance(RootClassName));
+				Notebook notebook = (Notebook)((INode)root).FindNode("Tabs");
+				IBaseNotebookPage second = (IBaseNotebookPage)notebook.Children[1];
+				Assert.That(notebook.ActivePage, Is.SameAs(second), "the document's activepage did not reach the notebook, so this case proves nothing");
+
+				// The designer's drag, which is a disown and a re-insert of the very node the author named.
+				notebook.Children.DisownAt(1);
+				notebook.Children.Insert(0, second);
+				Assert.That
+				(
+					notebook.ActivePage, Is.SameAs(second),
+					"moving the page the author chose threw away the opening page"
+				);
+				Assert.That
+				(
+					ActivePageAttributes(Save(root, deserializer)), Is.EqualTo(new[] { "notebook=Second" }),
+					"the save lost the opening page the author chose because the page had been moved"
+				);
+
+				// The designer's delete, which disposes the node.
+				second.Dispose();
+				Assert.That
+				(
+					notebook.ActivePage, Is.Null,
+					"deleting the page the author chose left the notebook naming a page that is gone"
+				);
+				Assert.That
+				(
+					ActivePageAttributes(Save(root, deserializer)), Is.Empty,
+					"the save named a page the document no longer contains"
+				);
+			}
+			finally
+			{
+				((IDisposable)root)?.Dispose();
 			}
 		}
 

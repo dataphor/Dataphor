@@ -90,17 +90,26 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		private IBaseNotebookPage _activePage;
 		/// <summary> The page the form opens on: the author's setting, and the only one a document holds. </summary>
 		/// <remarks>
+		/// <para>
 		/// The getter answers what the author chose, not which page is on top - <see cref="SelectedPage"/> answers
 		/// that.  Assigning this member is a choice about the document, so it is recorded whether the form is running
 		/// or not: the form designer's property grid edits a tree that is already active, and recording only while
 		/// inactive would leave an author unable to set the opening page at all.  What must not be recorded is the
 		/// user clicking a tab, and that reaches <see cref="SetActive"/> through the tab control, never this setter.
+		/// </para>
+		/// <para>
+		/// The getter answers only a page that is still one of this notebook's children, so that a save can never write
+		/// a name the document cannot resolve - a page may have been deleted or dragged into another notebook since.
+		/// The field is kept rather than cleared, because the form designer moves a node by disowning it and
+		/// re-inserting it: clearing on the removal would lose the author's opening page every time that page was
+		/// dragged into a new position, and the gap between the two is a gap nothing reads.
+		/// </para>
 		/// </remarks>
 		[TypeConverter(typeof(NodeReferenceConverter))]
 		[Description("The notebook page the form opens on.  Defaults to the first page.")]
 		public IBaseNotebookPage ActivePage
 		{
-			get { return _activePage; }
+			get { return ((_activePage == null) || IsChildNode(_activePage)) ? _activePage : null; }
 			set
 			{
 				if ((value != null) && (!IsChildNode(value)))
@@ -147,7 +156,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		private IAction _onActivePageChange;
 		[TypeConverter(typeof(NodeReferenceConverter))]
-		[Description("Action triggered when the active page changes.")]
+		[Description("Action triggered when the page showing changes.")]
 		public IAction OnActivePageChange
 		{
 			get { return _onActivePageChange; }
@@ -173,7 +182,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// The page to show is the one the author named, or the first child.  Computed into SelectedPage rather than
 			// recorded in ActivePage, so that a notebook the author gave no activepage does not gain one in the document
 			// the form designer saves.  Done before calling base so the child will know that it will be active.
-			_selectedPage = _activePage;
+			_selectedPage = ActivePage;
 			if ((_selectedPage == null) && (Children.Count > 0))
 				_selectedPage = (IBaseNotebookPage)Children[0];
 
@@ -196,10 +205,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected override void ChildrenChanged()
 		{
 			base.ChildrenChanged();
-			// A page that has left the tree is no longer one this notebook can name: an authored reference left in
-			// place would be saved as a name no document can resolve, the designer being where pages are deleted.
-			if ((_activePage != null) && !IsChildNode(_activePage))
-				_activePage = null;
+			// A page that has left the tree is not one to show or lay out.  Only the showing page is dropped here: a
+			// removal is as often a move as a deletion, and the author's page is filtered by its own getter instead.
 			if ((_selectedPage != null) && !IsChildNode(_selectedPage))
 				_selectedPage = null;
 			if ((_selectedPage == null) && (Children.Count > 0))
