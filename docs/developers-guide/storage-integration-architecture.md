@@ -235,7 +235,7 @@ Catalog reconciliation for a table proceeds as follows:
 
 Tables imported into the Dataphor Server by this process will be named using the name of the table in the target system, namespace qualified with the name of the device. For example, if a device called Pubs is reconciled against the pubs sample database that ships with Microsoft SQL Server, the Dataphor Server will include a table called Pubs.authors.
 
-Data types for the columns of imported tables will be matched as closely as possible to the system-provided types of the Dataphor Server. If a data type cannot be reconciled, an appropriate error will be given.
+Data types for the columns of imported tables will be matched as closely as possible to the system-provided types of the Dataphor Server. A column whose type in the target system the device does not map is **left out of the imported table variable**, which is not an error: the import proceeds and the table variable has fewer columns than the table it was imported from. Each such column is reported in two places - a warning in the instance log naming the device, the table, the column and its type in the target system, and a `Storage.ExcludedColumns` tag on the imported table variable listing them. The tag is put on a table variable the import creates; a table variable already in the catalog is brought up to date in its columns, keys and orders and not in its metadata, so for one of those the log is where the report is. To bring such a column into Dataphor, expose it through a view in the target system that casts it to a type the device maps, and reconcile the view.
 
 ### Storage Tags
 

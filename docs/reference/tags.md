@@ -236,6 +236,22 @@ Storage.Enforced = "true | false"
 - Reference Constraints
 - Catalog Constraints
 
+### ExcludedColumns
+
+Reports the columns a device left out of a table variable it reconciled from an existing table in the target system. A SQL device asks itself whether it maps each column's type in the target system, and a column of a type it does not map is left out of the table variable; where that happened, the reconciliation puts this tag on the table variable, listing one entry per column left out - the column's name in the target system and its type there, separated by a space, with the entries separated by a comma and a space. A table variable with every column mapped carries no such tag. The same exclusions are written to the instance log, one warning per column, and that is the half to read of a table variable already in the catalog: reconciliation brings an existing table variable's columns, keys and orders up to date, not its metadata, so a table variable reconciled before a release that reports exclusions does not acquire the tag.
+
+This tag is written by the Dataphor Server and read by people; nothing in the server reads it back, and setting it has no effect.
+
+**Syntax**
+
+```text
+Storage.ExcludedColumns = "<string>"
+```
+
+**Applicable On**
+
+- Table Variables
+
 ### IsClustered
 
 This tag has been deprecated. Use the DAE.IsClustered tag instead. For backwards compatibility, the Storage.IsClustered tag will continue to function as described in this documentation, but support for this tag will be dropped in a future version. Because the tag is deprecated, the compiler will automatically replace Storage.IsClustered tags with DAE.IsClustered tags.

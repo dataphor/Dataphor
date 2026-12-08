@@ -134,6 +134,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			Catalog description expects that the GetDeviceTablesExpression return result sets in the following form:
 			
 				// This result is expected to be ordered by TableSchema, TableName, OrdinalPosition (order in the table)
+				// One row per column, and no more: GetDeviceTables asks ShouldIncludeColumn of each row it reads, so a second
+				// row for a column already read is reported as a column the device excluded - of a table variable that has it.
 				TableSchema varchar(128),
 				TableName varchar(128),
 				ColumnName varchar(128),
@@ -2509,9 +2511,21 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// The wording says the device excluded the column and names its native type, rather than calling the type unsupported:
 		/// ShouldIncludeColumn is an extension point a custom device may override for reasons of its own.
 		/// </para>
+		/// <para>
+		/// The two halves do not reach equally far. The log warning is written every time the device reads its database's catalog.
+		/// The tag travels on this table variable, so it reaches the catalog only where the reconciliation creates the server's
+		/// table variable from this one: Device.ReconcileTable brings an existing table variable's columns, keys and orders up to
+		/// date and never its metadata, so a table variable reconciled into the catalog before this report existed does not gain
+		/// the tag on a later reconciliation. The log is the half to read of a catalog that already holds the table.
+		/// </para>
 		/// </remarks>
 		protected void ReportExcludedColumn(Plan plan, BaseTableVar localTableVar, string schemaName, string tableName, string nativeColumnName, string nativeDomainName)
 		{
+			// NOTE: one warning per excluded column, and GetDeviceTables reads the whole database where it is given no table - which
+			// is what the AvailableTables operator asks for, interactively. A database holding many tables of types the device does
+			// not map therefore logs a burst of these on each such call, and an instance running elevated on Windows writes each one
+			// to the Windows event log as well (see Server.LogMessage). If that ever shows up as noise or as slow, report each
+			// excluded type once per table rather than each column, or leave the per-column detail to the tag.
 			plan.ServerProcess.ServerSession.Server.LogMessage
 			(
 				LogEntryType.Warning,
@@ -2531,9 +2545,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			// excluded column reconciles to exactly the table variable it did before. Static and not inherited, as Storage.Name
 			// and Storage.Schema beside it are: it describes this physical table, and a table variable derived from it has no
 			// business carrying it.
-			// NOTE: the value grows with the number of excluded columns in one table. The per-column detail is in the log either
-			// way, so if a deployment ever meets a table wide enough for the value to be unwieldy, cap the tag and leave the log
-			// as the full record.
+			// NOTE: the value grows with the number of excluded columns in one table, and a column name holding a comma or a space
+			// makes its entries ambiguous to read. The per-column detail is in the log either way, so if a deployment ever meets
+			// a table that makes the value unwieldy or ambiguous, cap or restructure the tag and leave the log as the full record.
 			string excluded = D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedColumns", String.Empty);
 			string entry = String.Format("{0} {1}", nativeColumnName, nativeDomainName);
 			localTableVar.MetaData.Tags.AddOrUpdate("Storage.ExcludedColumns", excluded == String.Empty ? entry : excluded + ", " + entry, true);

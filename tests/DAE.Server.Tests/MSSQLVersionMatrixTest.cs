@@ -122,7 +122,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// device's one DateTime mapping would silently lose its sub-second part, and D4 has no time-zone-aware type to map
 		/// datetimeoffset to at all. feat-mssql-datetime2-column-mapping is where a mapping would come from. What changed is
 		/// that the exclusion is no longer silent: the device now logs a warning naming each column it left out and records
-		/// them in the reconciled table variable's Storage.ExcludedColumns tag, which ReconcilesAPreExistingSchema asserts.
+		/// them in the reconciled table variable's Storage.ExcludedColumns tag, which NamesTheColumnsItLeftOut asserts.
 		/// The two entries below stay null while the types stay unmapped; a release that maps one changes its entry, and the
 		/// failure message on that branch asks for what the device makes of it.
 		/// </para>
@@ -322,14 +322,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			Assert.That(_reconciliationErrors, Is.Empty, "Reconcile reported errors.");
 
-			int index = _instance.Server.Catalog.IndexOfName(QualifiedTableName);
-			Assert.That
-			(
-				index,
-				Is.GreaterThanOrEqualTo(0),
-				String.Format("the device did not reconcile {0} into the catalog at all. Table variables in the catalog: {1}.", QualifiedTableName, TableVarNames())
-			);
-			Schema.BaseTableVar tableVar = (Schema.BaseTableVar)_instance.Server.Catalog[index];
+			Schema.BaseTableVar tableVar = ReconciledTableVar(QualifiedTableName);
 
 			Dictionary<string, (string, string)> reconciled = new Dictionary<string, (string, string)>();
 			StringBuilder report = new StringBuilder();
@@ -352,33 +345,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(reconciled, Contains.Key(expected.Key).WithValue((expected.Value.D4Type, expected.Value.StorageLength)), String.Format("{0} did not reconcile as it did before.", expected.Key));
 
 			Assert.That(reconciled.Keys, Is.SubsetOf(ExpectedColumns.Keys), "the device reconciled a column this fixture does not know about.");
+		}
 
-			// The columns the device left out are named on the table variable, which is the half of the report that is persisted
-			// with the catalog; the other half is a warning per column in the instance log, which nothing here can read.
+		/// <summary>
+		/// The table variable says which columns the device left out of it, in a Storage.ExcludedColumns tag. That is the half of
+		/// the report that is persisted with the catalog; the other half is a warning per column in the instance log, which
+		/// nothing here can read.
+		/// </summary>
+		[Test]
+		public void NamesTheColumnsItLeftOut()
+		{
+			Schema.BaseTableVar tableVar = ReconciledTableVar(QualifiedTableName);
+
 			string excludedTag = D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedColumns", null);
 			Assert.That(excludedTag, Is.Not.Null, "the reconciled table variable has no Storage.ExcludedColumns tag, so nothing on it says which columns the device left out.");
 			TestContext.Progress.WriteLine("Storage.ExcludedColumns: {0}", excludedTag);
 
-			// One entry per column, each the native column name and the native type it has. The names are what this pins; the
-			// native type is only checked to be there, so that the type spellings are stated once - in CreateTheTable - rather
-			// than twice.
-			List<string> excludedColumns = new List<string>();
-			foreach (string entry in excludedTag.Split(", "))
-			{
-				string[] parts = entry.Split(' ');
-				Assert.That(parts.Length, Is.EqualTo(2), String.Format("\"{0}\" is not a column name followed by a native type; the whole tag reads \"{1}\".", entry, excludedTag));
-				excludedColumns.Add(parts[0]);
-			}
-
-			List<string> expectedExcluded = new List<string>();
-			foreach (KeyValuePair<string, (string D4Type, string StorageLength)> expected in ExpectedColumns)
-				if (expected.Value.D4Type == null)
-					expectedExcluded.Add(expected.Key);
-
 			// This is also what pins the fix to the sys.types join in MSSQLDevice.GetDeviceTablesExpression: before it, every
 			// nvarchar column came back from the device's catalog query twice, and the second row appeared here as a column
 			// called NVarcharColumn of native type sysname that the device had excluded - while the column itself reconciled.
-			Assert.That(excludedColumns, Is.EquivalentTo(expectedExcluded), String.Format("the tag does not name the columns the device left out; it reads \"{0}\".", excludedTag));
+			Assert.That(ExcludedColumnNames(excludedTag), Is.EquivalentTo(ColumnsExpectedToBeExcluded), String.Format("the tag does not name the columns the device left out; it reads \"{0}\".", excludedTag));
 		}
 
 		/// <summary>
@@ -389,14 +375,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void ATableWithNothingExcludedCarriesNoReport()
 		{
-			int index = _instance.Server.Catalog.IndexOfName(QualifiedMappedTableName);
-			Assert.That
-			(
-				index,
-				Is.GreaterThanOrEqualTo(0),
-				String.Format("the device did not reconcile {0} into the catalog at all. Table variables in the catalog: {1}.", QualifiedMappedTableName, TableVarNames())
-			);
-			Schema.BaseTableVar tableVar = (Schema.BaseTableVar)_instance.Server.Catalog[index];
+			Schema.BaseTableVar tableVar = ReconciledTableVar(QualifiedMappedTableName);
 
 			Assert.That(tableVar.Columns, Has.Count.EqualTo(3), "the device did not reconcile all three columns of a table whose every type it maps.");
 			Assert.That
@@ -405,6 +384,50 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Is.Null,
 				String.Format("{0} has nothing but columns the device maps, so it should carry no Storage.ExcludedColumns tag.", MappedTableName)
 			);
+		}
+
+		/// <summary>
+		/// The native column names the given Storage.ExcludedColumns value holds, asserting the shape of each entry on the way:
+		/// the native column name and the native type it has, separated by a space. The names are what NamesTheColumnsItLeftOut pins; the
+		/// native type is only checked to be there, so that the type spellings are stated once - in CreateTheTable - rather than
+		/// twice.
+		/// </summary>
+		private static List<string> ExcludedColumnNames(string excludedTag)
+		{
+			List<string> names = new List<string>();
+			foreach (string entry in excludedTag.Split(", "))
+			{
+				string[] parts = entry.Split(' ');
+				Assert.That(parts.Length, Is.EqualTo(2), String.Format("\"{0}\" is not a column name followed by a native type; the whole tag reads \"{1}\".", entry, excludedTag));
+				names.Add(parts[0]);
+			}
+			return names;
+		}
+
+		/// <summary>The columns of the table ExpectedColumns says the device does not reconcile, which are the ones it should report.</summary>
+		private static List<string> ColumnsExpectedToBeExcluded
+		{
+			get
+			{
+				List<string> names = new List<string>();
+				foreach (KeyValuePair<string, (string D4Type, string StorageLength)> expected in ExpectedColumns)
+					if (expected.Value.D4Type == null)
+						names.Add(expected.Key);
+				return names;
+			}
+		}
+
+		/// <summary>The table variable of the given name the setup's reconciliation left in the catalog.</summary>
+		private Schema.BaseTableVar ReconciledTableVar(string qualifiedName)
+		{
+			int index = _instance.Server.Catalog.IndexOfName(qualifiedName);
+			Assert.That
+			(
+				index,
+				Is.GreaterThanOrEqualTo(0),
+				String.Format("the device did not reconcile {0} into the catalog at all. Table variables in the catalog: {1}.", qualifiedName, TableVarNames())
+			);
+			return (Schema.BaseTableVar)_instance.Server.Catalog[index];
 		}
 
 		/// <summary>Every table variable the catalog holds, for the failure message when the one expected is not among them.</summary>
