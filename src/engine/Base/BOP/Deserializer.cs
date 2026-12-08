@@ -229,10 +229,22 @@ namespace Alphora.Dataphor.BOP
 		///	<returns> The instance containing the member named the simple (unqualified) name. </returns>
 		private static object FindMemberInstance(object LInstance, ref string LNamePath)
 		{
+			string qualifiedName = LNamePath;
 			int dotPos;
 			while ((dotPos = LNamePath.IndexOf('.')) >= 0)
 			{
-				LInstance = ReflectionUtility.GetMemberValue(ReflectionUtility.FindSimpleMember(LInstance.GetType(), LNamePath.Substring(0, dotPos)), LInstance);
+				string qualifier = LNamePath.Substring(0, dotPos);
+				Type instanceType = LInstance.GetType();
+				object qualifierValue = ReflectionUtility.GetMemberValue(ReflectionUtility.FindSimpleMember(instanceType, qualifier), LInstance);
+				// A qualifier with no value cannot be walked through. Reported rather than returned as null, which left
+				// both callers to dereference it: an author opening a document that carries such a name was told only
+				// "Object reference not set to an instance of an object." - no element, no member, nothing to act on.
+				// Documents carrying one are in the field, a designer save having written the form's run-time state out
+				// as <errorlist.*> and <params.*> elements, and the only way out of one is to delete the element by
+				// hand.
+				if (qualifierValue == null)
+					throw new BOPException(BOPException.Codes.QualifierHasNoValue, qualifier, instanceType.Name, qualifiedName);
+				LInstance = qualifierValue;
 				LNamePath = LNamePath.Substring(dotPos + 1);
 			};
 			return LInstance;

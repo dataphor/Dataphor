@@ -111,6 +111,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		}
 
 		private ErrorList _errorList;
+		// Not published: this is what went wrong while *this* session loaded and activated *this* form, which a form
+		// document has no place to hold. Without the attribute BOP publishes it anyway - GetPublishMethod checks IList
+		// before it checks whether a property can be written, and an ErrorList is a List<Exception> - so a designer
+		// save wrote one <errorlist.*> element per exception into the document, and no reader can read one back.
+		[Publish(PublishMethod.None)]
 		[Browsable(false)]
 		public ErrorList ErrorList { get { return _errorList; }	}
 

@@ -1482,6 +1482,12 @@ namespace Alphora.Dataphor.Frontend.Client
 		// Parameters
 		
 		private DataParams _params;
+		// Not published, for the reason DataView above is not: this is the programmatic parameter surface the running
+		// client sets - FormAction hands a form's main source the parameters the calling form supplied - while an
+		// author writes <dataargument> and <userargument> children instead. Without the attribute BOP publishes it,
+		// a DataParams being an IList, and a save of a live form wrote one <params.dataparam> element per parameter
+		// into the document; no reader can read one back.
+		[Publish(PublishMethod.None)]
 		public DataParams Params
 		{
 			get { return _params; }

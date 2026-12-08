@@ -84,4 +84,7 @@
 	<data name="101115">
 		<value>Warning: The read element type name ({0}) doesn't match the instance's class name ({1}).</value>
 	</data>
+	<data name="101116">
+		<value>A member named ({0}) of type ({1}) has no value, so the qualified name ({2}) cannot be resolved.</value>
+	</data>
 </root>

@@ -57,7 +57,10 @@ namespace Alphora.Dataphor.BOP
 			DelegatesNotSupported = 101114,
 
 			/// <summary>Error code 101115: "Warning: The read element type name ({0}) doesn't match the instance's class name ({1})."</summary>
-			TypeNameMismatch = 101115
+			TypeNameMismatch = 101115,
+
+			/// <summary>Error code 101116: "A member named ({0}) of type ({1}) has no value, so the qualified name ({2}) cannot be resolved."</summary>
+			QualifierHasNoValue = 101116
 		};
 
 		// Resource manager for this exception class
