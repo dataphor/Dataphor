@@ -96,8 +96,9 @@ docs/migration-notes/forms-and-the-windows-client.md	194ebed1201c	**A fixed numb
 docs/migration-notes/forms-and-the-windows-client.md	a3716a486e5a	**A data-bound tree indents one level further on
 docs/migration-notes/forms-and-the-windows-client.md	507cd1f55d32	**The small calendar that drops down from a
 docs/migration-notes/forms-and-the-windows-client.md	c4d5d0541b90	**The connection alias editor is taller, and four
-docs/migration-notes/forms-and-the-windows-client.md	f46eeafde5a2	**Saving a form in the designer keeps the
-docs/migration-notes/forms-and-the-windows-client.md	9bbbd8fc6605	**A form saved in the designer no longer
+docs/migration-notes/forms-and-the-windows-client/saving-in-the-designer.md	f46eeafde5a2	**Saving a form in the designer keeps the
+docs/migration-notes/forms-and-the-windows-client/saving-in-the-designer.md	9bbbd8fc6605	**A form saved in the designer no longer
+docs/migration-notes/forms-and-the-windows-client/saving-in-the-designer.md	ef88f21f2fa3	**A form saved in the designer no longer
 docs/migration-notes/extensions-engine.md	acfac7bd64af	The parse tree the D4 parser builds for
 docs/migration-notes/extensions-engine.md	2ea15e341dcc	The interface `Alphora.Dataphor.DAE.Server.IServerDTCTransaction` and the class `ServerDTCTransaction` are
 docs/migration-notes/extensions-engine.md	a67c620101b2	Disposing a bare `Engine` no longer clears the
@@ -272,5 +273,6 @@ docs/migration-notes/extensions-user-interface.md	0dc18d11f7a1	`Deserializer` an
 docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer` (namespace `Alphora.Dataphor.BOP`, assembly `Alphora.Dataphor`) reports a qualified
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
-docs/migration-notes/forms-and-the-windows-client.md	ef88f21f2fa3	**A form saved in the designer no longer
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
+docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element whose width a form document declares
+docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what

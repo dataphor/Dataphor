@@ -93,6 +93,16 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	{
 		DAE.Client.Controls.IncrementalSearch SearchControl { get; }
 		int AverageCharPixelWidth { get; }
+
+		/// <summary> What a count of characters costs in the search control's font, which is how each column of the
+		/// search turns its declared width into dots. </summary>
+		/// <remarks> Defaulted rather than declared bare so that an implementation outside this assembly keeps
+		/// compiling; the default measures the search control on every read, where <see cref="Search"/> overrides it with
+		/// the answer it measured once. </remarks>
+		CharacterWidths CharacterWidths
+		{
+			get { return Element.GetCharacterWidths(SearchControl); }
+		}
 	}
 
 	public interface IWindowsSearchColumn : ISearchColumn

@@ -177,14 +177,16 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			return new DAE.Client.Controls.DBTreeView();
 		}
 
-		private int _averageCharPixelWidth;
+		/// <summary> What a count of characters costs in the tree's font, measured once as the control is initialized.
+		/// </summary>
+		private CharacterWidths _characterWidths;
 
 		protected override void InitializeControl()
 		{
 			Control.BackColor = ((Session)HostNode.Session).Theme.TreeColor;
 			InternalUpdateTreeView();
 			InternalUpdateColumnName();
-			_averageCharPixelWidth = Element.GetAverageCharPixelWidth(Control);
+			_characterWidths = Element.GetCharacterWidths(Control);
 			base.InitializeControl();
 		}
 
@@ -208,7 +210,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				return
 					new Size
 					(
-						(_averageCharPixelWidth * _width) + (Control.Width - clientSize.Width) + WinForms.SystemInformation.VerticalScrollBarWidth, 
+						_characterWidths.DotsFor(_width) + (Control.Width - clientSize.Width) + WinForms.SystemInformation.VerticalScrollBarWidth, 
 						(TreeViewControl.ItemHeight * _height) + (Control.Width - clientSize.Width) + WinForms.SystemInformation.HorizontalScrollBarHeight
 					); 
 			}

@@ -427,14 +427,25 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		#endregion
 
-		// AverageCharPixelWidth
+		// CharacterWidths
 
-		private int _averageCharPixelWidth;
+		/// <summary> What a count of characters costs in this control's font, measured once as the control is activated.
+		/// An element's declared width is a count of characters, and <c>DotsFor</c> is what turns one into dots;
+		/// multiplying <see cref="AverageCharPixelWidth"/> instead leaves the text short of its own width.
+		/// </summary>
+		private CharacterWidths _characterWidths;
+		[Publish(PublishMethod.None)]
+		[Browsable(false)]
+		protected CharacterWidths CharacterWidths
+		{
+			get { return _characterWidths; }
+		}
+
 		[Publish(PublishMethod.None)]
 		[Browsable(false)]
 		protected int AverageCharPixelWidth
 		{
-			get { return _averageCharPixelWidth; }
+			get { return _characterWidths.AverageCharPixelWidth; }
 		}
 
 		// ColumnElement
@@ -469,7 +480,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			try
 			{
 				base.Activate();
-				_averageCharPixelWidth = Element.GetAverageCharPixelWidth(Control);
+				_characterWidths = Element.GetCharacterWidths(Control);
 			}
 			catch
 			{
@@ -579,7 +590,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		
 		protected virtual int GetControlMinWidth()
 		{
-			return _averageCharPixelWidth;
+			return AverageCharPixelWidth;
 		}
 		
 		protected virtual int GetControlNaturalHeight()
@@ -624,8 +635,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 	public abstract class AlignedElement : TitledElement, IAlignedElement
 	{
-		// DefaultWidth is a count of characters, not of dots: Width is multiplied by the font's average character width.
-		// MinWidth is declared and never read - GetControlMinWidth answers the average character width instead.
+		// DefaultWidth is a count of characters, not of dots: Width is put through CharacterWidths.DotsFor, which is what
+		// a count of characters costs in the control's own font.
+		// MinWidth is declared and never read - GetControlMinWidth answers one average character's width instead.
 		public const int DefaultWidth = 10;
 		public const int MinWidth = 16;
 
@@ -693,13 +705,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		protected override int GetControlNaturalWidth()
 		{
-			return _width * AverageCharPixelWidth;
+			return CharacterWidths.DotsFor(_width);
 		}
 		
 		protected override int GetControlMaxWidth()
 		{
 			if (_maxWidth > 0)
-				return _maxWidth * AverageCharPixelWidth;
+				return CharacterWidths.DotsFor(_maxWidth);
 			else
 				return WinForms.Screen.FromControl(Control).WorkingArea.Width;
 		}

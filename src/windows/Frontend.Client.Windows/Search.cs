@@ -47,7 +47,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		[Browsable(false)]
 		public int PixelWidth
 		{
-			get { return DisplayScale.Dots(BorderWidth) + (_width * ((IWindowsSearch)Parent).AverageCharPixelWidth); }
+			get { return DisplayScale.Dots(BorderWidth) + ((IWindowsSearch)Parent).CharacterWidths.DotsFor(_width); }
 		}
 		
 		// Hint
@@ -220,11 +220,19 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		public const int NaturalWidth = 40;
 		public const int MinWidth = 20;
 
-		private int _averageCharPixelWidth;
+		/// <summary> What a count of characters costs in the search control's font, measured once as the control is
+		/// initialized and read by every column of it. </summary>
+		private CharacterWidths _characterWidths;
+		[Browsable(false)]
+		public CharacterWidths CharacterWidths
+		{
+			get { return _characterWidths; }
+		}
+
 		[Browsable(false)]
 		public int AverageCharPixelWidth
 		{
-			get { return _averageCharPixelWidth; }
+			get { return _characterWidths.AverageCharPixelWidth; }
 		}
 
 		// TitleAlignment
@@ -281,7 +289,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			SearchControl.BackColor = ((Session)HostNode.Session).Theme.ContainerColor;
 			SearchControl.NoValueBackColor = ((Session)HostNode.Session).Theme.NoValueBackColor;
 			SearchControl.InvalidValueBackColor = ((Session)HostNode.Session).Theme.InvalidValueBackColor;
-			_averageCharPixelWidth = FormInterface.GetAverageCharPixelWidth(Control);
+			_characterWidths = FormInterface.GetCharacterWidths(Control);
 			InternalUpdateTitleAlignment();
 			base.InitializeControl();
 		}

@@ -573,7 +573,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 						(
 							text, 
 							Label.Font, 
-							(int)(graphics.MeasureString(Element.AverageChars, Label.Font).Width / AverageChars.Length) * _width
+							CharacterWidths.Measure(graphics, Label.Font).DotsFor(_width)
 						)
 					);
 			}

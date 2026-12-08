@@ -581,11 +581,21 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		// TODO: Localize this!
 
-		/// <summary> Calculates the average character width for the font of a given control. </summary>
+		/// <summary> Calculates the average character width for the font of a given control, rounded up. </summary>
+		/// <remarks> An element sizing itself from a count of characters wants <see cref="GetCharacterWidths"/> instead:
+		/// N characters of text cost more than N times this number. <see cref="CharacterWidths"/> says why. </remarks>
 		public static int GetAverageCharPixelWidth(WinForms.Control control)
 		{
+			return GetCharacterWidths(control).AverageCharPixelWidth;
+		}
+
+		/// <summary> Measures what a count of characters costs, in dots, in the font of a given control. </summary>
+		/// <remarks> Two string measurements and a Graphics of its own, so a caller that sizes itself more than once holds
+		/// the answer rather than asking again - every element here measures once, as its control is initialized. </remarks>
+		public static CharacterWidths GetCharacterWidths(WinForms.Control control)
+		{
 			using (Graphics graphics = control.CreateGraphics())
-				return (int)(graphics.MeasureString(AverageChars, control.Font).Width / (float)AverageChars.Length);
+				return CharacterWidths.Measure(graphics, control.Font);
 		}
 
 		/// <summary> Calculates the Height for the font of a given control. </summary>
@@ -595,5 +605,71 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		}
 
 		#endregion
+	}
+
+	/// <summary> What a count of characters costs, in dots, in one font. </summary>
+	/// <remarks>
+	/// <para>
+	/// An element declares its width as a count of characters - a form document's <c>width="10"</c>, a column's
+	/// <c>Frontend.Width</c> tag - and this is what turns that count into the dots the text is drawn in.
+	/// <see cref="Graphics.MeasureString(string, Font)"/> answers <c>N x advance + overhead</c> rather than N times a
+	/// per-character width: it adds a fixed layout padding to whatever it is given, whole and once, however long the
+	/// string is (4 dots at 96 dots per inch in the font the client runs with, 8 at 192). So the advance and the
+	/// overhead have to be measured apart and the overhead added once per string.
+	/// </para>
+	/// <para>
+	/// Dividing one sample string's measured width by its own length - which is what every caller here used to do -
+	/// hands a short string only its own fraction of that padding, and truncating the division throws away up to a
+	/// further dot per character. Measured 2026-12-08 at 96 dots per inch: a ten-character date column sized that way
+	/// got 60 dots where <c>11/29/2026</c> needs 66.9, so the date lost its last digit, and rounding the division up
+	/// instead still leaves a four-character year column 1.6 dots short of <c>1999</c>. The shortfall shrinks with the
+	/// display's resolution but does not go away: the missing overhead scales with it.
+	/// </para>
+	/// <para>
+	/// Reading the advance off the slope of two measurements is exact, not an approximation: measured 2026-12-08, the
+	/// decomposition reproduces <see cref="Graphics.MeasureString(string, Font)"/> of three copies of
+	/// <see cref="Element.AverageChars"/> to the float.
+	/// </para>
+	/// <para>
+	/// A count of characters is still a count of <em>average</em> characters. A value wider than that clips, as it
+	/// always has - five W's need 61.7 dots where five average characters are 39 - and nothing here promises otherwise.
+	/// </para>
+	/// </remarks>
+	public struct CharacterWidths
+	{
+		private CharacterWidths(float advance, float overhead)
+		{
+			_advance = advance;
+			_overhead = overhead;
+		}
+
+		/// <summary> Decomposes a font into the width one average character advances the pen and the fixed layout
+		/// overhead a measured string carries. </summary>
+		public static CharacterWidths Measure(Graphics graphics, Font font)
+		{
+			// Two lengths, so that the overhead - which is in both measurements once - falls out of the difference.
+			float one = graphics.MeasureString(Element.AverageChars, font).Width;
+			float two = graphics.MeasureString(Element.AverageChars + Element.AverageChars, font).Width;
+			float advance = (two - one) / Element.AverageChars.Length;
+			return new CharacterWidths(advance, one - (Element.AverageChars.Length * advance));
+		}
+
+		private readonly float _advance;
+		/// <summary> The width of one average character, rounded up. </summary>
+		public int AverageCharPixelWidth
+		{
+			get { return (int)Math.Ceiling(_advance); }
+		}
+
+		private readonly float _overhead;
+
+		/// <summary> The dots the given number of average characters needs in order to be drawn whole. </summary>
+		public int DotsFor(int characters)
+		{
+			// No characters, no overhead: MeasureString of the empty string is zero, not the padding.
+			if (characters <= 0)
+				return 0;
+			return (int)Math.Ceiling((characters * _advance) + _overhead);
+		}
 	}
 }

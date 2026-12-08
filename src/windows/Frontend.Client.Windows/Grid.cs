@@ -145,9 +145,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			{
 				titleWidth = (int)graphics.MeasureString(_actualTitle, grid.Font).Width;
 			}
+			// The grid widens each header column by the cell padding on both sides and takes one padding off each side
+			// again when it draws the cell, so what is answered here is the text area and needs no padding added to it.
 			return Math.Max
 			(
-				_width * ((Grid)Parent).AverageCharPixelWidth,
+				((Grid)Parent).CharacterWidths.DotsFor(_width),
 				titleWidth + grid.CellPadding.Width
 			);
 		}
@@ -932,14 +934,23 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				((IInterface)FindParent(typeof(IInterface))).PerformDefaultAction();
 		}
 
-		// AverageCharPixelWidth
+		// CharacterWidths
 
-		private int _averageCharPixelWidth;
+		/// <summary> What a count of characters costs in the grid's font, measured once as the grid is initialized and
+		/// read by every column of it. </summary>
+		private CharacterWidths _characterWidths;
+		[Publish(PublishMethod.None)]
+		[Browsable(false)]
+		public CharacterWidths CharacterWidths
+		{
+			get { return _characterWidths; }
+		}
+
 		[Publish(PublishMethod.None)]
 		[Browsable(false)]
 		public int AverageCharPixelWidth
 		{
-			get { return _averageCharPixelWidth; }
+			get { return _characterWidths.AverageCharPixelWidth; }
 		}
 		
 		// DataElement
@@ -971,7 +982,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			GridControl.HighlightColor = ((Session)HostNode.Session).Theme.HighlightColor;
 			GridControl.NoValueBackColor = ((Session)HostNode.Session).Theme.NoValueBackColor;
 			GridControl.DoubleClick += new EventHandler(GridDoubleClicked);
-			_averageCharPixelWidth = Element.GetAverageCharPixelWidth(GridControl);
+			_characterWidths = Element.GetCharacterWidths(GridControl);
 			InternalUpdateGrid();
 			base.InitializeControl();
 		}
@@ -1031,8 +1042,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				{
 					DAE.Client.Controls.GridColumn column = GridControl.Columns[i];
 					if (column.Visible)
-						// The column's own width is already in device dots - it is characters times a measured character width - but
-						// the gap beside it is four design dots.
+						// The column's own width is already in device dots - it is what a count of characters costs in the grid's
+						// own font - but the gap beside it is four design dots.
 						pixelWidth += column.Width + DisplayScale.Dots(4);
 				}
 				return MinSize + new Size(pixelWidth, (GridControl.MinRowHeight * RowCount));
