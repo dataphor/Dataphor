@@ -52,6 +52,7 @@ docs/migration-notes/d4-values.md	1480d34c7b81	An operator that returns a result
 docs/migration-notes/d4-values.md	abd07e3ba777	Writing a picture or document value through its
 docs/migration-notes/d4-values.md	849f40980db0	A copy of a picture or document value
 docs/migration-notes/d4-values.md	7de1942f57a7	A list of a type the engine keeps
+docs/migration-notes/d4-values.md	ec2f7062682d	Every turn of a `foreach` over a cursor
 docs/migration-notes/catalog-and-libraries.md	50ad09fa7120	The embedded catalog store is SQLite; SQL Server
 docs/migration-notes/catalog-and-libraries.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
 docs/migration-notes/catalog-and-libraries.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
@@ -105,7 +106,7 @@ docs/migration-notes/extensions-engine/value-ownership.md	74d2505b7586	`Instruct
 docs/migration-notes/extensions-engine/value-ownership.md	2ae4e83aaa74	`Alphora.Dataphor.DAE.Runtime.Data.ListValue` now honours `DataValue.ValuesOwned` as `Row` does: it
 docs/migration-notes/extensions-engine/value-ownership.md	75745e6b676a	A call whose argument raises now releases the
 docs/migration-notes/extensions-engine/value-ownership.md	2a10e76ae095	A `foreach` over a variable the enclosing block
-docs/migration-notes/extensions-engine/value-ownership.md	230115a18568	Passing a `foreach` loop variable to an operator's
+docs/migration-notes/extensions-engine/value-ownership.md	b9bfd174789b	Passing a `foreach` loop variable to an operator's
 docs/migration-notes/extensions-engine/value-ownership.md	727613fc5b0d	`IfNil` now gives back the value it was
 docs/migration-notes/extensions-engine/value-ownership.md	df95ff5407dc	A D4 cursor left open is now closed
 docs/migration-notes/extensions-engine/value-ownership.md	e23d6de520ff	Row equality now gives back the rows it

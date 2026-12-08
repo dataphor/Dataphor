@@ -1109,7 +1109,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								{
 									try
 									{
-										// Select row...
+										// The loan is renewed at the top of every turn: the body may have stored something else in
+										// this slot, and the loop variable has to hold the row this turn is on from the top of the
+										// turn. A plain Poke, not PokeOwned, because the loop goes on reading into this one row -
+										// see the NOTE on AssignmentNode's borrowed branch in ImperativeNodes.cs.
+										program.Stack.Poke(stackIndex, row);
 										CursorSelect(program, cursor, row);
 										var returnResult = Nodes[1].Execute(program);
 										if (returnResult != null)
@@ -1451,7 +1455,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 									{
 										try
 										{
-											// Select row...
+											// The loan is renewed at the top of every turn: the body may have stored something else in
+											// this slot, and the loop variable has to hold the row this turn is on from the top of the
+											// turn. A plain Poke, not PokeOwned, because the loop goes on reading into this one row -
+											// see the NOTE on AssignmentNode's borrowed branch in ImperativeNodes.cs.
+											program.Stack.Poke(stackIndex, row);
 											CursorSelect(program, cursor, row);
 											var resultRow = Nodes[1].Execute(program) as IRow;
 											if (resultRow != null)

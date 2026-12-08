@@ -20,7 +20,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The rest of the cases are the limits of the rule: slots whose value belongs to something else, which an
 	/// assignment must leave alone. AssigningToTheVariableOfAForEachOverACursorLeavesTheLoopIntact is the loan a loop
 	/// makes - the loop variable holds the one row value the cursor goes on reading into, and releasing it left the
-	/// next iteration selecting into a disposed row. The three cases from
+	/// next iteration selecting into a disposed row. EveryTurnOfAForEachReadsItsOwnRow is the other side of that
+	/// loan, and the one case here that is not about streams at all: the loop renews the loan at the top of every
+	/// turn, so an assignment in the body reaches only the turn it happened on. The cursor form stored the row once,
+	/// before the iteration, and so kept what the body had written for the rest of the loop
+	/// (bug-a-cursor-loop-variable-stays-stale-once-written). The three cases from
 	/// AssigningAfterAForEachReleasesTheValueItReplaces are the two ends of that loan, each of which the engine got
 	/// wrong: the mark on the slot was set and never cleared, so once a loop over a variable the script had declared
 	/// itself had finished, every assignment to that variable for the rest of the scope released nothing; and the loop
@@ -88,10 +92,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// already declared - and are marked as lending them in two different places.
 		/// </summary>
 		/// <remarks>
-		/// Assigning to a foreach loop variable is a programming error - the next iteration overwrites it - and it
-		/// still leaks the value assigned, so these assertions are that the loop completes and sees every row, not on
-		/// the stream count. A foreach over a list is not covered: a list operand is copied into the loop, so the
-		/// elements it lends belong to that copy and no caller value is at risk.
+		/// Assigning to a foreach loop variable is a programming error - the top of the next turn overwrites it - and
+		/// it still leaks the value assigned, so these assertions are that the loop runs to its end and counts every
+		/// row, not on the stream count. That the loop also *reads* its own row on every turn is a separate rule, and
+		/// EveryTurnOfAForEachReadsItsOwnRow below is what pins it: the counting here is done with a variable of its
+		/// own and would pass over a loop walking one stale row. A foreach over a list is not covered: a list operand
+		/// is copied into the loop, so the elements it lends belong to that copy and no caller value is at risk.
 		/// </remarks>
 		[Test]
 		public void AssigningToTheVariableOfAForEachOverACursorLeavesTheLoopIntact()
@@ -137,6 +143,102 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							end;
 						"
 					);
+				}
+			);
+		}
+
+		/// <summary>
+		/// Every turn of a foreach reads the row or element that turn is on, whatever the body has written to the
+		/// loop variable: the loop stores its own value in the slot again at the top of each turn. The cursor form
+		/// did not - it filled its one row before the iteration began and stored that row once - so an assignment
+		/// anywhere in the body replaced what the slot held for the rest of the loop, and every later turn read the
+		/// assigned value instead of its own row, with no error and nothing left behind
+		/// (bug-a-cursor-loop-variable-stays-stale-once-written). The expansion in
+		/// docs/developers-guide/d4-imperative-statements.md, under Foreach Statement, is the specification: its
+		/// cursor arm assigns the loop variable inside the loop, as its list arm does.
+		/// Three shapes, because the lending code is held in three hand-kept copies and a fix to two of the three is
+		/// the thing to prevent: the statement form over a cursor (ForEachNode), the same statement over a list,
+		/// which always behaved this way and is what the cursor form is measured against, and the expression form
+		/// over a cursor (ListForEachNode), reached through an operator writing back through a var parameter because
+		/// that is the only way an expression can write to the loop variable. The third copy, TableForEachNode, has
+		/// the same change and no case: the compiler cannot build one, which the NOTE: at that class records.
+		/// </summary>
+		/// <remarks>
+		/// Each shape records the ID it read and then writes to its loop variable, on the first turn only, so that
+		/// every shape reads 1, 2, 3 where the loan is renewed and 1, 9, 9 where it is not, and a regression reports
+		/// the sequence the loop saw. That is what no other case here asserts: the cases around this one count their
+		/// turns with a variable of their own, so they pass over a loop that walked the same stale row three times.
+		/// Not on the stream count, which this rule does not change - an assignment to a
+		/// loop variable leaks what it displaces either way, measured equal before and after, and the case above and
+		/// the operand fixture's var-operand case are what pin that. One Assert.Multiple over the three shapes, so
+		/// one shape's failure does not hide the shapes after it.
+		/// </remarks>
+		[Test]
+		public void EveryTurnOfAForEachReadsItsOwnRow()
+		{
+			ExecuteScript
+			(
+				@"
+					create table ZW in System.Temp { ID : Integer, B : Binary, key { ID } };
+					insert table { row { 1 ID, Binary('00F1') B }, row { 2 ID, Binary('00F2') B }, row { 3 ID, Binary('00F3') B } } into ZW;
+
+					create operator ZTurnsOverACursor() : String
+					begin
+						result := '';
+						var LRow : row { ID : Integer, B : Binary };
+						var LTurn : Integer := 0;
+						foreach LRow in cursor(ZW) do
+						begin
+							LTurn := LTurn + 1;
+							result := result + LRow.ID.ToString();
+							if LTurn = 1 then
+								LRow := row { 9 ID, Binary('0009') B };
+						end;
+					end;
+
+					create operator ZTurnsOverAList() : String
+					begin
+						result := '';
+						var LRow : row { ID : Integer, B : Binary };
+						var LTurn : Integer := 0;
+						foreach LRow in { row { 1 ID, Binary('00F1') B }, row { 2 ID, Binary('00F2') B }, row { 3 ID, Binary('00F3') B } } do
+						begin
+							LTurn := LTurn + 1;
+							result := result + LRow.ID.ToString();
+							if LTurn = 1 then
+								LRow := row { 9 ID, Binary('0009') B };
+						end;
+					end;
+
+					// Reads the ID before it writes, and writes only on the turn that reads row 1, so that the shape
+					// matches the two statement forms: over a stale slot the later turns read 9 and leave it alone.
+					create operator ZStampRow(var ARow : row { ID : Integer, B : Binary }) : Integer
+					begin
+						result := ARow.ID;
+						if ARow.ID = 1 then
+							ARow := row { 9 ID, Binary('0009') B };
+					end;
+
+					create operator ZTurnsOverACursorExpression() : String
+					begin
+						result := '';
+						var LRow : row { ID : Integer, B : Binary };
+						var LSeen : list(Integer) := foreach LRow in cursor(ZW) do ZStampRow(var LRow);
+						for var LIndex : Integer := 0 to LSeen.Count() - 1 do
+							result := result + LSeen[LIndex].ToString();
+					end;
+				"
+			);
+
+			// One Assert.Multiple over the three shapes, so that a shape-specific regression is not hidden by another
+			// shape's failure.
+			Assert.Multiple
+			(
+				() =>
+				{
+					Assert.That(TurnsSeenBy("ZTurnsOverACursor()"), Is.EqualTo("123"), "the statement form over a cursor: the loop did not read its own row on every turn.");
+					Assert.That(TurnsSeenBy("ZTurnsOverAList()"), Is.EqualTo("123"), "the statement form over a list: the loop did not read its own element on every turn.");
+					Assert.That(TurnsSeenBy("ZTurnsOverACursorExpression()"), Is.EqualTo("123"), "the expression form over a cursor: the loop did not read its own row on every turn.");
 				}
 			);
 		}
@@ -403,6 +505,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private void AssertForEachSeesBothRows(string form, string script)
 		{
 			Assert.That(() => ExecuteScript(script), Throws.Nothing, form + ": the loop did not survive an assignment to its variable.");
+		}
+
+		/// <summary>The IDs one of EveryTurnOfAForEachReadsItsOwnRow's loop operators read, in the order its turns read them.</summary>
+		private string TurnsSeenBy(string invocation)
+		{
+			return (string)Process.Evaluate(invocation, null).AsNative;
 		}
 	}
 }

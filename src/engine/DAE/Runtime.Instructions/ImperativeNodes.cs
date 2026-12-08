@@ -435,7 +435,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								{
 									try
 									{
-										// Select row...
+										// The loan is renewed at the top of every turn: the body may have stored something else in
+										// this slot, and the loop variable has to hold the row this turn is on from the top of the
+										// turn. A plain Poke, not PokeOwned, because the loop goes on reading into this one row -
+										// see the NOTE on AssignmentNode's borrowed branch in ImperativeNodes.cs.
+										program.Stack.Poke(stackIndex, row);
 										CursorSelect(program, cursor, row);
 										Nodes[1].Execute(program);
 									}
@@ -1654,18 +1658,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// into a disposed row. What such an assignment displaces is leaked. That is harmless for the row or
 				// element the loop lent - the loop's own row, or the source list, releases that - and leaks the value a
 				// previous assignment in the same body put there, which the next plain store into the slot, or the loop
-				// nulling it on the way out, displaces in turn. Assigning to a loop variable is an error in any case, and
-				// what follows the assignment differs by loop: over a list the next iteration overwrites the slot with
-				// the next element, while over a cursor it does not - ForEachNode fills its one row before the iteration
-				// rather than inside it, so the slot keeps what was stored here and every later iteration reads that
-				// instead of its own row (bug-a-cursor-loop-variable-stays-stale-once-written). The mark reaches only the
-				// body of the loop that lends the slot, so an assignment after the loop takes the owned branch below; see
+				// nulling it on the way out, displaces in turn. Assigning to a loop variable is an error in any case: the
+				// top of the next turn stores the loop's value in the slot again - the next element over a list, the loop's
+				// own row over a cursor - and that is where the displaced value is orphaned. The mark reaches only the body
+				// of the loop that lends the slot, so an assignment after the loop takes the owned branch below; see
 				// Symbol.IsBorrowed.
 				// The var operand write-back reaches this slot the same way and leaks the same one value: a call that
 				// takes the caller's loop variable by reference is given a copy of it (CallNode.ReferencesABorrowedSlot),
 				// and where the body replaced that copy, InstructionNodeBase.CleanupOperand pokes the replacement in
-				// here - a plain store like this one, with the same leak and the same two outcomes by loop. Measured equal
-				// to this branch's own leak, which is why collecting either means the loop releasing what its slot holds
+				// here - a plain store like this one, with the same leak and the same outcome. Measured equal to this
+				// branch's own leak, which is why collecting either means the loop releasing what its slot holds
 				// whenever that is not the value it lent, a design deliberately not taken.
 				program.Stack.Poke(location, objectValue);
 			else
