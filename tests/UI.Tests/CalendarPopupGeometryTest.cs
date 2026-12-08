@@ -130,17 +130,16 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>
 		/// A host for the popup to drop from, with a window handle - which is all the popup needs of it, the layout
-		/// that positions the popup asking the host where it is on screen - and far enough off any screen that showing
-		/// the popup over it still leaves the popup to be clamped into a working area rather than placed in one.
+		/// that positions the popup asking the host where it is on screen - and off every screen, by the construction
+		/// pass's own recipe, so that showing the popup over it leaves the popup to be clamped into a working area
+		/// rather than placed over whatever the tester is looking at.
 		/// </summary>
 		private static Form NewOffscreenHost()
 		{
 			Form host = new Form();
 			try
 			{
-				host.ShowInTaskbar = false;
-				host.StartPosition = FormStartPosition.Manual;
-				host.Location = new Point(-32000, -32000);
+				ControlConstruction.MoveOffscreen(host);
 				IntPtr unused = host.Handle;
 				return host;
 			}

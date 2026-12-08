@@ -417,8 +417,8 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 		}
 
-		/// <summary> No form here is ever shown; the position keeps one off every plausible screen even if one were. </summary>
-		private static void MoveOffscreen(Form form)
+		/// <summary> Off every plausible screen, so a form left here is out of the way whether or not anything shows it. </summary>
+		public static void MoveOffscreen(Form form)
 		{
 			form.ShowInTaskbar = false;
 			form.StartPosition = FormStartPosition.Manual;

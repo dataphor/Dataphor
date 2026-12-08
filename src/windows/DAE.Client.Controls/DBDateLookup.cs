@@ -125,7 +125,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			// calendar's SizeChanged or in OnHandleCreated or OnShown: those fit too, but the OnLayout below positions this
 			// window on the first layout, which with no size set here runs while the form is still at its default 300x300
 			// and drops the popup off the screen. Measured 2026-12-08 at 96 and 192 dots per inch, with visual styles and
-			// without.
+			// without. The SuspendLayout above has to go on bracketing the two handles and the size below them for the same
+			// reason: the layout that positions this window has to be the first one after the size is set.
+			// NOTE: so constructing one of these creates two windows, where it used to create none. Nothing constructs a
+			// CalendarPopup without disposing it - DateLookup holds the one it opens in _popupForm and disposes it - but a
+			// caller that abandons one leaks two handles for the life of the process rather than being collected, and a
+			// class derived from this one has its own constructor body run after the windows already exist.
 			IntPtr formHandle = Handle;
 			IntPtr calendarHandle = _calendar.Handle;
 
@@ -161,18 +166,18 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 			if ((_parent != null) && _initialLayout)
 			{	
 				_initialLayout = false;
-				Point location = _parent.PointToScreen(Point.Empty);
-				location.Y += _parent.Height;
+				Point parentOnScreen = _parent.PointToScreen(Point.Empty);
+				Point location = new Point(parentOnScreen.X, parentOnScreen.Y + _parent.Height);
 				Screen screen = Screen.FromControl(_parent);
 				if (!screen.WorkingArea.IsEmpty)
 				{
 					if (location.X < screen.WorkingArea.Left)
 						location.X = screen.WorkingArea.Left;
-					// location.Y is the bottom edge of the control this popup drops from, so taking that control's height
-					// and the popup's off it puts the popup's bottom edge on the control's top edge. Not Top, which is this
-					// form's own top edge and has never been set by the time the first layout runs.
+					// No room below the control this popup drops from, so the popup's bottom edge goes on that control's top
+					// edge. Deliberately not Top, which is this form's own top edge and has never been set by the time the
+					// first layout runs.
 					if (location.Y + Height > screen.WorkingArea.Bottom)
-						location.Y = location.Y - _parent.Height - Height;
+						location.Y = parentOnScreen.Y - Height;
 					if (location.X + Width > screen.WorkingArea.Right)
 						location.X = screen.WorkingArea.Right - Width;
 					if (location.Y < screen.WorkingArea.Top)
