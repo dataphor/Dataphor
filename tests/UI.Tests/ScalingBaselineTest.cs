@@ -79,6 +79,18 @@ namespace Alphora.Dataphor.UI.Tests
 			"src/windows/Frontend.Client.Windows/TextEditor/FindReplaceForm.cs"
 		};
 
+		/// <summary>
+		/// The sources above that state a window's size with <c>Size</c> rather than with <c>ClientSize</c>. One entry,
+		/// and it is a <c>UserControl</c> rather than a form: a user control has no non-client chrome, so there is nothing
+		/// for an outer size to include and the two spellings mean the same thing there. Matched both ways, so a form that
+		/// takes up the outer spelling is a diff here; see
+		/// <see cref="EveryFormCarryingABaselineStatesItsClientSize"/> for why the distinction matters.
+		/// </summary>
+		private static readonly string[] _statingAnOuterSize =
+		{
+			"src/windows/Frontend.Client.Windows/ErrorListView.cs"
+		};
+
 		/// <summary>Every Windows source, which is every place a Windows Forms dialog of this product is laid out.</summary>
 		private const string SourceRoot = "src/windows";
 
@@ -95,6 +107,12 @@ namespace Alphora.Dataphor.UI.Tests
 		private static readonly Regex _baseline = new Regex(@"AutoScaleDimensions\s*=\s*new\s+(System\.Drawing\.)?SizeF\(\s*96F\s*,\s*96F\s*\)", RegexOptions.Compiled);
 
 		private static readonly Regex _mode = new Regex(@"AutoScaleMode\s*=\s*(System\.Windows\.Forms\.)?AutoScaleMode\.", RegexOptions.Compiled);
+
+		/// <remarks>
+		/// Line-anchored, and with no receiver but <c>this.</c> or <c>base.</c>, so that a child control's own
+		/// <c>_someControl.Size</c> assignment is not a hit: what is looked for is a window stating its own size.
+		/// </remarks>
+		private static readonly Regex _outerSize = new Regex(@"^\s*(this\.|base\.)?Size\s*=", RegexOptions.Compiled);
 
 		[Test]
 		public void EveryScalingBaselineIsRecordedAndSetsItsModeFirst()
@@ -126,6 +144,48 @@ namespace Alphora.Dataphor.UI.Tests
 					Assert.That(modeNotFirst, Is.Empty, "baselines, by source and line, whose AutoScaleMode is not assigned before them");
 				}
 			);
+		}
+
+		/// <summary>
+		/// A form carrying the baseline states how big it is with <c>ClientSize</c>, never with <c>Size</c>.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>Size</c> is the <em>outer</em> size, with the non-client chrome inside it - the window border and the
+		/// caption bar - and Windows has already sized that chrome for the display by the time a constructor assigns it.
+		/// So the same number leaves a smaller drawable area at a higher resolution, and that smaller area is what the one
+		/// scale pass then multiplies: the dialog comes out smaller than its own children have been scaled for. Measured
+		/// 2026-12-08 on a 192-dot-per-inch display, that is what put the tag editor's OK and Cancel buttons 2 dots past
+		/// the right edge of its client area and the metadata editor's below the bottom of its own altogether.
+		/// <c>Alphora.Dataphor.DAE.Client.Controls.DisplayScale.ClientSizeForWindow</c> is the conversion from the outer
+		/// size a dialog was drawn for to the client size it assigns.
+		/// </para>
+		/// <para>
+		/// This is the reproduction of <c>bug-design-dialog-sized-by-its-outer-size</c>, and the only thing that holds it:
+		/// at the 96 dots per inch this assembly is pinned at (<see cref="WindowsFormsSetUp"/>) the two spellings are
+		/// indistinguishable, so no geometry a fixture here records would ever separate them. Because it runs over the
+		/// files the baseline list is built from rather than over a list of its own, a dialog added later is covered by it
+		/// for free.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryFormCarryingABaselineStatesItsClientSize()
+		{
+			List<string> statingAnOuterSize = new List<string>();
+
+			foreach (string path in WindowsSources())
+			{
+				string[] lines = File.ReadAllLines(path);
+				if (LinesMatching(lines, _baseline).Count == 0)
+					continue;
+
+				// One entry per source rather than one per line: a line number would move with every edit above it, and the
+				// list is a thing a reader keeps.
+				if (LinesMatching(lines, _outerSize).Count > 0)
+					statingAnOuterSize.Add(RepositoryRelative(path));
+			}
+
+			Assert.That(statingAnOuterSize, Is.EquivalentTo(_statingAnOuterSize), "sources carrying a baseline that state a size with Size rather than with ClientSize");
 		}
 
 		private static List<int> LinesMatching(string[] lines, Regex pattern)

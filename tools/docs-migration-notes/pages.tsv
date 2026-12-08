@@ -194,6 +194,7 @@ docs/migration-notes/extensions-user-interface/resolution-and-dots.md	57a5d95b78
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	5e2d66c9824c	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	aa8758ccfcb8	**The tag editor and the metadata editor are
 docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
 docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
 docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.

@@ -55,17 +55,13 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			AutoScaleMode = AutoScaleMode.Dpi;
 			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			// NOTE: this form's size is an *outer* Size, and that is why its client area does not come out at exactly
-			// twice its 96-dot-per-inch one. The non-client chrome is already sized for the display when this is
-			// assigned, so a 300-by-200 window gives a client area of 284 by 161 at 96 dots per inch but only 274 by 129
-			// at 192, and the scale pass doubles that smaller area: measured 2026-11-30, 548 by 258 where 568 by 322 was
-			// wanted. Every child does come out at exactly twice its 96 bounds, so the only consequence is that the OK
-			// and Cancel buttons end 2 dots past the right edge of the client area at 192 and have their border shaved;
-			// no caption is clipped. Assigning ClientSize instead would fix it and is not done here, because this
-			// assembly is shared with the Windows client and the rule for this folder is that nothing changes at 96
-			// dots per inch - ClientSize = 300 by 200 would make the window 16 wider and 39 taller there.
-			// bug-design-dialog-sized-by-its-outer-size owns the decision; MetaDataEditForm below is the other instance.
-			Size = new System.Drawing.Size(TagFormWidth,TagFormHeight);
+			// The width and height above are a window's, so what is assigned is the client area that window leaves: an
+			// outer Size has the non-client chrome inside it, Windows has already sized that chrome for the display by
+			// now, and the scale pass below would then double whatever smaller area was left. This line therefore has to
+			// come after anything that changes the style the chrome is computed from - FormBorderStyle, or a menu - and
+			// nothing above it does.
+			CreateParams parameters = CreateParams;
+			ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, TagFormWidth, TagFormHeight);
 			Text = "Tag Editor Dialog";
 			SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
 			_labelName = new Label();
@@ -198,14 +194,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			AutoScaleMode = AutoScaleMode.Dpi;
 			AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			// NOTE: an outer Size, with the same consequence NameValueEdit's own NOTE above explains, and measurably
-			// worse here.  Measured 2026-11-30 against a new MetaData(): 307 by 261 of client area at 96 dots per inch
-			// with nothing outside it and nothing cut off, and 594 by 458 at 192 where 614 by 522 was wanted - which
-			// leaves the group box 20 dots past the right edge and the OK and Cancel buttons below the bottom of the
-			// client area altogether, so a user has to drag the dialog bigger before either can be clicked.  Two of its
-			// captions are cut off as well, for the separate reason recorded at _labelComment below.
-			// bug-design-dialog-sized-by-its-outer-size carries both.
-			Size = new System.Drawing.Size(TagFormWidth,TagFormHeight);
+			// A client area rather than an outer Size, for the reason NameValueEdit's own comment above gives.
+			CreateParams parameters = CreateParams;
+			ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, TagFormWidth, TagFormHeight);
 			Text = "Metadata Edit";
 			_radioButtonNone = new RadioButton();
 			_radioButtonNone.Text = "None";
@@ -229,12 +220,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_labelComment = new Label();
 			_labelComment.Parent = _groupMetaData;
 			_labelComment.Location = new Point(8,20);
-			// NOTE: a fixed height for one line of text.  The scale pass doubles it to 30 while the font the line has to
-			// hold grows to 32, so this caption and the Tags one below are cut off at 192 dots per inch and fit at 96
-			// (measured 2026-11-30).  Dropping the assignment would let the label size itself, and would move both
-			// captions at 96 as well, which is why it is not done here: the second arm of
-			// bug-design-dialog-sized-by-its-outer-size.
-			_labelComment.Height = 15;
+			// No fixed height here or at _labelTags below: a height fixed at one line of text was doubled to 30 by the
+			// scale pass while the font that line has to hold grew to 32, which cut both captions off above 96 dots per
+			// inch. The framework's own default holds the text at either resolution.
 			_labelComment.Text = "Comment";
 			_textBoxComment = new TextBox();
 			_textBoxComment.Parent = _groupMetaData;
@@ -247,7 +235,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_labelTags = new Label();
 			_labelTags.Parent = _groupMetaData;
 			_labelTags.Location = new Point(8,74);
-			_labelTags.Height = 15;
 			_labelTags.Text = "Tags";
 			_listView = new ListView();
 			_listView.Parent = _groupMetaData;

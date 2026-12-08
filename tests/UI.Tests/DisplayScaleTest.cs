@@ -15,8 +15,9 @@ using Alphora.Dataphor.DAE.Client.Controls;
 namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
-	/// The two parts of the design-dot conversion that a resolution-unaware process cannot show: the arithmetic rule,
-	/// and that resizing an icon list keeps the icons and the names it holds.
+	/// The three parts of the design-dot conversion that a resolution-unaware process cannot show: the arithmetic rule,
+	/// that resizing an icon list keeps the icons and the names it holds, and that the client size answered for an outer
+	/// size recovers that outer size exactly.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -73,6 +74,35 @@ namespace Alphora.Dataphor.UI.Tests
 			Assert.That(DisplayScale.Dots(new Size(-1, -1)), Is.EqualTo(new Size(-1, -1)));
 		}
 
+		/// <summary>
+		/// The client size <see cref="DisplayScale.ClientSizeForWindow"/> answers for an outer size, once assigned to a
+		/// window of that style, leaves the window exactly the outer size that was asked for.
+		/// </summary>
+		/// <remarks>
+		/// That identity is the whole of what the fix for <c>bug-design-dialog-sized-by-its-outer-size</c> rests on: the
+		/// two design-time dialogs keep publishing the outer size they were drawn for and assign the client size that
+		/// follows from it, so a reader has to be able to rely on the one being recoverable from the other. It is asserted
+		/// as a round trip rather than against the 16-by-39 of chrome this was measured against, because a Windows theme
+		/// with thicker borders changes that number and must not fail this - and because the round trip is what says the
+		/// conversion agrees with the one Windows Forms itself does when it turns a client size into a window size.
+		/// No handle is created: a form computes its size from its client size before it has one, which is exactly where
+		/// the two dialogs assign theirs - inside the constructor, before the scale pass runs.
+		/// </remarks>
+		[Test]
+		public void TheClientSizeForAWindowLeavesItTheOuterSizeAskedFor()
+		{
+			using (StyleBearingForm form = new StyleBearingForm())
+			{
+				// The two design-time dialogs' own published sizes first, then three more for shape.
+				foreach (Size outer in new Size[] { new Size(300, 200), new Size(323, 300), new Size(200, 150), new Size(640, 480), new Size(1024, 768) })
+				{
+					CreateParams parameters = form.WindowCreateParams;
+					form.ClientSize = DisplayScale.ClientSizeForWindow(parameters.Style, parameters.ExStyle, false, outer.Width, outer.Height);
+					Assert.That(form.Size, Is.EqualTo(outer), "the window size left by the client size answered for " + outer);
+				}
+			}
+		}
+
 		[Test]
 		public void ResizingAnIconListKeepsItsIconsAndTheirNames()
 		{
@@ -113,6 +143,19 @@ namespace Alphora.Dataphor.UI.Tests
 					// The marked pixel moved with the stretch rather than the image coming back blank.
 					Assert.That(first.GetPixel(6, 6).R, Is.GreaterThan(200), "the marked pixel at twice its coordinates");
 				}
+			}
+		}
+
+		/// <summary>
+		/// A window that tells a case its own style. <c>Control.CreateParams</c> is protected, which is why
+		/// <see cref="DisplayScale.ClientSizeForWindow"/> takes the style pair rather than a form: only a form can read
+		/// its own, and the two dialogs that call it do exactly this from inside their constructors.
+		/// </summary>
+		private class StyleBearingForm : Form
+		{
+			public CreateParams WindowCreateParams
+			{
+				get { return CreateParams; }
 			}
 		}
 	}

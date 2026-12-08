@@ -5,6 +5,7 @@
 */
 using System;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -72,6 +73,35 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		public static Size Dots(Size designDots)
 		{
 			return new Size(Dots(designDots.Width), Dots(designDots.Height));
+		}
+
+		/// <summary> The client size to assign a window that is to be <paramref name="width"/> by
+		/// <paramref name="height"/> dots across at 96 dots per inch. </summary>
+		/// <remarks>
+		/// <para>A window laid out in absolute coordinates states how big it is, and that number is a design dot count
+		/// like every other fixed size here. Stating it as <see cref="Control.Size"/> gets it wrong, because an outer size
+		/// has the non-client chrome inside it - the window border and the caption bar - and Windows has already sized
+		/// that chrome for the display by the time the number is assigned: the same 300 by 200 therefore leaves a smaller
+		/// drawable area at a higher resolution, and that smaller area is what the one AutoScaleMode.Dpi pass then
+		/// multiplies. Converting the outer size instead is not open either, the chrome not being linear in the
+		/// resolution: measured 2026-12-08, a dialog of this kind has 16 by 39 dots of chrome at 96 dots per inch and 26
+		/// by 71 at 192. So a window states what its drawable area is to be, and this is the conversion from the one
+		/// number to the other.</para>
+		/// <para>AdjustWindowRectExForDpi grows an empty rectangle by the chrome a window of a given style would have at
+		/// a given resolution, and the resolution asked for here is always <see cref="DesignDotsPerInch"/> - the
+		/// resolution a design dot count is written for - rather than the display's, which is the whole point: what comes
+		/// back is a client size in design dots, for the scale pass to multiply like any other coordinate in the form.
+		/// The style pair is a parameter rather than taken from a <see cref="Form"/> because <c>Control.CreateParams</c>
+		/// is protected: only the form itself can read its own style, so it passes the pair in. A false answer cannot
+		/// arise from valid arguments, and a guessed chrome would quietly restore the defect this exists to prevent, so
+		/// one throws rather than falling back.</para>
+		/// </remarks>
+		public static Size ClientSizeForWindow(int style, int exStyle, bool hasMenu, int width, int height)
+		{
+			NativeMethods.RECT chrome = NativeMethods.RECT.EmptyRECT();
+			if (!UnsafeNativeMethods.AdjustWindowRectExForDpi(ref chrome, style, hasMenu, exStyle, DesignDotsPerInch))
+				throw new Win32Exception();
+			return new Size(width - (chrome.right - chrome.left), height - (chrome.bottom - chrome.top));
 		}
 
 		/// <summary> Grows an icon list to the display's resolution, keeping the icons it holds. </summary>

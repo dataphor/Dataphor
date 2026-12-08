@@ -20,6 +20,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 		public const string EPMessageBeep = "MessageBeep";
 		public const string EPUpdateWindow = "UpdateWindow";
 		public const string EPGetUpdateRect = "GetUpdateRect";
+		public const string EPAdjustWindowRectExForDpi = "AdjustWindowRectExForDpi";
 
 		[DllImport(DLLUSER32, EntryPoint = EPSetScrollInfo, CharSet = CharSet.Auto, CallingConvention = CallingConvention.Winapi)]
 		public static extern int SetScrollInfo(IntPtr handle, int fnBar, NativeMethods.SCROLLINFO scrollInfo, bool redraw);
@@ -50,5 +51,11 @@ namespace Alphora.Dataphor.DAE.Client.Controls
 
 		[DllImport(DLLUSER32, EntryPoint = EPGetUpdateRect, CharSet = CharSet.Auto, CallingConvention = CallingConvention.Winapi)]
 		public static extern int GetUpdateRect(IntPtr hWnd, ref NativeMethods.RECT lprcUpdate, bool bErase);
+
+		// Grows a rectangle by the non-client chrome a window of the given style would have at a given resolution.
+		// Windows 10 1607 and later, which is the floor for a .NET 10 process. SetLastError, unlike the imports above,
+		// because the one caller turns a false answer into a Win32Exception rather than guessing a chrome.
+		[DllImport(DLLUSER32, EntryPoint = EPAdjustWindowRectExForDpi, CharSet = CharSet.Auto, CallingConvention = CallingConvention.Winapi, SetLastError = true)]
+		public static extern bool AdjustWindowRectExForDpi(ref NativeMethods.RECT lpRect, int dwStyle, bool bMenu, int dwExStyle, int dpi);
 	}
 }
