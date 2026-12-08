@@ -63,10 +63,6 @@ namespace Alphora.Dataphor.Dataphoria
             System.Windows.Forms.ToolStripMenuItem FDocumentTypesToolStripMenuItem;
             System.Windows.Forms.ToolStripMenuItem FDataphorDocumentationToolStripMenuItem;
             System.Windows.Forms.ToolStripSeparator toolStripMenuItem5;
-            System.Windows.Forms.ToolStripMenuItem FAlphoraWebSiteToolStripMenuItem;
-            System.Windows.Forms.ToolStripMenuItem FAlphoraDiscussionGroupsToolStripMenuItem;
-            System.Windows.Forms.ToolStripMenuItem FWebDocumentationToolStripMenuItem;
-            System.Windows.Forms.ToolStripSeparator toolStripMenuItem6;
             System.Windows.Forms.ToolStripMenuItem FAboutToolStripMenuItem;
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Dataphoria));
             this.BottomToolStripPanel = new System.Windows.Forms.ToolStripPanel();
@@ -139,10 +135,6 @@ namespace Alphora.Dataphor.Dataphoria
             FDocumentTypesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             FDataphorDocumentationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripMenuItem5 = new System.Windows.Forms.ToolStripSeparator();
-            FAlphoraWebSiteToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            FAlphoraDiscussionGroupsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            FWebDocumentationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            toolStripMenuItem6 = new System.Windows.Forms.ToolStripSeparator();
             FAboutToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.FTopToolStripPanel.SuspendLayout();
             this.FMainMenuStrip.SuspendLayout();
@@ -203,29 +195,6 @@ namespace Alphora.Dataphor.Dataphoria
             // 
             toolStripMenuItem5.Name = "toolStripMenuItem5";
             toolStripMenuItem5.Size = new System.Drawing.Size(213, 6);
-            // 
-            // FAlphoraWebSiteToolStripMenuItem
-            // 
-            FAlphoraWebSiteToolStripMenuItem.Name = "FAlphoraWebSiteToolStripMenuItem";
-            FAlphoraWebSiteToolStripMenuItem.Size = new System.Drawing.Size(216, 22);
-            FAlphoraWebSiteToolStripMenuItem.Text = "Alphora &WebSite";
-            // 
-            // FAlphoraDiscussionGroupsToolStripMenuItem
-            // 
-            FAlphoraDiscussionGroupsToolStripMenuItem.Name = "FAlphoraDiscussionGroupsToolStripMenuItem";
-            FAlphoraDiscussionGroupsToolStripMenuItem.Size = new System.Drawing.Size(216, 22);
-            FAlphoraDiscussionGroupsToolStripMenuItem.Text = "&Alphora Discussion Groups";
-            // 
-            // FWebDocumentationToolStripMenuItem
-            // 
-            FWebDocumentationToolStripMenuItem.Name = "FWebDocumentationToolStripMenuItem";
-            FWebDocumentationToolStripMenuItem.Size = new System.Drawing.Size(216, 22);
-            FWebDocumentationToolStripMenuItem.Text = "W&eb Documentation";
-            // 
-            // toolStripMenuItem6
-            // 
-            toolStripMenuItem6.Name = "toolStripMenuItem6";
-            toolStripMenuItem6.Size = new System.Drawing.Size(213, 6);
             // 
             // FAboutToolStripMenuItem
             // 
@@ -594,10 +563,6 @@ namespace Alphora.Dataphor.Dataphoria
             this.LHelpToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             FDataphorDocumentationToolStripMenuItem,
             toolStripMenuItem5,
-            FAlphoraWebSiteToolStripMenuItem,
-            FAlphoraDiscussionGroupsToolStripMenuItem,
-            FWebDocumentationToolStripMenuItem,
-            toolStripMenuItem6,
             FAboutToolStripMenuItem});
             this.LHelpToolStripMenuItem.MergeIndex = 1000;
             this.LHelpToolStripMenuItem.Name = "LHelpToolStripMenuItem";

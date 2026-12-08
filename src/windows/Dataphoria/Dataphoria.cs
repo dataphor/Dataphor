@@ -1660,21 +1660,6 @@ namespace Alphora.Dataphor.Dataphoria
 			_dockContentExplorer.Activate();			
 		}
 
-		public void LaunchAlphoraWebsite()
-		{
-			OpenWithShell(@"http://www.alphora.com/");
-		}
-
-		public void LaunchWebDocumentation()
-		{
-			OpenWithShell(@"http://docs.alphora.com/");
-		}
-
-		public void LaunchAlphoraGroups()
-		{
-			OpenWithShell(@"http://news.alphora.com/");
-		}
-
 		private void FToolStrip_ItemClicked(object sender, ToolStripItemClickedEventArgs args)
 		{
 			switch (args.ClickedItem.Name)
@@ -1728,15 +1713,6 @@ namespace Alphora.Dataphor.Dataphoria
 					break;
 				case "FAboutToolStripMenuItem" :
 					About();
-					break;
-				case "FAlphoraWebSiteToolStripMenuItem" :
-					LaunchAlphoraWebsite();
-					break;
-				case "FWebDocumentationToolStripMenuItem" :
-					LaunchWebDocumentation();
-					break;
-				case "FAlphoraDiscussionGroupsToolStripMenuItem" :
-					LaunchAlphoraGroups();
 					break;
 				case "FDocumentTypesToolStripMenuItem" :
 					BrowseDocumentTypes(); 

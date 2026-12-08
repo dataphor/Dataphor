@@ -267,7 +267,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		/// or Internet Explorer. </summary> <doc/>
 		/// <value> <para>String</para>
 		/// <para>Default: empty string</para></value>
-		/// <example> http://www.alphora.com </example>
+		/// <example> https://github.com/dataphor/Dataphor </example>
 		string URL { get; set; }
 	}
 
