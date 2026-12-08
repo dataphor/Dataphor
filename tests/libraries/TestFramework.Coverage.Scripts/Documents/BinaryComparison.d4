@@ -1,0 +1,351 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	Binary and Graphic comparison
+
+	Until bug-binary-comparison-needs-the-mssql-device the engine could compare two Binary or Graphic values for
+	equality and nothing else: SystemCatalog.d4 declared iEqual for both types and no ordering operator at all. Two
+	things followed from that one gap, and this script pins both, because both would come back silently.
+
+	The first is a key that has no columns. A table variable declared with no key clause gets a key inferred from every
+	column that supports comparison, and the compiler asks for an exact iCompare overload per column, so a Binary or
+	Graphic column was left out. A table whose only columns were of those types therefore got "key { }", which permits
+	exactly one row: the two-row table literal in the first block below failed with "Internal Index Error: Duplicate
+	key violation." on a bare server, with no library and no device in the picture.
+
+	The second was an operator pointing into an assembly that need not be loaded. Because the engine offered no
+	iNotEqual(Binary, Binary), "<>" over two plain Binary values resolved through the conversion that
+	"create type MSSQLBinary like System.Binary" gives, and bound to SQLDevice's declaration over a class in the
+	MSSQLDevice assembly - so on a server carrying SQLDevice and not MSSQLDevice it raised "Class alias
+	MSSQLDevice.MSSQLMSSQLBinaryNotEqualNode not found" at run time. That is the configuration this harness runs in,
+	which is how it was found: StreamValues.d4 had to be written with not(A = B) throughout.
+
+	The ordering is unsigned bytewise with a shorter prefix first, which is what SQL Server's varbinary and
+	PostgreSQL's bytea order by and what the SQL Server device's own binary type has always used. The two cases that
+	pin it against the plausible wrong answers are a value against a longer value it is a prefix of, and 0x7F against
+	0x80, which a signed byte comparison would order the other way round.
+
+	Two code paths reach the same answer, and the blocks below cover both, because only StreamCount() can tell them
+	apart from D4. A value a script *selects* - Binary('...') - is held as a stream at every size, so comparing two
+	variables holding selected values walks two streams a byte at a time. A value read back out of a table column is
+	held as plain bytes at every size (measured 2026-12-08: a 10,800-byte value read out of a column takes out no
+	stream), so comparing two of those takes the byte-array path, and comparing one of each takes the stream path with
+	a stream opened over the bytes. Each block records the count it starts from rather than assuming 0 and asserts it
+	back afterwards, the way StreamValues.d4 does, so that a comparison that held a stream open would fail here rather
+	than in whatever ran next.
+*/
+
+// The count the whole script is measured against, asserted at the very end once every block has gone out of scope.
+var LScriptStart : Integer := StreamCount();
+
+/*
+	The reproduction. Two rows whose only column is a distinct Binary - which needs the inferred key to be the Binary
+	column, because a key of no columns permits one row - and the same for Graphic.
+*/
+begin
+	var LT : table { B : Binary } := table { row { Binary('AAEC') B }, row { Binary('AAED') B } };
+	if (LT group add { Count() C })[].C <> 2 then
+		raise Error('A table of two rows whose only column is a distinct Binary held ' + ToString((LT group add { Count() C })[].C) + ' row(s).');
+end;
+
+begin
+	var LT : table { G : Graphic } := table { row { Graphic('AAEC') G }, row { Graphic('AAED') G } };
+	if (LT group add { Count() C })[].C <> 2 then
+		raise Error('A table of two rows whose only column is a distinct Graphic held ' + ToString((LT group add { Count() C })[].C) + ' row(s).');
+end;
+
+/*
+	The mechanism behind that, read off the catalog rather than inferred from the rows: the key a keyless table
+	variable gets includes its Binary and Graphic columns. This is the assertion that would catch a regression - the
+	blocks above only fail once the key has gone wrong in a way that costs a row, and a key narrowed back to one
+	column would still hold two rows.
+
+	The emitted create statement is what is asserted on, because that is the whole of what a script can read about a
+	key. Note the third one: a keyless table with a comparable column *and* a Binary column gets both in its key,
+	which is a weaker constraint than the key such a table used to get, and is the one behaviour change this fix
+	declares (docs/migration-notes/d4-language.md carries it).
+*/
+begin
+	create table TBinaryKeyProbe { B : Binary };
+	var LScript : String := Script('TBinaryKeyProbe');
+	if Pos('key { .B }', LScript) < 0 then
+		raise Error('A keyless table of one Binary column did not infer that column as its key: ' + LScript);
+	drop table TBinaryKeyProbe;
+end;
+
+begin
+	create table TGraphicKeyProbe { G : Graphic };
+	var LScript : String := Script('TGraphicKeyProbe');
+	if Pos('key { .G }', LScript) < 0 then
+		raise Error('A keyless table of one Graphic column did not infer that column as its key: ' + LScript);
+	drop table TGraphicKeyProbe;
+end;
+
+begin
+	create table TMixedKeyProbe { I : Integer, B : Binary };
+	var LScript : String := Script('TMixedKeyProbe');
+	if Pos('key { .I, .B }', LScript) < 0 then
+		raise Error('A keyless table of an Integer and a Binary column did not infer both as its key: ' + LScript);
+	drop table TMixedKeyProbe;
+end;
+
+/*
+	The other half of a working key: a duplicate is still refused. A sort whose comparison never answered 0 would give
+	a table that accepted two rows holding the same value, which is the mirror image of the defect above and is the one
+	failure nothing else in this script would show - every other block compares values that differ.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	create table TBinaryDuplicate { B : Binary };
+	insert table { row { Binary('AAEC') B } } into TBinaryDuplicate;
+
+	var LCaught : Integer := 0;
+	try
+		insert table { row { Binary('AAEC') B } } into TBinaryDuplicate;
+	except
+		on E : Error do
+			LCaught := 1;
+	end;
+	if LCaught <> 1 then
+		raise Error('A second row holding a value the table already held was accepted.');
+
+	insert table { row { Binary('AAED') B } } into TBinaryDuplicate;
+	if (TBinaryDuplicate group add { Count() C })[].C <> 2 then
+		raise Error('The table held ' + ToString((TBinaryDuplicate group add { Count() C })[].C) + ' row(s) rather than the two distinct values put into it.');
+
+	drop table TBinaryDuplicate;
+	if StreamCount() <> LBefore then
+		raise Error('The duplicate-key case left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+/*
+	Every operator over two selected values, against the answer iCompare gives, so that the six cannot drift apart
+	from each other or from "=". The operator is given the ordering it must report rather than computing one, so that
+	a wrong answer names the pair it was asked about.
+
+	These comparisons are the stream path: a selected value is held as a stream.
+*/
+create operator TestBinaryComparison(const ALeft : String, const ARight : String, const AExpected : Integer)
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LLeft : Binary := Binary(ALeft);
+		var LRight : Binary := Binary(ARight);
+		var LWhat : String := '"' + ALeft + '" against "' + ARight + '"';
+
+		if (LLeft ?= LRight) <> AExpected then
+			raise Error('?= of ' + LWhat + ' answered ' + ToString(LLeft ?= LRight) + ' rather than ' + ToString(AExpected) + '.');
+		if (LLeft = LRight) <> (AExpected = 0) then
+			raise Error('= of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+		if (LLeft <> LRight) <> (AExpected <> 0) then
+			raise Error('<> of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+		if (LLeft < LRight) <> (AExpected < 0) then
+			raise Error('< of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+		if (LLeft <= LRight) <> (AExpected <= 0) then
+			raise Error('<= of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+		if (LLeft > LRight) <> (AExpected > 0) then
+			raise Error('> of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+		if (LLeft >= LRight) <> (AExpected >= 0) then
+			raise Error('>= of ' + LWhat + ' did not agree with ?=, which answered ' + ToString(AExpected) + '.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('Comparing "' + ALeft + '" with "' + ARight + '" left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+// Equal, including a value compared with itself, which is the case that opens one value's stream twice at once.
+TestBinaryComparison('qrvM3Q==', 'qrvM3Q==', 0);
+// Differing in their last byte, both ways round.
+TestBinaryComparison('AAEC', 'AAED', -1);
+TestBinaryComparison('AAED', 'AAEC', 1);
+// A value against a longer value it is a prefix of, both ways round: the shorter is the lesser.
+TestBinaryComparison('AQ==', 'AQIC', -1);
+TestBinaryComparison('AQIC', 'AQ==', 1);
+// 0x7F against 0x80: unsigned, so the first is the lesser. A signed byte comparison would answer the other way.
+TestBinaryComparison('fw==', 'gA==', -1);
+TestBinaryComparison('gA==', 'fw==', 1);
+// The ends of the byte range, so that neither 0x00 nor 0xFF is read as an end-of-value marker.
+TestBinaryComparison('AA==', '/w==', -1);
+TestBinaryComparison('/w==', 'AA==', 1);
+// Different lengths, already differing inside the shorter one: the length does not decide this pair.
+TestBinaryComparison('AQID', 'AQIC/w==', 1);
+
+/*
+	A value large enough to be read in more than one buffer, built the way StreamValues.d4 builds its large values -
+	18-byte fragments, no base-64 padding until the end, so that concatenation is valid. 600 fragments is 10,800
+	bytes; keep it in that range rather than reaching for megabytes, because the coverage run's wall clock is shared
+	with every other script.
+
+	The pair differing only in their last byte is the case that matters here: a comparison that stopped early, or one
+	that compared only lengths, would call them equal.
+*/
+var LFragment : String := 'AAECAwQFBgcICQoLDA0ODxAR';
+var LFragmentLastByteChanged : String := 'AAECAwQFBgcICQoLDA0ODxAS';
+var LLarge : String := '';
+var LLargeLastByteChanged : String := '';
+begin
+	for LIndex : Integer := 1 to 599 do
+		LLarge := LLarge + LFragment;
+	LLargeLastByteChanged := LLarge + LFragmentLastByteChanged;
+	LLarge := LLarge + LFragment;
+end;
+
+TestBinaryComparison(LLarge, LLarge, 0);
+TestBinaryComparison(LLarge, LLargeLastByteChanged, -1);
+TestBinaryComparison(LLargeLastByteChanged, LLarge, 1);
+TestBinaryComparison(LLarge, LLarge + LFragment, -1);
+
+/*
+	The byte-array path, and the mixed one. A value read back out of a table column is held as plain bytes, so two of
+	those compare without a stream being opened at all, and one of each opens a stream over the bytes of the one that
+	has none. Both sizes are read, because the byte-array path's length tie-break and its inner loop are reached by
+	different pairs.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	create table TBinaryComparison { ID : Integer, B : Binary, key { ID } };
+	insert
+		table
+		{
+			row { 1 ID, Binary('AAEC') B },
+			row { 2 ID, Binary('AAED') B },
+			row { 3 ID, Binary('AQ==') B },
+			row { 4 ID, Binary(LLarge) B },
+			row { 5 ID, Binary(LLargeLastByteChanged) B }
+		}
+		into TBinaryComparison;
+
+	var LFloor : Integer := StreamCount();
+	begin
+		var LSmall : Binary := (TBinaryComparison where ID = 1)[].B;
+		var LOther : Binary := (TBinaryComparison where ID = 2)[].B;
+		var LShort : Binary := (TBinaryComparison where ID = 3)[].B;
+		var LBig : Binary := (TBinaryComparison where ID = 4)[].B;
+		var LBigChanged : Binary := (TBinaryComparison where ID = 5)[].B;
+
+		if (LSmall ?= LOther) <> -1 then
+			raise Error('Two small values read out of a table column compared ' + ToString(LSmall ?= LOther) + ' rather than -1.');
+		if (LSmall ?= LSmall) <> 0 then
+			raise Error('A value read out of a table column did not compare equal to itself.');
+		if (LShort ?= LSmall) <> 1 then
+			raise Error('0x01 read out of a column compared ' + ToString(LShort ?= LSmall) + ' against 0x000102 rather than 1.');
+		if (LBig ?= LBigChanged) <> -1 then
+			raise Error('Two large values read out of a table column and differing only in their last byte compared ' + ToString(LBig ?= LBigChanged) + ' rather than -1.');
+		if (LBig ?= LBig) <> 0 then
+			raise Error('A large value read out of a table column did not compare equal to itself.');
+		if not(LBig < LBigChanged) or not(LBigChanged > LBig) or (LBig = LBigChanged) or not(LBig <> LBigChanged) then
+			raise Error('The derived operators disagreed with ?= over two large values read out of a table column.');
+
+		// One of each: the operand with no stream of its own has one opened over its bytes.
+		var LSelected : Binary := Binary('AAED');
+		if (LSmall ?= LSelected) <> -1 then
+			raise Error('A value read out of a column compared ' + ToString(LSmall ?= LSelected) + ' against a larger selected value rather than -1.');
+		if (LSelected ?= LSmall) <> 1 then
+			raise Error('A selected value compared ' + ToString(LSelected ?= LSmall) + ' against a smaller value read out of a column rather than 1.');
+		if StreamCount() <> LFloor + 1 then
+			raise Error('The mixed comparison block held ' + ToString(StreamCount() - LFloor) + ' stream(s) rather than the one its selected value took out.');
+	end;
+	if StreamCount() <> LFloor then
+		raise Error('Comparing values read out of a table column left ' + ToString(StreamCount() - LFloor) + ' stream(s) behind.');
+
+	drop table TBinaryComparison;
+	if StreamCount() <> LBefore then
+		raise Error('The table-column block left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind once its table was dropped.');
+end;
+
+/*
+	Nil, on every operator. A comparison with a nil operand yields nil rather than true or false, so each is asserted
+	with IsNil: a plain "if (LA <> LNil) then raise" would never fire whichever way the operator behaved.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LA : Binary := Binary('AAEC');
+		var LNil : Binary;
+
+		if not(IsNil(LA ?= LNil)) or not(IsNil(LNil ?= LA)) then
+			raise Error('?= with a nil operand did not yield nil.');
+		if not(IsNil(LA <> LNil)) or not(IsNil(LNil <> LA)) then
+			raise Error('<> with a nil operand did not yield nil.');
+		if not(IsNil(LA < LNil)) or not(IsNil(LNil < LA)) then
+			raise Error('< with a nil operand did not yield nil.');
+		if not(IsNil(LA <= LNil)) or not(IsNil(LNil <= LA)) then
+			raise Error('<= with a nil operand did not yield nil.');
+		if not(IsNil(LA > LNil)) or not(IsNil(LNil > LA)) then
+			raise Error('> with a nil operand did not yield nil.');
+		if not(IsNil(LA >= LNil)) or not(IsNil(LNil >= LA)) then
+			raise Error('>= with a nil operand did not yield nil.');
+		if not(IsNil(LA = LNil)) then
+			raise Error('= with a nil operand did not yield nil.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('The nil case left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+/*
+	Ordering a Binary column, which is what the comparison is for beyond a key: unsigned bytewise, shorter prefix
+	first. The five values are the ordering's whole argument in one row set - a prefix pair, and 0x7F against 0x80 -
+	and the order is read as one string so that a wrong one is readable from the failure.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	create table TBinaryOrder { B : Binary };
+	insert
+		table
+		{
+			row { Binary('gA==') B },
+			row { Binary('AQID') B },
+			row { Binary('AQ==') B },
+			row { Binary('fw==') B },
+			row { Binary('AQIC') B }
+		}
+		into TBinaryOrder;
+
+	var LOrder : String := '';
+	foreach var LRow in cursor(TBinaryOrder order by { B }) do
+		LOrder := LOrder + ToBase64String(LRow.B) + ' ';
+	if LOrder <> 'AQ== AQIC AQID fw== gA== ' then
+		raise Error('Ordering by a Binary column gave [' + LOrder + '] rather than [AQ== AQIC AQID fw== gA== ].');
+
+	drop table TBinaryOrder;
+	if StreamCount() <> LBefore then
+		raise Error('The ordering case left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+/*
+	Graphic. One pass rather than the full set above, and for the same reason StreamValues.d4 gives: Binary and
+	Graphic are declared side by side over the same nodes and differ only in their display representation and their
+	Frontend tags, so what this pass is for is the declaration - that Graphic really did get all six operators - and
+	not a second copy of the behaviour.
+*/
+begin
+	var LBefore : Integer := StreamCount();
+	begin
+		var LLeft : Graphic := Graphic('AQ==');
+		var LRight : Graphic := Graphic('AQIC');
+		var LNil : Graphic;
+
+		if (LLeft ?= LRight) <> -1 then
+			raise Error('?= over two Graphic values answered ' + ToString(LLeft ?= LRight) + ' rather than -1.');
+		if (LRight ?= LLeft) <> 1 then
+			raise Error('?= over two Graphic values the other way round answered ' + ToString(LRight ?= LLeft) + ' rather than 1.');
+		if (LLeft ?= LLeft) <> 0 then
+			raise Error('A Graphic did not compare equal to itself.');
+		if not(LLeft <> LRight) or (LLeft = LRight) then
+			raise Error('Two distinct Graphic values did not compare unequal.');
+		if not(LLeft < LRight) or not(LLeft <= LRight) or (LLeft > LRight) or (LLeft >= LRight) then
+			raise Error('The Graphic ordering operators disagreed with ?=.');
+		if not(IsNil(LLeft ?= LNil)) or not(IsNil(LLeft <> LNil)) or not(IsNil(LLeft < LNil)) or not(IsNil(LLeft <= LNil)) or not(IsNil(LLeft > LNil)) or not(IsNil(LLeft >= LNil)) then
+			raise Error('A Graphic comparison with a nil operand did not yield nil.');
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('The Graphic case left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+drop operator TestBinaryComparison(String, String, Integer);
+
+// Everything the script declared has gone out of scope, so the server is holding exactly what it held at the start.
+if StreamCount() <> LScriptStart then
+	raise Error('The script as a whole left ' + ToString(StreamCount() - LScriptStart) + ' stream(s) behind.');

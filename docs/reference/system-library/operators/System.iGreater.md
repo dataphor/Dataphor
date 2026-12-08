@@ -29,6 +29,10 @@ create operator .System.iGreater(const ALeftValue : System.Time, const ARightVal
  class "System.TimeGreaterNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iGreater(const ALeftValue : System.Money, const ARightValue : System.Money) : System.Boolean
  class "System.MoneyGreaterNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iGreater(const ALeftValue : System.Binary, const ARightValue : System.Binary) : System.Boolean
+ class "System.BinaryGreaterNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iGreater(const ALeftValue : System.Graphic, const ARightValue : System.Graphic) : System.Boolean
+ class "System.BinaryGreaterNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iGreater(const ALeftValue : System.Name, const ARightValue : System.Name) : System.Boolean
  class "System.StringGreaterNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iGreater(ALeftValue : generic table, ARightValue : generic table) : System.Boolean

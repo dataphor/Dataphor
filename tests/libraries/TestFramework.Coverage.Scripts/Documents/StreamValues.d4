@@ -129,12 +129,10 @@ TestBinaryValue(LLarge, LLargeFragments * 18);
 // Sharing. A variable initialised from another takes out a second stream, which references the first rather than
 // copying its bytes (DataValue.CopyValue turns a stream identifier into a StreamManager.Reference), and the two
 // compare equal.
-// Every value comparison below is written "not(A = B)" rather than "A <> B", and that is deliberate rather than
-// stylistic: a server with SQLDevice registered but MSSQLDevice unregistered cannot compile "<>" over two Binary
-// values at all - it resolves to the iNotEqual(MSSQLBinary, MSSQLBinary) that SQLDevice's Register.d4 declares over a
-// class in the MSSQLDevice assembly, and raises "Class alias not found" at run time. That is
-// bug-binary-comparison-needs-the-mssql-device, met while writing this script; "=" is unaffected, because
-// iEqual(Binary, Binary) is an exact match in the system catalog.
+// This script was written with every Binary comparison in the form "not(A = B)", because until
+// bug-binary-comparison-needs-the-mssql-device gave the engine its own iNotEqual over the type, "<>" over two Binary
+// values compiled to a class in an assembly a server need not have loaded and failed at run time; the comparisons
+// below use "<>", and BinaryComparison.d4 is the script that pins the comparison operators themselves.
 begin
 	var LBefore : Integer := StreamCount();
 	begin
@@ -142,7 +140,7 @@ begin
 		var LCopy : Binary := LB;
 		if StreamCount() <> LBefore + 2 then
 			raise Error('A Binary and a copy of it held ' + ToString(StreamCount() - LBefore) + ' stream(s) rather than two.');
-		if not(LCopy = LB) then
+		if LCopy <> LB then
 			raise Error('A copy of a Binary did not compare equal to it.');
 		if LCopy.Value <> LEight then
 			raise Error('A copy of a Binary did not read back as the value it was taken from.');
@@ -399,7 +397,7 @@ begin
 			raise Error('The two large values were not the same length.');
 		if LLeft = LRight then
 			raise Error('Two large values differing only in their last byte compared equal.');
-		if not(LLeft = LLeft) then
+		if LLeft <> LLeft then
 			raise Error('A large value did not compare equal to itself.');
 	end;
 	if StreamCount() <> LBefore then
@@ -782,7 +780,7 @@ begin
 		var LCopy : Graphic := LG;
 		if StreamCount() <> LBefore + 2 then
 			raise Error('A Graphic and a copy of it held ' + ToString(StreamCount() - LBefore) + ' stream(s) rather than two.');
-		if not(LCopy = LG) then
+		if LCopy <> LG then
 			raise Error('A copy of a Graphic did not compare equal to it.');
 
 		LG.Value := LFour;

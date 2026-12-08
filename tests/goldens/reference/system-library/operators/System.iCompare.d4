@@ -24,6 +24,10 @@ create operator .System.iCompare(const ALeftValue : System.Time, const ARightVal
  class "System.TimeCompareNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iCompare(const ALeftValue : System.Money, const ARightValue : System.Money) : System.Integer
  class "System.MoneyCompareNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iCompare(const ALeftValue : System.Binary, const ARightValue : System.Binary) : System.Integer
+ class "System.BinaryCompareNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iCompare(const ALeftValue : System.Graphic, const ARightValue : System.Graphic) : System.Integer
+ class "System.BinaryCompareNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iCompare(const ALeftValue : System.Name, const ARightValue : System.Name) : System.Integer
  class "System.StringCompareNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iCompare(const ALeftValue : System.UserID, const ARightValue : System.UserID) : System.Integer

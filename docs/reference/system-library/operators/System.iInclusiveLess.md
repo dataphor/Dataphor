@@ -29,6 +29,10 @@ create operator .System.iInclusiveLess(const ALeftValue : System.Time, const ARi
  class "System.TimeInclusiveLessNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iInclusiveLess(const ALeftValue : System.Money, const ARightValue : System.Money) : System.Boolean
  class "System.MoneyInclusiveLessNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iInclusiveLess(const ALeftValue : System.Binary, const ARightValue : System.Binary) : System.Boolean
+ class "System.BinaryInclusiveLessNode" static tags { DAE.IsBuiltin = "True" };
+create operator .System.iInclusiveLess(const ALeftValue : System.Graphic, const ARightValue : System.Graphic) : System.Boolean
+ class "System.BinaryInclusiveLessNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iInclusiveLess(const ALeftValue : System.Name, const ARightValue : System.Name) : System.Boolean
  class "System.StringInclusiveLessNode" static tags { DAE.IsBuiltin = "True" };
 create operator .System.iInclusiveLess(ALeftValue : generic table, ARightValue : generic table) : System.Boolean

@@ -78,9 +78,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		OperatorBodyIsSourceText,
 
 		/// <summary>
-		/// The catalog has overloads the 2007 help file did not list. Every one of them is in the 2008 import or in 3.1:
-		/// SystemCatalog.d4 at 418a5d45 differs from today's only by the two iRedefine operators that
-		/// debt-unreachable-redefine-nodes removed, and neither of those has a page.
+		/// The catalog has overloads the 2007 help file did not list, and the page is left as published. Every overload
+		/// the entries in this family cover is in the 2008 import or in 3.1 - none was added by this port.
+		/// <para>
+		/// This family is not the whole account of SystemCatalog.d4 any more, and the difference matters when reading an
+		/// entry. SystemCatalog.d4 at 418a5d45 differed from the file at 3803fd2c only by the two iRedefine operators
+		/// that debt-unreachable-redefine-nodes removed, neither of which has a page;
+		/// bug-binary-comparison-needs-the-mssql-device then added twelve - iCompare, iNotEqual, iLess,
+		/// iInclusiveLess, iGreater and iInclusiveGreater over each of Binary and Graphic - so the file is no longer
+		/// the published catalog plus nothing. Those twelve are deliberately <em>not</em> in this family: the six pages
+		/// they belong to carry them, so each of those blocks agrees with the catalog and needs no entry at all. Any
+		/// later overload this port adds takes the same route - put it on the page - rather than an entry here, whose
+		/// whole content is the claim that the port added none.
+		/// </para>
 		/// </summary>
 		OverloadsAddedAfterPublication,
 
@@ -254,6 +264,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// next run and prove nothing. The 4.0 record is the golden tree beside them. If the project ever decides the
 	/// reference should track the product instead, the 19 CopyScriptShape entries and the
 	/// OverloadsAddedAfterPublication entries are what to revisit, and the goldens are the text to revisit them with.
+	/// There is one exception, and it is narrow: an overload this port <em>adds</em> is appended to its page, because
+	/// leaving the page alone would mean a page that under-reports what ships, recorded as nothing more than a table
+	/// entry saying the block differs. Six pages carry such an addition today - iCompare, iNotEqual, iLess,
+	/// iInclusiveLess, iGreater and iInclusiveGreater, each gaining the Binary and Graphic arms that
+	/// bug-binary-comparison-needs-the-mssql-device declared - and nothing else about those pages was touched. A
+	/// changed or removed signature is a different matter and keeps its verdict.
 	/// </para>
 	/// </remarks>
 	// NOTE: two passes with different comparison rules live here - block-scoped against the published pages, whole-file

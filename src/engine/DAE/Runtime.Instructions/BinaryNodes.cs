@@ -142,6 +142,163 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
 	}
 
+	/// <remarks>
+	///	operator iCompare(Binary, Binary) : Integer;
+	///	operator iCompare(Graphic, Graphic) : Integer;
+	/// </remarks>
+	/// <remarks>
+	///	The ordering is unsigned bytewise with a shorter prefix first. That is not a choice made here: it is what
+	///	SQL Server's varbinary and PostgreSQL's bytea order by, what the SQL Server device's own binary type has
+	///	always used (MSSQLMSSQLBinaryCompareNode), and - the constraint that matters most - it agrees with
+	///	BinaryEqualNode, because the compiler infers a key from every column that has an iCompare and the key check
+	///	is made with iEqual, so a pair iCompare called 0 and iEqual called unequal would make a table that could
+	///	hold a row it then could not find.
+	/// </remarks>
+	public class BinaryCompareNode : BinaryInstructionNode
+	{
+		/// <summary>Orders two binary values, each a byte array, a stream identifier or a non-native scalar.</summary>
+		/// <remarks>
+		///	The five nodes below call this rather than walking the bytes themselves. The two shapes a value arrives
+		///	in are the ones BinaryEqualNode handles: a byte array for a value held inline, and a stream for one the
+		///	stream manager owns. Stream.ReadByte answers -1 past the end of the shorter value, which compares below
+		///	any byte, so a prefix orders before what it is a prefix of; the byte-array path's closing length
+		///	comparison is that same rule written out.
+		/// </remarks>
+		public static int Compare(Program program, Schema.IDataType dataType, object leftValue, object rightValue)
+		{
+			if ((leftValue is byte[]) && (rightValue is byte[]))
+			{
+				byte[] leftByteArray = (byte[])leftValue;
+				byte[] rightByteArray = (byte[])rightValue;
+
+				int commonLength = Math.Min(leftByteArray.Length, rightByteArray.Length);
+				for (int index = 0; index < commonLength; index++)
+					if (leftByteArray[index] != rightByteArray[index])
+						return leftByteArray[index] > rightByteArray[index] ? 1 : -1;
+
+				if (leftByteArray.Length == rightByteArray.Length)
+					return 0;
+				return leftByteArray.Length > rightByteArray.Length ? 1 : -1;
+			}
+
+			Stream leftStream;
+			if (leftValue is StreamID)
+				leftStream = program.StreamManager.Open((StreamID)leftValue, LockMode.Exclusive);
+			else
+				leftStream = ((IScalar)DataValue.FromNative(program.ValueManager, dataType, leftValue)).OpenStream();
+			try
+			{
+				Stream rightStream;
+				if (rightValue is StreamID)
+					rightStream = program.StreamManager.Open((StreamID)rightValue, LockMode.Exclusive);
+				else
+					rightStream = ((IScalar)DataValue.FromNative(program.ValueManager, dataType, rightValue)).OpenStream();
+				try
+				{
+					while (true)
+					{
+						int leftByte = leftStream.ReadByte();
+						int rightByte = rightStream.ReadByte();
+
+						if (leftByte != rightByte)
+							return leftByte > rightByte ? 1 : -1;
+
+						if (leftByte == -1)
+							return 0;
+					}
+				}
+				finally
+				{
+					rightStream.Close();
+				}
+			}
+			finally
+			{
+				leftStream.Close();
+			}
+		}
+
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return Compare(program, Nodes[0].DataType, argument1, argument2);
+		}
+	}
+
+	/// <remarks> operator iNotEqual(Binary, Binary) : Boolean; operator iNotEqual(Graphic, Graphic) : Boolean; </remarks>
+	public class BinaryNotEqualNode : BinaryInstructionNode
+	{
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return BinaryCompareNode.Compare(program, Nodes[0].DataType, argument1, argument2) != 0;
+		}
+	}
+
+	/// <remarks> operator iLess(Binary, Binary) : Boolean; operator iLess(Graphic, Graphic) : Boolean; </remarks>
+	public class BinaryLessNode : BinaryInstructionNode
+	{
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return BinaryCompareNode.Compare(program, Nodes[0].DataType, argument1, argument2) < 0;
+		}
+	}
+
+	/// <remarks> operator iInclusiveLess(Binary, Binary) : Boolean; operator iInclusiveLess(Graphic, Graphic) : Boolean; </remarks>
+	public class BinaryInclusiveLessNode : BinaryInstructionNode
+	{
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return BinaryCompareNode.Compare(program, Nodes[0].DataType, argument1, argument2) <= 0;
+		}
+	}
+
+	/// <remarks> operator iGreater(Binary, Binary) : Boolean; operator iGreater(Graphic, Graphic) : Boolean; </remarks>
+	public class BinaryGreaterNode : BinaryInstructionNode
+	{
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return BinaryCompareNode.Compare(program, Nodes[0].DataType, argument1, argument2) > 0;
+		}
+	}
+
+	/// <remarks> operator iInclusiveGreater(Binary, Binary) : Boolean; operator iInclusiveGreater(Graphic, Graphic) : Boolean; </remarks>
+	public class BinaryInclusiveGreaterNode : BinaryInstructionNode
+	{
+		public override object InternalExecute(Program program, object argument1, object argument2)
+		{
+			#if NILPROPOGATION
+			if (argument1 == null || argument2 == null)
+				return null;
+			#endif
+
+			return BinaryCompareNode.Compare(program, Nodes[0].DataType, argument1, argument2) >= 0;
+		}
+	}
+
 	/// <remarks> operator ToBase64String(AGraphic : Graphic) : string </remarks>
 	/// <remarks> operator ToBase64String(ABinary : Binary) : string </remarks>
 	public class BinaryToBase64StringNode : UnaryInstructionNode

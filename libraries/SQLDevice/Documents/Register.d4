@@ -47,13 +47,21 @@ create conversion SQLIText to IString using SQLIText.ReadValue narrowing;
 
 create type MSSQLBinary like System.Binary tags { Frontend.Grid.ElementType = "TextColumn" };
 
-create operator iCompare(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Integer class "MSSQLDevice.MSSQLMSSQLBinaryCompareNode" static tags { DAE.IsBuiltin = "true" };
+// iCompare and iEqual are commented out because "like System.Binary" above generates both of them for this type,
+// and declaring one the generator has already made fails the registration of this library. The five below are the
+// ones "like" does not generate, so each has to be declared - and the grants at the bottom of this block need every
+// one of the seven signatures to exist. They name the engine's own classes, as the SQLText block above does, rather
+// than the MSSQLDevice assembly's: this library requires only System and Connection, so a server can have it with
+// the SQL Server library unregistered, and a class in an assembly that is not loaded raises "Class alias not found"
+// at run time rather than at registration. MSSQLDevice's MSSQLMSSQLBinary*Node classes are still registered and
+// still work; nothing shipped names them any more.
+//create operator iCompare(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Integer class "MSSQLDevice.MSSQLMSSQLBinaryCompareNode" static tags { DAE.IsBuiltin = "true" };
 //create operator iEqual(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryEqualNode" static tags { DAE.IsBuiltin = "true" };
-create operator iNotEqual(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryNotEqualNode" static tags { DAE.IsBuiltin = "true" };
-create operator iLess(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryLessNode" static tags { DAE.IsBuiltin = "true" };
-create operator iInclusiveLess(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryInclusiveLessNode" static tags { DAE.IsBuiltin = "true" };
-create operator iInclusiveGreater(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryInclusiveGreaterNode" static tags { DAE.IsBuiltin = "true" };
-create operator iGreater(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "MSSQLDevice.MSSQLMSSQLBinaryGreaterNode" static tags { DAE.IsBuiltin = "true" };
+create operator iNotEqual(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "System.BinaryNotEqualNode" static tags { DAE.IsBuiltin = "true" };
+create operator iLess(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "System.BinaryLessNode" static tags { DAE.IsBuiltin = "true" };
+create operator iInclusiveLess(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "System.BinaryInclusiveLessNode" static tags { DAE.IsBuiltin = "true" };
+create operator iInclusiveGreater(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "System.BinaryInclusiveGreaterNode" static tags { DAE.IsBuiltin = "true" };
+create operator iGreater(const ALeftValue : MSSQLBinary, const ARightValue : MSSQLBinary) : Boolean class "System.BinaryGreaterNode" static tags { DAE.IsBuiltin = "true" };
 
 grant usage on MSSQLBinary to role User;
 grant usage on iCompare(MSSQLBinary, MSSQLBinary) to role User;

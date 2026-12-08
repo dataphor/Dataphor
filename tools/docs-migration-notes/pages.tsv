@@ -2,11 +2,8 @@ page	key	first_words
 docs/migration-notes/d4-language.md	7cf87608eef6	An update of `System.Processes` that reaches the end
 docs/migration-notes/d4-language.md	9de2f79e0989	The FHIR, CQF and PHINVADS libraries are parked
 docs/migration-notes/d4-language.md	3ce77419b60c	New error 130103, "The catalog store is locked
-docs/migration-notes/d4-language.md	9972e59cb96c	A D4 server link whose metadata asks for
-docs/migration-notes/d4-language.md	f3c7d4eb6b86	`drop server <name>`, `alter server <name>` and the
 docs/migration-notes/d4-language.md	32c92d0d9052	An `insert`, `update` or `delete` whose target narrows
 docs/migration-notes/d4-language.md	64d15d36b2f4	Reading JSON through the `System.Internet` library fails if
-docs/migration-notes/d4-language.md	cb5d05067ded	A statement no longer fails because the connection
 docs/migration-notes/d4-language.md	c7f44eb08714	A `System.Internet` `Dynamic` (JSON) value can now be
 docs/migration-notes/d4-language.md	5034a857d4ec	Changing the expression of a constraint on a
 docs/migration-notes/d4-language.md	7f0c885892bb	Running the same `alter ... alter class {
@@ -17,6 +14,7 @@ docs/migration-notes/d4-language.md	8bb1ade126ce	A statement plan the caller com
 docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
 docs/migration-notes/d4-language.md	d691c4cb8711	A query plan an application prepared once with
+docs/migration-notes/d4-language.md	e45f5ae00e74	The engine orders two `Binary` or two `Graphic`
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
@@ -30,6 +28,9 @@ docs/migration-notes/d4-language/defaults-checks-and-handlers.md	c2a3c2946e4f	A 
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	31931bfb74ea	When a form running outside the server asks
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	3ebae266cac2	Attaching a change, default or validate handler to
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	89946d0eb8d4	A form already open outside the server now
+docs/migration-notes/d4-language/server-links.md	9972e59cb96c	A D4 server link whose metadata asks for
+docs/migration-notes/d4-language/server-links.md	f3c7d4eb6b86	`drop server <name>`, `alter server <name>` and the
+docs/migration-notes/d4-language/server-links.md	cb5d05067ded	A statement no longer fails because the connection
 docs/migration-notes/d4-transactions.md	57dcc478884b	Distributed (DTC) transactions are not supported: setting `UseDTC`
 docs/migration-notes/d4-transactions.md	39442bf6c220	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
 docs/migration-notes/d4-transactions.md	1925d78940b4	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with
