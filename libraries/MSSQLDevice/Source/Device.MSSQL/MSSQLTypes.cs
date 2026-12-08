@@ -55,10 +55,12 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 
 	// TODO: Support for datetime2
 		// The new datetime2 type is still a datetime, but has greater scale and precision, so we need an MSSQLDateTime2 mapping to support it
+		// Tracked as feat-mssql-datetime2-column-mapping; until it lands a datetime2 column is excluded from reconciliation and the exclusion is reported (MSSQLDevice.ShouldIncludeColumn says why)
 
 	// TODO: Support for datetimeoffset type
 		// We should look at supporting this type directly in D4? There is a C# DateTimeOffset type as well
 		// We should actually just change our DateTime to use DateTimeOffset (exposing a timezone offset property), although I'm not sure how that would map in other systems
+		// Tracked with the above as feat-mssql-datetime2-column-mapping; a datetimeoffset column is likewise excluded and reported
 
 	// TODO: Support for varchar(max) and varbinary(max)
 	// TODO: Support for xml type?

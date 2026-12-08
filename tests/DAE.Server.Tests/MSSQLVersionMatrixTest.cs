@@ -49,7 +49,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	[TestFixture]
 	public class MSSQLVersionMatrixTest
 	{
-		/// <summary>The database this pass puts its device and its one table in, on the server DATAPHOR_TEST_MSSQL names.</summary>
+		/// <summary>The database this pass puts its device and its tables in, on the server DATAPHOR_TEST_MSSQL names.</summary>
 		private const string DatabaseName = "DataphorVersionMatrix";
 
 		/// <summary>The library the device and the reconciled table variable are created in; see the fixture's remarks.</summary>
@@ -72,6 +72,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </remarks>
 		private static string QualifiedTableName => LibraryName + ".dbo." + TableName;
 
+		/// <summary>A second table, every column of which the device maps, for the nothing-was-excluded case.</summary>
+		private const string MappedTableName = "MatrixMappedTypes";
+
+		private static string QualifiedMappedTableName => LibraryName + ".dbo." + MappedTableName;
+
 		/// <summary>The library folders the server carries: the device and the two libraries it requires.</summary>
 		private static readonly string[] Libraries = ["Connection", "SQLDevice", "MSSQLDevice"];
 
@@ -92,21 +97,34 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			");";
 
 		/// <summary>
+		/// A table of nothing but types the device maps, so that the device has one table to reconcile with no column left out:
+		/// what ATableWithNothingExcludedCarriesNoReport reads.
+		/// </summary>
+		private const string CreateTheMappedTable =
+			"create table " + MappedTableName + " (" +
+				" Id int not null primary key," +
+				" DateTimeColumn datetime null," +
+				" VarcharColumn varchar(30) null" +
+			");";
+
+		/// <summary>
 		/// What the device is expected to make of each column of the table above: the D4 type it reconciles to and the
 		/// Storage.Length tag it carries, or null for a column the device drops.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// This is a characterization of what the device does today, not a statement of what it ought to do, and two of the
-		/// entries record a defect rather than a design.
+		/// This is a characterization of what the device does today, not a statement of what it ought to do, and some of the
+		/// entries record a limitation or a defect rather than a design.
 		/// </para>
 		/// <para>
-		/// datetime2 and datetimeoffset are dropped. MSSQLDevice.ShouldIncludeColumn has had both commented out of its case
-		/// list since 2008 (MSSQLTypes.cs carries the matching "TODO: Support for datetime2"), and a column the filter
-		/// rejects is left out of the reconciled table variable silently - SQLDevice.GetDeviceTables simply does not add it.
-		/// So a deployment adopting a schema that uses either type gets a table variable missing those columns with nothing
-		/// said about it. bug-mssql-device-drops-datetime2-columns owns it; a fix changes the two entries below, and this case
-		/// then says so by name.
+		/// datetime2 and datetimeoffset are dropped, and that is a documented limitation rather than a defect waiting to be
+		/// fixed. Neither type is mapped, and MSSQLDevice.ShouldIncludeColumn says why: a datetime2 column read through the
+		/// device's one DateTime mapping would silently lose its sub-second part, and D4 has no time-zone-aware type to map
+		/// datetimeoffset to at all. feat-mssql-datetime2-column-mapping is where a mapping would come from. What changed is
+		/// that the exclusion is no longer silent: the device now logs a warning naming each column it left out and records
+		/// them in the reconciled table variable's Storage.ExcludedColumns tag, which ReconcilesAPreExistingSchema asserts.
+		/// The two entries below stay null while the types stay unmapped; a release that maps one changes its entry, and the
+		/// failure message on that branch asks for what the device makes of it.
 		/// </para>
 		/// <para>
 		/// NVarcharColumn's length is 60 for an nvarchar(30). The device's reconciliation query selects sys.columns.max_length,
@@ -194,8 +212,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					_collation ?? "(the device did not create the database)"
 				);
 
-				// The schema the device did not make, for the reconciliation case to read.
-				TestEnvironment.ExecuteOnMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), CreateTheTable);
+				// The schema the device did not make, for the reconciliation cases to read.
+				TestEnvironment.ExecuteOnMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), CreateTheTable + CreateTheMappedTable);
 				_reconciliationErrors = Reconcile();
 			}
 			catch
@@ -296,8 +314,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// What the device makes of a table that already existed on the server: which columns reach the reconciled table
-		/// variable, as what D4 type, and with what Storage.Length. See ExpectedColumns for what is characterization and what
-		/// is a recorded defect.
+		/// variable, as what D4 type, and with what Storage.Length, and what the table variable says about the columns the
+		/// device left out. See ExpectedColumns for what is characterization and what is a recorded limitation.
 		/// </summary>
 		[Test]
 		public void ReconcilesAPreExistingSchema()
@@ -334,6 +352,59 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(reconciled, Contains.Key(expected.Key).WithValue((expected.Value.D4Type, expected.Value.StorageLength)), String.Format("{0} did not reconcile as it did before.", expected.Key));
 
 			Assert.That(reconciled.Keys, Is.SubsetOf(ExpectedColumns.Keys), "the device reconciled a column this fixture does not know about.");
+
+			// The columns the device left out are named on the table variable, which is the half of the report that is persisted
+			// with the catalog; the other half is a warning per column in the instance log, which nothing here can read.
+			string excludedTag = D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedColumns", null);
+			Assert.That(excludedTag, Is.Not.Null, "the reconciled table variable has no Storage.ExcludedColumns tag, so nothing on it says which columns the device left out.");
+			TestContext.Progress.WriteLine("Storage.ExcludedColumns: {0}", excludedTag);
+
+			// One entry per column, each the native column name and the native type it has. The names are what this pins; the
+			// native type is only checked to be there, so that the type spellings are stated once - in CreateTheTable - rather
+			// than twice.
+			List<string> excludedColumns = new List<string>();
+			foreach (string entry in excludedTag.Split(", "))
+			{
+				string[] parts = entry.Split(' ');
+				Assert.That(parts.Length, Is.EqualTo(2), String.Format("\"{0}\" is not a column name followed by a native type; the whole tag reads \"{1}\".", entry, excludedTag));
+				excludedColumns.Add(parts[0]);
+			}
+
+			List<string> expectedExcluded = new List<string>();
+			foreach (KeyValuePair<string, (string D4Type, string StorageLength)> expected in ExpectedColumns)
+				if (expected.Value.D4Type == null)
+					expectedExcluded.Add(expected.Key);
+
+			// This is also what pins the fix to the sys.types join in MSSQLDevice.GetDeviceTablesExpression: before it, every
+			// nvarchar column came back from the device's catalog query twice, and the second row appeared here as a column
+			// called NVarcharColumn of native type sysname that the device had excluded - while the column itself reconciled.
+			Assert.That(excludedColumns, Is.EquivalentTo(expectedExcluded), String.Format("the tag does not name the columns the device left out; it reads \"{0}\".", excludedTag));
+		}
+
+		/// <summary>
+		/// A table every column of which the device maps reconciles with no Storage.ExcludedColumns tag at all, rather than with
+		/// an empty one: the report is added only where a column was actually excluded, so a deployment whose schema the device
+		/// maps entirely gets exactly the table variable it got before the report existed.
+		/// </summary>
+		[Test]
+		public void ATableWithNothingExcludedCarriesNoReport()
+		{
+			int index = _instance.Server.Catalog.IndexOfName(QualifiedMappedTableName);
+			Assert.That
+			(
+				index,
+				Is.GreaterThanOrEqualTo(0),
+				String.Format("the device did not reconcile {0} into the catalog at all. Table variables in the catalog: {1}.", QualifiedMappedTableName, TableVarNames())
+			);
+			Schema.BaseTableVar tableVar = (Schema.BaseTableVar)_instance.Server.Catalog[index];
+
+			Assert.That(tableVar.Columns, Has.Count.EqualTo(3), "the device did not reconcile all three columns of a table whose every type it maps.");
+			Assert.That
+			(
+				D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedColumns", null),
+				Is.Null,
+				String.Format("{0} has nothing but columns the device maps, so it should carry no Storage.ExcludedColumns tag.", MappedTableName)
+			);
 		}
 
 		/// <summary>Every table variable the catalog holds, for the failure message when the one expected is not among them.</summary>

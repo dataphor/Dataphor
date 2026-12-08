@@ -2479,6 +2479,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 							columns.Add(column);
 							localTableVar.Dependencies.Ensure((Schema.ScalarType)column.DataType);
 						}
+						else
+							ReportExcludedColumn(plan, localTableVar, schemaName, tableName, nativeColumnName, nativeDomainName);
 					}	// while
 
 					ConfigureTableVar(plan, localTableVar, columns, deviceCatalog);
@@ -2492,6 +2494,49 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					cursor.Command.Connection.Close(cursor);
 				}
 			}
+		}
+
+		/// <summary>Records a column the device would not reconcile, in the server log and on the table variable itself.</summary>
+		/// <remarks>
+		/// <para>
+		/// A column ShouldIncludeColumn rejects is left out of the reconciled table variable, so a deployment adopting a schema
+		/// it did not create gets a table variable with fewer columns than the SQL table has. It is reported rather than
+		/// refused: Device.GetDeviceCatalog is called outside the per-object try/catch that builds Reconcile's error list, and
+		/// CheckReconcile - the automatic path - rethrows the first error, so raising here would stop a deployment that today
+		/// works with the column absent from using any table variable on the device.
+		/// </para>
+		/// <para>
+		/// The wording says the device excluded the column and names its native type, rather than calling the type unsupported:
+		/// ShouldIncludeColumn is an extension point a custom device may override for reasons of its own.
+		/// </para>
+		/// </remarks>
+		protected void ReportExcludedColumn(Plan plan, BaseTableVar localTableVar, string schemaName, string tableName, string nativeColumnName, string nativeDomainName)
+		{
+			plan.ServerProcess.ServerSession.Server.LogMessage
+			(
+				LogEntryType.Warning,
+				String.Format
+				(
+					"Device \"{0}\" excluded column \"{1}\" of native type \"{2}\" from the reconciliation of table \"{3}.{4}\", so table variable \"{5}\" does not have it.",
+					Name,
+					nativeColumnName,
+					nativeDomainName,
+					schemaName,
+					tableName,
+					localTableVar.Name
+				)
+			);
+
+			// Accumulated onto the table this row belongs to, and added only when something was excluded, so a schema with no
+			// excluded column reconciles to exactly the table variable it did before. Static and not inherited, as Storage.Name
+			// and Storage.Schema beside it are: it describes this physical table, and a table variable derived from it has no
+			// business carrying it.
+			// NOTE: the value grows with the number of excluded columns in one table. The per-column detail is in the log either
+			// way, so if a deployment ever meets a table wide enough for the value to be unwieldy, cap the tag and leave the log
+			// as the full record.
+			string excluded = D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedColumns", String.Empty);
+			string entry = String.Format("{0} {1}", nativeColumnName, nativeDomainName);
+			localTableVar.MetaData.Tags.AddOrUpdate("Storage.ExcludedColumns", excluded == String.Empty ? entry : excluded + ", " + entry, true);
 		}
 
 		private string _deviceIndexesExpression = String.Empty;

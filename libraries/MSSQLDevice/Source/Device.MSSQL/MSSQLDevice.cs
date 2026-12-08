@@ -381,9 +381,16 @@ if not exists (select * from sysdatabases where name = '{0}')
                 case "timestamp":
 				case "date": // 2008 (majorVersion >= 10)
 				case "time": // 2008
-				//case "datetime2": // 2008
-				//case "datetimeoffset": // 2008
                     return true;
+                // datetime2 and datetimeoffset, which SQL Server added alongside date and time in 2008, are deliberately
+                // absent, and uncommenting them is not the fix. datetime2 mapped onto System.DateTime would be read through
+                // MSSQLDateTime, which truncates every value to whole seconds and floors the range at 1753-01-01 because that
+                // is what datetime needs, and every DateTime operator this device registers is translated to T-SQL written
+                // against datetime - so the column would arrive looking right and silently lose its sub-second part.
+                // datetimeoffset has nothing to map to at all: D4 has no time-zone-aware type. Mapping either one properly
+                // means a device-level D4 type of its own, with its own type and operator maps, which is
+                // feat-mssql-datetime2-column-mapping. Until then a column of either type is excluded, and SQLDevice reports
+                // the exclusion in the server log and in the reconciled table variable's Storage.ExcludedColumns tag.
                 default:
                     return false;
             }
@@ -414,10 +421,10 @@ if not exists (select * from sysdatabases where name = '{0}')
 					return plan.DataTypes.SystemDate;
 				case "time":
 					return plan.DataTypes.SystemTime;
+                // datetime2 and datetimeoffset have no case here either, deliberately; ShouldIncludeColumn above says why,
+                // and excludes a column of either type so that this method is never asked for one.
                 case "datetime":
                 case "smalldatetime":
-				//case "datetime2":
-				//case "datetimeoffset":
                     return plan.DataTypes.SystemDateTime;
                 case "money":
                 case "smallmoney":
@@ -462,6 +469,17 @@ if not exists (select * from sysdatabases where name = '{0}')
             return new TSQLTextEmitter();
         }
 
+        /// <summary>The query the reconciliation reads the database's tables and columns with, one row per column.</summary>
+        /// <remarks>
+        /// The two shapes are the same query over sys.objects (SQL Server 9 and above) and over the sysobjects compatibility
+        /// views below it. In both, st is the column's own type and snt is the system type behind it - the type the column
+        /// filter and the type map are keyed on - which is the sys.types row whose user_type_id equals st's system_type_id.
+        /// The sys.* query used to join snt on system_type_id = system_type_id, which matches every alias type sharing that
+        /// system type as well, so each nvarchar column came back twice, once as nvarchar and once as sysname (and each
+        /// column of a user-defined alias type twice likewise). The nvarchar row reconciled and the sysname row was rejected
+        /// by ShouldIncludeColumn, which was harmless while a rejected column was dropped silently and became a wrong report
+        /// once SQLDevice started naming the columns it excluded. The pre-9 query has always had this right.
+        /// </remarks>
         protected override string GetDeviceTablesExpression(TableVar tableVar)
         {
             return
@@ -516,7 +534,8 @@ if not exists (select * from sysdatabases where name = '{0}')
 											join sys.schemas ss on so.schema_id = ss.schema_id
 											join sys.columns as sc on sc.object_id = so.object_id 
 											join sys.types as st on st.user_type_id = sc.user_type_id
-											join sys.types as snt on st.system_type_id = snt.system_type_id
+											-- snt is st's system type: the row whose user_type_id IS a system_type_id (see the method's remarks)
+											join sys.types as snt on snt.user_type_id = st.system_type_id
 										where (so.type = 'U' or so.type = 'V')
 											and so.is_ms_shipped = 0
 											{0}
