@@ -351,7 +351,10 @@ def main(argv=None):
         path.parent.mkdir(parents=True, exist_ok=True)
         with io.open(str(path), "w", encoding="utf-8", newline="") as stream:
             stream.write(text)
-    with io.open(str(base.joinpath(*PAGES_TSV.split("/"))), "w", encoding="utf-8", newline="") as stream:
+    tsv_path = base.joinpath(*PAGES_TSV.split("/"))
+    # --out writes into an empty folder, where this file's directory does not exist yet.
+    tsv_path.parent.mkdir(parents=True, exist_ok=True)
+    with io.open(str(tsv_path), "w", encoding="utf-8", newline="") as stream:
         stream.write(tsv)
     print("wrote %d pages and %s" % (len(written), PAGES_TSV))
     return 0
