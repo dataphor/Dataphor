@@ -10995,6 +10995,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 			else
 				return ResolveCatalogIdentifier(plan, specifier.ObjectName, true);
 		}
+
+		/// <summary>Resolves the object a grant, revoke or revert names, and records it as a dependency of what is being created.</summary>
+		/// <remarks>
+		/// The right nodes such a statement compiles to carry only right names, but compiling the statement resolves its target,
+		/// so an operator whose body holds one cannot be compiled without that target. Deserializing an operator compiles its
+		/// body, and the loader requires everything that compilation resolves to have been loaded first, from the operator's
+		/// dependencies (ServerCatalogDeviceSession.ResolveCatalogObject, error 113243). Without the dependency, such an
+		/// operator could be called in the server run that created it and failed to load in any later one.
+		/// Plan.AttachDependency does nothing outside the creation of an object, so a top-level statement is unaffected.
+		/// </remarks>
+		private static Schema.Object ResolveSecurityTarget(Plan plan, CatalogObjectSpecifier specifier)
+		{
+			Schema.Object objectValue = ResolveCatalogObjectSpecifier(plan, specifier);
+			plan.AttachDependency(objectValue);
+			return objectValue;
+		}
 		
 		public static PlanNode EmitUserSecurityNode(Plan plan, string instruction, string rightName, string grantee)
 		{
@@ -11083,7 +11099,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				if (localStatement.Target == null)
 					throw new CompilerException(CompilerException.Codes.InvalidAllSpecification, statement);
 
-				Schema.CatalogObject objectValue = (Schema.CatalogObject)ResolveCatalogObjectSpecifier(plan, localStatement.Target);
+				Schema.CatalogObject objectValue = (Schema.CatalogObject)ResolveSecurityTarget(plan, localStatement.Target);
 				EmitAllRightNodes(plan, localStatement, objectValue, node);
 						
 				if (objectValue is Schema.ScalarType)
@@ -11129,7 +11145,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				if (localStatement.Target == null)
 					throw new CompilerException(CompilerException.Codes.InvalidAllSpecification, statement);
 
-				Schema.CatalogObject objectValue = (Schema.CatalogObject)ResolveCatalogObjectSpecifier(plan, localStatement.Target);
+				Schema.CatalogObject objectValue = (Schema.CatalogObject)ResolveSecurityTarget(plan, localStatement.Target);
 				EmitUsageRightNodes(plan, localStatement, objectValue, node);
 						
 				if (objectValue is Schema.ScalarType)
@@ -11172,7 +11188,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 			else
 			{
-				Schema.Object objectValue = localStatement.Target != null ? ResolveCatalogObjectSpecifier(plan, localStatement.Target) : null;
+				Schema.Object objectValue = localStatement.Target != null ? ResolveSecurityTarget(plan, localStatement.Target) : null;
 				foreach (RightSpecifier rightSpecifier in localStatement.Rights)
 				{
 					string rightName = rightSpecifier.RightName;
