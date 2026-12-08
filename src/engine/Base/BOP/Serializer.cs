@@ -396,8 +396,8 @@ namespace Alphora.Dataphor.BOP
 		{
 			foreach (XAttribute attribute in _unreadContent.AttributesFor(instance))
 				// Two attributes of one name make a document no reader can open, and one this serializer has already
-				// written is the instance's current value for a member BOP does understand - so the unread one gives way.
-				// Measured today the two cannot collide; the guard is what keeps that true.
+				// written is the instance's current value for a member BOP does understand - so the unread one gives
+				// way, which is the same text the save wrote before this content was kept at all.
 				if (node.Attribute(attribute.Name) == null)
 					node.Add(new XAttribute(attribute));
 

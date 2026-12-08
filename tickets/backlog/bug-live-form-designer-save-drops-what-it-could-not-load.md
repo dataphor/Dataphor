@@ -1,14 +1,14 @@
-description: The development environment can attach its visual designer to a screen that is already open in a running application. If that screen contains a part the client could not read, saving from this mode still deletes the part from the file, even after the ordinary designer has been fixed to keep it.
+description: Saving a screen from the visual designer now keeps the parts this installation could not read, but two ways of working still lose them: designing a screen that is already running, and copying a piece of a screen and pasting it elsewhere.
 prereq: bug-form-designer-save-drops-what-it-could-not-load
 architecture: docs/modernization-plan.md#ws6-windows-client-and-dataphoria
-files: src/windows/Dataphoria/FormDesigner/FormDesigner.cs, src/windows/Dataphoria/FormDesigner/CustomFormDesigner.cs, src/client/Frontend.Client/Host.cs, src/client/Frontend.Client/Interfaces.cs
+files: src/windows/Dataphoria/FormDesigner/FormDesigner.cs, src/windows/Dataphoria/FormDesigner/CustomFormDesigner.cs, src/windows/Dataphoria/FormDesigner/DesignerTree/DesignerNode.cs, src/engine/Base/BOP/UnreadContent.cs, src/client/Frontend.Client/Host.cs, src/client/Frontend.Client/Interfaces.cs
 difficulty: medium
 repro: static
 severity: corruption
-likelihood: contrived
-tradeoffs: Closing it needs the loaded form's unread content to travel from the running client to the designer, which means either a new member on the public `IHost` interface — a compatibility surface a custom host implementation would stop compiling against — or a cast to the concrete `Host` class, which is fragile; and the case needs a running application whose form the client has already warned it could not fully read, then a live design session on that very form.
+likelihood: unusual
+tradeoffs: Closing it needs the loaded form's unread content to travel from the running client to the designer, which means either a new member on the public `IHost` interface — a compatibility surface a custom host implementation would stop compiling against — or a cast to the concrete `Host` class, which is fragile; and the case needs a running application whose form the client has already warned it could not fully read, then a live design session on that very form. The copy arm is cheaper to close but loses only the fidelity of a copy the user asked for, never content the document already held.
 ----
-# The live designer's save still drops what the load could not read
+# Two designer paths still drop what the load could not read
 
 `bug-form-designer-save-drops-what-it-could-not-load` makes the ordinary designer keep the elements and attributes a form document's load could not read and write them back on save. It does that by keeping the unread XML from the deserializer that loaded the document, which the designer owns.
 
@@ -27,6 +27,14 @@ The first route is the honest one and needs the interface decision made; if that
 
 Live design is reached from the running Windows client: the client opens a form, and the development environment is asked to design *that* form rather than its document. For the loss to happen the client must have failed to read part of the form — a node class whose assembly the client does not have, an attribute it has no property for, an attribute naming an element the document does not contain — which the client reports in its own error list when the form opens. Then a save from the live designer writes the form back without it.
 
+## Second arm: a copy and paste inside the designer loses it as well
+
+`DesignerNode.CopyToClipboard` (`src/windows/Dataphoria/FormDesigner/DesignerTree/DesignerNode.cs:127`) copies a form element by serializing it, with a serializer nobody hands the unread content to; `PasteFromClipboard` reads that text back into a *new* object, and the unread content of *that* read lives in a deserializer the method throws away. So an element copied in the designer silently arrives without the attributes and child elements this session could not read, and the next save writes that incomplete copy into the file. `CopyFromNode` - the copying drag - has the same shape and will lose the same content once `bug-duplicating-a-node-in-the-form-designer-fails` makes that gesture work at all.
+
+Nothing the document already held is destroyed by this arm: the element copied *from* keeps its own unread content and is still written back in full. What is lost is the fidelity of a copy, which is why this arm is the smaller of the two - and why it is here as an arm rather than as a ticket of its own.
+
+Neither route above reaches it. This one needs the designer's store to be *added to* rather than replaced: the copy's serializer handed the store, so that the clipboard text is complete, and the paste's deserializer's records merged into the store against the newly created objects. `BOP.UnreadContent` has no merge today and `FormDesigner`'s field is replaced wholesale by each load, so the arm is a small extension of that class plus a way for `DesignerNode` to reach the store, which is `protected` on `FormDesigner`.
+
 ## Scope note
 
-Not a second instance of a general defect: the ordinary path is fixed, and this is the one remaining site, with a different mechanism and a compatibility decision in front of it. The sibling ticket leaves a `NOTE:` at `FormDesigner.Open(IHost)` pointing here.
+The ordinary save path is fixed. What is left is the two places where the content cannot travel because the objects being written are not the ones this designer read: the live designer, which has a compatibility decision in front of it, and the copy arm, which has none. The review of the sibling ticket found the second arm and left this ticket holding both; that ticket also leaves a `NOTE:` at `FormDesigner.Open(IHost)` pointing here.

@@ -469,9 +469,11 @@ namespace Alphora.Dataphor.BOP
 					{
 						Errors.Add(exception);
 						// The element and everything under it, against the instance whose element carries it. One record
-						// covers the whole subtree because the two failures that reach here - an unregistered class and
-						// UnableToConstruct - both happen before any of the element's own children are read; a failure
-						// inside a child that did construct is caught in that child's own loop, against its own instance.
+						// covers the whole subtree and cannot double with a record made deeper, whichever failure got
+						// here - an unregistered class, UnableToConstruct, no default list to add to, or a list that
+						// refused the item: a child that threw is never added to this instance's list, so nothing under
+						// it is reachable from the root and the serializer never visits it. A failure inside a child
+						// that was added is caught in that child's own loop, against its own instance.
 						_unreadContent.Add(instance, localNode, childIndex);
 					}
 				}
