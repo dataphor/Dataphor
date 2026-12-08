@@ -499,8 +499,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				_textBoxComment.Clear();
 				_listView.Items.Clear();
-				_listView.Columns.Add("Name", DisplayScale.Dots(98), HorizontalAlignment.Left);
-				_listView.Columns.Add("Value", DisplayScale.Dots(1500), HorizontalAlignment.Left);
 				_radioButtonNone.Checked = true;
 				_radioButtonMetadata.Checked = false;
 				_groupMetaData.Enabled = false;

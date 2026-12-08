@@ -174,7 +174,7 @@ docs/migration-notes/extensions-user-interface.md	0170101be3be	Design-time-only 
 docs/migration-notes/extensions-user-interface.md	9f214bf84be4	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
 docs/migration-notes/extensions-user-interface.md	75b2b8089f43	A new public member on the same class,
 docs/migration-notes/extensions-user-interface.md	aa8cf615fc80	The three drag-and-drop menus of the development environment
-docs/migration-notes/extensions-user-interface.md	51d367e25849	The development environment's `app.config` and application manifest are
+docs/migration-notes/extensions-user-interface.md	0893368eecdf	The development environment's `app.config` and application manifest are
 docs/migration-notes/extensions-user-interface.md	27e08ebfeb6f	`ListInDesignerAttribute.IsListed` (assembly `Alphora.Dataphor.Frontend.Client`) can be set. Its setter
 docs/migration-notes/extensions-user-interface.md	60ef16e32ff3	Four Win32 interop structures of the development environment
 docs/migration-notes/extensions-user-interface.md	6c12bbe0c48e	Five Windows Forms classes now reach `Control.Dispose(bool)` when
@@ -187,13 +187,13 @@ docs/migration-notes/extensions-user-interface.md	93108f524eb6	A subclass of `DB
 docs/migration-notes/extensions-user-interface.md	97b3fd0ffdcc	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
 docs/migration-notes/extensions-user-interface.md	4521c70e00ac	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
 docs/migration-notes/extensions-user-interface.md	75377a0d9a76	`Frame.Filter` and `NotebookFramePage.Filter` (same assembly) show the multi-line
-docs/migration-notes/extensions-user-interface.md	c5c458e156c8	Two public members of the control library (`Alphora.Dataphor.DAE.Client.Controls`)
 docs/migration-notes/extensions-user-interface.md	2686bd777be1	The development environment's **Help** and **About** menu items
-docs/migration-notes/extensions-user-interface.md	57a5d95b7879	**The development environment draws at the display's real
-docs/migration-notes/extensions-user-interface.md	5e2d66c9824c	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
-docs/migration-notes/extensions-user-interface.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
-docs/migration-notes/extensions-user-interface.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
 docs/migration-notes/extensions-user-interface.md	2777a4fcdae3	**The order and key definition editors open again.**
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	c5c458e156c8	Two public members of the control library (`Alphora.Dataphor.DAE.Client.Controls`)
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	57a5d95b7879	**The development environment draws at the display's real
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	5e2d66c9824c	**The design-time dialogs in `Alphora.Dataphor.DAE.Client.Controls.Design` scale with the
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
+docs/migration-notes/extensions-user-interface/resolution-and-dots.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
 docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
 docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
 docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.
@@ -259,4 +259,6 @@ docs/migration-notes/building-from-source.md	89d30efd94ae	The development enviro
 docs/migration-notes/building-from-source.md	13ba68f87406	The development environment's docking window library is the
 docs/migration-notes/building-from-source.md	ecd09ab5d4d2	The script editor's five syntax-highlighting definitions (`CS-Mode.xshd`, `D4-Mode.xshd`,
 docs/migration-notes/extensions-user-interface.md	14efb8d22862	**The development environment's Help menu and F1 open
+docs/migration-notes/extensions-user-interface.md	33a2f9bc279f	**The four collection browse dialogs show what they
+docs/migration-notes/extensions-user-interface.md	c420eb71110f	`MetaDataEditForm` (same assembly) no longer adds another pair
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in

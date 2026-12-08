@@ -220,17 +220,28 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			this.Text = " Edit Statements";
 			this.ResumeLayout(false);
 
+			InitColumns();
 		}
 
+		/// <summary>Adds the list's column headings. Called by <see cref="InitializeComponent"/>.</summary>
 		/// <remarks>
-		///		NOTE: nothing in this repository calls this method - not this class, not the four subclasses that
-		///		override it, and not Dataphoria, which is the only program that opens these dialogs (measured 2026-11-30
-		///		by searching the whole tree for the name). So the browse dialogs show a Details-view list with no columns,
-		///		and the column widths each override writes are converted to the display's resolution against the day
-		///		something calls it rather than because anything does today.
-		///		bug-collection-browse-dialogs-show-no-columns owns the missing call.
+		///		The two hooks a browse dialog fills in, called at different points for a reason. A heading depends on
+		///		nothing but <c>_listView</c>, which <see cref="InitializeComponent"/> has already created, so the base
+		///		constructor calls this one itself and a subclass neither has to nor should. Rows cannot be loaded there:
+		///		the collection a browse shows is held in a field of the subclass, which is not assigned until the subclass
+		///		constructor body runs - after this constructor has returned - so <see cref="RefreshList"/> is the
+		///		subclass's to call, from the end of its own constructor and after every Add, Edit and Delete.
+		///		Both stay virtual rather than abstract, which would force this class to be abstract: it is public with a
+		///		public parameterless constructor and is constructed directly, including by ControlConstruction in
+		///		tests/UI.Tests. CollectionBrowseListTest there holds all four subclasses to overriding both.
 		/// </remarks>
 		protected virtual void InitColumns()
+		{
+			//Abstract
+		}
+
+		/// <summary>Rebuilds the list's rows from the collection the subclass holds. See <see cref="InitColumns"/>.</summary>
+		protected virtual void RefreshList()
 		{
 			//Abstract
 		}
@@ -259,7 +270,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		{
 			this.Text = "Column Expressions";
 			_expressions = collection;
-			ExpressionsChanged(_expressions, null);
+			RefreshList();
 		}
 
 		protected override void Dispose( bool disposing )
@@ -278,7 +289,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_listView.Columns.Add("Constraint", DisplayScale.Dots(180), HorizontalAlignment.Left);
 		}
 
-		private void ExpressionsChanged(object sender, object item)
+		protected override void RefreshList()
 		{
 			if (_listView != null)
 			{
@@ -316,7 +327,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				editForm.ShowDialog((IWin32Window)this);
 				if (editForm.DialogResult == DialogResult.OK)
+				{
 					_expressions.Add(expression);
+					RefreshList();
+				}
 			}
 			finally
 			{
@@ -341,7 +355,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				editForm.ShowDialog((IWin32Window)this);
 				if (editForm.DialogResult == DialogResult.OK)
-					ExpressionsChanged(_expressions, null);
+					RefreshList();
 			}
 			finally
 			{
@@ -358,7 +372,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_expressions.RemoveAt(_expressions.IndexOf(listViewItem.Tag));
 				listViewItem.Tag = null;
-				ExpressionsChanged(_expressions, null);
+				RefreshList();
 			}
 		}
 	}
@@ -1012,6 +1026,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		{
 			this.Text = "Constraints";
 			_constraints = collection;
+			RefreshList();
 		}
 
 		protected override void Dispose( bool disposing )
@@ -1029,7 +1044,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_listView.Columns.Add("Expression", DisplayScale.Dots(120), HorizontalAlignment.Left);
 		}
 
-		private void ConstraintsChanged(object sender, object item)
+		protected override void RefreshList()
 		{
 			if (_listView != null)
 			{
@@ -1066,7 +1081,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				editForm.ShowDialog((IWin32Window)this);
 				if (editForm.DialogResult == DialogResult.OK)
+				{
 					_constraints.Add(constraint);
+					RefreshList();
+				}
 			}
 			finally
 			{
@@ -1090,6 +1108,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			try
 			{
 				editForm.ShowDialog((IWin32Window)this);
+				if (editForm.DialogResult == DialogResult.OK)
+					RefreshList();
 			}
 			finally
 			{
@@ -1106,7 +1126,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_constraints.RemoveAt(_constraints.IndexOf(listViewItem.Tag));
 				listViewItem.Tag = null;
-				ConstraintsChanged(_constraints, null);
+				RefreshList();
 			}
 		}
 	}	
@@ -1938,6 +1958,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		{
 			this.Text = "Order Definitions";
 			_orders = collection;
+			RefreshList();
 		}
 
 		protected override void Dispose( bool disposing )
@@ -1954,7 +1975,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_listView.Columns.Add("Order", DisplayScale.Dots(250), HorizontalAlignment.Left);
 		}
 
-		private void OrdersChanged(object sender, object item)
+		protected override void RefreshList()
 		{
 			if (_listView != null)
 			{
@@ -2004,6 +2025,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				{
 					if (order.Columns.Count > 0)
 						_orders.Add(order);
+					RefreshList();
 				}
 			}
 			finally
@@ -2034,7 +2056,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				{
 					if (order.Columns.Count == 0)
 						_orders.Remove(order);
-					OrdersChanged(_orders, order);
+					RefreshList();
 					if (OnOrdersEdited != null)
 						OnOrdersEdited(this, EventArgs.Empty);
 					
@@ -2055,7 +2077,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_orders.RemoveAt(_orders.IndexOf(listViewItem.Tag));
 				listViewItem.Tag = null;
-				OrdersChanged(_orders, null);
+				RefreshList();
 			}
 		}
 	}
@@ -2591,6 +2613,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		{
 			this.Text = "Key Definitions";
 			_keys = collection;
+			RefreshList();
 		}
 
 		protected override void Dispose( bool disposing )
@@ -2604,7 +2627,42 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
-			_listView.Columns.Add("Order", DisplayScale.Dots(250), HorizontalAlignment.Left);
+			_listView.Columns.Add("Key", DisplayScale.Dots(250), HorizontalAlignment.Left);
+		}
+
+		protected override void RefreshList()
+		{
+			if (_listView != null)
+			{
+				_listView.BeginUpdate();
+				try
+				{
+					_listView.Items.Clear();
+					int i = 0;
+					string caption;
+					foreach (KeyDefinition key in _keys)
+					{
+						_listView.Items.Add(new ListViewItem());
+						caption = String.Empty;
+						// As the order dialog renders an order, less the direction suffix: a key has no per-column direction.
+						foreach (KeyColumnDefinition column in key.Columns)
+						{
+							if (caption != String.Empty)
+								caption += ", ";
+							caption += column.ColumnName;
+						}
+						_listView.Items[i].Tag = key;
+						_listView.Items[i].Text = caption;
+						++i;
+					}
+					if (_listView.Items.Count > 0)
+						_listView.Items[0].Focused = true;
+				}
+				finally
+				{
+					_listView.EndUpdate();
+				}
+			}
 		}
 
 		protected override void btnAdd_Click(object sender, System.EventArgs args)
@@ -2619,6 +2677,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				{
 					if (key.Columns.Count > 0)
 						_keys.Add(key);
+					RefreshList();
 				}
 			}
 			finally
@@ -2647,6 +2706,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				{
 					if (key.Columns.Count == 0)
 						_keys.Remove(key);
+					RefreshList();
 				}
 			}
 			finally
@@ -2664,6 +2724,7 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_keys.RemoveAt(_keys.IndexOf(listViewItem.Tag));
 				listViewItem.Tag = null;
+				RefreshList();
 			}
 		}
 	}
