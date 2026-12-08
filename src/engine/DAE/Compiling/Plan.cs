@@ -538,6 +538,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 		}
 		
 		/// <summary>Honours a DAE.ObjectID tag in the given meta data, removing it; allocates when there is none.</summary>
+		// NOTE: the removal is why every create site reads the identifier before it copies the parsed metadata for the object
+		// it builds - C# argument order does that where both are arguments to one constructor. A copy taken first keeps a
+		// DAE.ObjectID tag the object was never given, which a later MergeMetaData would carry onto something else.
 		public int GetObjectID(MetaData metaData)
 		{
 			return _serverProcess.ServerSession.Server.ObjectIDGenerator.Allocate(metaData);
