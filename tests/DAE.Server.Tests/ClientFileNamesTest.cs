@@ -7,6 +7,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 using NUnit.Framework;
 
@@ -95,18 +96,51 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(fileInfos.Select(fileInfo => fileInfo.LibraryName).ToArray(), Is.EqualTo(new[] { "DownloadMid", "DownloadLow" }));
 		}
 
+		/// <summary>
+		/// A required library that declares a file which is not on disk fails the request rather than being passed over. The
+		/// server reads every file it names - for its write time, and for whether it is an assembly - so a client cannot be
+		/// sent a file the server has not got. This is the half of the fix a deployment can notice: before it, a required
+		/// library's files were never read at all, so a missing one went unmentioned and the client got a short answer. See
+		/// the entry in docs/migration-notes/catalog-and-libraries.md.
+		/// </summary>
+		[Test]
+		public void TestARequiredLibrarysMissingFileFailsTheRequest()
+		{
+			Instance.ExecuteScript(@"
+				CreateLibrary(LibraryDescriptor('MissingFileLow'));
+				insert table { row { 'MissingFileLow' Library_Name, 'absent.txt' FileName, false IsAssembly } } into System.LibraryFiles;
+				insert table { row { 'MissingFileLow' Library_Name, 'absent.txt' LibraryFile_FileName, 'WindowsClient' Environment } } into System.LibraryFileEnvironments;
+
+				CreateLibrary(LibraryDescriptor('MissingFileRoot'));
+				insert table { row { 'MissingFileRoot' Library_Name, 'MissingFileLow' Required_Library_Name } } into System.LibraryRequisites;
+			");
+
+			// absent.txt is deliberately not written: the library folder exists, the descriptor names the file, the file does not.
+			Assert.Throws<FileNotFoundException>(() => GetFileNames("MissingFileRoot"));
+		}
+
 		/// <summary>Server.GetFileNames for the named library and the client environment.</summary>
 		/// <remarks>
 		/// Reached by reflection because the method is internal to the server assembly and the repository has no
 		/// InternalsVisibleTo convention to use instead - the precedent CompiledScalarExpressionTest and ReplCommand both cite
 		/// for the members they reach this way. Widening it would put a client-download question on the server's public surface.
+		/// The exception the method raises is rethrown as itself rather than inside the TargetInvocationException reflection
+		/// wraps it in, so that a case asserting a failure names the failure the server actually produces.
 		/// </remarks>
 		private ServerFileInfos GetFileNames(string libraryName)
 		{
 			MethodInfo method = typeof(Server).GetMethod("GetFileNames", BindingFlags.Instance | BindingFlags.NonPublic);
 			Assert.That(method, Is.Not.Null, "Server.GetFileNames has moved; this fixture can no longer ask what files a client is told to fetch");
 			Schema.Library library = Instance.Server.Catalog.Libraries[libraryName];
-			return (ServerFileInfos)method.Invoke(Instance.Server, new object[] { library, ClientEnvironment });
+			try
+			{
+				return (ServerFileInfos)method.Invoke(Instance.Server, new object[] { library, ClientEnvironment });
+			}
+			catch (TargetInvocationException exception)
+			{
+				ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+				throw;
+			}
 		}
 
 		/// <summary>Writes a line of text into the named library's folder as the named file.</summary>

@@ -464,9 +464,13 @@ namespace Alphora.Dataphor.Frontend.Server
 				}
 			}
 			
+			// NOTE: this is the second answer in the tree to "which files does a library and everything it requires need", the
+			// other being Server.GetFileNames, which is internal to the server assembly and so cannot be called from here; a fix
+			// to either has to be weighed against the other, as bug-client-assembly-download-skips-required-libraries was.
 			// NOTE: no record is kept of the libraries already walked, so a library required by several others is walked once per
-			// path to it. The result is still correct - the table de-duplicates by its Name key - but the work is repeated; if a
-			// deployment's requisite graph ever makes this slow, give it a visited set as Server.GetFileNames has.
+			// path to it. The result is still correct - the table de-duplicates by its Name key, and the client loads what it
+			// fetches through the assembly resolve hook rather than in table order - but the work is repeated; if a deployment's
+			// requisite graph ever makes this slow, give it a visited set as Server.GetFileNames has.
 			foreach (Schema.LibraryReference localLibrary in library.Libraries)
 				PopulateRequiredFiles(program, environment, program.Catalog.Libraries[localLibrary.Name], table, row);
 		}

@@ -1078,7 +1078,7 @@ namespace Alphora.Dataphor.DAE.Server
 			Catalog.DataTypes.SystemName = (Schema.ScalarType)_systemProcess.CatalogDeviceSession.ResolveName(Schema.DataTypes.SystemNameName, _systemLibrary.GetNameResolutionPath(_systemLibrary), new List<string>());
 		}
 
-		/// <summary>The files of <paramref name="library"/> and of every library it requires that are marked for the given client environment.</summary>
+		/// <summary>The files, of <paramref name="library"/> and of every library it requires, that are marked for the given environment.</summary>
 		/// <remarks>
 		/// A file is reported once, under the first library the walk below finds it in, because ServerFileInfos de-duplicates by
 		/// file name alone and the client's cache is flat - LocalServer.GetLocalFileName puts every assembly in one folder per
@@ -1126,8 +1126,9 @@ namespace Alphora.Dataphor.DAE.Server
 		/// A post-order walk, so that a library is emitted before everything that requires it however many requisite paths reach
 		/// it. A work list whose "already seen" test is what is still pending cannot promise that: a library reachable both from
 		/// the root and through one of its siblings would be taken off the list at the shallower position, ahead of the sibling
-		/// that needs it. Depth is not a concern - LibraryUtility.CheckCircularLibraryReference refuses a circular requisite as it
-		/// is added, and a library graph is tens of entries.
+		/// that needs it. Recursing without a depth guard is safe here because the graph is acyclic and tens of entries: this is
+		/// only reached for the library of a class the catalog has registered, and registering a library refuses a requisite that
+		/// would close a cycle (LibraryUtility.CheckCircularLibraryReference).
 		/// </remarks>
 		private void CollectRequiredLibraries(Schema.Library library, Schema.Libraries order)
 		{
