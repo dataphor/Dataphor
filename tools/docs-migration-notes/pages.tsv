@@ -21,7 +21,7 @@ docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The sou
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	bfa37b29f77b	Printed D4 parenthesizes a qualifier that stands to
-docs/migration-notes/d4-language/printed-and-scripted-d4.md	32823bbfa22c	A statement that creates a D4 object and
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	b0690548cc65	A statement that creates a D4 object and
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	1e272077bd32	A view that gives itself a tag its
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b64fbd068c6c	`Script` now returns the declaration of a scalar
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	7ba0c4425ef3	A rolled-back change to a column's default or

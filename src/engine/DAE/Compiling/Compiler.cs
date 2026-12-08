@@ -3205,7 +3205,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 		
 		public static Schema.Key CompileKeyDefinition(Plan plan, Schema.TableVar tableVar, KeyDefinition key)
 		{
-			Schema.Key localKey = new Schema.Key(plan.GetObjectID(key.MetaData), key.MetaData);
+			Schema.Key localKey = new Schema.Key(plan.GetObjectID(key.MetaData), key.MetaData == null ? null : key.MetaData.Copy());
 			foreach (KeyColumnDefinition column in key.Columns)
 				localKey.Columns.Add(tableVar.Columns[column.ColumnName]);
 
@@ -3442,7 +3442,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 		
 		public static Schema.Order CompileOrderColumnDefinitions(Plan plan, Schema.TableVar tableVar, OrderColumnDefinitions columns, MetaData metaData, bool ensureUnique)
 		{
-			Schema.Order order = new Schema.Order(plan.GetObjectID(metaData), metaData);
+			Schema.Order order = new Schema.Order(plan.GetObjectID(metaData), metaData == null ? null : metaData.Copy());
 			ProcessIsClusteredTag(plan, order.MetaData);
 			Schema.OrderColumn column;
 			foreach (OrderColumnDefinition orderColumn in columns)
