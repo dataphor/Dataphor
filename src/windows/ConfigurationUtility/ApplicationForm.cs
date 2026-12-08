@@ -138,6 +138,12 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			try
 			{
 				AppAutoStartRegistration.Reconcile(_configurationUtilitySettings.AppAutoStart, _isElevated);
+
+				// The window, built above, read the Run value before this step; where the two had drifted - the case
+				// the reconciliation exists for - its Run-at-startup item is now one write out of date. Inside this
+				// handler with the write, because a reconciliation that threw wrote nothing and left the item right.
+				if (_mainFormIsShowing)
+					_mainForm.ShowAppAutoStartState();
 			}
 			catch (Exception exception)
 			{

@@ -33,8 +33,6 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		// Do not localize
 		public const string WindowIconName = "Alphora.Dataphor.DAE.Service.ConfigurationUtility.Images.ConfigUtil-big.ico";
 		public const string StartupScriptDefaultExtension = ".d4";
-		public const string AppAutoStartRegKeyName = @"Software\Microsoft\Windows\CurrentVersion\Run";
-		public const string AppAutoStartRegValueName = "Dataphor Service Manager";
 
 		// ERROR_ACCESS_DENIED (winerror.h): what the service control manager answers to a process without
 		// administrative rights.
@@ -295,10 +293,15 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		/// <remarks>
 		/// Checked comes from the registry rather than from the stored setting, which is the only honest answer: the
 		/// setting can say on while nothing will start at logon - the drift the start-up reconciliation exists to
-		/// repair - and an unelevated process cannot repair it. Where the two agree, as they do after a reconciliation,
-		/// it is the same answer either way.
+		/// repair - and an unelevated process cannot repair it. Where the two agree, as they do once a reconciliation
+		/// has run, it is the same answer either way.
+		/// <para>
+		/// Public because this window is built <em>before</em> start-up's reconciliation, which is the last thing
+		/// <see cref="ApplicationForm"/>'s constructor does: that step calls this again so a window opened over drift
+		/// does not go on showing the value as it was before the repair.
+		/// </para>
 		/// </remarks>
-		private void ShowAppAutoStartState()
+		public void ShowAppAutoStartState()
 		{
 			AppAutoStart.Enabled = _appForm.IsElevated;
 			AppAutoStart.Checked = AppAutoStartRegistration.IsRegistered();
@@ -373,7 +376,10 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 
 			try
 			{
-				_appForm._configurationUtilitySettings.AppAutoStart = !_appForm._configurationUtilitySettings.AppAutoStart;
+				// The new setting is the inverse of what the item shows, and the item shows the registry. Toggling the
+				// stored setting instead would do the opposite of what the user sees wherever the two have drifted:
+				// setting on with no value registered shows unticked, and a click on it would then unregister.
+				_appForm._configurationUtilitySettings.AppAutoStart = !AppAutoStart.Checked;
 				_appForm.Serialize();
 
 				AppAutoStartRegistration.Reconcile(_appForm._configurationUtilitySettings.AppAutoStart, _appForm.IsElevated);

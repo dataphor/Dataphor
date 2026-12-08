@@ -43,6 +43,11 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 	/// </remarks>
 	public static class AppAutoStartRegistration
 	{
+		// Do not localize. Both names are a deployment surface: an installer may write the same value, and a 3.1
+		// installation's value is found by this name or not at all.
+		public const string RegistryKeyName = @"Software\Microsoft\Windows\CurrentVersion\Run";
+		public const string RegistryValueName = "Dataphor Service Manager";
+
 		/// <summary>The command line the Run value holds when this program is registered to start at logon.</summary>
 		/// <remarks>
 		/// Built exactly as 3.1 built it, because an existing value written by 3.1 - or by an installer - must compare
@@ -61,8 +66,8 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 		/// </remarks>
 		public static string ReadRegisteredValue()
 		{
-			using (RegistryKey key = Registry.LocalMachine.OpenSubKey(MainForm.AppAutoStartRegKeyName))
-				return (key == null) ? null : key.GetValue(MainForm.AppAutoStartRegValueName) as string;
+			using (RegistryKey key = Registry.LocalMachine.OpenSubKey(RegistryKeyName))
+				return (key == null) ? null : key.GetValue(RegistryValueName) as string;
 		}
 
 		/// <summary>Whether the Run key holds a value for this program, that is, whether it will start at logon.</summary>
@@ -111,21 +116,21 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			if ((action != AppAutoStartAction.Register) && (action != AppAutoStartAction.Unregister))
 				return;
 
-			using (RegistryKey key = Registry.LocalMachine.OpenSubKey(MainForm.AppAutoStartRegKeyName, true))
+			using (RegistryKey key = Registry.LocalMachine.OpenSubKey(RegistryKeyName, true))
 			{
 				// The Run key is present on every Windows installation. Were it not, there would be nothing registered
 				// to remove - and nowhere to register, which is a failure the caller reports rather than swallows.
 				if (key == null)
 				{
 					if (action == AppAutoStartAction.Register)
-						throw new InvalidOperationException(String.Format("The registry key {0} does not exist, so this program cannot be registered to start at logon.", MainForm.AppAutoStartRegKeyName));
+						throw new InvalidOperationException(String.Format("The registry key {0} does not exist, so this program cannot be registered to start at logon.", RegistryKeyName));
 					return;
 				}
 
 				if (action == AppAutoStartAction.Register)
-					key.SetValue(MainForm.AppAutoStartRegValueName, desiredValue);
+					key.SetValue(RegistryValueName, desiredValue);
 				else
-					key.DeleteValue(MainForm.AppAutoStartRegValueName, false);
+					key.DeleteValue(RegistryValueName, false);
 			}
 		}
 

@@ -26,6 +26,8 @@ Five test fixtures record those names today, one assembly at a time, and a sixth
 
 The two catalog-store entries are worth singling out: both carry their SQL under exactly the name the SQLite store carries its own under, and all three are read the same way. The SQLite one is recorded by the new fixture; its two siblings are not. The configuration utility is the largest gap by count, and its pictures are the kind whose absence stops a window from opening at all.
 
+One step of that entry is already paid for (noted in review of `bug-config-utility-needs-elevation`, 2026-12-08): `tests/UI.Tests` now references the configuration utility's project, so a fixture there can load `DAEConfigUtil` and read its packaged file names. `HardCodedResourceNameTest` already does, for the six picture names its source spells out.
+
 ## Why this was left out of `test-engine-resource-names`
 
 That ticket ported a table of names that already existed, carried by a throwaway harness and derived during the conversion from the legacy naming rules. It did not widen it, and that is the whole reason these eight are not in it.
