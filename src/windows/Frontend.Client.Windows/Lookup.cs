@@ -479,6 +479,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		
 		// AverageCharPixelWidth
 
+		// NOTE: nothing in this assembly reads this; it is kept because an extension deriving from LookupBase could.
+		// Anything that ever sizes itself from it wants Element.GetCharacterWidths(Control).DotsFor(count) instead -
+		// a count of characters costs more than the count times this number, which is what CharacterWidths explains.
 		private int _averageCharPixelWidth;
 		[Publish(PublishMethod.None)]
 		[Browsable(false)]

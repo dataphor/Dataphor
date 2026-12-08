@@ -494,7 +494,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	[DesignerCategory("Static Controls")]
 	public class StaticText : Element, IStaticText
     {
-		// A count of characters, not of dots: SetLabelText multiplies it by the font's average character width.
+		// A count of characters, not of dots: SetLabelText puts it through CharacterWidths.DotsFor - what a count of
+		// characters costs in the label's own font - and wraps the text at the result.
 		public const int DefaultWidth = 40;
 				
 		// Text

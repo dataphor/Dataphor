@@ -207,6 +207,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			get 
 			{ 
 				Size clientSize = Control.ClientSize;
+				// NOTE: the height below adds the control's *horizontal* chrome rather than its vertical, which is the same
+				// number today - a tree view's border is as thick across as it is down. If it is ever given chrome that is
+				// not square, that term wants Control.Height - clientSize.Height.
 				return
 					new Size
 					(
