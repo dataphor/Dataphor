@@ -50,6 +50,43 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		/// <summary>
+		/// The second arm: an operator loaded from the catalog store carries no declaration text, so Script and every other
+		/// emission rebuild its body from the compiled nodes (Operator.EmitStatement). A grant compiled to bare calls of the
+		/// right operators, which emit as expressions where a statement belongs, so emitting such an operator failed with
+		/// "Unknown statement class "CallExpression"" - which is what dataphor catalog verify reports. The script is also
+		/// run back in, because emitted text that does not compile would be no better.
+		/// </summary>
+		[Test]
+		public void AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScriptRunsBackIn()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScriptRunsBackIn)))
+			{
+				instance.Server.Start();
+				instance.ExecuteScript
+				(
+					"CreateRole('ProbeRole');\r\n" +
+					"create table ProbeTable { ID : Integer, key { ID } };\r\n" +
+					"create operator ProbeGrantSelect()\r\n" +
+					"begin\r\n" +
+					"\tgrant { Select } on ProbeTable to role ProbeRole;\r\n" +
+					"\tgrant usage on ProbeTable to role ProbeRole;\r\n" +
+					"end;\r\n"
+				);
+
+				instance.Server.Stop();
+				instance.Server.Start();
+
+				string script = null;
+				Assert.DoesNotThrow(() => script = (string)instance.Evaluate("Script('ProbeGrantSelect()')"), "An operator that grants on a table could not be scripted after a restart.");
+
+				instance.ExecuteScript("drop operator ProbeGrantSelect();");
+				Assert.DoesNotThrow(() => instance.ExecuteScript(script), "The script emitted for the operator does not run back in:\r\n" + script);
+				Assert.DoesNotThrow(() => instance.ExecuteScript("ProbeGrantSelect();"), "The operator recreated from its script could not be called.");
+				Assert.That((bool)instance.Evaluate("RoleHasRight('General.ProbeRole', 'General.ProbeTableSelect')"), Is.True, "The recreated operator ran but the role does not have the right.");
+			}
+		}
+
 		/// <summary>The usage form resolves its target the same way and emits one right per kind of access.</summary>
 		[Test]
 		public void AnOperatorThatGrantsUsageOnATableRunsAfterARestart()

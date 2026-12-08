@@ -11199,6 +11199,17 @@ namespace Alphora.Dataphor.DAE.Compiling
 				}
 			}
 
+			// Each right node is a call, which emits as an expression. Wrapped as CompileExpressionStatement wraps a call, so
+			// that the compiled statement emits as statements: an operator loaded from the catalog store has no declaration
+			// text, and emitting it (Script, catalog verify, export) rebuilds its body from these nodes (Operator.EmitStatement).
+			for (int index = 0; index < node.NodeCount; index++)
+			{
+				ExpressionStatementNode statementNode = new ExpressionStatementNode(node.Nodes[index]);
+				statementNode.SetLineInfo(plan, localStatement.LineInfo);
+				statementNode.DetermineCharacteristics(plan);
+				node.Nodes[index] = statementNode;
+			}
+
 			if (node.NodeCount == 1)
 				return node.Nodes[0];
 			else
