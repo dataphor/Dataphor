@@ -239,8 +239,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// pinning the width with both and letting AutoSize decide the height is the one shape that holds everywhere.
 			// NOTE: a self-sizing paragraph cannot be clipped, but it can now overlap the fields beneath it, and nothing in
 			// the UI.Tests geometry pass compares siblings - it asks only whether a child is inside its parent and whether a
-			// fixed caption fits its own box. The room here is 3 dots at 96 between this tab's first paragraph and the Host
-			// field, so if the client's font ever changes again, re-measure this dialog rather than trusting the pass.
+			// fixed caption fits its own box. What would overlap is a whole wrapped line, 15 dots at 96 and 32 at 192, and no
+			// paragraph here has that much room beneath it: 3 dots at 96 between this tab's first paragraph and the Host field
+			// (10 at 192), 7 under this one and 10 under label10. Measured 2026-12-08, this is also the paragraph nearest to
+			// wrapping - its longest line fills 275 of its 276 dots at 96 and all 552 at 192 - so a font metric differing by a
+			// dot would take this one over first. If the client's font ever changes again, re-measure this dialog rather than
+			// trusting the pass.
 			this.label12.AutoSize = true;
 			this.label12.Location = new System.Drawing.Point(6, 225);
 			this.label12.MaximumSize = new System.Drawing.Size(276, 0);
