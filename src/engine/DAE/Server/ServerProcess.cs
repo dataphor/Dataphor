@@ -864,9 +864,11 @@ namespace Alphora.Dataphor.DAE.Server
 				plan.SourceContext = sourceContext;
 				// Stamped at compilation and not only on admission to the shared plan memo (PlanCache.Add, which deliberately
 				// re-stamps there): ServerPlan.IsStale reads this, and a plan the memo never admits would otherwise carry 0 and
-				// read as infinitely stale. Every batch plan is one - ServerBatch comes straight here - and so is every plan of a
-				// session with the plan cache off (ServerSession.AddCachedPlan names the four ways). Measured 2026-12-07 with
-				// this line taken out: the engine does not start at all, the load of its own system catalog failing part-way.
+				// read as infinitely stale, so every use of it would compile it again. Every batch plan is one - ServerBatch
+				// comes straight here - and so is every plan of a session with the plan cache off (ServerSession.AddCachedPlan
+				// names the four ways). Re-measured 2026-12-07 with this line taken out: the engine still starts and the suite
+				// still passes, so the only thing that reports this line going missing is
+				// HeldPlanStalenessTest.TestAnUnadmittedPlanIsNotRecompiledWithoutACatalogChange.
 				plan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
 				_plans.Add(plan);
 				return plan;
@@ -1176,9 +1178,11 @@ namespace Alphora.Dataphor.DAE.Server
 				plan.SourceContext = sourceContext;
 				// Stamped at compilation and not only on admission to the shared plan memo (PlanCache.Add, which deliberately
 				// re-stamps there): ServerPlan.IsStale reads this, and a plan the memo never admits would otherwise carry 0 and
-				// read as infinitely stale. Every batch plan is one - ServerBatch comes straight here - and so is every plan of a
-				// session with the plan cache off (ServerSession.AddCachedPlan names the four ways). Measured 2026-12-07 with
-				// this line taken out: the engine does not start at all, the load of its own system catalog failing part-way.
+				// read as infinitely stale, so every use of it would compile it again. Every batch plan is one - ServerBatch
+				// comes straight here - and so is every plan of a session with the plan cache off (ServerSession.AddCachedPlan
+				// names the four ways). Re-measured 2026-12-07 with this line taken out: the engine still starts and the suite
+				// still passes, so the only thing that reports this line going missing is
+				// HeldPlanStalenessTest.TestAnUnadmittedPlanIsNotRecompiledWithoutACatalogChange.
 				plan.PlanCacheTimeStamp = Catalog.PlanCacheTimeStamp;
 				_plans.Add(plan);
 				return plan;

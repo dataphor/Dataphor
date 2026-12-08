@@ -489,6 +489,16 @@ namespace Alphora.Dataphor.DAE.Server
 		/// the column's type - which is exactly what a create sort changes and what this recompilation exists to put right, so
 		/// comparing that would refuse the case the fix is for.
 		/// </para>
+		/// <para>
+		/// NOTE: the plan table variable's keys, orders and references are *not* compared, and a remote caller's copy of the
+		/// plan's catalog - which carries them - is sent once at prepare time and not again after a recompilation
+		/// (RemoteServerExpressionPlan.GetCatalog is reached from the prepare only). Nothing here reproduces as a defect:
+		/// the data type comparison already pins the columns a client sizes its row buffer from, and a catalog change also
+		/// moves Catalog.CacheTimeStamp, which is what the client's own staleness mechanism reads (LocalPlan.IsSchemaCurrent)
+		/// - but that mechanism gates only the three row proposals, not LocalCursor's key seek. If a client is ever seen
+		/// seeking or proposing against a key the server no longer has, this is the comparison to widen, and re-sending the
+		/// plan's catalog after a swap is the alternative.
+		/// </para>
 		/// </remarks>
 		private void CheckRecompilationPublishesTheSameResult(Program program)
 		{

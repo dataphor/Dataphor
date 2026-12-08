@@ -5554,6 +5554,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return null;
 		}
 		
+		/// <summary>True if a previous compilation of this same statement generated a representation of the given name into it.</summary>
+		/// <remarks>
+		/// Compiling a create scalar type statement with a like clause writes the representations it generates from the liked
+		/// type back into the statement, and a held create plan's statement is compiled afresh before it is executed again
+		/// (ServerProcess.RecompileStatementPlan), so the second compilation meets the first one's output. Without this it
+		/// would read the generated like representation's name as one the caller wrote and generate an As&lt;liked type&gt;
+		/// representation beside it, leaving the type with two system-provided representations and failing with
+		/// CompilerException 105236 - measured 2026-12-07 on a held "create type T like String" plan. A definition the caller
+		/// wrote carries IsGenerated false, nothing but that generation sets it, so a statement as parsed is unaffected.
+		/// </remarks>
+		private static bool HasGeneratedRepresentation(CreateScalarTypeStatement statement, string representationName)
+		{
+			int index = statement.Representations.IndexOf(representationName);
+			return (index >= 0) && statement.Representations[index].IsGenerated;
+		}
+		
 		//	ScalarTypes and metadata inheritance ->
 		//		A scalar type inherits meta data from each of its parent scalar types, in order of appearance in the definition list.
 		//		Inherited metadata may be changed at the descendent level, in which case it becomes owned (a copy is made
@@ -5670,6 +5686,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 										{
 											representationDefinition = new RepresentationDefinition(String.Compare(representation.Name, Schema.Object.Unqualify(node.ScalarType.LikeType.Name)) == 0 ? Schema.Object.Unqualify(node.ScalarType.Name) : representation.Name);
 											representationDefinition.IsGenerated = true;
+											if (isLikeRepresentation && HasGeneratedRepresentation(localStatement, representationDefinition.RepresentationName))
+												hasLikeRepresentation = true;
 											if (!localStatement.Representations.Contains(representationDefinition.RepresentationName))
 											{
 												if (isLikeRepresentation)

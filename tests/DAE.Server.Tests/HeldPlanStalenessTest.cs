@@ -166,6 +166,52 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// A held plan whose statement is a <c>create type ... like</c>, recompiled: the type it builds is the one the
+		/// statement describes.
+		/// </summary>
+		/// <remarks>
+		/// The reproduction of a defect this fix's review found. Compiling a create scalar type statement with a like clause
+		/// writes the representations it generates from the liked type back into the statement, and without
+		/// <c>Compiler.HasGeneratedRepresentation</c> the second compilation read the generated like representation's name as
+		/// one the caller had written and generated an <c>As&lt;liked type&gt;</c> representation beside it, leaving the type
+		/// with two system-provided representations: the execution failed with <c>CompilerException</c> 105236 rather than
+		/// creating the type. This arm reaches it on the plan's *first* execution; K46's reaches it on a later one
+		/// (<c>PreparedPlanRecompileTest</c> is that fixture, and the same fix covers it). The emitted create script is the
+		/// instrument rather than the absence of an error, because the type also has to be the one a direct execution builds.
+		/// </remarks>
+		[Test]
+		public void TestAHeldCreateTypePlanBuildsTheTypeItsStatementDescribes()
+		{
+			string type = Unique("HPCreateType"), op = Unique("HPCreateTypeOp");
+			string statement = String.Format("create type {0} like String;", type);
+
+			IServerStatementPlan plan = Process.PrepareStatement(statement, null);
+			try
+			{
+				ExecuteScript(String.Format("create operator {0}(const X : Integer) : Integer begin result := 1; end;", op));
+
+				plan.Execute(null);
+				string fromTheRecompilation = Script(type);
+
+				// The same statement run straight off, so the two scripts differ in nothing but how the type was built.
+				ExecuteScript(String.Format("drop type {0};", type));
+				ExecuteScript(statement);
+
+				Assert.That(fromTheRecompilation, Is.EqualTo(Script(type)));
+			}
+			finally
+			{
+				Process.UnprepareStatement(plan);
+			}
+		}
+
+		/// <summary>The D4 that creates the named object of this process's current library, as the catalog emits it.</summary>
+		private string Script(string objectName)
+		{
+			return (string)Process.Evaluate(String.Format("Script(Name(LibraryName() + '.{0}'))", objectName), null).AsNative;
+		}
+
+		/// <summary>
 		/// The table the expression names is dropped: the held plan reports the compiler's error, where it used to return no
 		/// rows and no error - which a caller cannot tell from an empty table.
 		/// </summary>
