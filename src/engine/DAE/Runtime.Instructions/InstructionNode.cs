@@ -234,9 +234,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// bug-an-operator-argument-is-released-by-the-wrong-owner: a node lends its value only when it was
 					// asked to (PlanNode.SetByReference), and only the const branch of DetermineDataType asks. So a node
 					// that could have handed over a stack slot's value, or a column of a row in one, copied instead, and
-					// the value here is the callee's own. CallNode hands each operand slot's current value back in
-					// argumentValue first, so a body that assigned to this operand released the displaced value itself
-					// (Stack.PokeOwned) and this releases the one that replaced it - never one stream twice.
+					// the value here is the callee's own. CallNode hands an in or var operand's slot value back in
+					// argumentValue first (CallNode.ReconcileOperandSlots - a const operand's is not handed back at all,
+					// see that method and the const branch below), so a body that assigned to this operand released the
+					// displaced value itself (Stack.PokeOwned) and this releases the one that replaced it - never one
+					// stream twice.
 					// NOTE: that invariant is held by inspection, not by the type system. StackReferenceNode.ByReference is a
 					// public field, and sites outside the const branch still set it directly: the update and delete targets in
 					// Compiler.cs, which are not instruction operands at all; ExtractColumnNode, for its own source; and the
@@ -268,6 +270,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// holds a stream for the life of the session on every call, which is most calls - the compiler promotes
 					// a by-value operand the body never assigns to to const, and every comparison, conversion, selector and
 					// property accessor the engine generates for a scalar type declares const outright.
+					// So argumentValue here is the value that node produced, not whatever the operand's slot held when the
+					// call returned: CallNode deliberately does not read a const slot back, because the slot cannot be
+					// assigned to and a foreach lending it leaves it nil, which lost the answer this branch reads
+					// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument).
 					if (!argumentNode.ReturnsByReference)
 						DataValue.DisposeValue(program.ValueManager, argumentValue);
 				break;

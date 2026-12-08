@@ -1,0 +1,75 @@
+description: An operator that walked one of its own read-only parameters with a loop made the server keep a picture or document value for the rest of the session, whenever the caller passed a value it had just computed. The call now stops re-reading that parameter's slot on the way out, since nothing in the body can have changed it.
+architecture: docs/modernization-plan.md#ws2-engine-and-server-port
+files: src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/InstructionNode.cs, tests/DAE.Server.Tests/AssignmentValueOwnershipOperandTest.cs, docs/architecture/operand-ownership.md, docs/migration-notes/extensions-engine/value-ownership.md, tools/docs-migration-notes/pages.tsv
+repro: verified
+----
+# A loop over a read-only parameter no longer orphans a computed argument — landed
+
+A D4 operator whose body ran `foreach` over one of its own `const` parameters lost the value the caller had computed for that parameter. The loop is nonsense code — it overwrites the parameter, so the argument is discarded unread — but it compiles and runs, and where the argument was a value computed for the call rather than one read out of a variable, the engine held one managed stream for the life of the session per call. Over a `Binary` or a `Graphic` that is a picture or a document per call.
+
+Two rules met at the slot the loop borrowed, each right on its own. A `foreach` leaves that slot nil on every path out, which is what makes the loop variable nil once the loop has finished, and it does not release what it displaced from a `const` operand's slot, because that value may be one a caller's variable only lent to the call. And `CallNode` handed every operand slot's *current* value back to `InstructionNodeBase.CleanupOperand`, which is what keeps an assignment in the body from being released twice — so the cleanup was handed that nil, released nothing, and the value the call owned was left with no owner.
+
+The fix is one guard: a `const` operand's slot is not read back at all, because it cannot be assigned to, so the value its argument node produced is the whole of the ownership question and re-reading the slot could only lose the answer. The hand-back that remains is for `in` and `var`, the two modifiers whose slot a body can write.
+
+The implement stage is commit `ticket(implement): bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument`; the rule is written down in [architecture/operand-ownership.md](../../docs/architecture/operand-ownership.md) and the change is recorded in [the value-ownership migration notes](../../docs/migration-notes/extensions-engine/value-ownership.md).
+
+## Review findings
+
+The implement diff was read before the handoff was read.
+
+### What was checked
+
+**The guard's completeness.** `Modifier` is `{In, Var, Out, Const}` (`src/engine/DAE/Language/Language.cs:173`), so `== Const → continue` is only equivalent to "in or var" if `Out` cannot reach an operator operand. It cannot: the D4 parser sets a formal parameter's modifier to `Var` or `Const` and nothing else (`Language.D4/Parser.cs:5396`, `:5401`, `:5694`, `:5699`), and `Modifier.Out` appears in the tree only on `DataParam`s and the client and protocol mappings around them. `CleanupOperand` has no `Out` branch either, so an out operand's hand-back was always discarded. The guard is exact.
+
+**That no `const` operand can be in `borrowedCopies`.** This is what makes testing the modifier *before* the borrowed-copy branch equivalent to testing it inside that branch's `else`, and it rests on `StackReferenceNode.ReferencesBorrowedSlot` being written at exactly one site. It is: `InstructionNode.cs:178`, the `var` branch of `DetermineDataType`, plus the clone that copies it. Were it ever set for a const operand, the guard would skip the reconcile and leak the copy — so this is the load-bearing claim, and it holds.
+
+**That nothing but a lending `foreach` writes a `const` operand's slot.** Every `Stack.Poke`/`PokeOwned` call in `src/engine` was read. The ones that write at a *resolved variable location* are `AssignmentNode` and the `var` write-back in `CleanupOperand`, both of which refuse a constant symbol at compile time, and the three `foreach` nodes' lending. The rest write a slot the node itself pushed (`VariableNode`, the aggregate column slots, `InNodes`, `TableNode`) or null the result slot. **One refusal site the implementer's comment does not name** was found and is a third leg rather than a counterexample: `TableNode.DetermineVariableProperties` (`TableNodes.cs:1484`) raises `ConstantObjectCannotBeAssigned` for an insert, update, delete or assignment against a constant *table* var. No comment change was needed — that site mutates a value in place rather than writing the slot, which is what the comment's wording already excludes.
+
+**That the const branch cannot now double-release.** Post-fix the branch releases `arguments[index]`, the argument node's own value, where the node did not lend it. Nothing in the body can have released that value: the slot cannot be assigned to, and `Compiler.LendForEachTarget` computes `releaseTarget = !wasBorrowed && !target.IsConstant`, so a lending loop over a const operand's slot deliberately releases nothing. The only consumer of `arguments[]` after the call is `CleanupOperand` (`InstructionNode.cs:544`), so skipping the hand-back changes nothing else. The raise path is the same: the hand-back is in a `finally`, and the const branch's answer comes from the argument node either way.
+
+**The repeat-operand interaction**, which the handoff claims is neither caused nor changed by the fix. Confirmed: for a `const` operand that repeats an earlier `var` operand's slot, a copy is pushed on the second arm of the push loop and `borrowedCopies` never records it, so the copy leaked before the fix too — the const cleanup consults the argument node (a by-reference `StackReferenceNode`, which answers `ReturnsByReference` true) rather than the value, so what the hand-back put in `arguments[index]` never mattered. `tickets/backlog/bug-passing-one-variable-to-two-by-reference-operands-leaks-a-value.md` is filed at the right level — the push loop's unrecorded copy, not either symptom — and was not re-filed.
+
+**That the new test's first shape is a genuine `in` operand** rather than a second const one. It is: `LendForEachTarget` marks the lent slot modified, and `CompileOperatorBlock` promotes a by-value operand to `const` only where its symbol is unmodified. Without that, the shape that guards against over-reaching the guard to `in` would have been vacuous.
+
+**That the new test is not vacuous.** The guard was temporarily removed, the solution rebuilt and the fixture re-run: exactly the three `const` shapes failed with "the script left streams behind" and the two balancing shapes passed, reproducing the handoff's measurement. The guard was restored and the fixture re-run green.
+
+**Documentation.** All four files the change touches were read, and the two it should have touched were considered. The `const` and `in` bullets of `operand-ownership.md` now state the hand-back once and name `const` as the exception, accurately. The migration-notes entry is correct and its `Look for` cell properly uses the `nothing literal` form. The implementer's decision not to add an entry to `docs/migration-notes/d4-values.md` is right: nothing a D4 script can observe changed.
+
+### Fixed in this pass
+
+No defect was found in the fix. Four hygiene findings were, all about documents of record that the change left asserting the old contract, and all fixed here:
+
+- **`CleanupOperand`'s `in` branch still said the old rule** — "CallNode hands each operand slot's current value back in argumentValue first" — which is exactly what stopped being true. It now names the two modifiers and points at the method; and the `const` branch, which previously said nothing about where its `argumentValue` comes from, now says that the slot is deliberately not read back and why. That branch is the site a future reader lands on, and it was the one place the new rule was not written down.
+- **The design sketch in the repeat-operand `NOTE:`** proposed closing that leak by "CallNode handing every operand in such a group the value that survives", which the skip puts out of reach for a `const` member of such a group. The sketch now says so, which matters because the ticket that will act on it is filed. One already-loose word in the same `NOTE:` was corrected while there: only a *var* operand of such a group writes back, so only those are why the last write wins.
+- **The hand-back loop was extracted into `CallNode.ReconcileOperandSlots`.** It had grown to about forty-five lines of comment and body at seven levels of nesting inside a hundred-and-sixty-line `InternalExecute`, and the comments are the kind that have to stay — each states a why or a constraint, not what the next statement does. Naming the run is the way to keep both: `InternalExecute`'s `finally` is now two named steps (reconcile, then release what the body left above the operand slots), the prose is the method's doc comment, and the `NOTE:` tripwire below is attached to a named thing. Pure motion — no statement changed — and covered by the test ring below, which was run after it.
+- **The `borrowedCopies` comment's forward reference** said "the reconcile in the finally below"; it names the method now.
+
+### Filed
+
+- `tickets/backlog/debt-split-the-operand-ownership-architecture-page.md`. `docs/architecture/operand-ownership.md` is at **exactly 1,500 words against the 1,500-word cap** (`python tools/docs-size-check/check_size.py --limit 1400`; the default run is green), the only page of that set with no headroom, and this change is what took it from 1,491. The next sentence anyone adds fails the check, and the project's rule is to split rather than raise. This is not conditional — the page is full — so it is a ticket rather than a tripwire, and it is in `backlog/` rather than `fix/` because nothing is broken today and the timing is a human's call. The ticket carries the measured per-section counts (634 and 769 words, splitting along the seam the page already shows), the four inbound documentation links and the fourteen code comments that cite the page by path. The implementer flagged the cap and deferred the filing decision to review; this is that decision.
+
+### Noticed and deliberately not filed
+
+- **The `in`/`var` half of the class stays a tripwire**, parked as a `NOTE:` at the fix site — now in `ReconcileOperandSlots`' doc comment, so it is still greppable and now attached to the code it constrains. It is genuinely conditional: the remaining hand-back balances only while every construct that lends such a slot releases what it displaces first (`ForEachNode.ReleaseTargetBeforeLending` and its two siblings, set by `Compiler.LendForEachTarget`). A future construct that lent an `in` or `var` operand's slot without that release would orphan the displaced value the way `const` did. Correct disposition, left as the implementer parked it.
+- **`TableForEachNode` is covered by construction rather than by a test.** It lends a loop variable's slot the same way, but nothing compiles to it today — `Compiler.CompileForEachExpression` carries the `TODO` saying so — so no shape can reach it. This is not a coverage gap to file: the guard is on the operand's modifier rather than on any loop, so it covers that node the moment something does compile to it, and the ticket that makes something compile to it is where its test belongs.
+- **The invariant behind the guard is held by inspection, not by a type or a check.** Three compile-time refusals and a single `ReferencesBorrowedSlot` write site, all re-verified above. The implementer asked a reviewer to look for a fourth writer of a slot at a resolved variable location; none exists in `src/`. Making it unrepresentable would mean a type distinction between an assignable and a read-only slot, which is a far larger change than this class of defect has earned — and the shape test and the five-shape case between them fail loudly if it is ever broken.
+
+### Tests
+
+No test was added and none was cut. The implementer's five shapes were reviewed as code under review:
+
+- Shapes 2, 3 and 4 are three *reproductions*, not three restatements of one: the list branch of `ForEachNode`, `ListForEachNode` and the cursor branch of `ForEachNode` are distinct code paths, each independently measured at one leaked stream before the fix and zero after — re-measured in this pass by removing the guard.
+- Shape 1 (an `in` operand with a computed argument) earns its place as the guard against the obvious over-reach: extend the `continue` to `in` and the value the loop already released is released a second time. Verified above that it really is an `in` operand.
+- Shape 5 (the cursor shape with the row lent by a variable) is the loan arm that pairs with shape 4, so the two together distinguish "released the right value" from "released both". The existing `AForEachOverAnOperandLeavesTheCallersValueAlone` covers the loan for a scalar over a list `foreach`, not for a row over a cursor one.
+
+No raise-path shape was added: the `const` branch reads the argument node's answer, which is identical on the raise path, and the fixture already covers a raising body's operand cleanup. No shape was added for the uncovered `TableForEachNode`, because none can be written.
+
+**Run once, one ring wider than the implement stage, after the fixes above.** Build (`dotnet build Dataphor.slnx`, 0 errors), then the implement stage's targeted set plus the neighbouring ownership fixtures and the coverage scripts for operator invocation, which is the area every call with a `const` operand goes through:
+
+```
+dotnet test tests/DAE.Server.Tests/DAE.Server.Tests.csproj --no-build --filter "FullyQualifiedName~AssignmentValueOwnership|FullyQualifiedName~OperandOwnershipShapeTest|FullyQualifiedName~ContainerValueOwnershipTest|FullyQualifiedName~BufferedOperatorColumnOwnershipTest|Name=StreamValues|Name=Operators|Name=LanguageConstructs|Name=StreamAllocation|Name=ScalarAllocation|Name=RowAllocation|Name=Functions|Name=Conditionals|Name=EventHandlers|Name=TableCallsWithStackReferences|Name=Types.CompoundEquality|Name=ImplicitConversions|Name=Exceptions|Name=NilLibrary"
+```
+
+62 cases: **59 passed, 3 skipped**, 1.3 minutes. The skips are recorded known failures that failed in their recorded way — `StreamAllocation` and `Exceptions`, both owned by `test-pre-3-1-scripts-policy`. No pre-existing failure was met, so `tickets/.pre-existing-error.md` was not written. The comment-only edits that followed that run were covered by a rebuild and a re-run of the two fixtures over the changed files (38 passed). The part commands were not run: the change is one guard inside one node, not build or test infrastructure and not the lexer, parser or compiler.
+
+The three documentation gates pass: `check_size.py` 0 over the limit, `check_notes.py` 255 entries on 19 pages with 0 errors, `check_links.py` 4,158 links with 0 errors.

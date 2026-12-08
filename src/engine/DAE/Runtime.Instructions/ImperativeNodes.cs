@@ -1269,15 +1269,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// F(LB, LB).
 		/// </para>
 		/// <para>
-		/// NOTE: such a call still leaks one value, whatever the body does, because every operand bound to the one
+		/// NOTE: such a call still leaks one value, whatever the body does, because every var operand bound to the one
 		/// caller slot writes back to it in turn and only the last write survives - the earlier write-back, or the
 		/// untouched copy when the body assigns to neither, is then named by nothing. Measured: the call leaked two
 		/// values before this fix when the body assigned to both and none when it assigned to neither, so it is one
-		/// better in the first shape and one worse in the second. Closing it means CallNode handing every operand in
-		/// such a group the value that survives and releasing the rest here, which leaves a caller slot naming a
-		/// released value until the write-back reaches it. Worth doing only if a real application turns out to pass one
-		/// variable to two by-reference parameters of one call - a call that always loses one of its two writes, so
-		/// today it is a programming error either way.
+		/// better in the first shape and one worse in the second. Closing it means CallNode handing every var operand
+		/// in such a group the value that survives and releasing the rest here, which leaves a caller slot naming a
+		/// released value until the write-back reaches it - and reaching a const member of such a group some other way,
+		/// since ReconcileOperandSlots does not read a const operand's slot back at all. Worth doing only if a real
+		/// application turns out to pass one variable to two by-reference parameters of one call - a call that always
+		/// loses one of its two writes, so today it is a programming error either way.
 		/// </para>
 		/// <para>
 		/// The scan costs a type test per operand and runs no comparison at all for the single-operand calls that
@@ -1336,8 +1337,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		public override object InternalExecute(Program program, object[] arguments)
 		{
 			// The copies pushed for operands whose caller slot holds a value it does not own, by operand index, so that
-			// the reconcile in the finally below can tell a copy the body never wrote over from the value that replaced
-			// it. Allocated only for a call that has such an operand, which is the rare shape.
+			// the reconcile on the way out (ReconcileOperandSlots) can tell a copy the body never wrote over from the
+			// value that replaced it. Allocated only for a call that has such an operand, which is the rare shape.
 			// NOTE: the push loop below has no failure path of its own. If DataValue.CopyValue threw part way through it,
 			// on either arm, a copy already pushed would be nulled by the window pop rather than released - one leaked
 			// stream on a path that is already unwinding. Nothing guards it because a stream copy fails only where the
@@ -1420,60 +1421,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						}
 						finally
 						{
-							// Hand an in or var operand's slot value back to the instruction, so that InstructionNode's
-							// cleanup sees the value the slot holds now rather than the one the call started with. Those
-							// two modifiers and no others, and on the way out of a raise as well as a return, because an
-							// assignment in the body released the value it replaced (Stack.PokeOwned) and that value is
-							// what arguments[index] still named: cleanup would release a var operand's value a second
-							// time through the caller's slot, and an in operand's copy a second time directly. It is
-							// also what makes the caller see the callee's last assignment to a var parameter when the
-							// body raises, which it did not before (docs/migration-notes.md). The index arithmetic
-							// takes program.Stack.Count as it is now, so a body that left the stack deeper than it
-							// started still reads its own operands; nothing pops the operands themselves before the
-							// window pops, above this frame.
-							//
-							// A const operand is not handed back at all, because its slot cannot be assigned to - the
-							// compiler makes its symbol constant, and both sites that write a slot at a resolved variable
-							// location refuse a constant one (AssignmentNode.DetermineDataType, and the var branch of
-							// InstructionNodeBase.DetermineDataType, which is what stops a const parameter reaching a
-							// nested call's var operand). So the value the argument node produced is the whole of the
-							// ownership question for a const operand, and re-reading the slot can only lose it: the one
-							// thing a body can do to that slot is a foreach lending it and leaving it nil on the way out,
-							// which handed the cleanup's const branch that nil instead of the value the call owned - one
-							// orphaned stream per call over a computed Binary or Graphic
-							// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument).
-							// NOTE: the hand-back that remains is for the two modifiers whose slot a body can write, and
-							// those balance only because every construct that lends such a slot releases what it displaces
-							// first - ForEachNode.ReleaseTargetBeforeLending and its two siblings, which the compiler sets
-							// for exactly those slots (Compiler.LendForEachTarget). A future construct that lent an in or
-							// var operand's slot without that release would orphan the displaced value the way const did;
-							// the in shape of AForEachOverAConstOperandReleasesTheValueComputedForIt is what would catch it.
-							for (int index = 0; index < Operator.Operands.Count; index++)
-							{
-								if (Operator.Operands[index].Modifier == Modifier.Const)
-									continue;
-
-								object slotValue = program.Stack[program.Stack.Count - stackDepth + (Operator.Operands.Count + (_allocateResultNode != null ? 1 : 0) - 1 - index)];
-
-								// An operand given a copy because the caller's slot holds a value it does not own is
-								// reconciled rather than handed back. Where the slot still holds that copy, nothing in the
-								// body wrote to this operand, so the copy is this call's to release and arguments[index]
-								// goes on naming the caller's own value: the cleanup's write-back then stores the caller's
-								// value back into the caller's slot, which is a no-op and exactly what the cleanup does on
-								// the unchanged non-borrowed path. Where the body did write, it released the copy itself
-								// (Stack.PokeOwned) and the slot's final value is the operator's output, which the caller
-								// must see, so this reads like every other operand.
-								// NOTE: that write-back leaks the value it hands over, because whatever stores into the slot
-								// next displaces it without releasing it - the next iteration over a list, and over a cursor
-								// the next write to the loop variable or, failing that, the loop nulling the slot on the way
-								// out. Same accepted tradeoff as a direct assignment to a loop variable, and measured equal
-								// to it; it is recorded on the borrowed branch of AssignmentNode, which also records what a
-								// cursor loop's variable reads once such a store has happened.
-								if ((borrowedCopies != null) && ReferencesABorrowedSlot(index) && Stack.IsSameValue(slotValue, borrowedCopies[index]))
-									DataValue.DisposeValue(program.ValueManager, borrowedCopies[index]);
-								else
-									arguments[index] = slotValue;
-							}
+							ReconcileOperandSlots(program, arguments, borrowedCopies, stackDepth);
 
 							// Then release whatever the body left above the operand slots, on every path out. An operator
 							// body is not a FrameNode - the parser hands the body's statement list over directly - so the
@@ -1501,6 +1449,69 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			finally
 			{
 				program.Plan.PopSecurityContext();
+			}
+		}
+
+		/// <summary>Hands each assignable operand slot's current value back to the instruction, for the cleanup after the call to act on.</summary>
+		/// <remarks>
+		/// <para>
+		/// <see cref="InstructionNodeBase.CleanupOperand"/> has to see the value the slot holds now rather than the one
+		/// the call started with, because an assignment in the body released the value it replaced (Stack.PokeOwned) and
+		/// that value is what arguments[index] still named: cleanup would release a var operand's value a second time
+		/// through the caller's slot, and an in operand's copy a second time directly. Called on the way out of a raise as
+		/// well as of a return, which is also what makes the caller see the callee's last assignment to a var parameter
+		/// when the body raises - it did not before (docs/migration-notes.md). The index arithmetic takes
+		/// program.Stack.Count as it is now, so a body that left the stack deeper than it started still reads its own
+		/// operands; nothing pops the operands themselves before the window pops, above the calling frame.
+		/// </para>
+		/// <para>
+		/// In and var operands and no others. A const operand's slot cannot be assigned to - the compiler makes its
+		/// symbol constant, and both sites that write a slot at a resolved variable location refuse a constant one
+		/// (<see cref="AssignmentNode.DetermineDataType"/>, and the var branch of
+		/// InstructionNodeBase.DetermineDataType, which is what stops a const parameter reaching a nested call's var
+		/// operand) - so the value the argument node produced is the whole of the ownership question for a const operand,
+		/// and re-reading the slot can only lose it. The one thing a body can do to that slot is a foreach lending it and
+		/// leaving it nil on the way out, which handed the cleanup's const branch that nil instead of the value the call
+		/// owned: one orphaned stream per call over a computed Binary or Graphic
+		/// (bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument).
+		/// </para>
+		/// <para>
+		/// NOTE: the hand-back balances for the two modifiers it still runs for only because every construct that lends
+		/// such a slot releases what it displaces first - <see cref="ForEachNode.ReleaseTargetBeforeLending"/> and its two
+		/// siblings, which the compiler sets for exactly those slots (Compiler.LendForEachTarget). A future construct that
+		/// lent an in or var operand's slot without that release would orphan the displaced value the way const did; the
+		/// in shape of AForEachOverAConstOperandReleasesTheValueComputedForIt is what would catch it.
+		/// </para>
+		/// </remarks>
+		/// <param name="borrowedCopies">The copies pushed for operands whose caller slot holds a value it does not own, by operand index, or null where this call has no such operand.</param>
+		/// <param name="stackDepth">The stack depth recorded once the operand slots and the result slot had been pushed.</param>
+		private void ReconcileOperandSlots(Program program, object[] arguments, object[] borrowedCopies, int stackDepth)
+		{
+			for (int index = 0; index < Operator.Operands.Count; index++)
+			{
+				if (Operator.Operands[index].Modifier == Modifier.Const)
+					continue;
+
+				object slotValue = program.Stack[program.Stack.Count - stackDepth + (Operator.Operands.Count + (_allocateResultNode != null ? 1 : 0) - 1 - index)];
+
+				// An operand given a copy because the caller's slot holds a value it does not own is
+				// reconciled rather than handed back. Where the slot still holds that copy, nothing in the
+				// body wrote to this operand, so the copy is this call's to release and arguments[index]
+				// goes on naming the caller's own value: the cleanup's write-back then stores the caller's
+				// value back into the caller's slot, which is a no-op and exactly what the cleanup does on
+				// the unchanged non-borrowed path. Where the body did write, it released the copy itself
+				// (Stack.PokeOwned) and the slot's final value is the operator's output, which the caller
+				// must see, so this reads like every other operand.
+				// NOTE: that write-back leaks the value it hands over, because whatever stores into the slot
+				// next displaces it without releasing it - the next iteration over a list, and over a cursor
+				// the next write to the loop variable or, failing that, the loop nulling the slot on the way
+				// out. Same accepted tradeoff as a direct assignment to a loop variable, and measured equal
+				// to it; it is recorded on the borrowed branch of AssignmentNode, which also records what a
+				// cursor loop's variable reads once such a store has happened.
+				if ((borrowedCopies != null) && ReferencesABorrowedSlot(index) && Stack.IsSameValue(slotValue, borrowedCopies[index]))
+					DataValue.DisposeValue(program.ValueManager, borrowedCopies[index]);
+				else
+					arguments[index] = slotValue;
 			}
 		}
 	}
