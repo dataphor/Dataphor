@@ -241,6 +241,12 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		}
 
 		/// <summary>Rebuilds the list's rows from the collection the subclass holds. See <see cref="InitColumns"/>.</summary>
+		/// <remarks>
+		///		NOTE: the four overrides are the same dozen lines around a different element type - begin update, clear,
+		///		one item per element with its Tag set, focus the first, end update. Four copies are kept rather than a
+		///		skeleton here with a row-filling hook, which would put a second protected virtual member on a public type
+		///		for one subject; if a fifth browse dialog arrives, move the skeleton here and leave each subclass the fill.
+		/// </remarks>
 		protected virtual void RefreshList()
 		{
 			//Abstract
@@ -284,6 +290,10 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
+			// NOTE: these three widths total 390 against a list 272 wide, so the dialog opens with a horizontal scroll
+			// bar and the Constraint column cut - the widths as they were written in 3.1, seen for the first time now
+			// that something calls this method. Left as written: a column here is resizable and reorderable, and there
+			// is no reference run time to say what the three were meant to be.
 			_listView.Columns.Add("Column Name", DisplayScale.Dots(100), HorizontalAlignment.Left);
 			_listView.Columns.Add("Default", DisplayScale.Dots(110), HorizontalAlignment.Left);
 			_listView.Columns.Add("Constraint", DisplayScale.Dots(180), HorizontalAlignment.Left);
@@ -371,7 +381,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_expressions.RemoveAt(_expressions.IndexOf(listViewItem.Tag));
-				listViewItem.Tag = null;
 				RefreshList();
 			}
 		}
@@ -1040,6 +1049,9 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 
 		protected override void InitColumns()
 		{
+			// NOTE: 100 is narrower than the heading, which draws as "Constraint Na...". The width as it was written in
+			// 3.1, seen for the first time now that something calls this method; left alone because the column can be
+			// dragged wider and nothing records what it was meant to be. AdornColumnExpressionBrowse has the same.
 			_listView.Columns.Add("Constraint Name", DisplayScale.Dots(100), HorizontalAlignment.Left);
 			_listView.Columns.Add("Expression", DisplayScale.Dots(120), HorizontalAlignment.Left);
 		}
@@ -1125,7 +1137,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_constraints.RemoveAt(_constraints.IndexOf(listViewItem.Tag));
-				listViewItem.Tag = null;
 				RefreshList();
 			}
 		}
@@ -2076,7 +2087,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_orders.RemoveAt(_orders.IndexOf(listViewItem.Tag));
-				listViewItem.Tag = null;
 				RefreshList();
 			}
 		}
@@ -2723,7 +2733,6 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			{
 				ListViewItem listViewItem = _listView.Items[_listView.SelectedIndices[0]];
 				_keys.RemoveAt(_keys.IndexOf(listViewItem.Tag));
-				listViewItem.Tag = null;
 				RefreshList();
 			}
 		}
