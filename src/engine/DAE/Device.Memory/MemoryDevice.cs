@@ -87,50 +87,13 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			{
 				OrderNode node = (OrderNode)planNode;
 				BaseTableVarNode tableVarNode = (BaseTableVarNode)planNode.Nodes[0];
-				Schema.Order tableOrder;
 
-				bool isSupported = false;
-				foreach (Schema.Key key in tableVarNode.TableVar.Keys)
+				if (ChooseAccessPath(plan, node, tableVarNode.TableVar))
 				{
-					tableOrder = Compiler.OrderFromKey(plan.Plan, key);
-					if (node.RequestedOrder.Equivalent(tableOrder))
-					{
-						node.PhysicalOrder = tableOrder;
-						node.ScanDirection = ScanDirection.Forward;
-						isSupported = true;
-						break;
-					}
-					// The reversed order is only a probe: Equivalent compares columns, not identifiers, and the copy is
-					// discarded either way, so numbering it would spend one of the catalog's identifiers per candidate
-					// key on every compile. See Schema.Object.UnassignedID.
-					else if (node.RequestedOrder.Equivalent(new Schema.Order(Schema.Object.UnassignedID, tableOrder, true)))
-					{
-						node.PhysicalOrder = tableOrder;
-						node.ScanDirection = ScanDirection.Backward;
-						isSupported = true;
-						break;
-					}
-				}
-
-				if (!isSupported)
-					foreach (Schema.Order order in tableVarNode.TableVar.Orders)
-						if (node.RequestedOrder.Equivalent(order))
-						{
-							node.PhysicalOrder = order;
-							node.ScanDirection = ScanDirection.Forward;
-							isSupported = true;
-							break;
-						}
-						else if (node.RequestedOrder.Equivalent(new Schema.Order(Schema.Object.UnassignedID, order, true)))
-						{
-							node.PhysicalOrder = order;
-							node.ScanDirection = ScanDirection.Backward;
-							isSupported = true;
-							break;
-						}
-
-				if (isSupported)
-				{
+					// The node advertises the access path itself, read in the scan's direction, and not the columns the expression
+					// named: those are only a prefix of it, and the rest is the order two rows they cannot separate come back in,
+					// which is part of the answer. Claiming the named columns alone was half of this defect - the sequence the scan
+					// gave was then nobody's statement, and the tie-break it used was a random value no row carried.
 					node.Order = new Schema.Order(plan.Plan.GetNextObjectID());
 					node.Order.MergeMetaData(node.RequestedOrder.MetaData);
 					node.Order.IsInherited = false;
@@ -183,6 +146,78 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			}
 			plan.IsSupported = false;
 			return null;
+		}
+
+		/// <summary>
+		/// Sets the node's physical order and scan direction to a tree of the given table whose order satisfies the one the node
+		/// asks for, and answers whether the table keeps such a tree.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The candidates are the trees NativeTable builds, found the way it builds them: a key that tells any two rows apart is
+		/// its own access path, and anything else - a sparse or unenforced key, a declared order - is keyed on its completion.
+		/// Both sides go through the one chooser, NativeTable.AccessPathOrder, and that matters: while the device offered a
+		/// declared order and the tree for it was keyed on that order followed by a value no row carried, an ordered scan of such
+		/// a table came back in a different sequence on every load and could not be searched by key at all.
+		/// </para>
+		/// <para>
+		/// A candidate is taken where the columns the expression named are a leading part of it, forwards or backwards. The rest
+		/// of the access path is then the tie-break between rows those columns cannot separate, and the caller advertises the
+		/// whole of it rather than the named part, so that what the plan says is what the scan gives. D4 leaves that tie-break
+		/// unspecified, so it need not be the one the engine's own sort would use (Compiler.EnsureOrderUnique completes a partial
+		/// order with the clustering key ascending, where a backwards scan of this tree gives it descending) - it needs to be
+		/// stated and stable, which it now is.
+		/// </para>
+		/// </remarks>
+		private static bool ChooseAccessPath(Schema.DevicePlan plan, OrderNode node, Schema.TableVar tableVar)
+		{
+			IValueManager manager = plan.Plan.ValueManager;
+
+			foreach (Schema.Key key in tableVar.Keys)
+			{
+				Schema.Order keyOrder = manager.OrderFromKey(key);
+				if
+				(
+					TakeAccessPath
+					(
+						node,
+						!key.IsSparse && key.Enforced ? keyOrder : NativeTable.AccessPathOrder(manager, tableVar, keyOrder)
+					)
+				)
+					return true;
+			}
+
+			foreach (Schema.Order order in tableVar.Orders)
+				if (TakeAccessPath(node, NativeTable.AccessPathOrder(manager, tableVar, order)))
+					return true;
+
+			return false;
+		}
+
+		/// <summary>Takes the given access path for the node, forwards or backwards, where it begins with the order the node asks for.</summary>
+		private static bool TakeAccessPath(OrderNode node, Schema.Order accessPath)
+		{
+			if (accessPath == null)
+				return false;
+
+			if (node.RequestedOrder.Equivalent(accessPath))
+			{
+				node.PhysicalOrder = accessPath;
+				node.ScanDirection = ScanDirection.Forward;
+				return true;
+			}
+
+			// The reversed order is only a probe: Equivalent compares columns, not identifiers, and the copy is discarded
+			// either way, so numbering it would spend one of the catalog's identifiers per candidate on every compile.
+			// See Schema.Object.UnassignedID.
+			if (node.RequestedOrder.Equivalent(new Schema.Order(Schema.Object.UnassignedID, accessPath, true)))
+			{
+				node.PhysicalOrder = accessPath;
+				node.ScanDirection = ScanDirection.Backward;
+				return true;
+			}
+
+			return false;
 		}
 		
 		protected override void InternalStart(ServerProcess process)
@@ -465,6 +500,18 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 					scan.Key = ((OrderNode)planNode).PhysicalOrder;
 					scan.Direction = ((OrderNode)planNode).ScanDirection;
 					scan.Node.Order = ((OrderNode)planNode).Order;
+					// The plan has claimed an order, and a consumer may search the scan by a row of it. Every column of the tree
+					// that scan reads therefore has to be a column the table carries: a search key is built by copying from a
+					// row (Scan.EnsureKeyRow), so a key column with nothing to copy from leaves FindKey looking for a value no
+					// row has. That is what the random identifier these trees were keyed on until 4.0 did, on every lookup, and
+					// nothing said so. IndexFor already answers the other half - the tree it returns is one whose key begins
+					// with the order advertised here. See NativeTable.AccessPathOrder.
+					Error.AssertWarn
+					(
+						IsAddressableFromARow(scan),
+						"The tree chosen for an ordered scan of \"{0}\" is keyed on a column the table does not carry.",
+						scan.NativeTable.TableVar.DisplayName
+					);
 					scan.Open();
 					return scan;
 				}
@@ -505,6 +552,19 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			}
 			else
 				throw new DeviceException(DeviceException.Codes.InvalidExecuteRequest, Device.Name, planNode.ToString());
+		}
+
+		/// <summary>
+		/// Whether every column of the tree a scan is about to read is a column of its table, so that a search key can be built
+		/// from a row. Only the assertion in InternalExecute calls it, and that is compiled out of a release build.
+		/// </summary>
+		private static bool IsAddressableFromARow(MemoryScan scan)
+		{
+			Schema.Columns tableColumns = scan.NativeTable.RowType.Columns;
+			foreach (Schema.Column column in scan.NativeTable.IndexFor(scan.Key).KeyRowType.Columns)
+				if (!tableColumns.ContainsName(column.Name))
+					return false;
+			return true;
 		}
 		
 		protected override void InternalInsertRow(Program program, Schema.TableVar table, IRow row, BitArray valueFlags)

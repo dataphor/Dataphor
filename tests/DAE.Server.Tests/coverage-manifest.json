@@ -71,6 +71,7 @@
 { "script": "OperatorSourceText", "status": "pass" },
 { "script": "OperatorText", "status": "pass" },
 { "script": "Operators", "status": "pass" },
+{ "script": "Orders", "status": "pass", "note": "the reproduction of bug-a-memory-table-order-index-uses-a-random-key: a table in the in-memory device declaring an order that contains no key kept a tree for it keyed on that order followed by a fresh Guid per row, so the rows sharing a value came back in a different sequence on every load and no row of such a scan could be found by its key. Each block checks the ordered scan against the same order served by the engine instead (browse by), with a CheckSupported beside it so that a device which stopped offering the access path could not pass by having the engine answer both sides" },
 { "script": "ParserEmitter", "status": "pass" },
 { "script": "Patterns", "status": "pass" },
 { "script": "PlanCache", "status": "pass" },

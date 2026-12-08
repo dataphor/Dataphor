@@ -78,34 +78,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 					for (int localIndex = 0; localIndex < key.DataType.Columns.Count; localIndex++)
 					{
-						#if USEINTERNALID
-						if (key.DataType.Columns[localIndex].Name == InternalIDColumnName)
-							key[localIndex] = internalID;
+						columnIndex = row.DataType.Columns.GetIndexOfColumn(key.DataType.Columns[localIndex].Name);
+						if (row.HasValue(columnIndex))
+							key[localIndex] = row.GetNativeValue(columnIndex);
 						else
-						#endif
-						{
-							columnIndex = row.DataType.Columns.GetIndexOfColumn(key.DataType.Columns[localIndex].Name);
-							if (row.HasValue(columnIndex))
-								key[localIndex] = row.GetNativeValue(columnIndex);
-							else
-								key.ClearValue(localIndex);
-						}
+							key.ClearValue(localIndex);
 					}
 
 					for (int localIndex = 0; localIndex < data.DataType.Columns.Count; localIndex++)
 					{
-						#if USEINTERNALID
-						if (data.DataType.Columns[localIndex].Name == InternalIDColumnName)
-							data[localIndex] = internalID;
+						columnIndex = row.DataType.Columns.GetIndexOfColumn(data.DataType.Columns[localIndex].Name);
+						if (row.HasValue(columnIndex))
+							data[localIndex] = row.GetNativeValue(columnIndex);
 						else
-						#endif
-						{
-							columnIndex = row.DataType.Columns.GetIndexOfColumn(data.DataType.Columns[localIndex].Name);
-							if (row.HasValue(columnIndex))
-								data[localIndex] = row.GetNativeValue(columnIndex);
-							else
-								data.ClearValue(localIndex);
-						}
+							data.ClearValue(localIndex);
 					}
 
 					Index.Insert(manager, (NativeRow)key.AsNative, (NativeRow)data.AsNative);

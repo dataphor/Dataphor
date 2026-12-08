@@ -16,7 +16,7 @@ namespace Alphora.Dataphor.DAE.Schema
 	using Alphora.Dataphor.DAE.Device.Catalog;
 	using Alphora.Dataphor.DAE.Runtime.Instructions;
 
-	public enum TableVarColumnType { Stored, Virtual, RowExists, Level, Sequence, InternalID }
+	public enum TableVarColumnType { Stored, Virtual, RowExists, Level, Sequence }
 	
 	/// <remarks> Provides the representation for a column header (Name:DataType) </remarks>
 	public class TableVarColumn : Object

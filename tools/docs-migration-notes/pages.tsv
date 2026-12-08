@@ -16,6 +16,7 @@ docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `Ro
 docs/migration-notes/d4-language.md	d691c4cb8711	A query plan an application prepared once with
 docs/migration-notes/d4-language.md	1625be93e041	The engine orders two `Binary` or two `Graphic`
 docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "X" }`
+docs/migration-notes/d4-language.md	98067c1cc4bd	Reading a table on the in-memory device (`System.Temp`,
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
@@ -111,6 +112,7 @@ docs/migration-notes/extensions-engine.md	c9ae1824a757	The public types `Alphora
 docs/migration-notes/extensions-engine.md	f5bbe551be0c	Five public types that nothing in the product
 docs/migration-notes/extensions-engine.md	ec8e1d32c7a2	A native value wrapped for a slot whose
 docs/migration-notes/extensions-engine.md	f4c6d03421bb	`IValueManager.EvaluateEqualitySort` answers `false` where the comparison it
+docs/migration-notes/extensions-engine.md	d7d400c42f5f	The hidden column the in-memory device added to every
 docs/migration-notes/extensions-engine/value-ownership.md	37a64d2195d2	New public member `Alphora.Dataphor.DAE.Runtime.Stack.PokeOwned(int offset, object value, IValueManager
 docs/migration-notes/extensions-engine/value-ownership.md	cd5aa7a5a1fd	New public member `Alphora.Dataphor.DAE.Runtime.Stack.ReleaseAbove(int depth, IValueManager manager)`: it
 docs/migration-notes/extensions-engine/value-ownership.md	a4e9c13dbcb4	Removed public members: the plan node `Alphora.Dataphor.DAE.Runtime.Instructions.DeallocateVariableNode` and

@@ -86,9 +86,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// devices are created from a device definition that names only a server and a database and connect to the configured
 		/// server, the corpus library's tables and its 1180 rows are created on one of them through the device, and the script
 		/// runs as far as its own broken statement. What it does not yet prove is the corpus itself. Disabling that one
-		/// statement by hand (2026-11-25, SQL Server 2016 LocalDB) runs the whole corpus in about 10 s and fails 8 to 12 cases
-		/// in four families, recorded on bug-mssql-device-live-coverage-failures and as an arm of
-		/// bug-binary-comparison-needs-the-mssql-device.
+		/// statement by hand runs the whole corpus in about 10 s. On 2026-11-25 against SQL Server 2016 LocalDB it failed 8 to
+		/// 12 cases, and *which* of them failed changed between identical runs; that instability was an engine defect and is
+		/// fixed (bug-a-memory-table-order-index-uses-a-random-key - the in-memory device broke a tie between two rows with a
+		/// random value, so each ordering case whose data contains a tie was an independent coin toss). Re-measured on
+		/// 2026-12-08 against the same server, three runs from a clean database: the same six cases every time, and the
+		/// tie-bearing ordering cases all pass. The six, by the corpus's own type and sequence: System.DateTime/100, the
+		/// current-time case, on bug-device-current-time-comes-from-the-database-clock; System.Guid/300 and /301, where D4 and
+		/// SQL Server really do order a uniqueidentifier differently, and System.String/108 and /109, where the column's
+		/// collation compares case-insensitively and D4's String does not - both on
+		/// bug-mssql-device-text-columns-lose-characters; and System.Binary/200, the keyless table, an arm of
+		/// bug-binary-comparison-needs-the-mssql-device, which now fails with *the device does not support comparison for the
+		/// type "System.Binary" of key column "Binary1"* - the message that ticket's landing predicted, seen here for the
+		/// first time.
 		/// </para>
 		/// </remarks>
 		private const string KnownFailureTicket = "test-pre-3-1-scripts-policy";

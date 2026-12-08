@@ -3,8 +3,6 @@
 	© Copyright 2000-2008 Alphora
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
-#define USEINTERNALID // This allows the internal index to store duplicates of logical values for non-unique indexes
-
 using System;
 using System.IO;
 using System.Threading;
@@ -87,12 +85,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_lock.ExitReadLock();
 		}
 
-		#if USEINTERNALID
-		public const string InternalIDColumnName = @"__InternalID";
-
-		private Schema.TableVarColumn _internalIDColumn;
-		#endif
-		
 		// TODO: Compile row types for each index, saving column indexes to prevent the need for lookup during insert, update, and delete.		
 		private void Create(IValueManager manager)
 		{
@@ -111,12 +103,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				if (!clusteringKey.Columns.Contains(column.Name))
 					dataRowType.Columns.Add(new Schema.Column(column.Name, column.DataType));
 				
-			// Add an internal identifier for uniqueness of keys in nonunique indexes
-			#if USEINTERNALID
-			_internalIDColumn = new Schema.TableVarColumn(new Schema.Column(InternalIDColumnName, manager.DataTypes.SystemGuid), Schema.TableVarColumnType.InternalID);
-			dataRowType.Columns.Add(_internalIDColumn.Column);
-			#endif
-					
 			// Create the Clustered index
 			ClusteredIndex = 
 				new NativeRowTree
@@ -133,92 +119,97 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			dataRowType = keyRowType;
 				
 			// Create non clustered indexes for each key and order (unique sets)
-			Schema.Order key;
 			foreach (Schema.Key nonClusteredKey in TableVar.Keys)
 				if (!nonClusteredKey.IsSparse && nonClusteredKey.Enforced)
 				{
+					// Such a key tells any two rows of the table apart on its own, so it is its own access path
 					if (!manager.OrderIncludesKey(ClusteredIndex.Key, nonClusteredKey))
-					{
-						key = manager.OrderFromKey(nonClusteredKey);
-						if (!NonClusteredIndexes.Contains(key))
-						{
-							keyRowType = new Schema.RowType(key.Columns);
-								
-							NonClusteredIndexes.Add
-							(
-								new NativeRowTree
-								(
-									key,
-									keyRowType,
-									dataRowType,
-									_fanout,
-									_capacity,
-									false
-								)
-							);						
-						}
-					}
+						EnsureNonClusteredIndex(manager.OrderFromKey(nonClusteredKey), dataRowType);
+				}
+				else
+					// A sparse or unenforced key does not, so its tree is keyed on the completed order
+					EnsureNonClusteredIndex(AccessPathOrder(manager, TableVar, manager.OrderFromKey(nonClusteredKey)), dataRowType);
+
+			foreach (Schema.Order order in TableVar.Orders)
+				EnsureNonClusteredIndex(AccessPathOrder(manager, TableVar, order), dataRowType);
+		}
+
+		/// <summary>Adds a non-clustered tree keyed on the given order, unless the order is null or a tree already keeps it.</summary>
+		private void EnsureNonClusteredIndex(Schema.Order key, Schema.RowType dataRowType)
+		{
+			if ((key == null) || NonClusteredIndexes.Contains(key))
+				return;
+
+			NonClusteredIndexes.Add
+			(
+				new NativeRowTree
+				(
+					key,
+					new Schema.RowType(key.Columns),
+					dataRowType,
+					_fanout,
+					_capacity,
+					false
+				)
+			);
+		}
+
+		/// <summary>
+		/// The order a tree keeping a table in the given order must be keyed on: the given order, followed by the table's
+		/// clustering key where the order does not already contain it. Null where no tree can keep it - see below.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A tree's entries are keyed, so a tree for an order that two rows of the table can share needs something appended to
+		/// tell those two rows apart, and that something has to be the clustering key. The engine completes a partial order the
+		/// same way (Compiler.EnsureOrderUnique), so a tree keyed any other way holds the table in a sequence no plan claims;
+		/// and a key column that is no column of the row cannot be built from a row, which leaves a scan's FindKey searching for
+		/// a value nothing has (Scan.EnsureKeyRow). The random identifier appended here until 4.0 was both at once.
+		/// </para>
+		/// <para>
+		/// The memory device chooses and advertises the access path of an ordered scan through this same method, so that the
+		/// order a plan claims and the key of the tree serving it stay one thing. See MemoryDevice.InternalPrepare.
+		/// </para>
+		/// <para>
+		/// Null where the given order already sorts by a clustering key column under a different comparison: appending that
+		/// column would give the access path two columns of one name, which a row type collapses into one and so leaves the
+		/// tree's key shorter than the order it claims, while leaving it out would give a key two rows can still share. So there
+		/// is no tree for such an order, and the engine sorts for it instead.
+		/// </para>
+		/// </remarks>
+		// NOTE: the completion is the clustering order - what this table's own clustered tree is keyed on - where
+		// Compiler.EnsureOrderUnique completes with the clustering *key*. They are the same thing unless a declared order
+		// carries DAE.IsClustered, which makes FindClusteringOrder return that order rather than a key's; appending a
+		// non-unique order would then leave this access path non-unique too. Untested, because such a table is already
+		// broken before it gets here - its clustered tree is keyed on that same non-unique order, so a second row sharing
+		// its values fails to insert. If a table ever needs a declared order as its clustering order, make this complete
+		// with the clustering key and make the clustered tree unique first.
+		public static Schema.Order AccessPathOrder(IValueManager manager, Schema.TableVar tableVar, Schema.Order order)
+		{
+			Schema.Order clusteringKey = manager.FindClusteringOrder(tableVar);
+			Schema.Order accessPath = new Schema.Order(Schema.Object.UnassignedID, order);
+			if (manager.OrderIncludesOrder(accessPath, clusteringKey))
+				return accessPath;
+
+			// Read before the loop, as Compiler.EnsureOrderUnique reads it: appending to the order changes the answer
+			bool isDescending = accessPath.IsDescending;
+			foreach (Schema.OrderColumn clusteringColumn in clusteringKey.Columns)
+			{
+				int existing = accessPath.Columns.IndexOf(clusteringColumn.Column.Name);
+				if (existing >= 0)
+				{
+					if (!accessPath.Columns[existing].Sort.Equivalent(clusteringColumn.Sort))
+						return null;
 				}
 				else
 				{
-					// This is a potentially non-unique index, so add a GUID to ensure uniqueness of the key in the BTree
-					key = manager.OrderFromKey(nonClusteredKey);
-					#if USEINTERNALID
-					Schema.OrderColumn uniqueColumn = new Schema.OrderColumn(_internalIDColumn, key.IsAscending);
-					uniqueColumn.Sort = manager.GetUniqueSort(uniqueColumn.Column.DataType);
-					key.Columns.Add(uniqueColumn);
-					#endif
-
-					if (!NonClusteredIndexes.Contains(key))
-					{
-						keyRowType = new Schema.RowType(key.Columns);
-										  
-						NonClusteredIndexes.Add
-						(
-							new NativeRowTree
-							(
-								key,
-								keyRowType,
-								dataRowType,
-								_fanout,
-								_capacity,
-								false
-							)
-						);
-					}
-				}
-
-			foreach (Schema.Order order in TableVar.Orders)
-			{
-				// This is a potentially non-unique index, so add a GUID to ensure uniqueness of the key in the BTree
-				key = new Schema.Order(Schema.Object.UnassignedID, order);
-				#if USEINTERNALID
-				if (!manager.OrderIncludesOrder(key, clusteringKey))
-				{
-					Schema.OrderColumn uniqueColumn = new Schema.OrderColumn(_internalIDColumn, order.IsAscending);
-					uniqueColumn.Sort = manager.GetUniqueSort(uniqueColumn.Column.DataType);
-					key.Columns.Add(uniqueColumn);
-				}
-				#endif
-
-				if (!NonClusteredIndexes.Contains(key))
-				{
-					keyRowType = new Schema.RowType(key.Columns);
-									  
-					NonClusteredIndexes.Add
-					(
-						new NativeRowTree
-						(
-							key,
-							keyRowType,
-							dataRowType,
-							_fanout,
-							_capacity,
-							false
-						)
-					);
+					Schema.OrderColumn newColumn = new Schema.OrderColumn(clusteringColumn.Column, !isDescending);
+					newColumn.Sort = clusteringColumn.Sort;
+					newColumn.IsDefaultSort = clusteringColumn.IsDefaultSort;
+					accessPath.Columns.Add(newColumn);
 				}
 			}
+			return accessPath;
 		}
 		
 		public void Drop(IValueManager manager)
@@ -247,11 +238,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_rowCount = 0;
 		}
 		
-		#if USEINTERNALID
-		private void IndexInsert(IValueManager manager, NativeRowTree index, IRow row, Guid internalID)
-		#else
 		private void IndexInsert(IValueManager manager, NativeRowTree index, IRow row)
-		#endif
 		{
 			int columnIndex;
 			Row key = new Row(manager, index.KeyRowType);
@@ -265,34 +252,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 					for (int localIndex = 0; localIndex < key.DataType.Columns.Count; localIndex++)
 					{
-						#if USEINTERNALID
-						if (key.DataType.Columns[localIndex].Name == InternalIDColumnName)
-							key[localIndex] = internalID;
+						columnIndex = row.DataType.Columns.GetIndexOfColumn(key.DataType.Columns[localIndex].Name);
+						if (row.HasValue(columnIndex))
+							key[localIndex] = row.GetNativeValue(columnIndex);
 						else
-						#endif
-						{
-							columnIndex = row.DataType.Columns.GetIndexOfColumn(key.DataType.Columns[localIndex].Name);
-							if (row.HasValue(columnIndex))
-								key[localIndex] = row.GetNativeValue(columnIndex);
-							else
-								key.ClearValue(localIndex);
-						}
+							key.ClearValue(localIndex);
 					}
 
 					for (int localIndex = 0; localIndex < data.DataType.Columns.Count; localIndex++)
 					{
-						#if USEINTERNALID
-						if (data.DataType.Columns[localIndex].Name == InternalIDColumnName)
-							data[localIndex] = internalID;
+						columnIndex = row.DataType.Columns.GetIndexOfColumn(data.DataType.Columns[localIndex].Name);
+						if (row.HasValue(columnIndex))
+							data[localIndex] = row.GetNativeValue(columnIndex);
 						else
-						#endif
-						{
-							columnIndex = row.DataType.Columns.GetIndexOfColumn(data.DataType.Columns[localIndex].Name);
-							if (row.HasValue(columnIndex))
-								data[localIndex] = row.GetNativeValue(columnIndex);
-							else
-								data.ClearValue(localIndex);
-						}
+							data.ClearValue(localIndex);
 					}
 
 					index.Insert(manager, (NativeRow)key.AsNative, (NativeRow)data.AsNative);
@@ -326,16 +299,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		private void InternalInsert(IValueManager manager, IRow row)
 		{
 			// Insert the row into all indexes
-			#if USEINTERNALID
-			Guid internalID = Guid.NewGuid();
-			IndexInsert(manager, ClusteredIndex, row, internalID);
-			foreach (NativeRowTree index in NonClusteredIndexes)
-				IndexInsert(manager, index, row, internalID);
-			#else
 			IndexInsert(manager, ClusteredIndex, row);
 			foreach (NativeRowTree index in NonClusteredIndexes)
 				IndexInsert(manager, index, row);
-			#endif
 			
 			_rowCount++;
 		}

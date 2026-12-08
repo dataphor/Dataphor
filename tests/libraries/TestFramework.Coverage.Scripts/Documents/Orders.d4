@@ -1,0 +1,108 @@
+/*
+	Orders coverage - the access path an in-memory table keeps for a declared order
+	© Copyright 2026 Alphora
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+// The reproduction of bug-a-memory-table-order-index-uses-a-random-key. A table in the in-memory device that declares an
+// order not containing a key kept a tree for it keyed on that order followed by a fresh Guid per row, while the plan
+// claimed the declared order alone. Two rows sharing a value in the ordered column therefore came back in whichever
+// sequence their Guids fell in - a different answer on each load of the same data - and no row of such a scan could be
+// found by its key, because the last column of the tree's key was a value no row carried.
+//
+// Each block below compares the ordered scan with the same expression served by the engine instead: `browse by`, which the
+// in-memory device does not offer, so the engine completes the order itself (Compiler.EnsureOrderUnique) and sorts. The
+// CheckSupported beside each one is what keeps the comparison honest: without it a device that stopped offering the access
+// path altogether would pass every assertion here by having the engine answer both sides.
+
+create table TestOrder in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+
+TestOrder :=
+	table
+	{
+		row { 1 A, 10 B },
+		row { 2, 20 },
+		row { 3, 20 },	// shares a B value with the row above, so the order alone does not say which comes first
+		row { 4, 30 }
+	};
+
+CheckSupported('System.Temp', 'select TestOrder order by { B }');
+CheckSupported('System.Temp', 'select TestOrder order by { B desc }');
+
+// The sequence, and that a row of it can be found by its key. TestSearchable walks the cursor forwards and backwards
+// before it searches, so the descending scan of the same tree is covered with it.
+TestSearchable('TestOrder order by { B }', 'TestOrder browse by { B }');
+
+// The sequence stated outright, rather than only against another expression: the tie between the two rows sharing a B
+// value is broken by the key, ascending, which is what the engine says a partial order means.
+begin
+	var LOrder : String := '';
+	var LCursor : cursor(typeof(TestOrder)) := cursor(TestOrder order by { B });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + (A from LCursor.Select()).ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '1234' then
+		raise Error("TestOrder order by { B } gave the rows in the sequence " + LOrder + ", not 1234.");
+
+	LOrder := '';
+	LCursor := cursor(TestOrder order by { B desc });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + (A from LCursor.Select()).ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '4321' then
+		raise Error("TestOrder order by { B desc } gave the rows in the sequence " + LOrder + ", not 4321.");
+end;
+
+drop table TestOrder;
+
+// No two rows share a value in the ordered column, which is where the key lookup fails on its own: the tie-break was
+// never reached, and FindKey still looked for a Guid the row it was handed could not supply.
+create table TestOrderDistinct in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+
+TestOrderDistinct := table { row { 1 A, 10 B }, row { 2, 20 }, row { 3, 25 }, row { 4, 30 } };
+
+CheckSupported('System.Temp', 'select TestOrderDistinct order by { B }');
+TestSearchable('TestOrderDistinct order by { B }', 'TestOrderDistinct browse by { B }');
+
+drop table TestOrderDistinct;
+
+// An order that already contains the key needs no completion, and is the shape every declared order in the shipped
+// libraries has. It worked before the fix and must go on working.
+create table TestOrderWithKey in System.Temp { A : Byte, B : Byte, key { A }, order { B, A } };
+
+TestOrderWithKey := table { row { 1 A, 10 B }, row { 2, 20 }, row { 3, 20 }, row { 4, 30 } };
+
+CheckSupported('System.Temp', 'select TestOrderWithKey order by { B, A }');
+TestSearchable('TestOrderWithKey order by { B, A }', 'TestOrderWithKey browse by { B, A }');
+
+drop table TestOrderWithKey;
+
+// A sparse key and an unenforced key reach the same code as a declared order: neither is taken to tell two rows apart,
+// so each had the same Guid appended to the tree that keeps it, and an ordered scan by one had the same two faults. For
+// the sparse key that shows in both: two rows may share a nil. For the unenforced key only the key lookup is reachable -
+// the values below are distinct, because an unenforced key is a promise the application makes and this script keeps it.
+create table TestSparseKey in System.Temp { A : Byte, S : Byte nil, key { A }, key { S } tags { DAE.IsSparse = "true" } };
+
+TestSparseKey := table { row { 1 A, 10 S }, row { 2, 20 }, row { 3, nil }, row { 4, nil } };
+
+CheckSupported('System.Temp', 'select TestSparseKey order by { S }');
+// `include nil` on the browse, because a browse leaves out the rows whose ordered column is nil and an ordered scan of
+// the tree does not; with it the two agree on where the nils go as well.
+TestSearchable('TestSparseKey order by { S }', 'TestSparseKey browse by { S include nil }');
+
+drop table TestSparseKey;
+
+create table TestUnenforcedKey in System.Temp { A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = "false" } };
+
+TestUnenforcedKey := table { row { 1 A, 10 U }, row { 2, 20 }, row { 3, 25 }, row { 4, 30 } };
+
+CheckSupported('System.Temp', 'select TestUnenforcedKey order by { U }');
+TestSearchable('TestUnenforcedKey order by { U }', 'TestUnenforcedKey browse by { U }');
+
+drop table TestUnenforcedKey;

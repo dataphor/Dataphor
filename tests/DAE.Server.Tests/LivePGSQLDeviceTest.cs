@@ -268,10 +268,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// and recorded there), and the Time cases after the first.
 		/// </para>
 		/// <para>
-		/// Which members of the ordering family fail changes between identical runs - measured: of the pair at sequence 300 and
-		/// 301 of each scalar type, run to run a different member fails. That is the same instability
-		/// bug-mssql-device-live-coverage-failures recorded against SQL Server, so only the family's message is pinned, never a
-		/// case id.
+		/// Which members of the ordering family fail changed between identical runs, and that part is fixed: the engine's
+		/// in-memory device broke a tie between two rows with a random value, so the memory side of each ordering case was a
+		/// coin toss (bug-a-memory-table-order-index-uses-a-random-key, landed). What is left of the family is the cases where
+		/// the two really do order differently - System.UserID here, System.Guid against SQL Server - which belongs to
+		/// bug-mssql-device-text-columns-lose-characters, so the family's owner below is that ticket. Only the message is
+		/// pinned, never a case id: this fixture has not been re-measured against a PostgreSQL server since the tie-break was
+		/// fixed, so whether the family is now the UserID cases alone is not yet known. Against SQL Server it is - the same
+		/// corpus, re-measured there on 2026-12-08, leaves the System.Guid pair and nothing else in this family (see
+		/// LiveDeviceTest).
 		/// </para>
 		/// <para>
 		/// The corpus also cannot run to its end today, and that is itself one of the recorded families: a PostgreSQL
@@ -284,11 +289,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				"bug-mssql-device-live-coverage-failures",
+				"bug-mssql-device-text-columns-lose-characters",
 				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
 			),
 			(
-				"bug-mssql-device-live-coverage-failures",
+				"bug-device-current-time-comes-from-the-database-clock",
 				new Regex(@"current time values were not retrieved properly", RegexOptions.CultureInvariant)
 			),
 			// NOTE: this family is expected to be gone, and to have been replaced. bug-binary-comparison-needs-the-mssql-device
