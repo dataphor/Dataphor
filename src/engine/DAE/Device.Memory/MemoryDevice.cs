@@ -172,24 +172,35 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		private static bool ChooseAccessPath(Schema.DevicePlan plan, OrderNode node, Schema.TableVar tableVar)
 		{
 			IValueManager manager = plan.Plan.ValueManager;
+			// Found at most once, and only where a candidate needs completing: FindClusteringOrder builds its answer afresh and
+			// numbers it from the catalog's identifier generator, so a table whose own key is the access path asked for spends
+			// nothing on it. Same reason as the reversed-order probe below.
+			Schema.Order clusteringOrder = null;
 
 			foreach (Schema.Key key in tableVar.Keys)
 			{
 				Schema.Order keyOrder = manager.OrderFromKey(key);
-				if
-				(
-					TakeAccessPath
-					(
-						node,
-						!key.IsSparse && key.Enforced ? keyOrder : NativeTable.AccessPathOrder(manager, tableVar, keyOrder)
-					)
-				)
+				Schema.Order accessPath;
+				if (!key.IsSparse && key.Enforced)
+					accessPath = keyOrder;
+				else
+				{
+					if (clusteringOrder == null)
+						clusteringOrder = manager.FindClusteringOrder(tableVar);
+					accessPath = NativeTable.AccessPathOrder(manager, clusteringOrder, keyOrder);
+				}
+
+				if (TakeAccessPath(node, accessPath))
 					return true;
 			}
 
 			foreach (Schema.Order order in tableVar.Orders)
-				if (TakeAccessPath(node, NativeTable.AccessPathOrder(manager, tableVar, order)))
+			{
+				if (clusteringOrder == null)
+					clusteringOrder = manager.FindClusteringOrder(tableVar);
+				if (TakeAccessPath(node, NativeTable.AccessPathOrder(manager, clusteringOrder, order)))
 					return true;
+			}
 
 			return false;
 		}
@@ -506,12 +517,7 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 					// row has. That is what the random identifier these trees were keyed on until 4.0 did, on every lookup, and
 					// nothing said so. IndexFor already answers the other half - the tree it returns is one whose key begins
 					// with the order advertised here. See NativeTable.AccessPathOrder.
-					Error.AssertWarn
-					(
-						IsAddressableFromARow(scan),
-						"The tree chosen for an ordered scan of \"{0}\" is keyed on a column the table does not carry.",
-						scan.NativeTable.TableVar.DisplayName
-					);
+					AssertAddressableFromARow(scan);
 					scan.Open();
 					return scan;
 				}
@@ -555,16 +561,27 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		}
 
 		/// <summary>
-		/// Whether every column of the tree a scan is about to read is a column of its table, so that a search key can be built
-		/// from a row. Only the assertion in InternalExecute calls it, and that is compiled out of a release build.
+		/// Fails where a column of the tree a scan is about to read is no column of its table, which would leave a search key
+		/// built from a row looking for a value no row has.
 		/// </summary>
-		private static bool IsAddressableFromARow(MemoryScan scan)
+		/// <remarks>
+		/// The whole call is compiled out of a release build, which is why the walk it does costs a release scan nothing. It
+		/// fails rather than warns because the invariant holds by construction - every tree of a memory table is keyed on
+		/// columns of that table, see NativeTable.AccessPathOrder - so a violation is a defect in the chooser and not a
+		/// condition to carry on through: carrying on gives a wrong sequence and a FindKey that never finds, with nothing said.
+		/// </remarks>
+		[System.Diagnostics.Conditional("DEBUG")]
+		private static void AssertAddressableFromARow(MemoryScan scan)
 		{
 			Schema.Columns tableColumns = scan.NativeTable.RowType.Columns;
 			foreach (Schema.Column column in scan.NativeTable.IndexFor(scan.Key).KeyRowType.Columns)
 				if (!tableColumns.ContainsName(column.Name))
-					return false;
-			return true;
+					Error.Fail
+					(
+						"The tree chosen for an ordered scan of \"{0}\" is keyed on \"{1}\", which the table does not carry.",
+						scan.NativeTable.TableVar.DisplayName,
+						column.Name
+					);
 		}
 		
 		protected override void InternalInsertRow(Program program, Schema.TableVar table, IRow row, BitArray valueFlags)

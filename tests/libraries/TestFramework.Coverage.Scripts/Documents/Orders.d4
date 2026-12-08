@@ -29,6 +29,12 @@ TestOrder :=
 CheckSupported('System.Temp', 'select TestOrder order by { B }');
 CheckSupported('System.Temp', 'select TestOrder order by { B desc }');
 
+// The tree the device keeps for the declared order is keyed on the tie-break column too, so the order written out in
+// full is served from that same tree. It is the one shape this fix adds: the device used to offer the declared columns
+// alone, and the engine sorted for anything longer.
+CheckSupported('System.Temp', 'select TestOrder order by { B, A }');
+CheckSupported('System.Temp', 'select TestOrder order by { B desc, A desc }');
+
 // The sequence, and that a row of it can be found by its key. TestSearchable walks the cursor forwards and backwards
 // before it searches, so the descending scan of the same tree is covered with it.
 TestSearchable('TestOrder order by { B }', 'TestOrder browse by { B }');

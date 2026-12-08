@@ -128,10 +128,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				}
 				else
 					// A sparse or unenforced key does not, so its tree is keyed on the completed order
-					EnsureNonClusteredIndex(AccessPathOrder(manager, TableVar, manager.OrderFromKey(nonClusteredKey)), dataRowType);
+					EnsureNonClusteredIndex(AccessPathOrder(manager, clusteringKey, manager.OrderFromKey(nonClusteredKey)), dataRowType);
 
 			foreach (Schema.Order order in TableVar.Orders)
-				EnsureNonClusteredIndex(AccessPathOrder(manager, TableVar, order), dataRowType);
+				EnsureNonClusteredIndex(AccessPathOrder(manager, clusteringKey, order), dataRowType);
 		}
 
 		/// <summary>Adds a non-clustered tree keyed on the given order, unless the order is null or a tree already keeps it.</summary>
@@ -178,22 +178,38 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// </para>
 		/// </remarks>
 		// NOTE: the completion is the clustering order - what this table's own clustered tree is keyed on - where
-		// Compiler.EnsureOrderUnique completes with the clustering *key*. They are the same thing unless a declared order
-		// carries DAE.IsClustered, which makes FindClusteringOrder return that order rather than a key's; appending a
-		// non-unique order would then leave this access path non-unique too. Untested, because such a table is already
-		// broken before it gets here - its clustered tree is keyed on that same non-unique order, so a second row sharing
-		// its values fails to insert. If a table ever needs a declared order as its clustering order, make this complete
-		// with the clustering key and make the clustered tree unique first.
+		// Compiler.EnsureOrderUnique completes with the clustering *key*. They are the same thing unless a key or a declared
+		// order carries DAE.IsClustered, which makes FindClusteringOrder return that one rather than the smallest key's;
+		// appending a non-unique order would then leave this access path non-unique too. Untested, and deliberately so: a
+		// table whose clustering order carries that tag over more than one column is already unusable before it gets here,
+		// which is bug-memory-device-offers-an-index-it-does-not-keep - a declared key whose columns sit inside that order
+		// but not at its front gets no tree and is offered as an access path anyway, so the table cannot take a row. Settle
+		// that ticket before trusting this path; it is where the two derivations of "which trees does this table keep" become
+		// one, and that is also where this completion would move to the clustering key.
 		public static Schema.Order AccessPathOrder(IValueManager manager, Schema.TableVar tableVar, Schema.Order order)
 		{
-			Schema.Order clusteringKey = manager.FindClusteringOrder(tableVar);
+			return AccessPathOrder(manager, manager.FindClusteringOrder(tableVar), order);
+		}
+
+		/// <summary>
+		/// As <see cref="AccessPathOrder(IValueManager, Schema.TableVar, Schema.Order)"/>, for a caller that already has the
+		/// table's clustering order.
+		/// </summary>
+		/// <remarks>
+		/// Every caller completes more than one order of the same table, and FindClusteringOrder builds its answer afresh and
+		/// numbers it from the catalog's identifier generator, so asking it once per order would spend one of the catalog's
+		/// identifiers per candidate on every compile - which the remarks on MemoryDevice.TakeAccessPath refuse for the same
+		/// reason. See Schema.ObjectIDGenerator.
+		/// </remarks>
+		internal static Schema.Order AccessPathOrder(IValueManager manager, Schema.Order clusteringOrder, Schema.Order order)
+		{
 			Schema.Order accessPath = new Schema.Order(Schema.Object.UnassignedID, order);
-			if (manager.OrderIncludesOrder(accessPath, clusteringKey))
+			if (manager.OrderIncludesOrder(accessPath, clusteringOrder))
 				return accessPath;
 
 			// Read before the loop, as Compiler.EnsureOrderUnique reads it: appending to the order changes the answer
 			bool isDescending = accessPath.IsDescending;
-			foreach (Schema.OrderColumn clusteringColumn in clusteringKey.Columns)
+			foreach (Schema.OrderColumn clusteringColumn in clusteringOrder.Columns)
 			{
 				int existing = accessPath.Columns.IndexOf(clusteringColumn.Column.Name);
 				if (existing >= 0)
