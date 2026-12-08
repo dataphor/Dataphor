@@ -1,6 +1,6 @@
 description: When Dataphor creates a table in a SQL Server database, it makes the text columns single-byte, so text stored in them still loses any character the server's character set cannot hold - Chinese or Greek characters come back as question marks - even though Dataphor now sends the text correctly.
 architecture: docs/modernization-plan.md#ws7-devices-and-libraries
-files: libraries/SQLDevice/Source/SQLTypes.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLTypes.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs, src/engine/Server/Connection/MSSQLCommand.cs, tests/goldens/devices/MSSQL/, tests/DAE.Server.Tests/MSSQLVersionMatrixTest.cs
+files: libraries/SQLDevice/Source/SQLTypes.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLTypes.cs, libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs, src/engine/Server/Connection/MSSQLCommand.cs, tests/goldens/devices/MSSQL/, tests/DAE.Server.Tests/MSSQLVersionMatrixTest.cs, libraries/PGSQLDevice/Source/Device.PGSQL/PostgreSQLDevice.cs, libraries/SQLDevice/Source/SQLDevice.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs
 repro: static
 severity: corruption
 likelihood: normal-use
@@ -70,3 +70,26 @@ which is the exact mirror of the case-insensitivity arm above. `System.UserID` i
 That is the evidence that the two arms are one question with one answer, and the answer is not a collation setting: **whichever collation a database has, a D4 comparison pushed into it is that database's comparison and not D4's.** Either the device stops pushing a comparison it cannot reproduce - for `UserID` and for any type whose D4 comparison is case-insensitive, and for plain `String`, whose comparison is case-*sensitive* and which SQL Server therefore also gets wrong - or the device wraps those comparisons in something that makes the server agree (`lower(...)` on both sides, or a column collation the device names when it creates the column), or the promise is weakened and said out loud in the user's guide. The third is cheapest and the first is correct; the second is the only one that keeps both the promise and the pushdown.
 
 Note for whoever takes it: a fix in the device must not be a fix in one device. The two devices share `libraries/SQLDevice`, which is where `SQLString` and the comparison operator maps live, and a change there moves both devices' translation goldens (`tests/goldens/devices/MSSQL/` and `tests/goldens/devices/PGSQL/`) - which is the right place for the diff to show up.
+
+## A sixth arm, from the PostgreSQL side: a text column with no declared length reconciles to one that can hold nothing
+
+Found 2026-12-08 while reviewing `bug-pgsql-device-drops-its-own-column-types`, by reading the code rather than by running it - `static`, and no PostgreSQL server was reachable from that run.
+
+PostgreSQL lets a text column be declared with no length at all - `character varying`, which is idiomatic there and holds a string of any length. `information_schema.columns.character_maximum_length` is null for such a column, and the PostgreSQL device's reconciliation query (`GetDeviceTablesExpression` in `PostgreSQLDevice.cs`) collapses every null length to zero:
+
+```
+case
+    when character_maximum_length is not null then character_maximum_length
+    when numeric_precision is not null then numeric_precision
+    when datetime_precision is not null then datetime_precision
+    else 0
+end as Length
+```
+
+`FindScalarType` writes that number onto the D4 column as its `Storage.Length` tag, and `SQLDevice.GetDeviceTables` compiles this ticket's fourth arm's `LengthValid` constraint out of it - `Length(value) <= 0`. So an unbounded `character varying` column adopted from a PostgreSQL schema reconciles into a D4 column that accepts the empty string and rejects every other value, in the engine, before anything reaches the server. The same number also becomes `Frontend.Width`, which comes out as 3, so a form derived from that table variable shows a three-character field for it.
+
+SQL Server's side of exactly this is already handled where PostgreSQL's is not: an `(n)varchar(max)` column reports -1, and `GetDeviceTables` carries `if (length >= 0)` around the constraint for that reason. The PostgreSQL query defeats that guard by substituting 0 for "the server declared no bound", which is a bound the constraint then takes literally.
+
+Hence an arm rather than a ticket: it is the fourth arm's site and the fourth arm's invariant - **the Length a device's reconciliation query reports has to be the column's character capacity, or negative to mean unbounded.** A byte count on SQL Server and a zero-for-null on PostgreSQL are two ways of breaking it, and one piece of code reads both and cannot tell. So whoever corrects the byte count should correct the shape: either both devices' queries report -1 where the server declares no bound, or `GetDeviceTables` stops reading 0 as a bound. Note that 0 is also what that query reports for every type with no length of any kind - `bytea`, `text`, `date` - which is harmless only because none of their mapping arms writes a `Storage.Length` tag; a future arm that does would acquire this defect for free.
+
+What would confirm it: one case in `LivePGSQLDeviceTest` - create `t (c character varying)` on the server, reconcile the device, then insert a one-character value through D4 and watch the engine refuse it.

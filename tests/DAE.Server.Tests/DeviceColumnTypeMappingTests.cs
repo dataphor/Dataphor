@@ -190,14 +190,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// <para>
 		/// Four of these are the names PostgreSQL's information_schema reports for ordinary types, three of which the
-		/// device itself creates - bytea for a D4 Binary, uuid for a Guid, and character for a fixed-length string -
-		/// with double precision the fourth. A device pointed at a table it had created itself used to reconcile back
-		/// fewer columns than it wrote because the filter named none of them.
+		/// device itself creates - bytea for a D4 Binary, uuid for a Guid, and character for a VersionNumber, which
+		/// SQLDevice.SQLVersionNumber declares char(40) and PostgreSQL reports as character - with double precision
+		/// the fourth. A device pointed at a table it had created itself used to reconcile back fewer columns than it
+		/// wrote because the filter named none of them.
 		/// </para>
 		/// <para>
-		/// The T-SQL spellings - datetime, smalldatetime, smallmoney, uniqueidentifier, nchar, nvarchar, ntext, image,
-		/// varbinary - are dead on a PostgreSQL server, which reports none of them, and are recorded here as what they
+		/// The names a PostgreSQL server never reports - the types it does not have (datetime, smalldatetime,
+		/// smallmoney, uniqueidentifier, nchar, nvarchar, ntext, image, varbinary) and the spellings it normalizes to
+		/// a canonical name instead (int, decimal, float, char, varchar, timestamp) - are recorded here as what they
 		/// are: still accepted, still mapped, harmless because the two switches agree about them.
+		/// </para>
+		/// <para>
+		/// boolean maps to System.Boolean, which is what the device does rather than what it should do: System.Boolean
+		/// on this device is SQLDevice.SQLBoolean, whose native type is integer, so a column reconciled from a server's
+		/// boolean arrives as a D4 column the device then writes and compares as an integer, which PostgreSQL refuses -
+		/// bug-pgsql-device-boolean-column-is-an-integer. The case records today's answer, so that fix has to change it
+		/// deliberately.
 		/// </para>
 		/// <para>
 		/// binary is excluded, which is the correction of a defect rather than a limitation: its arm resolved the D4

@@ -384,11 +384,16 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 // and SQLDevice reports the exclusion in the server log and in the reconciled table variable's
                 // Storage.ExcludedColumns tag.
                 //
-                // The T-SQL spellings above - datetime, smalldatetime, smallmoney, uniqueidentifier, nchar,
-                // nvarchar, ntext, image, varbinary - are dead on a PostgreSQL server, which reports none of them.
-                // They are kept because each has a matching arm in FindScalarType, so no column can fail through
-                // one, and because a PostgreSQL-compatible server may report one; DeviceColumnTypeMappingTests
-                // records which names are which.
+                // Of the names above, a PostgreSQL server can report only the canonical spellings its
+                // information_schema normalizes every column to: boolean, smallint, integer, bigint, numeric, real,
+                // double precision, date, money, uuid, character, character varying, text, bytea and timestamp
+                // without time zone. The rest are dead there, either because PostgreSQL has no such type at all
+                // (datetime, smalldatetime, smallmoney, uniqueidentifier, nchar, nvarchar, ntext, image, varbinary)
+                // or because it accepts the spelling in a create table statement and reports the column under a
+                // canonical name instead (int, decimal, float, char, varchar, timestamp). Every one of them is kept
+                // because each has a matching arm in FindScalarType, so no column can fail through one, and because
+                // a PostgreSQL-compatible server may report one; DeviceColumnTypeMappingTests records which names
+                // are which.
                 default:
                     return false;
             }
