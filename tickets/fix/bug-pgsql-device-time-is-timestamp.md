@@ -47,3 +47,9 @@ DATAPHOR_TEST_PGSQL='Host=localhost;Port=15418;Username=postgres;Password=<the s
 The fixture reports the whole roll-up as a warning; the message above is the first failure in the `Time` family. `LivePGSQLDeviceTest.KnownFailureFamilies` records that message, so **a fix here makes that fixture fail until its entry is removed**, which is the entry this ticket drains.
 
 One thing to fix with it. Because a PostgreSQL transaction is unusable after any failed statement (`bug-pgsql-connection-discards-the-error-code`), this one failure currently hides about sixty later cases of the corpus behind it. Either ticket landing makes the other's measurement sharper; this one is the cheaper to try first.
+
+## One of the eleven translations is owned elsewhere: `System.Time()`
+
+Added 2026-12-08 from `bug-mssql-device-live-coverage-failures`. The first item of the list above - `System.Time()` translating to `DAE_DTTimePart(now()::timestamp)` - is also the subject of `bug-device-current-time-comes-from-the-database-clock`, which found that both SQL devices translate all three of D4's current-time operators into the *database server's* clock, where the published reference says they are the Dataphor server's clock held still for the length of the transaction. That ticket's fix is to delete the map rather than repair it, for `System.Time()` as for `System.DateTime()` and `System.Date()`.
+
+So whichever of the two tickets lands second: do not re-add a map for `System.Time()`. If that one lands first, this list has ten items instead of eleven; if this one lands first, the entry it rewrites is deleted there. Nothing else in this ticket's list is affected - the other ten are selectors and accessors, not clock readings.

@@ -93,3 +93,20 @@ SQL Server's side of exactly this is already handled where PostgreSQL's is not: 
 Hence an arm rather than a ticket: it is the fourth arm's site and the fourth arm's invariant - **the Length a device's reconciliation query reports has to be the column's character capacity, or negative to mean unbounded.** A byte count on SQL Server and a zero-for-null on PostgreSQL are two ways of breaking it, and one piece of code reads both and cannot tell. So whoever corrects the byte count should correct the shape: either both devices' queries report -1 where the server declares no bound, or `GetDeviceTables` stops reading 0 as a bound. Note that 0 is also what that query reports for every type with no length of any kind - `bytea`, `text`, `date` - which is harmless only because none of their mapping arms writes a `Storage.Length` tag; a future arm that does would acquire this defect for free.
 
 What would confirm it: one case in `LivePGSQLDeviceTest` - create `t (c character varying)` on the server, reconcile the device, then insert a one-character value through D4 and watch the engine refuse it.
+
+## A seventh arm: a `Guid` column's order pushed into SQL Server is not D4's order either
+
+Measured 2026-12-08 on `modernization` at 4dada84f, against SQL Server 2016 LocalDB, while working `bug-mssql-device-live-coverage-failures`. This is the fifth arm's question with a type that has nothing to do with collation, which is why it belongs here rather than in a ticket of its own: the decision - *may a device push down an order or a comparison whose SQL semantics differ from D4's* - is the same one, and so is the set of answers.
+
+The device-coverage corpus's two `System.Guid` ordering cases (sequence 300 and 301) fail on **every** run against a SQL Server device - four runs of four, unlike the tie-bearing ordering cases beside them, which flap for an unrelated engine reason now owned by `bug-a-memory-table-order-index-uses-a-random-key`. The cause is that the two sort `uniqueidentifier` differently, and nothing about either is configurable. The corpus's four values, ordered ascending:
+
+| | Order |
+|---|---|
+| D4, in the engine | `1d00f663-…`, `38166b83-…`, `68def521-…`, `d5fca099-…` |
+| SQL Server, `order by` a `uniqueidentifier` column | `68def521-…`, `d5fca099-…`, `1d00f663-…`, `38166b83-…` |
+
+D4 orders a `Guid` by its value as written; SQL Server compares a `uniqueidentifier` from its last six bytes first and its first four bytes last. So a D4 `order by` on a `Guid` column that the device pushes down comes back in an order no D4 program asked for, and a key lookup or a range restriction on such a column is answered by a different comparison from the one the engine would use.
+
+The one thing this arm adds to the fifth arm's menu: for `Guid` the middle option is cheap and exact. SQL Server's `cast(g as binary(16))` compares as the plain byte string, which is D4's order, so the device could emit that where it pushes an order or a comparison on a `Guid` column - no column type change, no collation, no loss of the pushdown. There is no equivalent trick for the text arms, which is why that arm reads as a three-way choice and this one does not.
+
+Two measurements from the same run that bear on the arms above, recorded so the next reader does not have to re-take them. The two case-insensitivity cases of the third arm still fail exactly as recorded (`Device Case 761/762 failed: System.String compared insensitively.`), on every run. But the corpus's `System.String` *ordering* pair (sequence 300 and 301 - the `.`, `A`, `T`, `Z` values that `bug-mssql-device-live-coverage-failures` reported as failing) passed in all four runs against this server, whose collation is the stock case-insensitive `SQL_Latin1_General_CP1_CI_AS`: that collation happens to sort those four values as the engine does. So the text arms are about *comparison*, which is wrong on every server with a case-insensitive collation, rather than about sort position, which depends on the collation a deployment chose.
