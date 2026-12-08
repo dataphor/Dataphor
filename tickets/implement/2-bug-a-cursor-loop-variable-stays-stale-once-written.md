@@ -1,7 +1,7 @@
 description: When a script walks the rows of a table and something inside the loop changes the loop variable, every later turn of the loop reads that changed value instead of the next row, silently and without an error. The same loop over a list behaves correctly, and the developers' guide already describes the correct behaviour.
 prereq: split-the-assignment-ownership-fixture
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
-files: src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/ListNodes.cs, tests/DAE.Server.Tests/AssignmentValueOwnershipTest.cs, docs/migration-notes/d4-values.md, docs/migration-notes/extensions-engine/value-ownership.md, docs/architecture/value-lifetime.md, docs/developers-guide/d4-imperative-statements.md
+files: src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/ListNodes.cs, tests/DAE.Server.Tests/AssignmentValueOwnershipSlotTest.cs, docs/migration-notes/d4-values.md, docs/migration-notes/extensions-engine/value-ownership.md, docs/architecture/value-lifetime.md, docs/developers-guide/d4-imperative-statements.md
 difficulty: medium
 repro: verified
 ----

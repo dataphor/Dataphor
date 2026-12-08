@@ -42,7 +42,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <para>
 	/// Value ownership is not covered from here, deliberately. ScalarAllocation and RowAllocation were in this subset and are
 	/// gone from it: both are four-line files holding only comments, so running them with the prototype on asserted nothing
-	/// and cost a server start each. The suite's real ownership guards are C# fixtures - AssignmentValueOwnershipTest,
+	/// and cost a server start each. The suite's real ownership guards are C# fixtures -
+	/// AssignmentValueOwnershipSlotTest, AssignmentValueOwnershipOperandTest, AssignmentValueOwnershipScopeTest,
 	/// ContainerValueOwnershipTest, BufferedOperatorColumnOwnershipTest, OperandOwnershipShapeTest and
 	/// StreamBackedRepresentationWriteTest - which cannot be driven from this fixture because the prototype's switch is
 	/// process-wide; they are run with DATAPHOR_COMPILE_SCALAR_EXPRESSIONS set instead, and this ticket's review notes record

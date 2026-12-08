@@ -10,141 +10,76 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// A stack slot owns the value in it: whatever overwrites a slot releases what it displaced. Assignment did not,
-	/// so every assignment to a variable of a type the engine keeps in a managed stream - Binary and Graphic - orphaned
-	/// the stream behind the value it replaced, for the life of the session
-	/// (bug-assigning-a-binary-variable-leaks-its-stream). The cases from TheSameVariablePassedTwiceByReference
-	/// through AssigningThroughAScalarProperty are the limits of that rule: slots whose value belongs to something
-	/// else, which an assignment must leave alone, and the two shapes in which a call used to hand one caller value
-	/// to two callee slots. The three cases from AssigningAfterAForEachReleasesTheValueItReplaces are the two ends of
-	/// that loan, each of which the engine got wrong: the mark on the slot was set and never cleared, so once a loop
-	/// over a variable the script had declared itself had finished, every assignment to that variable for the rest of
-	/// the scope released nothing; and the loop lent the slot with a store that releases nothing, so starting such a
-	/// loop orphaned whatever the variable already held (bug-a-loop-variable-stays-borrowed-after-the-loop). The
-	/// nested case is the one a fix to the second of those could have broken: two loops over one variable are legal
-	/// D4, and the inner loop displaces an element the outer loop's source still owns, so a release there would be a
-	/// release too many. AForEachOverAnOperandLeavesTheCallersValueAlone is the other case that release could have broken,
-	/// and the one that fixing it turned up: a loop over one of the enclosing operator's own operands, where the value
-	/// displaced may be the caller's. A const operand's value is never the loop's to release - the call site settles
-	/// whether the call owns it - and an in operand's is, because the loop writing the slot is what stops the compiler
-	/// promoting the operand to const and passing it by reference. The var shape of that case passes only because the
-	/// caller's slot owns the value it passed, and AVarOperandGivenTheCallersLoopVariableLeavesTheLoopsValueAlone is
-	/// the shape where it does not: the caller's own loop variable as the argument, holding a row or element the
-	/// iterator owns and the loop goes on reading. A var operand's slot used to be an alias of the caller's whatever
-	/// the caller passed, so an assignment in the body - or a foreach inside it - released a value the caller's loop
-	/// was still using and the loop then read a released one; such an operand is now copied for the call, so the
-	/// callee's slot owns what it releases
+	/// A call owns the values handed to its operands: when the call ends it releases every argument value that
+	/// nothing else holds, and leaves alone every argument value something else lent it. Whether a call owns the value
+	/// it was handed for an operand is a property of the plan node that produced the argument - a node that reads a
+	/// stack slot, or a column of a row in one, can lend the value it already holds, where a literal, a conversion or
+	/// another call produces one nothing else holds - and not of the operand's modifier, which is all the call used to
+	/// look at (bug-an-operator-argument-is-released-by-the-wrong-owner). Reading ownership off the modifier held a
+	/// stream for the life of the session on every call with a const operand, which is most calls, and released a
+	/// row's own column out from under the row whenever one was read. The four cases from
+	/// AConstOperandReleasesTheValueComputedForIt through ARowsColumnReadIntoSomethingThatOwnsItStaysReadable are that
+	/// decision in its four shapes.
+	/// A parameter's slot is a slot like any other once the call is running, so writing it releases what it displaced,
+	/// which is what the three cases from AnOperatorThatAssignsToAVarParameterReleasesTheValueItReplaces assert - the
+	/// second of them on the path out of a raise, where the write still has to be collected, and the third for an in
+	/// operand, which is passed by value, so the slot holds a copy and it is the copy the write releases.
+	/// AnOperatorWithAResultThatAssignsToAnInParameterLeavesTheCallersValueAlone is that copy seen from the caller: a
+	/// function whose body writes one of its in operands, where the caller's variable has to come back unchanged and
+	/// the copy must not be left behind.
+	/// TheSameVariablePassedTwiceByReferenceStillRuns and
+	/// TheSameVariablePassedTwiceToConstParametersLeavesNoStreamBehind are the two shapes in which a call used to hand
+	/// one caller value to two callee slots. The slot half of the rule - what an ordinary assignment outside a call
+	/// owns and releases - is in <see cref="AssignmentValueOwnershipSlotTest"/>.
+	/// AForEachOverAnOperandLeavesTheCallersValueAlone is the operand half of the loan that fixture's foreach cases
+	/// are about, and the case that fixing them turned up: a loop over one of the enclosing operator's own operands,
+	/// where the value displaced may be the caller's. A const operand's value is never the loop's to release - the
+	/// call site settles whether the call owns it - and an in operand's is, because the loop writing the slot is what
+	/// stops the compiler promoting the operand to const and passing it by reference. The var shape of that case
+	/// passes only because the caller's slot owns the value it passed, and
+	/// AVarOperandGivenTheCallersLoopVariableLeavesTheLoopsValueAlone is the shape where it does not: the caller's own
+	/// loop variable as the argument, holding a row or element the iterator owns and the loop goes on reading. A var
+	/// operand's slot used to be an alias of the caller's whatever the caller passed, so an assignment in the body -
+	/// or a foreach inside it - released a value the caller's loop was still using and the loop then read a released
+	/// one; a var operand whose caller's slot is borrowed is now copied for the call, so the callee's slot owns
+	/// what it releases
 	/// (bug-a-var-parameter-written-in-the-body-can-release-a-callers-loop-value). Two of that case's shapes are
 	/// measured against the equivalent direct assignment to a loop variable rather than against nought, because the
 	/// write-back hands the caller's loop variable the operator's output and the next plain store into that slot
-	/// displaces it without releasing it - the same accepted tradeoff as the direct assignment, and now the same size. The four cases from
-	/// AConstOperandReleasesTheValueComputedForIt through ARowsColumnReadIntoSomethingThatOwnsItStaysReadable are the
-	/// operand half of the same rule: whether a call owns the value it was handed for an operand is a property of the plan
-	/// node that produced the argument - a node that reads a stack slot, or a column of a row in one, can lend the value
-	/// it already holds, where a literal, a conversion or another call produces one nothing else holds - and not of the
-	/// operand's modifier, which is all the call used to look at
-	/// (bug-an-operator-argument-is-released-by-the-wrong-owner). Reading ownership off the modifier held a stream for the
-	/// life of the session on every call with a const operand, which is most calls, and released a row's own column out
-	/// from under the row whenever one was read.
-	/// The two IfNil cases are the same rule at the one site that sits outside the machinery enforcing it: a node that
-	/// overrides InternalExecute(Program) itself is never reached by CleanupOperand, and IfNil copied the argument it
-	/// chose and released nothing, so every call over a value the call owned held a stream for the life of the session
-	/// (bug-ifnil-leaks-the-value-it-copies); the second of the two is the loan, which that fix must not start releasing.
-	/// The three row-equality cases are the same site again, and the pair of nodes that missed both halves of the rule at
-	/// once: nothing asked either argument node to lend, so both copied the row they were handed, and the execute
-	/// override then released neither copy - a stream per stream-backed column per side on every comparison, whether the
-	/// rows were computed or read out of a variable (bug-row-equality-leaks-the-rows-it-compares). The first case's four
-	/// shapes each reach a different part of that fix, the generic row operand among them, which is the run-time branch
-	/// that plans a second comparison over the values it has just evaluated; the second case is the loan, read rather
-	/// than counted; and the third is the equality the compiler generates for a compound scalar type, which leaked over
-	/// the compound row behind the value for the same two reasons.
-	/// ACallWhoseLaterArgumentRaisesReleasesTheArgumentsAlreadyEvaluated is the error path of that same operand
+	/// displaces it without releasing it - the same accepted tradeoff as the direct assignment, and now the same size.
+	/// The two IfNil cases are the same ownership decision at the one site that sits outside the machinery enforcing
+	/// it: a node that overrides InternalExecute(Program) itself is never reached by CleanupOperand, and IfNil copied
+	/// the argument it chose and released nothing, so every call over a value the call owned held a stream for the
+	/// life of the session (bug-ifnil-leaks-the-value-it-copies); the second of the two is the loan, which that fix
+	/// must not start releasing.
+	/// The three row-equality cases are the same site again, and the pair of nodes that missed both halves of the rule
+	/// at once: nothing asked either argument node to lend, so both copied the row they were handed, and the execute
+	/// override then released neither copy - a stream per stream-backed column per side on every comparison, whether
+	/// the rows were computed or read out of a variable (bug-row-equality-leaks-the-rows-it-compares). The first
+	/// case's four shapes each reach a different part of that fix, the generic row operand among them, which is the
+	/// run-time branch that plans a second comparison over the values it has just evaluated; the second case is the
+	/// loan, read rather than counted; and the third is the equality the compiler generates for a compound scalar
+	/// type, which leaked over the compound row behind the value for the same two reasons.
+	/// ACallWhoseLaterArgumentRaisesReleasesTheArgumentsAlreadyEvaluated is the error path of the same operand
 	/// cleanup: it used to be skipped altogether when an argument of a call raised, because the execute shapes
 	/// evaluated their arguments before entering the try whose finally cleans them up, so every argument evaluated
 	/// before the one that raised was orphaned (bug-an-argument-is-orphaned-when-a-later-one-raises).
 	/// AFailedCallLeavesAVarOperandEvaluatedBeforeTheRaiseAlone is the limit of that release, and the reason the
 	/// failure path cannot reuse the cleanup that runs after a call: a var operand has no callee value to write back
 	/// when the call never happened, and writing one runs the type's validate handlers - user D4 - while the
-	/// argument's error is unwinding. The last six
-	/// cases are the other half of the same ownership rule: a scope releases the values of the variables it declared.
-	/// That release used to be a statement the compiler appended to the end of the block, so only control reaching the
-	/// end of the block ran it, and a raise, an exit, a break or a continue left every value behind
-	/// (bug-an-error-inside-a-block-leaks-its-binary-values). The last two of those cover the one variable such a
-	/// release can miss: an operator's result, which the paths that do reach the caller hand over rather than release.
-	/// AForEachOverACursorReleasesTheStackItCopied is a fourth owner of values on the stack, beside a slot, a call and a
-	/// scope: a cursor, which takes a private copy of the whole stack window it is opened over so that its plan can read
-	/// the variables it was compiled against after the scope that opened it has gone. Closing the cursor threw that copy
-	/// away without releasing it, so every cursor a script opened held one stream per stream-backed variable then in
-	/// scope, for the life of the session (bug-a-cursor-copies-the-stack-and-never-gives-it-back).
+	/// argument's error is unwinding.
+	/// How the stream counting works, and why every case whose script raises also asserts on its error, is on
+	/// <see cref="AssignmentValueOwnershipTestBase"/>.
 	/// </summary>
-	/// <remarks>
-	/// The leak cases assert on Diagnostics.StreamCount(), which reports how many streams the server is holding, read
-	/// before and after each script: a script that declares its own variables must leave the count where it found it,
-	/// whether it ran to completion or raised. Exact numbers, because the assertion is arithmetic rather than a
-	/// threshold. The loop cases assign, or continue, many times rather than once, so that a regression reports the
-	/// full count of orphans instead of one and cannot be mistaken for an off-by-one somewhere else.
-	///
-	/// Every case whose script raises also asserts on the error - that it reached the caller, or that the script's own
-	/// handler saw it - because a case that silently stopped raising would otherwise pass while testing nothing.
-	/// </remarks>
-	// NOTE: this fixture is the index of one rule and every ownership ticket adds to it - about 1,760 lines and a class
-	// summary of sixty at bug-row-equality-leaks-the-rows-it-compares. It is past the roughly 1,500 lines at which it
-	// should be split along the three rules the summary already names - a slot, a call's operands, a scope - rather than
-	// growing the summary. The split is still deferred, and still waiting on sibling ownership tickets with cases in
-	// flight against this file: bug-a-cursor-loop-variable-stays-stale-once-written and
-	// bug-a-loop-over-a-read-only-parameter-orphans-a-computed-argument, both in the backlog, both naming cases here.
-	// Whichever of them is taken first should do the split before adding its cases, as the first of the two already says.
+	// NOTE: 1,237 lines and 21 cases at the split - the largest of the three, and the one a new operand-ownership
+	// case lands in. If it passes the roughly 1,500 lines at which the undivided fixture was split, the next
+	// partition is already visible in the summary above: the ownership decision at the call site (the const, in and
+	// var operand cases), the two nodes that override InternalExecute and so sit outside that machinery (IfNil and
+	// row equality), and the error path (a later argument raising). Split along those rather than growing the
+	// summary.
 	[TestFixture]
-	public class AssignmentValueOwnershipTest : InProcessTestFixture
+	public class AssignmentValueOwnershipOperandTest : AssignmentValueOwnershipTestBase
 	{
-		/// <summary>How many times the loop cases assign, enough that a per-assignment leak is unmistakable.</summary>
-		private const int AssignmentCount = 100;
-
-		/// <summary>The row cases are an order of magnitude smaller: a row costs a stream per stream-backed column plus the row itself.</summary>
-		private const int RowAssignmentCount = 10;
-
-		[Test]
-		public void AssigningABinaryVariableReleasesTheValueItReplaces()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				String.Format
-				(
-					@"
-						begin
-							var LB : Binary := Binary('0001');
-							for LI : Integer := 1 to {0} do
-								LB := Binary('0002');
-							if LB.Value <> '0002' then
-								raise Error('The last assignment did not reach the variable.');
-						end;
-					",
-					AssignmentCount
-				)
-			);
-		}
-
-		[Test]
-		public void AssigningARowVariableReleasesTheRowItReplaces()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				String.Format
-				(
-					@"
-						begin
-							var LR : row {{ B : Binary }} := row {{ Binary('0001') B }};
-							for LI : Integer := 1 to {0} do
-								LR := row {{ Binary('0002') B }};
-							if LR.B.Value <> '0002' then
-								raise Error('The last assignment did not reach the variable.');
-						end;
-					",
-					RowAssignmentCount
-				)
-			);
-		}
-
 		/// <summary>
 		/// A var parameter's slot is an alias of the caller's slot, not a copy, so the body's assignment releases the
 		/// value the caller's slot still points at and the write-back after the call is what hands the new value over.
@@ -250,298 +185,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							raise Error('The last write-back did not reach the caller.');
 					end;
 				"
-			);
-		}
-
-		/// <summary>
-		/// A foreach over a cursor lends its loop variable's slot the one row value it reads each row into, and goes
-		/// on reading into that same value, so an assignment to the loop variable must not release it: releasing it
-		/// left the next iteration selecting into a disposed row. Both forms of the loop variable are covered, because
-		/// they are lent two different slots - one the loop pushes for itself, one belonging to a variable the script
-		/// already declared - and are marked as lending them in two different places.
-		/// </summary>
-		/// <remarks>
-		/// Assigning to a foreach loop variable is a programming error - the next iteration overwrites it - and it
-		/// still leaks the value assigned, so these assertions are that the loop completes and sees every row, not on
-		/// the stream count. A foreach over a list is not covered: a list operand is copied into the loop, so the
-		/// elements it lends belong to that copy and no caller value is at risk.
-		/// </remarks>
-		[Test]
-		public void AssigningToTheVariableOfAForEachOverACursorLeavesTheLoopIntact()
-		{
-			ExecuteScript("create table ZT in System.Temp { ID : Integer, B : Binary, key { ID } }; insert table { row { 1 ID, Binary('0001') B }, row { 2 ID, Binary('0002') B } } into ZT;");
-
-			// One Assert.Multiple over both forms, so that a form-specific regression is not hidden by the other form's failure.
-			Assert.Multiple
-			(
-				() =>
-				{
-					AssertForEachSeesBothRows
-					(
-						"a loop variable the loop declares",
-						@"
-							begin
-								var LCount : Integer := 0;
-								foreach var LRow in cursor(ZT) do
-								begin
-									LCount := LCount + 1;
-									LRow := row { 9 ID, Binary('000B') B };
-								end;
-								if LCount <> 2 then
-									raise Error('The loop did not see both rows.');
-							end;
-						"
-					);
-
-					AssertForEachSeesBothRows
-					(
-						"a loop variable the script declares",
-						@"
-							begin
-								var LRow : row { ID : Integer, B : Binary };
-								var LCount : Integer := 0;
-								foreach LRow in cursor(ZT) do
-								begin
-									LCount := LCount + 1;
-									LRow := row { 9 ID, Binary('000B') B };
-								end;
-								if LCount <> 2 then
-									raise Error('The loop did not see both rows.');
-							end;
-						"
-					);
-				}
-			);
-		}
-
-		/// <summary>
-		/// A foreach lends its loop variable's slot for the loop and leaves the slot nil on the way out, so the slot
-		/// owns its value again once the loop has finished and an assignment after the loop has to release what it
-		/// replaces. All four forms the compiler can produce are covered, because the mark that says a slot is lent
-		/// belongs to the variable's symbol rather than to the statement: the statement and the expression shape of
-		/// foreach, each over a list and over a cursor.
-		/// </summary>
-		/// <remarks>
-		/// Each form assigns many times over, so that a regression reports a count rather than an off-by-one. The
-		/// slot is nil coming out of the loop, so the first assignment displaces nothing and a per-assignment
-		/// regression leaks one fewer value than it assigns. One Assert.Multiple over the four forms, so that one
-		/// form's failure does not hide the forms after it.
-		/// </remarks>
-		[Test]
-		public void AssigningAfterAForEachReleasesTheValueItReplaces()
-		{
-			Assert.Multiple
-			(
-				() =>
-				{
-					AssertShapeLeavesNoStreams
-					(
-						"the statement form over a list",
-						String.Format
-						(
-							@"
-								begin
-									var LB : Binary;
-									var LCount : Integer := 0;
-									foreach LB in {{ Binary('0001'), Binary('0002') }} do
-										LCount := LCount + 1;
-									if LCount <> 2 then
-										raise Error('The loop did not see both elements.');
-									for LI : Integer := 1 to {0} do
-										LB := Binary('0003');
-									if LB.Value <> '0003' then
-										raise Error('The last assignment did not reach the variable.');
-								end;
-							",
-							AssignmentCount
-						)
-					);
-
-					AssertShapeLeavesNoStreams
-					(
-						"the statement form over a cursor",
-						String.Format
-						(
-							@"
-								begin
-									var LR : row {{ B : Binary }};
-									var LCount : Integer := 0;
-									foreach LR in cursor(table {{ row {{ Binary('0001') B }} }}) do
-										LCount := LCount + 1;
-									if LCount <> 1 then
-										raise Error('The loop did not see the row.');
-									for LI : Integer := 1 to {0} do
-										LR := row {{ Binary('0002') B }};
-									if LR.B.Value <> '0002' then
-										raise Error('The last assignment did not reach the variable.');
-								end;
-							",
-							RowAssignmentCount
-						)
-					);
-
-					AssertShapeLeavesNoStreams
-					(
-						"the expression form over a list",
-						String.Format
-						(
-							@"
-								begin
-									var LB : Binary;
-									var LL : list(Integer) := foreach LB in {{ Binary('0001'), Binary('0002') }} do 1;
-									if LL.Count() <> 2 then
-										raise Error('The loop did not see both elements.');
-									for LI : Integer := 1 to {0} do
-										LB := Binary('0003');
-									if LB.Value <> '0003' then
-										raise Error('The last assignment did not reach the variable.');
-								end;
-							",
-							AssignmentCount
-						)
-					);
-
-					AssertShapeLeavesNoStreams
-					(
-						"the expression form over a cursor",
-						String.Format
-						(
-							@"
-								begin
-									var LR : row {{ B : Binary }};
-									var LL : list(Integer) := foreach LR in cursor(table {{ row {{ Binary('0001') B }} }}) do 1;
-									if LL.Count() <> 1 then
-										raise Error('The loop did not see the row.');
-									for LI : Integer := 1 to {0} do
-										LR := row {{ Binary('0002') B }};
-									if LR.B.Value <> '0002' then
-										raise Error('The last assignment did not reach the variable.');
-								end;
-							",
-							RowAssignmentCount
-						)
-					);
-				}
-			);
-		}
-
-		/// <summary>
-		/// The other end of the same loan: a foreach over a variable that already holds a value displaces that value,
-		/// which is the slot's own, so the loop has to release it. One release per loop rather than one per iteration,
-		/// because only the first lend displaces a value the slot owns - every later one displaces the row or element
-		/// the loop itself lent.
-		/// </summary>
-		/// <remarks>
-		/// The cursor arm asserts that two shapes leave the same number of streams behind rather than asserting a count,
-		/// because opening a cursor used to copy every stream-backed value on the stack and never release the copies
-		/// (bug-a-cursor-copies-the-stack-and-never-gives-it-back). Both shapes paid that cost equally - one row with one
-		/// Binary column is on the stack when the cursor opens either way - so the difference between them was this
-		/// defect alone. That is fixed and both numbers are now nought; the comparison is kept because what this case is
-		/// about is the difference between the two shapes, which is still the thing being measured.
-		/// </remarks>
-		[Test]
-		public void AForEachOverAVariableThatAlreadyHasAValueReleasesIt()
-		{
-			Assert.Multiple
-			(
-				() =>
-				{
-					AssertShapeLeavesNoStreams
-					(
-						"over a list",
-						@"
-							begin
-								var LB : Binary := Binary('00FF');
-								var LCount : Integer := 0;
-								foreach LB in { Binary('0001'), Binary('0002'), Binary('0003') } do
-									LCount := LCount + 1;
-								if LCount <> 3 then
-									raise Error('The loop did not see every element.');
-							end;
-						"
-					);
-
-					int inTheLoopVariable =
-						StreamsLeftBy
-						(
-							@"
-								begin
-									var LR : row { B : Binary } := row { Binary('00FF') B };
-									var LCount : Integer := 0;
-									foreach LR in cursor(table { row { Binary('0001') B } }) do
-										LCount := LCount + 1;
-									if LCount <> 1 then
-										raise Error('The loop did not see the row.');
-								end;
-							"
-						);
-
-					int inAnotherVariable =
-						StreamsLeftBy
-						(
-							@"
-								begin
-									var LR : row { B : Binary };
-									var LOther : row { B : Binary } := row { Binary('00FF') B };
-									var LCount : Integer := 0;
-									foreach LR in cursor(table { row { Binary('0001') B } }) do
-										LCount := LCount + 1;
-									if LCount <> 1 then
-										raise Error('The loop did not see the row.');
-								end;
-							"
-						);
-
-					Assert.That(inTheLoopVariable, Is.EqualTo(inAnotherVariable), "over a cursor: the loop left behind the value its variable already held.");
-				}
-			);
-		}
-
-		/// <summary>
-		/// Two foreach loops over one variable, which is legal D4 and runs correctly. The inner loop lends a slot the
-		/// outer loop is already lending, and the value it displaces is the row or element the outer loop's source
-		/// still owns, so the inner loop must release nothing: this is the case that a release without the compiler's
-		/// already-lent answer turns into a release too many.
-		/// </summary>
-		[Test]
-		public void NestedForEachesOverOneVariableLeaveTheOuterLoopsValueAlone()
-		{
-			Assert.Multiple
-			(
-				() =>
-				{
-					AssertShapeLeavesNoStreams
-					(
-						"over two lists",
-						@"
-							begin
-								var LB : Binary;
-								var LCount : Integer := 0;
-								foreach LB in { Binary('0001'), Binary('0002') } do
-									foreach LB in { Binary('0003'), Binary('0004') } do
-										LCount := LCount + 1;
-								if LCount <> 4 then
-									raise Error('The nested loops did not run four times.');
-							end;
-						"
-					);
-
-					AssertShapeLeavesNoStreams
-					(
-						"over two cursors",
-						@"
-							begin
-								var LR : row { ID : Integer, B : Binary };
-								var LCount : Integer := 0;
-								foreach LR in cursor(table { row { 1 ID, Binary('0001') B }, row { 2 ID, Binary('0002') B }, key { ID } }) do
-									foreach LR in cursor(table { row { 3 ID, Binary('0003') B }, row { 4 ID, Binary('0004') B }, key { ID } }) do
-										LCount := LCount + 1;
-								if LCount <> 4 then
-									raise Error('The nested loops did not run four times.');
-							end;
-						"
-					);
-				}
 			);
 		}
 
@@ -845,33 +488,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							raise Error('The call did not see the value in both parameters.');
 					end;
 				"
-			);
-		}
-
-		/// <summary>
-		/// Assigning through a property of a scalar type - LB.Value := ... - compiles to the property's write
-		/// accessor applied to the variable and an assignment of its result back to the variable, so the source
-		/// expression reads the value the assignment is about to replace. The written value is a new stream, so
-		/// the replaced one must still be released exactly once.
-		/// </summary>
-		[Test]
-		public void AssigningThroughAScalarPropertyReleasesTheValueItReplaces()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				String.Format
-				(
-					@"
-						begin
-							var LB : Binary := Binary('0001');
-							for LI : Integer := 1 to {0} do
-								LB.Value := '0002';
-							if LB.Value <> '0002' then
-								raise Error('The last assignment did not reach the variable.');
-						end;
-					",
-					AssignmentCount
-				)
 			);
 		}
 
@@ -1616,242 +1232,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					end;
 				"
 			);
-		}
-
-		/// <summary>
-		/// A block that declares a Binary and then raises, with nothing inside the engine catching the error. The block
-		/// is left by the raise rather than through its end, which is the one path the compiled release ever covered.
-		/// </summary>
-		[Test]
-		public void ABlockLeftByARaiseReleasesTheValuesItDeclared()
-		{
-			AssertRaisingScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LB : Binary := Binary('0001');
-						raise Error('ZBlockRaise');
-					end;
-				",
-				"ZBlockRaise"
-			);
-		}
-
-		/// <summary>
-		/// The same raise, caught by a D4 try ... except outside the block that declared the variable, so that the claim
-		/// is about the block being left rather than about an error that happens to reach the client.
-		/// </summary>
-		[Test]
-		public void ABlockLeftByARaiseCaughtInD4ReleasesTheValuesItDeclared()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LCaught : Integer := 0;
-						try
-							begin
-								var LB : Binary := Binary('0001');
-								raise Error('ZInnerRaise');
-							end;
-						except
-							on E : Error do
-								LCaught := 1;
-						end;
-						if LCaught <> 1 then
-							raise Error('The inner block did not raise.');
-					end;
-				"
-			);
-		}
-
-		/// <summary>
-		/// A loop body that declares a Binary and leaves itself by continue - ordinary, non-error D4, and the shape a
-		/// filtering loop is naturally written in. This is the exit path that leaks once per iteration, so the loop runs
-		/// three times and the count assertion is arithmetic over all three. LCount asserts that the body ran on every
-		/// element and that the continue fired every time.
-		/// </summary>
-		[Test]
-		public void AForEachBodyLeftByContinueReleasesTheValuesItDeclared()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LCount : Integer := 0;
-						foreach var LI in { 1, 2, 3 } do
-						begin
-							var LB : Binary := Binary('0001');
-							LCount := LCount + 1;
-							if LI < 10 then
-								continue;
-							LCount := LCount + 100;
-						end;
-						if LCount <> 3 then
-							raise Error('The loop did not continue on each of its three elements.');
-					end;
-				"
-			);
-		}
-
-		/// <summary>
-		/// An operator body that declares a Binary and raises. An operator's begin ... end body is not the same thing as
-		/// a begin ... end statement - the parser hands the body's statement list over directly, so the body's variables
-		/// are leftovers in the call's stack window rather than frame variables - and the engine releases them at a
-		/// different site, which none of the cases above reaches. The script calls the operator with no block of its own
-		/// around it, so the operator body is the only scope in play.
-		/// </summary>
-		[Test]
-		public void AnOperatorBodyLeftByARaiseReleasesTheValuesItDeclared()
-		{
-			ExecuteScript("create operator ZBodyRaise() begin var LB : Binary := Binary('0001'); raise Error('ZBodyRaise'); end;");
-
-			AssertRaisingScriptLeavesNoStreams("ZBodyRaise();", "ZBodyRaise");
-		}
-
-		/// <summary>
-		/// A function that assigns its result and then raises. The result is a variable of the body like any other, but
-		/// the two sites that release a body's variables have to leave it alone on the path that hands it to the caller,
-		/// so it is the one slot a release driven by stack depth can miss. This is the operator-call site.
-		/// </summary>
-		[Test]
-		public void AFunctionLeftByARaiseReleasesTheResultItAssigned()
-		{
-			ExecuteScript("create operator ZResultRaise() : Binary begin result := Binary('0001'); raise Error('ZResultRaise'); end;");
-
-			AssertRaisingScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LB : Binary := ZResultRaise();
-					end;
-				",
-				"ZResultRaise"
-			);
-		}
-
-		/// <summary>
-		/// The same for the aggregate-call site, whose result slot is filled by one block and read after another: the
-		/// initialization assigns it and the aggregation then raises, so the finalization and the read never happen. The
-		/// aggregate is invoked over a table literal, so the case needs no table of its own.
-		/// </summary>
-		[Test]
-		public void AnAggregateLeftByARaiseReleasesTheResultItAssigned()
-		{
-			ExecuteScript
-			(
-				@"
-					create aggregate operator ZAggResultRaise(AValue : Integer) : Binary
-					initialization
-					begin
-						result := Binary('0001');
-					end
-					aggregation
-					begin
-						raise Error('ZAggResultRaise');
-					end
-					finalization
-					begin
-					end;
-				"
-			);
-
-			AssertRaisingScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LB : Binary := ZAggResultRaise(AValue from table { row { 1 AValue }, row { 2 } });
-					end;
-				",
-				"ZAggResultRaise"
-			);
-		}
-
-		/// <summary>
-		/// Opening a cursor copies every value on the stack into a stack of the cursor's own, and those copies are the
-		/// cursor's to release: closing it threw them away unreleased, holding one stream per stream-backed variable in
-		/// scope, per cursor opened, for the life of the session
-		/// (bug-a-cursor-copies-the-stack-and-never-gives-it-back).
-		/// </summary>
-		/// <remarks>
-		/// Three Binary variables and two loops, so that a regression reports a count of six rather than something that
-		/// could be mistaken for an off-by-one. The source has no stream-backed column of its own, so every stream the
-		/// case could count is one the snapshot copied, and the variables are declared before the loops, which is what
-		/// puts them in the window the snapshot copies - one declared after the cursor opened was never on the stack to
-		/// be copied and never cost anything.
-		/// </remarks>
-		[Test]
-		public void AForEachOverACursorReleasesTheStackItCopied()
-		{
-			AssertScriptLeavesNoStreams
-			(
-				@"
-					begin
-						var LB1 : Binary := Binary('0001');
-						var LB2 : Binary := Binary('0002');
-						var LB3 : Binary := Binary('0003');
-						var LCount : Integer := 0;
-						foreach var LRow in cursor(table { row { 1 ID } }) do
-							LCount := LCount + 1;
-						foreach var LOtherRow in cursor(table { row { 2 ID } }) do
-							LCount := LCount + 1;
-						if LCount <> 2 then
-							raise Error('The loops did not see their rows.');
-					end;
-				"
-			);
-		}
-
-		/// <summary>Runs one of the loop forms above, failing with the form's name rather than only the engine's error.</summary>
-		private void AssertForEachSeesBothRows(string form, string script)
-		{
-			Assert.That(() => ExecuteScript(script), Throws.Nothing, form + ": the loop did not survive an assignment to its variable.");
-		}
-
-		/// <summary>
-		/// Runs one shape of a case inside an Assert.Multiple, naming the shape in both assertions. Neither assertion
-		/// throws, so one shape's failure does not hide the shapes after it; each reads its own baseline count, so a
-		/// shape that ran after a failing one is still measured against the count it started from.
-		/// </summary>
-		private void AssertShapeLeavesNoStreams(string shape, string script)
-		{
-			int before = StreamCount();
-			Assert.That(() => ExecuteScript(script), Throws.Nothing, shape + ": the script raised.");
-			Assert.That(StreamCount(), Is.EqualTo(before), shape + ": the script left streams behind.");
-		}
-
-		/// <summary>
-		/// How many streams the script left behind, for a case that compares two shapes against each other rather
-		/// than against nought - the shape to reach for when another, open defect makes both shapes leak equally.
-		/// </summary>
-		private int StreamsLeftBy(string script)
-		{
-			int before = StreamCount();
-			ExecuteScript(script);
-			return StreamCount() - before;
-		}
-
-		/// <summary>
-		/// Runs the script on the fixture's own process and asserts that the server is holding the same number of
-		/// streams afterwards as before. The script must declare and release its own variables, so that the count
-		/// is back in balance by the time it returns.
-		/// </summary>
-		private void AssertScriptLeavesNoStreams(string script)
-		{
-			int before = StreamCount();
-			ExecuteScript(script);
-			Assert.That(StreamCount(), Is.EqualTo(before), "The script left streams behind.");
-		}
-
-		/// <summary>
-		/// The same, for a script that must raise: the error has to carry the given text, and the count has to be back
-		/// in balance afterwards. Asserting the text is what keeps the case honest if the script ever stops raising.
-		/// </summary>
-		private void AssertRaisingScriptLeavesNoStreams(string script, string errorText)
-		{
-			int before = StreamCount();
-			Assert.That(() => ExecuteScript(script), Throws.Exception.With.Message.Contains(errorText), "The script did not raise.");
-			Assert.That(StreamCount(), Is.EqualTo(before), "The script left streams behind.");
 		}
 	}
 }
