@@ -115,12 +115,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"CreateUser('ProbeUser', 'Probe User', 'secret');"
 				+ " AddUserToRole('ProbeUser', 'ProbeReporters');";
 
+		/// <summary>The same kind of decision made on an account rather than a role, which the script carries through the same helper.</summary>
+		/// <remarks>
+		/// A suffix other than Execute, so that the account's own assignment cannot be what answers the UserHasRight assertions
+		/// below: an account's assignment is consulted ahead of the roles it belongs to, so a grant of Execute here would make
+		/// the case pass whatever became of the role's revoke.
+		/// </remarks>
+		private const string ProbeUserGrantScript = "grant { Alter } on Probe(const Integer) to user 'ProbeUser';";
+
 		/// <summary>
 		/// The rebuild of an evolved catalog: the target numbers its catalog objects differently from the server the state
 		/// script came from, so a statement naming a right by name - which for an operator's rights embeds that number - means
 		/// nothing there. The case asserts the numbering really diverged, that the replay raised nothing, that the two catalogs'
 		/// right assignments agree under a key no numbering can change, and that a member of the role is denied the operator in
-		/// the rebuilt catalog as it is in the exporting one.
+		/// the rebuilt catalog as it is in the exporting one. The exporting catalog carries one assignment on the operator for an
+		/// account as well as one for the role, so that both halves of the script are replayed and compared here.
 		/// </summary>
 		[Test]
 		public void StateScriptReplayedIntoARenumberedServerAppliesOperatorPermissions()
@@ -141,6 +150,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				source.ExecuteScript(ProbeGrantScript);
 				source.ExecuteScript(ProbeRevokeScript);
 				source.ExecuteScript(ProbeUserScript);
+				source.ExecuteScript(ProbeUserGrantScript);
 
 				// The rebuild's own order: the libraries and the per-library scripts first, which is what re-grants the right the
 				// exporting catalog's administrator took away, and the state script after.
@@ -188,10 +198,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(target.Evaluate(String.Format("UserHasRight('ProbeUser', '{0}')", targetRight)), Is.False, "the rebuilt catalog still lets a member of the role execute the operator, so the revoke did not survive the rebuild");
 
 				// The other half of the fix: where the object is not there, the statement fails rather than writing a row nothing
-				// will consult. Only the statement that names the operator is replayed, because the ones before it would fail for
-				// reasons of their own against a catalog the script has already been replayed into.
+				// will consult. Only one of the statements naming it is replayed, because the ones before it would fail for reasons
+				// of their own against a catalog the script has already been replayed into. There are two, the account's and the
+				// role's in that order, and that there are two is what says the account half of the script took this form as well.
 				string[] probeStatements = Array.FindAll(stateScript.Split('\n'), line => line.Contains(".General.Probe("));
-				Assert.That(probeStatements, Has.Length.EqualTo(1), "the state script does not carry exactly one statement naming the operator");
+				Assert.That(probeStatements, Has.Length.EqualTo(2), "the state script does not carry one statement naming the operator for the account and one for the role");
 				target.ExecuteScript("drop operator Probe(const Integer);");
 				Assert.That
 				(

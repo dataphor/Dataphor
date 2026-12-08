@@ -394,6 +394,11 @@ namespace Alphora.Dataphor.DAE.Server
 			IServerCursor cursor;
 
 			// Users
+			// NOTE: this block, the two after it and RightAssignmentStatement's standalone arm format their values into the
+			// statement text between apostrophes without doubling an apostrophe in the value, so a catalog holding an account
+			// whose display name is O'Brien exports a script that cannot be replayed at all (verified 2026-12-08). The
+			// object-anchored arm cannot get this wrong, being built as a syntax tree and written out by D4TextEmitter, and
+			// that is the form the rest of the method wants. See bug-an-apostrophe-in-a-user-name-breaks-the-rebuild-script.
 			result.Append("// Users\r\n");
 
 			cursor = localProcess.OpenCursor("select Users { ID }", null);
@@ -573,6 +578,11 @@ namespace Alphora.Dataphor.DAE.Server
 		/// rows the defect above already wrote into deployed catalogs, each export adding its predecessor's; carrying them
 		/// forward would only hand the junk to the next generation. Dropping an object deletes its rights and their assignments
 		/// (CatalogStore.DeletePersistentObject), so a live assignment cannot reach this form.
+		///
+		/// A Rights row naming a catalog object the catalog has not got is not a fourth form: only a damaged catalog holds one,
+		/// and ResolveCatalogObject raises for it rather than answering nil, so the export fails and says which object it could
+		/// not load. That is the right answer and not an oversight - an assignment that may well be live is not demoted to a
+		/// comment on a guess, silently dropping a decision being the defect this method exists to fix.
 		/// </remarks>
 		private static string RightAssignmentStatement(ServerProcess process, GranteeType granteeType, string grantee, string rightName, bool isGranted, int? catalogObjectID)
 		{
@@ -599,8 +609,6 @@ namespace Alphora.Dataphor.DAE.Server
 			// shows up as slow, this is the loop; the Operators table cannot stand in for the resolution, its Signature column
 			// carrying no operand modifiers, which GetObjectSpecifier below has to emit.
 			Schema.CatalogObject objectValue = process.CatalogDeviceSession.ResolveCatalogObject(catalogObjectID.Value);
-			if (objectValue == null)
-				return DroppedAssignmentComment(granteeType, grantee, rightName, isGranted, String.Format("catalog object {0}, which it is named for, is not in the catalog", catalogObjectID.Value));
 
 			// GetRights is where the server composed the name, as the object's own name plus one of Schema.RightNames' suffixes,
 			// so it both says whether this right is really the object's and gives the suffix the right list needs.
