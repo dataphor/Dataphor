@@ -25,6 +25,19 @@ namespace Alphora.Dataphor.BOP
 		/// <summary> Set to false to keep references to objects which will not exist in the serialized XML. </summary>
 		public bool RemoveReferencesToObjectsNotSerialized = true;
 
+		private UnreadContent _unreadContent;
+
+		/// <summary>
+		/// What a deserialization of these same instances could not read, to be written back as part of each instance's
+		/// element so that this serialization does not write a smaller document than that deserialization read. Null -
+		/// the default - writes nothing, which is what every caller that is not restoring a document it just read wants.
+		/// </summary>
+		public UnreadContent UnreadContent
+		{
+			get { return _unreadContent; }
+			set { _unreadContent = value; }
+		}
+
 		/// <summary> Stores an instance of an object as an XML stream. </summary>
 		public void Serialize(Stream stream, object objectValue)
 		{
@@ -363,10 +376,46 @@ namespace Alphora.Dataphor.BOP
 				}				
 			}
 
+			// Last, so that every member and every child element of this instance is already written. Only for the
+			// element this instance owns: a qualifier means these members are being written onto another instance's
+			// element (PublishMethod.Inline), whose unread content belongs to that instance and is written with it.
+			if ((_unreadContent != null) && (nameQualifier == String.Empty))
+				WriteUnreadContent(node, instance);
+
 			Instances.Add(instance);
 
 			if (instance is IBOPSerializationEvents)
 				((IBOPSerializationEvents)instance).AfterSerialize(this);
+		}
+
+		/// <summary>
+		/// Writes back the attributes and child elements a deserialization of this instance could not read, so that what
+		/// this installation did not understand about a document survives a save of it.
+		/// </summary>
+		private void WriteUnreadContent(XElement node, object instance)
+		{
+			foreach (XAttribute attribute in _unreadContent.AttributesFor(instance))
+				// Two attributes of one name make a document no reader can open, and one this serializer has already
+				// written is the instance's current value for a member BOP does understand - so the unread one gives way.
+				// Measured today the two cannot collide; the guard is what keeps that true.
+				if (node.Attribute(attribute.Name) == null)
+					node.Add(new XAttribute(attribute));
+
+			// A child element goes back at the position it had, not on the end: child order is layout order, so an
+			// element that sat between two the load understood has to come back between them. Ascending order, which is
+			// the order they were recorded in, so each insertion shifts only the siblings after it and leaves the
+			// positions still to be used correct. The position is the one the document that was read had, which is
+			// approximate once the user has added or removed siblings since - the case that has to be exact is a save
+			// with no edits, and for that one every position is still the document's own.
+			foreach (UnreadElement unread in _unreadContent.ElementsFor(instance))
+			{
+				XElement element = new XElement(unread.Element);
+				XElement following = node.Elements().ElementAtOrDefault(unread.Index);
+				if (following != null)
+					following.AddBeforeSelf(element);
+				else
+					node.Add(element);
+			}
 		}
 	}
 }

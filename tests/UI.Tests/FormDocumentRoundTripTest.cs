@@ -28,12 +28,13 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <c>FormDesigner.RequestSave</c> does four things: it asks the session for a
+	/// <c>FormDesigner.RequestSave</c> does five things: it asks the session for a
 	/// <see cref="Alphora.Dataphor.Frontend.Client.Serializer"/> (BOP's serializer with one override - it writes no
-	/// element namespace, node element names being resolved through the node-type table instead), serializes the
-	/// interface it has been editing into a fresh <see cref="XDocument"/>, shows the serializer's errors as warnings,
-	/// and writes the document out through an indenting UTF-8 <c>XmlWriter</c>. The last step is formatting and
-	/// encoding; the first two are where a document can lose something, and they are what this fixture reproduces.
+	/// element namespace, node element names being resolved through the node-type table instead), hands it what the
+	/// load of this document could not read, serializes the interface it has been editing into a fresh
+	/// <see cref="XDocument"/>, shows the serializer's errors as warnings, and writes the document out through an
+	/// indenting UTF-8 <c>XmlWriter</c>. The last step is formatting and encoding; the first three are where a document
+	/// can lose something, and they are what this fixture reproduces.
 	/// </para>
 	/// <para>
 	/// The comparison is over the tree, not the text: the writer orders attributes its own way, so two documents that
@@ -93,16 +94,6 @@ namespace Alphora.Dataphor.UI.Tests
 			"defect - the node's [DefaultValue] disagrees with the value a fresh node has, so the save drops the attribute and the saved form loses the setting; debt-node-defaults-are-unchecked";
 
 		/// <summary>
-		/// The two Security documents whose <c>&lt;search&gt;</c> element names <c>title</c>, <c>document</c> and
-		/// <c>lookupcolumnname</c>, which <c>Search</c> has no property for. The deserializer reports all three as
-		/// errors and drops them - <see cref="FormDocumentNodeTreeTest"/> records those errors - so the save writes the
-		/// element back without them. A content defect in a shipped library rather than a serializer defect, and the
-		/// one place in the corpus where a save loses something a reader of the file would miss.
-		/// </summary>
-		private const string SearchMemberVerdict =
-			"defect in the document, not in the serializer - the search element names three attributes Search has no property for; debt-security-stale-form-documents";
-
-		/// <summary>
 		/// A namespace declaration the serializer does not carry over. The serializer declares the one namespace a node
 		/// document uses - <c>bop</c> - and nothing else, so an unused declaration a document happens to carry is not
 		/// written back. Nothing in the document uses the <c>ibop</c> prefix: it is a historic artifact.
@@ -158,29 +149,21 @@ namespace Alphora.Dataphor.UI.Tests
 					)
 				},
 				{
+					// The three attributes of their search element that Search has no property for were lost here until
+					// a save began writing back what the load could not read; see ASaveGivesBackWhatTheLoadCouldNotRead.
+					// FormDocumentNodeTreeTest still records the three load errors, which are unchanged: the load cannot
+					// read them any better than before, it just no longer deletes them.
 					"libraries/Security/Documents/GroupRightBrowse.dfd",
 					(
-						SearchMemberVerdict + "; " + AddedUnmatchedDefaultVerdict,
-						new[]
-						{
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute title=\"Search\" is lost",
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute document=\"Derive('Security.GroupRights', 'OrderBrowse', 'Main.Name', 'Main.Group_Name', false)\" is lost",
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute lookupcolumnname=\"OrderName\" is lost",
-							"interface/column(RootBrowseColumn)/row(GridRow)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added"
-						}
+						AddedUnmatchedDefaultVerdict,
+						new[] { "interface/column(RootBrowseColumn)/row(GridRow)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added" }
 					)
 				},
 				{
 					"libraries/Security/Documents/RoleRightBrowse.dfd",
 					(
-						SearchMemberVerdict + "; " + AddedUnmatchedDefaultVerdict,
-						new[]
-						{
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute title=\"Search\" is lost",
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute document=\"Derive('Security.RoleRights', 'OrderBrowse', 'Main.Name', 'Main.Role_Name', false)\" is lost",
-							"interface/column(RootBrowseColumn)/search(MainSearch): the attribute lookupcolumnname=\"OrderName\" is lost",
-							"interface/column(RootBrowseColumn)/row(GridRow)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added"
-						}
+						AddedUnmatchedDefaultVerdict,
+						new[] { "interface/column(RootBrowseColumn)/row(GridRow)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added" }
 					)
 				},
 				{
@@ -336,6 +319,10 @@ namespace Alphora.Dataphor.UI.Tests
 
 				XDocument saved = new XDocument();
 				Serializer serializer = new Serializer();
+				// The designer's save hands the serializer what the load could not read, so that a document is not
+				// narrowed by a session that does not understand all of it; without this line the two Security documents
+				// below lose the three attributes their search element names.
+				serializer.UnreadContent = deserializer.UnreadContent;
 				serializer.Serialize(saved, root);
 
 				List<string> differences = new List<string>();
@@ -351,6 +338,87 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				// A node is a Disposable and this is 54 trees over the run, so each one is released rather than left to
 				// the collector, as the sibling fixture releases its own.
+				((IDisposable)root)?.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// The document a session gets when it is missing what the document names: an element whose class is not in the
+		/// node-type table, both at the top level and nested inside an element that does load; an attribute no node has a
+		/// member for; and an attribute naming an object the document does not contain. The load reports each of them and
+		/// builds a tree without them, and that tree is all the save has to write from - so until the save began writing
+		/// back what the load could not read, opening such a form in the designer and saving it deleted every one of them
+		/// out of the file. The case that costs a customer is a form belonging to a library whose own assembly is not
+		/// loaded in this session: its custom elements are exactly this.
+		/// </summary>
+		/// <remarks>
+		/// Synthetic rather than a document of the corpus, because the corpus has nothing like it: the only two documents
+		/// that load lossily - the two <c>libraries/Security</c> browse forms above - each lose three attributes of one
+		/// element and no elements at all. The three losses are covered in one document rather than three
+		/// because position is half the assertion: the comparison this fixture does walks children in order, so an
+		/// unknown element that came back on the end rather than between the two siblings it sat between fails here.
+		/// </remarks>
+		[Test]
+		public void ASaveGivesBackWhatTheLoadCouldNotRead()
+		{
+			// One element node under <interface>: a form interface refuses a second with "Interfaces can only contain a
+			// single element node", so the unknown top-level element sits inside the root column rather than beside it.
+			const string Probe =
+				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
+				"  <column bop:name=\"Root\">\r\n" +
+				"    <notarealnode bop:name=\"MissingClass\" caption=\"keep me\" />\r\n" +
+				"    <statictext bop:name=\"StrangeAttribute\" text=\"Probe\" notarealattribute=\"surprise\" />\r\n" +
+				// Two unknown elements under one parent, one of them between two the load does understand: a save that
+				// put each back at its recorded position without allowing for the one before it would misplace this.
+				"    <notarealnode bop:name=\"AlsoMissing\" />\r\n" +
+				"    <grid bop:name=\"Grid\" source=\"NoSuchSource\" />\r\n" +
+				"    <row bop:name=\"Row\"><notarealnode bop:name=\"Nested\" /></row>\r\n" +
+				"  </column>\r\n" +
+				"</interface>";
+
+			Deserializer deserializer = new Deserializer(_nodeTypes);
+			object root = null;
+			try
+			{
+				root = deserializer.Deserialize(Probe, _nodeTypes.CreateInstance(RootClassName));
+
+				// The load is lossy, and says so. Asserted because the rest of this case would pass vacuously if it ever
+				// stopped being: a node-type table that grew a notarealnode entry, or a StaticText that grew a
+				// notarealattribute property, would make the save's fidelity prove nothing.
+				List<string> loadErrors = deserializer.Errors.Select(error => error.Message).ToList();
+				foreach (string expected in new[]
+					{
+						"Class (notarealnode) not found",
+						"Member (notarealattribute) not found",
+						"A referenced object (NoSuchSource) is not found"
+					})
+					Assert.That
+					(
+						loadErrors.Any(error => error.Contains(expected, StringComparison.Ordinal)), Is.True,
+						String.Format("the load no longer reports \"{0}\": {1}", expected, String.Join(" / ", loadErrors))
+					);
+
+				XDocument saved = new XDocument();
+				Serializer serializer = new Serializer();
+				serializer.UnreadContent = deserializer.UnreadContent;
+				serializer.Serialize(saved, root);
+
+				List<string> differences = new List<string>();
+				foreach (Exception error in serializer.Errors)
+					differences.Add(String.Format("the save reported \"{0}\"", error.Message));
+				XElement original = XDocument.Parse(Probe).Root;
+				CompareElements(original, saved.Root, original.Name.LocalName, differences);
+
+				// The one difference left is the grid's unmatchable default, which every grid in the corpus has too.
+				Assert.That
+				(
+					differences,
+					Is.EqualTo(new[] { "interface/column(Root)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added" }),
+					String.Format("{0}{1}{2}{3}", AddedUnmatchedDefaultVerdict, Environment.NewLine, String.Join(Environment.NewLine, differences), saved)
+				);
+			}
+			finally
+			{
 				((IDisposable)root)?.Dispose();
 			}
 		}

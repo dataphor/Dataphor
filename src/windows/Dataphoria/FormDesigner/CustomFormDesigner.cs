@@ -175,6 +175,10 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 
             var content = new XDocument();
             Serializer serializer = FrontendSession.CreateSerializer();
+            // The merged ancestors this customization is diffed against still hold whatever the load could not read, so
+            // leaving it out of the serialized content would not merely drop it: DiffAttrs writes a bop:default- marker
+            // for an attribute the ancestor has and the content does not, which on the next merge deletes it outright.
+            serializer.UnreadContent = UnreadContentForDesignHost;
             serializer.Serialize(content, DesignHost.Children[0]);
             Dataphoria.Warnings.AppendErrors(this, serializer.Errors, true);
 

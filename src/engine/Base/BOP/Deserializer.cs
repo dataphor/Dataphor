@@ -41,6 +41,7 @@ namespace Alphora.Dataphor.BOP
 		public virtual object Deserialize(XDocument document, object instance)
 		{
 			Errors.Clear();
+			_unreadContent = new UnreadContent();
 
 			BeginFixups();
 			try
@@ -59,19 +60,37 @@ namespace Alphora.Dataphor.BOP
 			get { return _instancesByName; }
 		}
 
+		private UnreadContent _unreadContent = new UnreadContent();
+
+		/// <summary>
+		/// What the last deserialization could not read, kept so that a serialization of those same instances can write
+		/// it back rather than writing a smaller document than the one that was read. Replaced by every
+		/// <see cref="Deserialize(XDocument, object)"/> call, as <see cref="Persistence.Errors"/> is cleared by one.
+		/// </summary>
+		public UnreadContent UnreadContent
+		{
+			get { return _unreadContent; }
+		}
+
 		private List<Fixup> _fixups;
 
 		private class Fixup
 		{
-			public Fixup(string name, object instance, MemberInfo member)
+			public Fixup(string name, object instance, MemberInfo member, object elementOwner, XAttribute attribute)
 			{
 				Name = name;
 				Instance = instance;
 				Member = member;
+				ElementOwner = elementOwner;
+				Attribute = attribute;
 			}
 			public string Name;
 			public object Instance;
 			public MemberInfo Member;
+			/// <summary> The instance whose element carries <see cref="Attribute"/>, which is not <see cref="Instance"/> for a dot-qualified member name. </summary>
+			public object ElementOwner;
+			/// <summary> The attribute the name was read from, so that a reference that never resolves can be kept as unread content. </summary>
+			public XAttribute Attribute;
 		}
 
 		private void BeginFixups()
@@ -88,7 +107,14 @@ namespace Alphora.Dataphor.BOP
 				{
 					object instance;
 					if (!InstancesByName.TryGetValue(fixup.Name, out instance))
+					{
 						Errors.Add(new BOPException(BOPException.Codes.ReferenceNotFound, fixup.Name));
+						// The member is left null and the serializer writes nothing for a null reference, so the
+						// attribute would vanish from a save. Only here, after the retry above: a name this pass resolved
+						// is written back by the serializer as the reference it is, and is no loss.
+						if ((fixup.ElementOwner != null) && (fixup.Attribute != null))
+							_unreadContent.Add(fixup.ElementOwner, fixup.Attribute);
+					}
 					else
 						ReflectionUtility.SetMemberValue(fixup.Member, fixup.Instance, instance);
 				}
@@ -127,7 +153,8 @@ namespace Alphora.Dataphor.BOP
 
 		/// <summary> Resolve an instance reference. </summary>
 		/// <remarks> If AInstance or AMember are null than fixups will not be performed if the reference is not found. </remarks>
-		private object GetReference(string name, object instance, MemberInfo member)
+		/// <param name="elementOwner"> The instance whose element carries <paramref name="attribute"/>; both are carried on the fixup so that a reference which never resolves can be kept as unread content. </param>
+		private object GetReference(string name, object instance, MemberInfo member, object elementOwner, XAttribute attribute)
 		{
 			if (name == String.Empty)
 				return null;
@@ -140,7 +167,7 @@ namespace Alphora.Dataphor.BOP
 				tempValue = FindReference(name);
 
 			if ((tempValue == null) && (instance != null) && (member != null))
-				_fixups.Add(new Fixup(name, instance, member));
+				_fixups.Add(new Fixup(name, instance, member, elementOwner, attribute));
 
 			return tempValue;
 		}
@@ -157,7 +184,7 @@ namespace Alphora.Dataphor.BOP
 
 		/// <summary> Reads a property value (value type or reference) from the string. </summary>
 		/// <remarks> If AInstance and AMember are null, than fixups will not be performed for references. </remarks>
-		private object AttributeToValue(string tempValue, Type type, object instance, MemberInfo member)
+		private object AttributeToValue(string tempValue, Type type, object instance, MemberInfo member, object elementOwner, XAttribute attribute)
 		{
 			if (IsValueType(type)) // value types (strings are effectively a value type)
 				return ReflectionUtility.StringToValue(tempValue, type);
@@ -171,7 +198,7 @@ namespace Alphora.Dataphor.BOP
 				if (converter != null)
 					return converter.ConvertFromString(tempValue);
 				else
-					return GetReference(tempValue, instance, member);
+					return GetReference(tempValue, instance, member, elementOwner, attribute);
 			}
 		}
 
@@ -245,10 +272,17 @@ namespace Alphora.Dataphor.BOP
 				XAttribute attribute = node.Attribute(memberName);
 				if (attribute != null)
 				{
+					// NOTE: no element owner and no attribute, so an unresolvable reference here is not kept as unread
+					// content and the attribute is dropped by a save, as it was before. It cannot happen in this tree:
+					// all four published constructor signatures take a value type (three a SourceLinkType, one a String),
+					// so this call never reaches GetReference. Pass the two down as the attribute loop does if a class
+					// ever takes a reference-typed constructor argument.
 					parameterValues[i] = AttributeToValue
 					(
 						attribute.Value,
 						GetMemberType(node, ReflectionUtility.FindSimpleMember(type, memberName)),
+						null,
+						null,
 						null,
 						null
 					);
@@ -378,7 +412,9 @@ namespace Alphora.Dataphor.BOP
 										attribute.Value,
 										memberType,
 										memberInstance,
-										member
+										member,
+										instance,
+										attribute
 									)
 								)
 							);
@@ -387,6 +423,11 @@ namespace Alphora.Dataphor.BOP
 					catch (Exception exception)
 					{
 						Errors.Add(exception);
+						// A save must not write less than the load read, so whatever this attribute said is kept against
+						// the instance whose element carries it. That covers an attribute no member matches and one whose
+						// value the member would not take: in both cases the member keeps the value a fresh instance has,
+						// and a serialization of that instance would write the document's text away.
+						_unreadContent.Add(instance, attribute);
 					}
 				}
 
@@ -401,8 +442,10 @@ namespace Alphora.Dataphor.BOP
 
 				// read child nodes
 				IList list;
+				int childIndex = -1;
 				foreach (XElement localNode in node.Elements())
 				{
+					childIndex++;
 					try
 					{
 						memberName = localNode.Name.LocalName.ToLower();
@@ -425,6 +468,11 @@ namespace Alphora.Dataphor.BOP
 					catch (Exception exception)
 					{
 						Errors.Add(exception);
+						// The element and everything under it, against the instance whose element carries it. One record
+						// covers the whole subtree because the two failures that reach here - an unregistered class and
+						// UnableToConstruct - both happen before any of the element's own children are read; a failure
+						// inside a child that did construct is caught in that child's own loop, against its own instance.
+						_unreadContent.Add(instance, localNode, childIndex);
 					}
 				}
 

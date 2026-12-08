@@ -400,6 +400,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 		protected virtual void RequestSave(DesignService service, DesignBuffer buffer)
 		{
 			Serializer serializer = FrontendSession.CreateSerializer();
+			serializer.UnreadContent = UnreadContentForDesignHost;
 			var document = new XDocument();
 			serializer.Serialize(document, _designHost.Children[0]);
 			Dataphoria.Warnings.AppendErrors(this, serializer.Errors, true);
@@ -608,6 +609,12 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			return IsDisposed;
 		}
 
+		// NOTE: the live designer still saves less than its document held. This host was loaded by the running client -
+		// Host.Load creates a deserializer of its own and discards it - so nothing of what that load could not read
+		// reaches here, UnreadContentForDesignHost is null for it, and a save over such a form drops whatever this
+		// session did not understand. Closing that needs a way to get the content off the host, which means either a new
+		// member on the public IHost interface or a cast to the concrete Host: a compatibility decision, held with the
+		// path itself by bug-live-form-designer-save-drops-what-it-could-not-load.
 		public virtual void Open(IHost host)
 		{
 			DocumentDesignBuffer buffer = BufferFromHost(host);
@@ -669,6 +676,31 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 			return HostFromDocumentData(buffer.LoadData(), GetDocumentExpression(buffer));
 		}
 
+		private BOP.UnreadContent _unreadContent;
+		private IHost _unreadContentHost;
+
+		/// <summary>
+		/// What the load of the current design host's document could not read, which a save writes back so that a form
+		/// never loses the elements and attributes this session did not understand - a form belonging to a library whose
+		/// assembly is not loaded here, most of all. Null when this designer did not read the host's document itself.
+		/// </summary>
+		/// <remarks>
+		/// Held against the host it was read into rather than cleared on each of the paths that attach one. A designer
+		/// is one document for its life, but <c>Open(IHost)</c> and <c>New(IHost)</c> attach a host the running client
+		/// loaded, whose unread content this designer never saw; keying by host is what stops such a host being saved
+		/// with another document's leftovers, and it needs nothing of the several paths that reach those two.
+		/// </remarks>
+		protected BOP.UnreadContent UnreadContentForDesignHost
+		{
+			get
+			{
+				return
+					(_unreadContentHost != null) && Object.ReferenceEquals(_unreadContentHost, DesignHost)
+						? _unreadContent
+						: null;
+			}
+		}
+
 		protected IHost HostFromDocumentData(XDocument documentData, string documentExpression)
 		{
 			IHost host = FrontendSession.CreateHost();
@@ -680,6 +712,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 				{
 					deserializer.Deserialize(documentData, instance);
 					Dataphoria.Warnings.AppendErrors(this, deserializer.Errors, true);
+					KeepUnreadContent(deserializer, host);
 					host.Children.Add(instance);
 					host.Document = documentExpression;
 				}
@@ -710,6 +743,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 				{
 					deserializer.Deserialize(documentData, instance);
 					Dataphoria.Warnings.AppendErrors(this, deserializer.Errors, true);
+					KeepUnreadContent(deserializer, host);
 					host.Children.Add(instance);
 					host.Document = documentExpression;
 				}
@@ -727,6 +761,16 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner
 				host.Dispose();
 				throw;
 			}
+		}
+
+		/// <summary>
+		/// Remembers what this load could not read, against the host it was read into, for
+		/// <see cref="UnreadContentForDesignHost"/> to hand the serializer when the document is saved.
+		/// </summary>
+		private void KeepUnreadContent(Deserializer deserializer, IHost host)
+		{
+			_unreadContent = deserializer.UnreadContent;
+			_unreadContentHost = host;
 		}
 
 		private void UpdateTitle()
