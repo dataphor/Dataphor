@@ -143,12 +143,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.FContentPanel.Controls.Add(this.tcAliasType);
 			this.FContentPanel.Controls.Add(this.tbAliasName);
 			this.FContentPanel.Controls.Add(this.SessionInfoPropertyGrid);
-			this.FContentPanel.Size = new System.Drawing.Size(325, 625);
+			this.FContentPanel.Size = new System.Drawing.Size(325, 671);
 			// 
 			// SessionInfoPropertyGrid
 			// 
 			this.SessionInfoPropertyGrid.LineColor = System.Drawing.SystemColors.ScrollBar;
-			this.SessionInfoPropertyGrid.Location = new System.Drawing.Point(13, 434);
+			this.SessionInfoPropertyGrid.Location = new System.Drawing.Point(13, 480);
 			this.SessionInfoPropertyGrid.Name = "SessionInfoPropertyGrid";
 			this.SessionInfoPropertyGrid.Size = new System.Drawing.Size(299, 181);
 			this.SessionInfoPropertyGrid.TabIndex = 8;
@@ -174,7 +174,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// AdvancedButton
 			// 
 			this.AdvancedButton.BackColor = System.Drawing.Color.Transparent;
-			this.AdvancedButton.Location = new System.Drawing.Point(12, 405);
+			this.AdvancedButton.Location = new System.Drawing.Point(12, 451);
 			this.AdvancedButton.Name = "AdvancedButton";
 			this.AdvancedButton.Size = new System.Drawing.Size(88, 23);
 			this.AdvancedButton.TabIndex = 7;
@@ -184,7 +184,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// cbIsUserAlias
 			// 
 			this.cbIsUserAlias.AutoSize = true;
-			this.cbIsUserAlias.Location = new System.Drawing.Point(12, 382);
+			this.cbIsUserAlias.Location = new System.Drawing.Point(12, 428);
 			this.cbIsUserAlias.Name = "cbIsUserAlias";
 			this.cbIsUserAlias.Size = new System.Drawing.Size(225, 17);
 			this.cbIsUserAlias.TabIndex = 9;
@@ -198,7 +198,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.tcAliasType.Location = new System.Drawing.Point(12, 34);
 			this.tcAliasType.Name = "tcAliasType";
 			this.tcAliasType.SelectedIndex = 0;
-			this.tcAliasType.Size = new System.Drawing.Size(300, 342);
+			this.tcAliasType.Size = new System.Drawing.Size(300, 388);
 			this.tcAliasType.TabIndex = 6;
 			// 
 			// tpConnectionAlias
@@ -223,16 +223,29 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.tpConnectionAlias.Location = new System.Drawing.Point(4, 22);
 			this.tpConnectionAlias.Name = "tpConnectionAlias";
 			this.tpConnectionAlias.Padding = new System.Windows.Forms.Padding(3);
-			this.tpConnectionAlias.Size = new System.Drawing.Size(292, 316);
+			this.tpConnectionAlias.Size = new System.Drawing.Size(292, 362);
 			this.tpConnectionAlias.TabIndex = 0;
 			this.tpConnectionAlias.Text = "Connect";
 			this.tpConnectionAlias.UseVisualStyleBackColor = true;
 			// 
 			// label12
 			// 
-			this.label12.Location = new System.Drawing.Point(6, 197);
+			// NOTE: this paragraph and the two below it (label6 here, label10 on the In-Process tab) size themselves to
+			// their text instead of carrying a fixed Size, because a fixed one cannot be right at both resolutions. The
+			// coordinates in this file were drawn for 8-point MS Sans Serif and have been drawn in 9-point Segoe UI for
+			// years, so each paragraph wraps to one line more than it was given room for; and a wrapped line of that font
+			// is 15 dots tall at 96 dots per inch but 32 at 192, so a box grown to exactly the height the text needs at 96
+			// is still two dots short per line at 192. MinimumSize and MaximumSize are scaled by the resolution pass, so
+			// pinning the width with both and letting AutoSize decide the height is the one shape that holds everywhere.
+			// NOTE: a self-sizing paragraph cannot be clipped, but it can now overlap the fields beneath it, and nothing in
+			// the UI.Tests geometry pass compares siblings - it asks only whether a child is inside its parent and whether a
+			// fixed caption fits its own box. The room here is 3 dots at 96 between this tab's first paragraph and the Host
+			// field, so if the client's font ever changes again, re-measure this dialog rather than trusting the pass.
+			this.label12.AutoSize = true;
+			this.label12.Location = new System.Drawing.Point(6, 225);
+			this.label12.MaximumSize = new System.Drawing.Size(276, 0);
+			this.label12.MinimumSize = new System.Drawing.Size(276, 0);
 			this.label12.Name = "label12";
-			this.label12.Size = new System.Drawing.Size(276, 57);
 			this.label12.TabIndex = 29;
 			this.label12.Text = "If a configuration name is specified, it will override all settings and the conne" +
     "ction will be based on the information specified in the configuration file for t" +
@@ -240,7 +253,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// tbEndpointConfigurationName
 			// 
-			this.tbEndpointConfigurationName.Location = new System.Drawing.Point(87, 261);
+			this.tbEndpointConfigurationName.Location = new System.Drawing.Point(87, 301);
 			this.tbEndpointConfigurationName.Name = "tbEndpointConfigurationName";
 			this.tbEndpointConfigurationName.Size = new System.Drawing.Size(174, 20);
 			this.tbEndpointConfigurationName.TabIndex = 27;
@@ -248,7 +261,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label9
 			// 
 			this.label9.AutoSize = true;
-			this.label9.Location = new System.Drawing.Point(6, 264);
+			this.label9.Location = new System.Drawing.Point(6, 304);
 			this.label9.Name = "label9";
 			this.label9.Size = new System.Drawing.Size(68, 13);
 			this.label9.TabIndex = 28;
@@ -257,7 +270,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label5
 			// 
 			this.label5.AutoSize = true;
-			this.label5.Location = new System.Drawing.Point(102, 122);
+			this.label5.Location = new System.Drawing.Point(102, 150);
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(48, 13);
 			this.label5.TabIndex = 26;
@@ -266,7 +279,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label4
 			// 
 			this.label4.AutoSize = true;
-			this.label4.Location = new System.Drawing.Point(202, 122);
+			this.label4.Location = new System.Drawing.Point(202, 150);
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(44, 13);
 			this.label4.TabIndex = 25;
@@ -279,14 +292,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
             "Default",
             "None",
             "Transport"});
-			this.cbListenerSecurityMode.Location = new System.Drawing.Point(184, 169);
+			this.cbListenerSecurityMode.Location = new System.Drawing.Point(184, 197);
 			this.cbListenerSecurityMode.Name = "cbListenerSecurityMode";
 			this.cbListenerSecurityMode.Size = new System.Drawing.Size(77, 21);
 			this.cbListenerSecurityMode.TabIndex = 24;
 			// 
 			// tbOverrideListenerPortNumber
 			// 
-			this.tbOverrideListenerPortNumber.Location = new System.Drawing.Point(184, 141);
+			this.tbOverrideListenerPortNumber.Location = new System.Drawing.Point(184, 169);
 			this.tbOverrideListenerPortNumber.Name = "tbOverrideListenerPortNumber";
 			this.tbOverrideListenerPortNumber.Size = new System.Drawing.Size(77, 20);
 			this.tbOverrideListenerPortNumber.TabIndex = 23;
@@ -294,7 +307,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label3
 			// 
 			this.label3.AutoSize = true;
-			this.label3.Location = new System.Drawing.Point(6, 172);
+			this.label3.Location = new System.Drawing.Point(6, 200);
 			this.label3.Name = "label3";
 			this.label3.Size = new System.Drawing.Size(75, 13);
 			this.label3.TabIndex = 22;
@@ -307,14 +320,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
             "Default",
             "None",
             "Transport"});
-			this.cbSecurityMode.Location = new System.Drawing.Point(87, 169);
+			this.cbSecurityMode.Location = new System.Drawing.Point(87, 197);
 			this.cbSecurityMode.Name = "cbSecurityMode";
 			this.cbSecurityMode.Size = new System.Drawing.Size(77, 21);
 			this.cbSecurityMode.TabIndex = 21;
 			// 
 			// tbOverridePortNumber
 			// 
-			this.tbOverridePortNumber.Location = new System.Drawing.Point(87, 141);
+			this.tbOverridePortNumber.Location = new System.Drawing.Point(87, 169);
 			this.tbOverridePortNumber.Name = "tbOverridePortNumber";
 			this.tbOverridePortNumber.Size = new System.Drawing.Size(77, 20);
 			this.tbOverridePortNumber.TabIndex = 19;
@@ -322,7 +335,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label2
 			// 
 			this.label2.AutoSize = true;
-			this.label2.Location = new System.Drawing.Point(6, 144);
+			this.label2.Location = new System.Drawing.Point(6, 172);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(69, 13);
 			this.label2.TabIndex = 20;
@@ -331,7 +344,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// cbInstanceName
 			// 
 			this.cbInstanceName.FormattingEnabled = true;
-			this.cbInstanceName.Location = new System.Drawing.Point(87, 93);
+			this.cbInstanceName.Location = new System.Drawing.Point(87, 121);
 			this.cbInstanceName.Name = "cbInstanceName";
 			this.cbInstanceName.Size = new System.Drawing.Size(174, 21);
 			this.cbInstanceName.TabIndex = 18;
@@ -339,23 +352,26 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// label6
 			// 
+			// Sizes itself to its text; see the NOTE at label12 above.
+			this.label6.AutoSize = true;
 			this.label6.Location = new System.Drawing.Point(6, 7);
+			this.label6.MaximumSize = new System.Drawing.Size(276, 0);
+			this.label6.MinimumSize = new System.Drawing.Size(276, 0);
 			this.label6.Name = "label6";
-			this.label6.Size = new System.Drawing.Size(276, 57);
 			this.label6.TabIndex = 17;
 			this.label6.Text = resources.GetString("label6.Text");
 			// 
 			// cbClientSideLogging
 			// 
-			this.cbClientSideLogging.Location = new System.Drawing.Point(9, 293);
+			this.cbClientSideLogging.Location = new System.Drawing.Point(9, 333);
 			this.cbClientSideLogging.Name = "cbClientSideLogging";
-			this.cbClientSideLogging.Size = new System.Drawing.Size(168, 17);
+			this.cbClientSideLogging.Size = new System.Drawing.Size(184, 22);
 			this.cbClientSideLogging.TabIndex = 16;
 			this.cbClientSideLogging.Text = "Client-Side Logging Enabled";
 			// 
 			// tbHost
 			// 
-			this.tbHost.Location = new System.Drawing.Point(87, 67);
+			this.tbHost.Location = new System.Drawing.Point(87, 95);
 			this.tbHost.Name = "tbHost";
 			this.tbHost.Size = new System.Drawing.Size(174, 20);
 			this.tbHost.TabIndex = 12;
@@ -364,7 +380,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label7
 			// 
 			this.label7.AutoSize = true;
-			this.label7.Location = new System.Drawing.Point(6, 70);
+			this.label7.Location = new System.Drawing.Point(6, 98);
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(29, 13);
 			this.label7.TabIndex = 15;
@@ -373,7 +389,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// label8
 			// 
 			this.label8.AutoSize = true;
-			this.label8.Location = new System.Drawing.Point(6, 96);
+			this.label8.Location = new System.Drawing.Point(6, 124);
 			this.label8.Name = "label8";
 			this.label8.Size = new System.Drawing.Size(48, 13);
 			this.label8.TabIndex = 14;
@@ -390,7 +406,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.tpInProcessAlias.Location = new System.Drawing.Point(4, 22);
 			this.tpInProcessAlias.Name = "tpInProcessAlias";
 			this.tpInProcessAlias.Padding = new System.Windows.Forms.Padding(3);
-			this.tpInProcessAlias.Size = new System.Drawing.Size(292, 316);
+			this.tpInProcessAlias.Size = new System.Drawing.Size(292, 362);
 			this.tpInProcessAlias.TabIndex = 1;
 			this.tpInProcessAlias.Text = "In-Process";
 			this.tpInProcessAlias.UseVisualStyleBackColor = true;
@@ -398,7 +414,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// cbEmbedded
 			// 
 			this.cbEmbedded.AutoSize = true;
-			this.cbEmbedded.Location = new System.Drawing.Point(11, 108);
+			this.cbEmbedded.Location = new System.Drawing.Point(11, 117);
 			this.cbEmbedded.Name = "cbEmbedded";
 			this.cbEmbedded.Size = new System.Drawing.Size(117, 17);
 			this.cbEmbedded.TabIndex = 50;
@@ -407,7 +423,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// EditInstanceButton
 			// 
-			this.EditInstanceButton.Location = new System.Drawing.Point(133, 72);
+			this.EditInstanceButton.Location = new System.Drawing.Point(133, 81);
 			this.EditInstanceButton.Name = "EditInstanceButton";
 			this.EditInstanceButton.Size = new System.Drawing.Size(45, 21);
 			this.EditInstanceButton.TabIndex = 49;
@@ -417,7 +433,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// NewInstanceButton
 			// 
-			this.NewInstanceButton.Location = new System.Drawing.Point(82, 72);
+			this.NewInstanceButton.Location = new System.Drawing.Point(82, 81);
 			this.NewInstanceButton.Name = "NewInstanceButton";
 			this.NewInstanceButton.Size = new System.Drawing.Size(45, 21);
 			this.NewInstanceButton.TabIndex = 48;
@@ -428,7 +444,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// _cbInProcessInstanceName
 			// 
 			this._cbInProcessInstanceName.FormattingEnabled = true;
-			this._cbInProcessInstanceName.Location = new System.Drawing.Point(82, 45);
+			this._cbInProcessInstanceName.Location = new System.Drawing.Point(82, 54);
 			this._cbInProcessInstanceName.Name = "_cbInProcessInstanceName";
 			this._cbInProcessInstanceName.Size = new System.Drawing.Size(155, 21);
 			this._cbInProcessInstanceName.TabIndex = 47;
@@ -436,16 +452,19 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// label10
 			// 
+			// Sizes itself to its text; see the NOTE at label12 above.
+			this.label10.AutoSize = true;
 			this.label10.Location = new System.Drawing.Point(8, 7);
+			this.label10.MaximumSize = new System.Drawing.Size(278, 0);
+			this.label10.MinimumSize = new System.Drawing.Size(278, 0);
 			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(278, 28);
 			this.label10.TabIndex = 46;
 			this.label10.Text = "Start a new server in-process using the following configuration:";
 			// 
 			// label11
 			// 
 			this.label11.AutoSize = true;
-			this.label11.Location = new System.Drawing.Point(6, 48);
+			this.label11.Location = new System.Drawing.Point(6, 57);
 			this.label11.Name = "label11";
 			this.label11.Size = new System.Drawing.Size(48, 13);
 			this.label11.TabIndex = 32;
@@ -456,7 +475,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
 			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			this.ClientSize = new System.Drawing.Size(325, 696);
+			this.ClientSize = new System.Drawing.Size(325, 742);
 			this.ControlBox = false;
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
 			this.Location = new System.Drawing.Point(0, 0);

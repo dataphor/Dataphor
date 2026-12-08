@@ -92,7 +92,8 @@ namespace Alphora.Dataphor.UI.Tests
 		/// Measuring a caption is not <see cref="TextRenderer.MeasureText(string, Font)"/> on its own: a label wraps, so
 		/// a long explanatory caption needs the width it has and as many lines as that takes. Measured 2026-11-29, taking
 		/// the width of one unwrapped line instead calls three wrapped labels of <c>EditAliasForm</c> clipped when none of
-		/// them is, and on a 192-dot-per-inch display eight buttons whose captions fit on the one line they have.
+		/// them is - those three size themselves to their text now, but the next such caption will not - and on a
+		/// 192-dot-per-inch display eight buttons whose captions fit on the one line they have.
 		/// </para>
 		/// </remarks>
 		public static void AssertEveryChildFitsWhereItIsDrawn(Assembly assembly, string[] childrenOutsideTheirParent, string[] captionsNarrowerThanTheirText)
@@ -164,11 +165,34 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// Whether the control's text fits the height it has, wrapped to the width it has. NOTE: the width used is the
-		/// whole control's, where a check box or radio button spends its leftmost dozen-odd pixels on the glyph and a
-		/// button its border, so each of those has rather less room for text than this allows. The measure finds clipping
-		/// without proving its absence, which is the right way round for a recorded list.
+		/// Whether the control's text fits the height it has, wrapped to the width it has - and, for a check box or a
+		/// radio button, whether the control is wide enough for its glyph and its caption side by side.
 		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The height measure wraps the text to the whole control's width, where a check box or radio button spends its
+		/// leftmost dozen-odd pixels on the glyph and a button its border, so each of those has rather less room for text
+		/// than that allows: it finds clipping without proving its absence, which is the right way round for a recorded
+		/// list. The width measure below is what covers the two whose glyph is the larger share of that difference.
+		/// <see cref="Control.GetPreferredSize"/> asked for no constraint is the width a check box needs to draw its
+		/// caption beside its glyph on one line, and one narrower than that clips: <c>EditAliasForm</c>'s
+		/// <c>cbClientSideLogging</c> read "Client-Side Logging Enabl" at 168 pixels against the 178 it needed, until
+		/// <c>bug-dialog-captions-drawn-for-the-old-font</c> widened it.
+		/// </para>
+		/// <para>
+		/// NOTE: an unconstrained preferred size is one unwrapped line, so a check box whose caption is meant to wrap
+		/// would be reported here even where it does not clip. None in these assemblies wraps - every one is a single
+		/// line beside its glyph - so constrain the measure to the control's width if one ever does.
+		/// </para>
+		/// <para>
+		/// Buttons are deliberately out of the width measure, though their border raises the same question. Measured
+		/// 2026-12-08 over every public concrete control of the three assemblies these fixtures cover, including them
+		/// would report three buttons that draw their captions in full - <c>EditAliasForm.NewInstanceButton</c> at 45
+		/// pixels against 47 preferred, <c>EditAliasForm.AdvancedButton</c> at 88 against 89, and
+		/// <c>EditInstanceForm.FRemoveLibraryDirectoryButton</c> at 58 against 59 - the one or two pixels being padding
+		/// a button's preferred size reserves beyond what it draws.
+		/// </para>
+		/// </remarks>
 		private static bool CaptionFits(Control control)
 		{
 			// No NoPrefix flag, so the ampersand that marks the keyboard mnemonic is left out of the measurement exactly
@@ -183,7 +207,13 @@ namespace Alphora.Dataphor.UI.Tests
 					new Size(control.Width, Int32.MaxValue),
 					TextFormatFlags.WordBreak
 				);
-			return needed.Height <= control.Height;
+			if (needed.Height > control.Height)
+				return false;
+
+			if ((control is System.Windows.Forms.CheckBox) || (control is RadioButton))
+				return control.GetPreferredSize(Size.Empty).Width <= control.Width;
+
+			return true;
 		}
 
 		private static string Name(Control control)
