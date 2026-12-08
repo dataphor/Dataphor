@@ -448,7 +448,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							}
 							finally
 							{
-								program.Stack.Poke(stackIndex, null); // TODO: Stack imbalance if the iteration statement allocates a variable
+								program.Stack.Poke(stackIndex, null); // TODO: Stack imbalance if the iteration statement allocates a variable - reproduced and filed as
+								// bug-a-loop-body-that-declares-a-variable-unbalances-the-stack
 							}
 						}
 					}
