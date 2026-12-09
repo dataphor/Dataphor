@@ -256,7 +256,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// the running catalog after normalization and 76 do not; of the 19 type pages with a declarations block, 15 agree;
 	/// and all 19 published type declarations differ. Every one of those differences was traced to a change that had
 	/// already happened by 418a5d45, the commit this branch starts from - see <see cref="ReferenceDifferenceFamily"/>
-	/// for the five families and the measurement behind each - except System.RequiredObjects, whose page carried
+	/// for the seven families and the measurement behind each - except System.RequiredObjects, whose page carried
 	/// System.RequiredLibraries' declarations and is corrected here. <b>No documented System operator signature was
 	/// changed by this port.</b> The one catalog object this port did remove, iRedefine, has no page and is already in
 	/// docs/migration-notes.md.

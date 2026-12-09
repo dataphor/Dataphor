@@ -477,8 +477,6 @@ Frontend.Caption = "<string>"
 
 ### DetailKeyNames
 
-TagsDetailKeyNamesDetailKeyNames
-
 Determines the value of the DetailKeyNames argument to derivations produced for the objects on which it appears.
 
 **Syntax**

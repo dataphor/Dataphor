@@ -281,8 +281,8 @@ create type Date
     { 
         Catalog.Comment = "System Date", 
         DAE.AsString = "AsString",
-        Frontend.Width = "10",
-        Frontend.DateTimeBox.MaxWidth = "10"
+        dynamic Frontend.Width = "11",
+        dynamic Frontend.DateTimeBox.MaxWidth = "11"
     };
     
 create type Time
@@ -317,9 +317,9 @@ create type Time
     { 
         Catalog.Comment = "System Time", 
         DAE.AsString = "AsString",
-        Frontend.ElementType = "TextBox",
-        Frontend.Width = "10",
-        Frontend.TextBox.MaxWidth = "10"
+        dynamic Frontend.ElementType = "TextBox",
+        dynamic Frontend.Width = "10",
+        dynamic Frontend.TextBox.MaxWidth = "10"
     };
 ```
 
@@ -408,7 +408,7 @@ create type Time
 
 - `AsString`
 
-  The `AsString` representation has a single property called `AsString` which is the `TimeSpan` rendered as text. It is the representation named by the `DAE.AsString` tag on the type, so it is also what the presentation layer uses to display a `TimeSpan`.
+  The `AsString` representation has a single property called `AsString` which is the `TimeSpan` rendered as text. It is the representation named by the `DAE.AsString` tag on the type, which is the one read when a client asks a `TimeSpan` value for its string form.
 
 `System.DateTime` introduces the default representation `DateTime`. This representation has six properties:
 

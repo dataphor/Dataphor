@@ -872,7 +872,7 @@ create table ReturnedVideo
 };
 ```
 
-Look at the default for the DueOn column. Date() returns the current date as a Date value. Days(3) returns a Timespan value equal to 3 days. (Date()+ Days(3)) returns a DateTime value. Since you want just the date .DataPart() truncates the DateTime value to return a Date value.
+Look at the default for the DueOn column. Date() returns the current date as a Date value. Days(3) returns a Timespan value equal to 3 days. (Date()+ Days(3)) returns a DateTime value. Since you want just the date .DatePart() truncates the DateTime value to return a Date value.
 
 Now create an operator (sometimes called a procedure, function, routine) named AddRental that, given a row from the RentedVideo table, updates the appropriate row of the Video table.
 
