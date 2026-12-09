@@ -396,6 +396,10 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
 			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
+			// Reading the table whose inferred key has no columns, which is what makes narrowing a key to nothing safe
+			// rather than a way to create a table that can never be read: the select carries no order by, so nothing asks
+			// the device to sort the Binary column it cannot compare. Compiler.InferKey's remark is where the reasoning is.
+			new TranslationCase("Query.KeylessBinaryOnly", TranslationCaseKind.Query, "KeylessBinaryOnly"),
 		];
 
 		/// <summary>

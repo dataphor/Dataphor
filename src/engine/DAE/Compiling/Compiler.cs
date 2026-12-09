@@ -3253,7 +3253,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// (Schema.Device.CheckSupported), and because every read of a device table is given an order over the table's
 		/// clustering key, which the device then has to be able to write - a table keyed on a column the device cannot
 		/// compare could be created and then never read. A SQL device maps no comparison for Binary or Graphic, so this is
-		/// what keeps a declaration with no key clause and a picture column in it compiling.
+		/// what keeps a declaration with no key clause and a picture column in it compiling. Only a declaration that names
+		/// its columns reaches here: create table ... from an expression copies the source's keys instead
+		/// (Schema.TableVar.CopyTableVar), which are the engine's inference and can still carry a column the device cannot
+		/// compare - bug-a-table-copied-from-a-query-cannot-be-created-in-a-device.
 		/// </para>
 		/// <para>
 		/// NOTE: the device arm can narrow an inferred key to no columns at all - a device table every one of whose columns
@@ -3266,7 +3269,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// A device is never asked during catalog load: a stored table definition always carries its key explicitly, so the
 		/// inference does not fire there, and starting a device to answer a question nobody asked would be a hazard for
 		/// nothing. Outside a loading context the device is started first, because an unstarted device resolves no operator
-		/// at all and would answer no to every column.
+		/// at all and would answer no to every column. A base table variable with no device on it yet is asked no device
+		/// question either and keeps the engine's answer: NativeMarshal.NativeTableToTableVar builds one to describe a
+		/// table a native CLI caller handed over, which nothing stores, so there is no storage to infer against.
 		/// </para>
 		/// </remarks>
 		private static Schema.Key InferKey(Plan plan, Schema.TableVar tableVar)
