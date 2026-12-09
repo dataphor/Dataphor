@@ -281,8 +281,8 @@ docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.Activ
 docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
 docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	06f9f5208a09	The PostgreSQL device now recognises the names PostgreSQL
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	a4add099a704	A text column adopted from a database the
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	47483f960a56	The PostgreSQL device now recognises the names PostgreSQL
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	16848db5204e	A text column adopted from a database the
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
 docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated
 docs/migration-notes/devices-and-connections.md	0f1000360225	The SQL Server device now declares a Unicode

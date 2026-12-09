@@ -481,7 +481,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
         }
 
         /// <summary>
-        /// The <c>and &lt;column&gt; = ...</c> clause narrowing a reconciliation query to one table, or an empty string
+        /// The <c>and &lt;column&gt; ...</c> clause narrowing a reconciliation query to one table, or an empty string
         /// where there is no table to narrow to. Matches the native name under either of the two spellings this device
         /// deals in: the D4 name as the deployment gave it, and that name folded to lower case.
         /// </summary>
