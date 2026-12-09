@@ -299,6 +299,13 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			new TranslationCase("Query.Restrict.Comparison", TranslationCaseKind.Query, "Employee where Salary > $1000.00"),
 			new TranslationCase("Query.Restrict.Precedence", TranslationCaseKind.Query, "Employee where (ID = 1) or ((ID = 2) and (Department_ID = 3))"),
 			new TranslationCase("Query.Restrict.Nil", TranslationCaseKind.Query, "Employee where IsNil(Department_ID)"),
+			// The three current-time operators in one restriction, because what has to be pinned is that neither device
+			// translates any of them: a translation would put the database server's clock into a pushed-down expression,
+			// where D4 says these operators mean the Dataphor server's clock held still for the length of the transaction
+			// (bug-device-current-time-comes-from-the-database-clock). Unmapped, the engine evaluates each one and the
+			// value arrives as a parameter, so the golden shows a parameter marker per operator and the restriction still
+			// goes to the device. The live fixtures are what prove the value itself; they need a server, this does not.
+			new TranslationCase("Query.Restrict.CurrentTime", TranslationCaseKind.Query, "AllTypes where (Stamp = DateTime()) and (Calendar = Date()) and (Clock = Time())"),
 			new TranslationCase("Query.Project", TranslationCaseKind.Query, "Employee over { ID, Name }"),
 			new TranslationCase("Query.Rename", TranslationCaseKind.Query, "Employee rename { ID EmployeeID, Name EmployeeName }"),
 			new TranslationCase("Query.Extend", TranslationCaseKind.Query, "Employee add { (Salary + $1.00) * 2 Adjusted }"),

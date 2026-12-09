@@ -116,7 +116,10 @@ begin
 		create operator System.DateTime.WriteAsString(System.DateTime, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::timestamp" }},
 
 		create type System.Time class "PostgreSQLDevice.PostgreSQLTime" static tags {{ DAE.IsSystem = "true" }},
-		create operator System.Time() static tags {{ Storage.TranslationString = "DAE_DTTimePart(now()::timestamp)", DAE.IsSystem = "true" }},
+		// System.Time() is deliberately unmapped, as System.DateTime() and System.Date() are below: a current-time
+		// operator means the Dataphor server's clock, held still for the length of the transaction, so translating one
+		// substituted the database server's clock. Unmapped, the engine evaluates it and the value reaches the server
+		// as a parameter, so the expression is still pushed down. Do not add a map here.
 		create operator System.Time(System.Integer,System.Integer) static tags {{ Storage.TranslationString = "DAE_DateTimeSelector(1900, 1, 1, {{0}}, {{1}})", DAE.IsSystem = "true" }},
 		create operator System.Time(System.Integer,System.Integer,System.Integer) static tags {{ Storage.TranslationString = "DAE_DateTimeSelector(1900, 1, 1, {{0}}, {{1}}, {{2}})", DAE.IsSystem = "true" }},
 		create operator System.Time.ReadHour(System.Time) static tags {{ Storage.TranslationString = "date_part('h', {{0}})", DAE.IsSystem = "true" }},
@@ -513,9 +516,10 @@ begin
 		create operator System.All(System.Boolean) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Min" }} static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Any(System.Boolean) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }}, 
 
-//		create operator System.DateTime() class "SQLDevice.SQLCallOperator" attributes{{"OperatorName" = "now"}} static tags {{ DAE.IsSystem = "true" }},
-		create operator System.DateTime() static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(now()::timestamp)" }},
-		create operator System.Date() static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(now()::date)" }},
+		// System.DateTime() and System.Date() are deliberately unmapped, as System.Time() is above: a current-time
+		// operator means the Dataphor server's clock, held still for the length of the transaction, so translating one
+		// substituted the database server's clock. Unmapped, the engine evaluates it and the value reaches the server
+		// as a parameter, so the expression is still pushed down. Do not add a map here.
 		create operator System.Duration(System.TimeSpan) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Abs({{0}})" }},
 		create operator System.Abs(System.Decimal) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Abs" }} static tags {{ DAE.IsSystem = "true" }},
 		create operator System.Abs(System.Money) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Abs" }} static tags {{ DAE.IsSystem = "true" }},

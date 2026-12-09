@@ -285,16 +285,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// or with a leftover table from the case that could not clean up. About sixty cases are hidden behind it.
 		/// bug-pgsql-connection-discards-the-error-code owns that.
 		/// </para>
+		/// <para>
+		/// One family has been removed outright rather than repointed: the current-time one, which was two cases -
+		/// "System.DateTime current time values were not retrieved properly" and its System.Date sibling. Its cause was that
+		/// both SQL devices translated the three current-time operators to the database server's clock, and the fix was to
+		/// stop translating them (bug-device-current-time-comes-from-the-database-clock, landed), so nothing replaces the
+		/// message: it is gone, not changed. It was measured gone against SQL Server, where the same corpus's case 133
+		/// disappeared, and the generated SQL was measured for both devices through PGSQLDeviceTranslationGoldenTests, which
+		/// needs no server; a run here with DATAPHOR_TEST_PGSQL set is what confirms it for PostgreSQL. Were it somehow still
+		/// failing, the roll-up warning below would still carry it - which is why removing an entry is the safe direction and
+		/// keeping one that no longer matches is not.
+		/// </para>
 		/// </remarks>
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
 				"bug-mssql-device-text-columns-lose-characters",
 				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
-			),
-			(
-				"bug-device-current-time-comes-from-the-database-clock",
-				new Regex(@"current time values were not retrieved properly", RegexOptions.CultureInvariant)
 			),
 			// NOTE: this family is expected to be gone, and to have been replaced. bug-binary-comparison-needs-the-mssql-device
 			// has landed - the engine now orders Binary, so the keyless table device case 70 creates infers its Binary column as its
@@ -392,6 +399,88 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>Creates the table the current-time case below uses, on the device under test.</summary>
+		private const string CurrentTimeTableCreation =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+create table CurrentTimeColumnTest in " + DeviceUnderTestName + @" { ID : Integer, Stamp : DateTime, key { ID } };
+";
+
+		/// <summary>Takes it away again: this fixture empties its database at the start of a run, not at the end.</summary>
+		private const string CurrentTimeTableDrop =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+drop table CurrentTimeColumnTest;
+";
+
+		/// <summary>
+		/// The one statement - so one transaction - that stores the current time through the device and then looks the row
+		/// back up by it; the sibling of <see cref="LiveDeviceTest"/>'s, and the same D4 word for word, because what the two
+		/// devices have to agree about is which clock a current-time operator means.
+		/// </summary>
+		private const string CurrentTimeComparison =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+begin
+	var LNow : DateTime := DateTime();
+	insert table { row { 1 ID, DateTime() Stamp } } into CurrentTimeColumnTest;
+	if CurrentTimeColumnTest[1 by { ID }].Stamp <> DateTime() then
+		raise Error
+		(
+			'the row stored with DateTime() was not found by a restriction on DateTime(): stored '
+				+ IfNil(CurrentTimeColumnTest[1 by { ID }].Stamp.Ticks.ToString(), '<nil>') + ' ticks, the engine''s DateTime() '
+				+ IfNil(LNow.Ticks.ToString(), '<nil>') + ' ticks.'
+		);
+end;
+";
+
+		/// <summary>
+		/// A value stored through the device as <c>DateTime()</c> is still found by a restriction on <c>DateTime()</c>. This
+		/// device used to translate the three current-time operators to the PostgreSQL server's clock - <c>now()</c> - so a
+		/// pushed-down comparison asked a different clock, read at a different moment, at a different resolution and in the
+		/// database server's own time zone, and the row Dataphor had just stored did not come back. Of the two corpus cases
+		/// that showed it here, <c>System.DateTime</c> failed wherever the millisecond differed and <c>System.Date</c>
+		/// wherever the two machines' time zones put them on different days.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// One D4 statement, so one transaction, and that is what makes the assertion sound rather than lucky:
+		/// <c>DateTime()</c> is the outermost transaction's start time truncated to the whole second
+		/// (docs/reference/system-library/operators/System.DateTime.md), so two calls are required to agree only within one
+		/// transaction. Across two statements they agree until a run straddles a second boundary, which is how the corpus's
+		/// own case for this is written.
+		/// </para>
+		/// <para>
+		/// A <c>DateTime</c> column and not a <c>Time</c> one deliberately: the device declares a D4 <c>Time</c> column
+		/// <c>time</c> while the operators it registers over it are written for <c>timestamp</c>, so a comparison over such
+		/// a column fails on the server for a reason of its own (bug-pgsql-device-time-is-timestamp). The
+		/// <c>DateTime</c> column is <c>timestamp</c> on both sides.
+		/// </para>
+		/// <para>
+		/// NOTE: this case has not been run against a PostgreSQL server. The fix it covers was measured against SQL Server
+		/// and, for the generated SQL, against both devices through <see cref="PGSQLDeviceTranslationGoldenTests"/>, which
+		/// needs no server; the machine that wrote it had no PostgreSQL to point at. The first run with
+		/// DATAPHOR_TEST_PGSQL set is what proves it here.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceFindsARowStoredWithTheCurrentTime()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("look a row stored with DateTime() back up by DateTime() through a PostgreSQL device"));
+
+			_instance.ExecuteScript(CurrentTimeTableCreation);
+			try
+			{
+				_instance.ExecuteScript(CurrentTimeComparison);
+			}
+			catch (Exception exception)
+			{
+				Assert.Fail(FrontendFixture.FlattenMessages(exception));
+			}
+			finally
+			{
+				_instance.ExecuteScript(CurrentTimeTableDrop);
 			}
 		}
 

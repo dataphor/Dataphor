@@ -78,7 +78,7 @@ docs/migration-notes/devices-and-connections.md	c9b83acef4ed	The MySQL, DB2, DB2
 docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connections for Oracle (through the Microsoft
 docs/migration-notes/devices-and-connections.md	db3657ef17b6	The `ODBCConnection` library ships again, so the D4
 docs/migration-notes/devices-and-connections.md	08865fc5f2d5	The `PGSQLDevice` library is built and shipped again,
-docs/migration-notes/devices-and-connections.md	b82aca0dd7eb	What an application can see in the PostgreSQL
+docs/migration-notes/devices-and-connections.md	a0add2b23257	What an application can see in the PostgreSQL
 docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
 docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
 docs/migration-notes/devices-and-connections.md	d80da66e13f3	Text written to SQL Server through the SQL
@@ -282,3 +282,4 @@ docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element w
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
 docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the
 docs/migration-notes/devices-and-connections.md	06f9f5208a09	The PostgreSQL device now recognises the names PostgreSQL
+docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated

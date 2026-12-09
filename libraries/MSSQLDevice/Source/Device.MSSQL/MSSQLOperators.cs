@@ -108,27 +108,6 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		}
 	}
 
-	public class MSSQLToday : SQLDeviceOperator
-	{
-		public MSSQLToday(int iD, string name)
-			: base(iD, name)
-		{
-		}
-
-		public override Statement Translate(DevicePlan devicePlan, PlanNode planNode)
-		{
-			return new CallExpression
-			(
-				"Round",
-				new Expression[]
-				{
-					new CallExpression("GetDate", new Expression[] {}), new ValueExpression(0),
-					new ValueExpression(1)
-				}
-			);
-		}
-	}
-
 	public class MSSQLSubString : SQLDeviceOperator
 	{
 		public MSSQLSubString(int iD, string name)

@@ -239,13 +239,14 @@ Three things the measurement confirmed about the device on every version, each o
 
 ### What still fails, and what is not yet proved
 
-Of the 1,180 recorded cases, these families fail. None of them is new to PostgreSQL alone: the first three fail the same way against SQL Server and are already recorded as defects.
+Of the 1,180 recorded cases, these families fail. None of them is new to PostgreSQL alone: the first two fail the same way against SQL Server and are already recorded as defects.
 
 - **Ordering.** A table held on the device sorts differently from the same rows sorted in the engine, in five to seven of the thirty-four ordering cases, and which ones changes between identical runs. A device sorts by the database's rules; whether a D4 `order` is promised to give the same sequence either way is an open question rather than a settled defect.
-- **The current date and time.** A case that stores `DateTime()` (or `Date()`) in a table on the device and then checks the value against a second call to the same operator fails. The device translates those operators to the *database server's* clock, so against a database server in another time zone an application gets that server's wall-clock time, not the Dataphor server's.
 - **A table keyed on a `Binary` column** refuses a second, different value as a duplicate.
 - **Case-insensitive comparison.** A `UserID` column on the device compares case-*sensitively*, because PostgreSQL compares text by the database collation. D4's `UserID` is case-insensitive.
 - **`Time` columns.** A D4 `Time` value can be written to a PostgreSQL device table but cannot be compared with one: the device declares the column `time` while every operator it registers over that column is written for `timestamp`, so a comparison fails on the server. **Avoid `Time` columns on a PostgreSQL device in this release**; a `DateTime` column works.
+
+One family that used to be in this list has gone. A case that stored `DateTime()` (or `Date()`) in a table on the device and then checked the value against a second call to the same operator failed, because the device translated those operators to the *database server's* clock. Both SQL devices now leave all three current-time operators — `DateTime()`, `Date()` and `Time()` — to the Dataphor server's clock, which is what D4 promises, and send the value to the database as a parameter. That was measured against SQL Server, where the case now passes, and in the SQL both devices generate; it has not been re-measured against a PostgreSQL server.
 
 Two further things are not proved either way. Nothing in the test corpus stores a value large enough to need the device's streamed read path, so large `Binary` and `SQLText` values are untested beyond about 200 bytes. And a `Money` column holds only two decimal places, because that is what PostgreSQL's `money` type holds: a D4 `Money` value with more than two — a unit price, a tax rate — is silently rounded on the way in. Use a `Decimal` column for those.
 

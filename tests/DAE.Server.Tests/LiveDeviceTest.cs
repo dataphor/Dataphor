@@ -91,14 +91,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// fixed (bug-a-memory-table-order-index-uses-a-random-key - the in-memory device broke a tie between two rows with a
 		/// random value, so each ordering case whose data contains a tie was an independent coin toss). Re-measured on
 		/// 2026-12-08 against the same server, three runs from a clean database: the same six cases every time, and the
-		/// tie-bearing ordering cases all pass. The six, by the corpus's own type and sequence: System.DateTime/100, the
-		/// current-time case, on bug-device-current-time-comes-from-the-database-clock; System.Guid/300 and /301, where D4 and
-		/// SQL Server really do order a uniqueidentifier differently, and System.String/108 and /109, where the column's
-		/// collation compares case-insensitively and D4's String does not - both on
-		/// bug-mssql-device-text-columns-lose-characters; and System.Binary/200, the keyless table, an arm of
-		/// bug-binary-comparison-needs-the-mssql-device, which now fails with *the device does not support comparison for the
-		/// type "System.Binary" of key column "Binary1"* - the message that ticket's landing predicted, seen here for the
-		/// first time.
+		/// tie-bearing ordering cases all pass. One of the six has since gone. Re-measured the same day after
+		/// bug-device-current-time-comes-from-the-database-clock landed - which stopped both SQL devices translating the three
+		/// current-time operators to the database server's clock - System.DateTime/100 passes and five cases are left, by the
+		/// corpus's own type and sequence: System.Guid/300 and /301, where D4 and SQL Server really do order a uniqueidentifier
+		/// differently, and System.String/108 and /109, where the column's collation compares case-insensitively and D4's
+		/// String does not - both on bug-mssql-device-text-columns-lose-characters; and System.Binary/200, the keyless table,
+		/// an arm of bug-binary-comparison-needs-the-mssql-device, which now fails with *the device does not support
+		/// comparison for the type "System.Binary" of key column "Binary1"* - the message that ticket's landing predicted,
+		/// seen here for the first time.
 		/// </para>
 		/// </remarks>
 		private const string KnownFailureTicket = "test-pre-3-1-scripts-policy";
@@ -285,6 +286,84 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>Creates the table the current-time case below uses, on the device under test.</summary>
+		private const string CurrentTimeTableCreation =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+create table CurrentTimeColumnTest in " + DeviceUnderTestName + @" { ID : Integer, Stamp : DateTime, key { ID } };
+";
+
+		/// <summary>Takes it away again: this fixture empties its database at the start of a run, not at the end.</summary>
+		private const string CurrentTimeTableDrop =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+drop table CurrentTimeColumnTest;
+";
+
+		/// <summary>
+		/// The one statement - so one transaction - that stores the current time through the device and then looks the row
+		/// back up by it. The comparison is the shape an application writes and the device pushes down, so what answers it
+		/// is whatever clock the device's operator map names; the error carries both tick counts, because the two being
+		/// equal while the comparison says no is the whole of the defect this case covers.
+		/// </summary>
+		private const string CurrentTimeComparison =
+			@"SetLibrary('" + DeviceLibraryName + @"');
+begin
+	var LNow : DateTime := DateTime();
+	insert table { row { 1 ID, DateTime() Stamp } } into CurrentTimeColumnTest;
+	if CurrentTimeColumnTest[1 by { ID }].Stamp <> DateTime() then
+		raise Error
+		(
+			'the row stored with DateTime() was not found by a restriction on DateTime(): stored '
+				+ IfNil(CurrentTimeColumnTest[1 by { ID }].Stamp.Ticks.ToString(), '<nil>') + ' ticks, the engine''s DateTime() '
+				+ IfNil(LNow.Ticks.ToString(), '<nil>') + ' ticks.'
+		);
+end;
+";
+
+		/// <summary>
+		/// A value stored through the device as <c>DateTime()</c> is still found by a restriction on <c>DateTime()</c>. Both
+		/// SQL devices used to map the three current-time operators to the database server's clock - here <c>GetDate()</c> -
+		/// so a pushed-down comparison asked a different clock, read at a different moment and at a different resolution,
+		/// and the row Dataphor had just stored did not come back. Measured on this machine before the fix: the stored value
+		/// and the engine's <c>DateTime()</c> were the same tick count and the comparison was still false, because
+		/// <c>GetDate()</c> carries the milliseconds that the engine's whole-second value does not.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// One D4 statement, so one transaction, and that is what makes the assertion sound rather than lucky:
+		/// <c>DateTime()</c> is the outermost transaction's start time truncated to the whole second
+		/// (docs/reference/system-library/operators/System.DateTime.md), so two calls are required to agree only within one
+		/// transaction. Across two statements they agree until a run straddles a second boundary, which is how the corpus's
+		/// own case for this is written.
+		/// </para>
+		/// <para>
+		/// A case in C# although the corpus has one of its own (System.DateTime, sequence 100), because the corpus cannot
+		/// reach it: the script stops at its third statement until test-pre-3-1-scripts-policy rules on that statement. With
+		/// that statement disabled by hand the corpus case passes, which is the measurement recorded on the known failure
+		/// above. What this case adds over the corpus's is the single transaction and the two tick counts in the error.
+		/// The sibling of <see cref="LivePGSQLDeviceTest.TheDeviceFindsARowStoredWithTheCurrentTime"/>.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceFindsARowStoredWithTheCurrentTime()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("look a row stored with DateTime() back up by DateTime() through a SQL Server device"));
+
+			_instance.ExecuteScript(CurrentTimeTableCreation);
+			try
+			{
+				_instance.ExecuteScript(CurrentTimeComparison);
+			}
+			catch (Exception exception)
+			{
+				Assert.Fail(FrontendFixture.FlattenMessages(exception));
+			}
+			finally
+			{
+				_instance.ExecuteScript(CurrentTimeTableDrop);
 			}
 		}
 
