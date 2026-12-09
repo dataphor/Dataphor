@@ -10,18 +10,19 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// Each arm here registers one library out of the runtime layout on a server that carries nothing else it could lean on:
-	/// its own files where the layout puts them, and no other library, driver manager or database server in reach.
+	/// Each arm here registers one library out of the runtime layout and asserts what its own title claims: the library's
+	/// files are where the layout puts them, and whatever that arm says the library does not need - a driver manager, a
+	/// database server, another library - is not there. The layout copy holds the folders of all five libraries named below,
+	/// one fixture serving every arm, so an arm resting on a library's absence rests on its being absent from that list.
 	/// </summary>
 	/// <remarks>
 	/// The two LibraryLoadingProbe arms exercise <c>LibraryAssemblyResolver</c>: a library's private managed package and
 	/// private native dll both live flat in the library's folder, and the resolver finds them when its assembly asks for
 	/// them. See port-library-loading. LibraryLoadingProbe's folder in the layout holds Newtonsoft.Json.Bson.dll (a
 	/// managed package not present in the host's bin) and Microsoft.Data.SqlClient.SNI.dll (a native dll flattened for the
-	/// Windows runtime). The probe's two operators
-	/// trip the two resolver hooks: ProbeManagedResolver references a Bson type (whose assembly must be found by the managed
-	/// hook on the library folder), and ProbeNativeResolver loads the SNI dll through its own assembly's load context, which
-	/// goes through the unmanaged hook.
+	/// Windows runtime). The probe's two operators trip the two resolver hooks: ProbeManagedResolver references a Bson type
+	/// (whose assembly must be found by the managed hook on the library folder), and ProbeNativeResolver loads the SNI dll
+	/// through its own assembly's load context, which goes through the unmanaged hook.
 	///
 	/// The Connection arm is a regression guard: that library's own four private managed packages have been copied flat into
 	/// its folder since <c>build-runtime-layout</c>, and registering it must still work once the resolver is installed.
@@ -34,7 +35,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// holds one private managed package, the Npgsql driver, and its .d4l lists Npgsql.dll, so registering the library must
 	/// need no PostgreSQL server, the driver connecting only when a device or a catalog store asks it to.
 	///
-	/// Only the two LibraryLoadingProbe arms still show *where* a private package was loaded from. The three library arms do
+	/// Only the two LibraryLoadingProbe arms still show *where* a private package was loaded from. The three private-package arms do
 	/// not, because this project now has each of those assemblies in its own folder: the PostgreSQL catalog store brought the
 	/// Npgsql library in (store-pgsql-port; the note in that case says what it cost), and the reference this project makes to
 	/// the ODBC library for ODBCParameterTest (bug-odbc-money-parameter-precision) brings System.Data.Odbc.dll with it and,

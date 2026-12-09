@@ -24,13 +24,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	public abstract class FrontendFixture : InProcessTestFixture
 	{
 		/// <summary>
-		/// The libraries this fixture copies and registers, in registration order. One list serves both: the copy order
-		/// has no effect, and registering in this order is what the remark below requires.
+		/// The libraries this fixture copies and registers. One list serves both, and neither order matters: a library's
+		/// folder has to be in the list, but EnsureLibraryRegistered pulls in whatever requisites a library declares, so the
+		/// order they are named in does not have to be a topological one - Frontend is named here ahead of the SimpleDevice
+		/// it requires.
 		/// </summary>
-		/// <remarks>
-		/// Every library's requisites are already in this list ahead of it, so EnsureLibraryRegistered never has to pull
-		/// one in on its own.
-		/// </remarks>
 		public static readonly string[] FrontendLibraries =
 		[
 			"System.Platform",
