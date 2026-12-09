@@ -51,6 +51,14 @@ namespace Alphora.Dataphor.DAE.Connection.ODBC
 
 				if (parameter.Type is SQLStringType)
 				{
+					// NOTE: accepted tradeoff - varchar, which loses every character the database's code page cannot hold, where the
+					// SQL Server device's own connection class now describes a string parameter as nvarchar
+					// (device-mssql-string-parameters). That fix weighed this arm and left it alone on purpose: a different driver
+					// in front of a data source that need not be a SQL Server at all is a different choice of substitute type, and
+					// there is no device route through this class for a test to reproduce it on. The record of that decision used to
+					// be the board ticket bug-odbc-money-parameter-precision, which has landed; it lives here now. Revisit if an
+					// application is known to run a SQL Server device over an ODBC connection and lose text, or when the string arms
+					// of the four connection classes are next looked at together.
 					oDBCParameter.OdbcType = OdbcType.VarChar;
 					oDBCParameter.Size = ((SQLStringType)parameter.Type).Length;
 				}
@@ -89,15 +97,19 @@ namespace Alphora.Dataphor.DAE.Connection.ODBC
 				}
 				else if (parameter.Type is SQLByteArrayType)
 				{
-					// The branch this class never had: a parameter of this type - which is every value written to, or keyed
-					// on, an SQLDevice.MSSQLBinary column - fell through to the throw below, so such a column could be created
-					// over an ODBC connection and never written to. Binary with Size, as OLEDBConnection and MSSQLCommand
-					// describe theirs. Measured 2026-12-08 against ODBC Driver 17 for SQL Server: a value shorter than Size
-					// arrives padded with zero bytes out to Size, which is harmless here because the column the device
-					// declares for this type is binary(n) (MSSQLMSSQLBinary.GetSQLType) and pads to the same width however the
-					// value reaches it.
+					// The branch this class never had: a parameter of this type - which is every value written to, or keyed on,
+					// an SQLDevice.MSSQLBinary column - fell through to the throw below, so such a column could be created over an
+					// ODBC connection and never written to.
+					//
+					// Size is deliberately left unset, where OLEDBConnection and MSSQLCommand set theirs from the type's declared
+					// length. Measured 2026-12-08 against ODBC Driver 17 for SQL Server: bounding the parameter changes nothing for
+					// a value the binary(n) column the device declares for this type can hold - that column pads a short value out
+					// to its own width however the value reaches it - and trims one that it cannot, so the write then succeeds
+					// carrying a shortened value where an unbounded parameter lets the server refuse it.
+					// bug-binary-parameter-trims-an-over-long-value owns the root cause - DotNetCommand.SetParameters grows a bound
+					// that the value overruns, but only for a string value - and the three classes that still bound theirs.
+					// Reproduction: ODBCParameterTest.AByteArrayParameterLongerThanItsDeclaredLengthIsNotTrimmed.
 					oDBCParameter.OdbcType = OdbcType.Binary;
-					oDBCParameter.Size = ((SQLByteArrayType)parameter.Type).Length;
 				}
 				else if (parameter.Type is SQLTextType)
 				{

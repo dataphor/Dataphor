@@ -285,4 +285,4 @@ docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	06f9
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	a4add099a704	A text column adopted from a database the
 docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated
 docs/migration-notes/devices-and-connections.md	0f1000360225	The SQL Server device now declares a Unicode
-docs/migration-notes/devices-and-connections.md	f40f9c8ba6cc	A money amount of a million or more,
+docs/migration-notes/devices-and-connections.md	22ab5e733b51	A money amount of a million or more,

@@ -98,6 +98,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// A byte array longer than the length its type declares is not quietly shortened to it. Found reviewing
+		/// bug-odbc-money-parameter-precision: the arm as first written bounded the parameter at the declared length, the way
+		/// the SQL Server and OLE DB connection classes bound theirs, and the driver then trims the value to that bound and
+		/// lets the statement succeed - so a write of an over-long value into a binary(n) column stored a shortened value
+		/// instead of being refused by the server. Nothing upstream caps a value at a column's declared length, so whether
+		/// the parameter is bounded is the whole of the difference.
+		/// </summary>
+		[Test]
+		public void AByteArrayParameterLongerThanItsDeclaredLengthIsNotTrimmed()
+		{
+			// The declared length and the value disagree on purpose, and the cast is wide enough to hold every byte: a fourth
+			// byte that comes back as zero was dropped by the parameter description rather than by the statement.
+			byte[] probe = new byte[] { 1, 2, 3, 9 };
+
+			object result = Evaluate("select cast(@P1 as binary(4))", new SQLParameter("P1", new SQLByteArrayType(3), probe));
+
+			Assert.That(result, Is.EqualTo(probe), "the byte array parameter was shortened to the length its type declares.");
+		}
+
+		/// <summary>
 		/// The one value <paramref name="statement"/> selects, over a connection of the case's own: nothing here goes through a
 		/// device or a catalog store, so neither one's connection-string defaults apply and the variable is opened as it is set.
 		/// </summary>
