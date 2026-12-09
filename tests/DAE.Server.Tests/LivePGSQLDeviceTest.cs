@@ -263,68 +263,56 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-11-26 against PostgreSQL 18.7 in a container, three runs of the same build. The four patterns below
-		/// were present in every run; two further families are real and are not pinned here because they are intermittently
-		/// hidden, for the reason in the next paragraph: "System.UserID compared sensitively" (two cases - PostgreSQL compares
-		/// a character varying column by the database collation, which is case-sensitive, where the corpus expects D4's
-		/// case-insensitive UserID; it is the mirror of the case-insensitive arm of bug-mssql-device-text-columns-lose-characters,
-		/// and recorded there), and the Time cases after the first.
+		/// Measured 2026-12-08 against PostgreSQL 16.2, twice on the same build with identical results: the corpus fails 8
+		/// cases, 786 to 793, and every one of them is the Time family below. That is the whole roll-up, which is why there is
+		/// one entry here where there were four.
 		/// </para>
 		/// <para>
-		/// Which members of the ordering family fail changed between identical runs, and that part is fixed: the engine's
-		/// in-memory device broke a tie between two rows with a random value, so the memory side of each ordering case was a
-		/// coin toss (bug-a-memory-table-order-index-uses-a-random-key, landed). What is left of the family is the cases where
-		/// the two really do order differently - System.UserID here, System.Guid against SQL Server - which belongs to
-		/// bug-mssql-device-text-columns-lose-characters, so the family's owner below is that ticket. Only the message is
-		/// pinned, never a case id: this fixture has not been re-measured against a PostgreSQL server since the tie-break was
-		/// fixed, so whether the family is now the UserID cases alone is not yet known. Against SQL Server it is - the same
-		/// corpus, re-measured there on 2026-12-08, leaves the System.Guid pair and nothing else in this family (see
-		/// LiveDeviceTest).
+		/// Three entries went with bug-pgsql-connection-discards-the-error-code, and only one of the three was fixed by it.
+		/// The fixed one was that ticket's own: a PostgreSQL transaction is unusable after any failed statement, the
+		/// connection class did not report the failure, so the first server-side error (the Time one) was followed by about
+		/// sixty cases failing with 25P02 or with a leftover table from the case that could not clean up - 62 failed cases
+		/// against the 8 above, measured here on the same server and build. The connection class now reports it, the engine
+		/// rolls the transaction back, and the cascade is gone.
 		/// </para>
 		/// <para>
-		/// The corpus also cannot run to its end today, and that is itself one of the recorded families: a PostgreSQL
-		/// transaction is unusable after any statement error, the corpus runs inside one transaction, and the connection class
-		/// does not report the failure - so the first server-side error (the Time one) makes every later case fail with 25P02
-		/// or with a leftover table from the case that could not clean up. About sixty cases are hidden behind it.
-		/// bug-pgsql-connection-discards-the-error-code owns that.
+		/// The other two are <em>no longer reported</em> rather than fixed, which anyone reading this list as a record of what
+		/// has landed needs to know. The corpus records each case's outcome as a row of DeviceCaseResults, a table of the
+		/// corpus library stored on a device, and the whole corpus is one D4 statement, so one transaction; the rollback the
+		/// fix now performs discards every row written in it. So the cases that fail <em>before</em> the first server-side
+		/// failure vanish from the roll-up. After that failure the corpus is no longer inside one transaction, so each later
+		/// case's result row commits for real - which is the same reason the cascade disappeared. The two that went out of
+		/// view: "Next() returned an unexpected row", cases 706 and 707, the ordering family of
+		/// bug-mssql-device-text-columns-lose-characters, whose SQL Server side is still failing in
+		/// <see cref="LiveDeviceTest"/> - four cases of its own there, re-measured 2026-12-08; and case 70, the keyless table of
+		/// Binary, which is now
+		/// refused at compile time with "does not support comparison for the type" and belongs to
+		/// bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device, whose body already names this entry as the one that
+		/// moves to it. Once bug-pgsql-device-time-is-timestamp lands, the first failure moves later in the corpus or goes
+		/// away altogether and both come back into view: whoever lands that ticket re-measures this list.
+		/// </para>
+		/// <para>
+		/// One family recorded here on 2026-11-26 is pinned by neither of those and did not fail in either run on this server:
+		/// "System.UserID compared sensitively" (two cases - PostgreSQL compares a character varying column by the database
+		/// collation, which is case-sensitive, where the corpus expects D4's case-insensitive UserID; the mirror of the
+		/// case-insensitive arm of bug-mssql-device-text-columns-lose-characters, and recorded there). It was seen against
+		/// PostgreSQL 18.7 in a container and not against the 16.2 cluster measured here, whose initdb locale is
+		/// English_United States.1252; a collation difference between the two clusters is the obvious candidate and was not
+		/// measured, so treat the family as real and server-dependent rather than fixed.
 		/// </para>
 		/// <para>
 		/// One family has been removed outright rather than repointed: the current-time one, which was two cases -
 		/// "System.DateTime current time values were not retrieved properly" and its System.Date sibling. Its cause was that
 		/// both SQL devices translated the three current-time operators to the database server's clock, and the fix was to
 		/// stop translating them (bug-device-current-time-comes-from-the-database-clock, landed), so nothing replaces the
-		/// message: it is gone, not changed. It was measured gone against SQL Server, where the same corpus's case 133
-		/// disappeared, and the generated SQL was measured for both devices through PGSQLDeviceTranslationGoldenTests, which
-		/// needs no server; a run here with DATAPHOR_TEST_PGSQL set is what confirms it for PostgreSQL. Were it somehow still
-		/// failing, the roll-up warning below would still carry it - which is why removing an entry is the safe direction and
-		/// keeping one that no longer matches is not.
+		/// message: it is gone, not changed. Measured gone here as well - neither case is in the roll-up above.
 		/// </para>
 		/// </remarks>
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				"bug-mssql-device-text-columns-lose-characters",
-				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
-			),
-			// NOTE: this family is expected to be gone, and to have been replaced. bug-binary-comparison-needs-the-mssql-device
-			// has landed - the engine now orders Binary, so the keyless table device case 70 creates infers its Binary column as its
-			// key and no longer takes the duplicate below. What it does instead was measured without a server, through the recording
-			// device of DeviceTranslationGoldenTests: SQLDevice.CheckSupported refuses the table at compile time, because no SQL
-			// device maps a comparison for System.Binary and a device will not store a table whose key holds a column it cannot
-			// compare. So expect the fixture to fail on this entry with a "does not support comparison for the type" message in the
-			// roll-up instead; bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device owns that, and this entry moves to it
-			// once someone with a PostgreSQL server has seen the new message.
-			(
-				"bug-binary-comparison-needs-the-mssql-device",
-				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
-			),
-			(
 				"bug-pgsql-device-time-is-timestamp",
 				new Regex(@"operator does not exist: time without time zone <> timestamp without time zone", RegexOptions.CultureInvariant)
-			),
-			(
-				"bug-pgsql-connection-discards-the-error-code",
-				new Regex(@"25P02: current transaction is aborted", RegexOptions.CultureInvariant)
 			)
 		];
 
@@ -402,6 +390,107 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>The table the transaction-failure case below creates, qualified: Evaluate runs on a session with no default library.</summary>
+		private const string TransactionFailureTableName = DeviceLibraryName + ".TransactionFailureTest";
+
+		/// <summary>
+		/// A statement the PostgreSQL server rejects, sent straight to the device under test. Deterministic, and it names
+		/// nothing else's bug: the operator simply does not exist, so the server answers 42883 whatever version it is.
+		/// </summary>
+		private const string RejectedStatement =
+			"SQLDevice.SQLExecute('" + DeviceLibraryName + "." + DeviceUnderTestName + "', 'select no_such_function()');";
+
+		/// <summary>
+		/// A statement a PostgreSQL server rejects inside a transaction leaves that transaction gone, and the engine now says
+		/// so: the error an application catches carries <c>DeviceException</c> 114112 (transaction failure, every active
+		/// transaction rolled back), the process is no longer in a transaction, and the row written before the failure is not
+		/// in the table.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-pgsql-connection-discards-the-error-code. PostgreSQL puts a transaction into an aborted
+		/// state after <em>any</em> failed statement; the connection class reported nothing, so the engine still believed it
+		/// had a transaction and issued COMMIT on a doomed one. PostgreSQL turns that commit into a rollback and answers
+		/// without an error - so the application was told its transaction had committed and the server had kept nothing
+		/// (measured on the shipped code 2026-12-08: the commit reported success, the table held no rows). That is what the
+		/// last assertion here is for. This case commits nothing itself - after the fix there is no transaction left to
+		/// commit, and <see cref="IServerProcess.CommitTransaction"/> would raise <em>No transaction in progress for this
+		/// process</em> - so it states the loss as the fact it is: the row is not in the table.
+		/// </para>
+		/// <para>
+		/// This live fixture is the lowest layer that shows it: it takes a real PostgreSQL server to abort a transaction, and
+		/// the corpus case beside it is a roll-up reported as a warning rather than an assertion. The 42883 check is as deep
+		/// as the chain is read, deliberately - the test project cannot reference Npgsql, which arrives with the library, so
+		/// the driver's own exception cannot be named by type here. It is not what distinguishes the fix: the flattening it
+		/// replaced copied the driver's message, SQLSTATE and all, into a bare Exception, so the code was in the chain's text
+		/// before as well (measured 2026-12-08). What this check guards is that the server's own code still reaches an
+		/// application through the longer chain the fix introduces, which is the part a wrapper could quietly drop. The
+		/// transaction-failure code above is the assertion that fails without the fix.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ADeviceErrorInsideATransactionRollsItBack()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("fail a statement inside a transaction on a PostgreSQL device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\ncreate table TransactionFailureTest in {1} {{ ID : Integer, key {{ ID }} }};\r\n",
+					DeviceLibraryName,
+					DeviceUnderTestName
+				)
+			);
+			try
+			{
+				IServerSession session = _instance.Connect();
+				try
+				{
+					IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+					try
+					{
+						process.BeginTransaction(IsolationLevel.CursorStability);
+						process.ExecuteScript(String.Format("insert table {{ row {{ 1 ID }} }} into {0};", TransactionFailureTableName));
+
+						Exception failure = Assert.Catch(() => process.ExecuteScript(RejectedStatement));
+						string chain = FrontendFixture.FlattenMessages(failure);
+
+						Assert.That
+						(
+							FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
+							Is.Not.Null,
+							String.Format("the device did not report the transaction as failed. It raised:\r\n{0}", chain)
+						);
+						Assert.That(chain, Does.Contain("42883"), "the server's SQLSTATE did not survive into the exception the engine raised.");
+						Assert.That(process.InTransaction, Is.False, "the process is still in a transaction the server has already thrown away.");
+					}
+					finally
+					{
+						if (process.InTransaction)
+							process.RollbackTransaction();
+						session.StopProcess(process);
+					}
+				}
+				finally
+				{
+					_instance.Server.Disconnect(session);
+				}
+
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("Count({0})", TransactionFailureTableName)),
+					Is.EqualTo(0),
+					"the row written before the failed statement is in the table, so the transaction was not rolled back after all."
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table TransactionFailureTest;\r\n", DeviceLibraryName));
 			}
 		}
 
@@ -712,6 +801,20 @@ end;
 				_instance.Server.Disconnect(session);
 			}
 		}
+
+		/// <summary>
+		/// The first exception in the chain carrying this Dataphor error code, or null. A copy of
+		/// <c>InProcessTestFixture.FindError</c>, which is protected on a base this fixture does not derive from - it starts a
+		/// server of its own.
+		/// </summary>
+		private static DataphorException FindError(Exception exception, int code)
+		{
+			for (; exception != null; exception = exception.InnerException)
+				if (exception is DataphorException dataphorException && dataphorException.Code == code)
+					return dataphorException;
+			return null;
+		}
+
 
 		/// <summary>One property of a started device, by reflection; see TheDeviceReadsTheServerVersion.</summary>
 		private object DeviceProperty(string deviceName, string name)
