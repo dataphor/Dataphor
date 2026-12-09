@@ -345,19 +345,19 @@ The following table lists some common problems and remedies.
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><p><img src="../images/unavailable.png" width="48" height="48" alt="image" /> Start, Stop, and Auto Start options are grayed and cannot be selected.</p></td>
+<td style="text-align: left;"><p><img src="../images/unavailable.png" width="48" height="48" alt="System tray icon: the Dataphor Service is not installed" /> Start, Stop, and Auto Start options are grayed and cannot be selected.</p></td>
 <td style="text-align: left;"><p>The Dataphor Service has not been installed.</p>
 <p>Install the Dataphor Service, see <a href="#manual-installation">Installing the Dataphor Service</a>.</p></td>
 </tr>
 <tr>
-<td style="text-align: left;"><p><img src="../images/stopped.png" width="48" height="48" alt="image" /> Dataphor clients cannot connect to the server.</p></td>
+<td style="text-align: left;"><p><img src="../images/stopped.png" width="48" height="48" alt="System tray icon: the Dataphor Service is stopped" /> Dataphor clients cannot connect to the server.</p></td>
 <td style="text-align: left;"><p>Server is stopped.</p>
 <p>Start the server.</p>
 <p>If the server is running and clients still cannot connect, see the next item.</p>
 <p>If the server cannot be started (request times out) try changing the port setting of the server.</p></td>
 </tr>
 <tr>
-<td style="text-align: left;"><p><img src="../images/running.png" width="48" height="48" alt="image" /> Dataphor clients cannot connect to the server.</p></td>
+<td style="text-align: left;"><p><img src="../images/running.png" width="48" height="48" alt="System tray icon: the Dataphor Service is running" /> Dataphor clients cannot connect to the server.</p></td>
 <td style="text-align: left;"><p>Server configuration does not match connect request from client.</p>
 <p>Verify the configuration of the server and that the client requests match the port number and host name of the Dataphor Server.</p></td>
 </tr>

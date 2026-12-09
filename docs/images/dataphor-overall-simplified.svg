@@ -77,6 +77,12 @@
 	.st88{fill:url(#SVGID_32_);}
 	.st89{fill:url(#SVGID_33_);}
 	.st90{fill:url(#SVGID_34_);}
+	/* NOTE: accepted tradeoff - this caption is 11px where every sibling cylinder
+	   caption is 19.423px (.st8). "PostgreSQL" is the longest device name in the row
+	   and the cylinder body is only 58.9 units wide; measured in Edge it is 64.6 units
+	   at 13px and 60.3 at 12px, so anything above 11px crosses the cylinder outline.
+	   The size difference was weighed against overhanging text and kept. Revisit if the
+	   cylinders are ever redrawn wider or the row is re-spaced. */
 	.st92{font-size:11px;text-anchor:middle;}
 </style>
 <rect class="st0" width="612" height="792"/>
