@@ -13,7 +13,7 @@ create type .System.Graphic
  {
   AsDisplayString : System.String
     }selector  class "System.GraphicAsDisplayStringSelectorNode"
-} class "System.ObjectConveyor" tags { Frontend.ElementType = "Image", Frontend.Grid.ElementType = "ImageColumn" } static tags { Catalog.Comment = "System Graphic", DAE.AsDisplayString = "AsDisplayString" };
+} class "System.BinaryConveyor" tags { Frontend.ElementType = "Image", Frontend.Grid.ElementType = "ImageColumn" } static tags { Catalog.Comment = "System Graphic", DAE.AsDisplayString = "AsDisplayString" };
 ```
 
 **Declarations**

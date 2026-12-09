@@ -142,7 +142,7 @@ The \<join clause\> is optional and specifies an additional table to bring in to
 
 The \<where clause\> is optional and specifies a filter that is applied to the rows in the result. Only rows for which the expression specified by \<conditional expression\> evaluates to true appear in the result. Values of columns for the row being processed are accessible within the expression by name. Note that references to column aliases are not allowed, only columns of actual tables in the query can be referenced. This limitation can be worked around using a nested from, which is one of the reasons it is so useful.
 
-#### By Clause
+#### Group By Clause
 
 The \<group by clause\> is optional, so long as the \<column expression commalist\> contains no aggregate operator invocations, or contains only aggregate operator invocations. If there is a mixture of aggregate and non-aggregate expressions, the group by clause must specify all the non-aggregate expressions.
 
@@ -150,7 +150,7 @@ The \<group by clause\> is optional, so long as the \<column expression commalis
 
 The \<having clause\> is optional, and specifies a filter that is applied to the rows in the result after any aggregation in the query. As with the \<where clause\>, references to column aliases are not allowed, but references to the aggregate operator invocations are.
 
-#### By Clause
+#### Order By Clause
 
 The \<order by clause\> is optional, and specifies an overall ordering for the result.
 
@@ -220,9 +220,7 @@ DB2 database systems use a dialect of SQL which we will call DB2 SQL. This diale
 
 Nested froms are allowed in DB2 SQL, but the nested expression may not reference columns in the main query unless the keyword **TABLE** is specified as part of the nested from definition. This seems to be a general solution to the problem, and so it is little more than a peculiarity.
 
-## Mapping an SQL Query
-
-Into D4Mapping an SQL Query Into D4
+## Mapping an SQL Query Into D4
 
 In order to show how an arbitrary SQL statement can be expressed in D4, it is useful to have a sample database definition to work with. The sample is given in D4, but the syntax is similar to SQL and the semantics should be clear:
 

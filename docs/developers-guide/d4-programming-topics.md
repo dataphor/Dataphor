@@ -12,8 +12,8 @@ create type System.String
     representation String 
     { 
         Value : String 
-            read class "System.ScalarReadAccessor"
-            write class "System.ScalarWriteAccessor"
+            read class "System.ScalarReadAccessorNode"
+            write class "System.ScalarWriteAccessorNode"
     } class "System.ScalarSelectorNode",
     representation Unicode
     {
@@ -26,7 +26,7 @@ create type System.String
         UTF8 : list(System.Byte)
             read class "System.SystemStringReadUTF8Node"
             write class "System.SystemStringWriteUTF8Node"
-    } class "System.SystemStringUTF8Node,
+    } class "System.SystemStringUTF8Node",
     representation ASCII
     {
         ASCII : list(System.Byte)
@@ -323,17 +323,17 @@ create type Time
     };
 ```
 
-`System.TimeSpan` has seven possible representations:
+`System.TimeSpan` has eight possible representations:
 
 - `TimeSpan`
 
   The TimeSpan representation is the default representation for the TimeSpan type, and has five properties:
 
-  - `DaysPart`
-  - `HoursPart`
-  - `MinutesPart`
-  - `SecondsPart`
-  - `MillisecondsPart`
+  - `Day`
+  - `Hour`
+  - `Minute`
+  - `Second`
+  - `Millisecond`
 
   corresponding to the days, hours, minutes, seconds, and milliseconds components of the `TimeSpan`, respectively.
 
@@ -343,27 +343,27 @@ create type Time
   TimeSpan(10, 2, 55, 30, 12)
   ```
 
-  builds the `TimeSpan` value of 10 days, 2 hours, 55 minutes, 30 seconds, and 12 milliseconds. In addition to the basic selector, the Dataphor Server defines overloads for the `TimeSpan` operator, which allow the secondary arguments to be ommitted:
+  builds the `TimeSpan` value of 10 days, 2 hours, 55 minutes, 30 seconds, and 12 milliseconds. In addition to the basic selector, the Dataphor Server defines overloads for the `TimeSpan` operator, which allow the secondary arguments to be omitted:
 
   ```d4
   TimeSpan
   (
-      ADaysPart : Integer,
-      AHoursPart : Integer,
-      AMinutesPart : Integer,
-      ASecondsPart : Integer
+      ADays : Integer,
+      AHours : Integer,
+      AMinutes : Integer,
+      ASeconds : Integer
   );
 
   TimeSpan
   (
-      ADaysPart : Integer,
-      AHoursPart : Integer,
-      AMinutesPart : Integer
+      ADays : Integer,
+      AHours : Integer,
+      AMinutes : Integer
   );
 
-  TimeSpan(ADaysPart : Integer, AHoursPart : Integer);
+  TimeSpan(ADays : Integer, AHours : Integer);
 
-  TimeSpan(ADaysPart : Integer);
+  TimeSpan(ADays : Integer);
   ```
 
   As with all possible representations, each of these components can be updated independently of the others. Note that this is only a shorthand for an equivalent selector invocation:
@@ -371,9 +371,9 @@ create type Time
   ```d4
   begin
       var LTimeSpan : TimeSpan := TimeSpan(10, 5);
-      LTimeSpan.Hours := 6;
+      LTimeSpan.Hour := 6;
       // Equivalent selector invocation
-      LTimeSpan := TimeSpan(LTimeSpan.Days, 6);
+      LTimeSpan := TimeSpan(LTimeSpan.Day, 6);
   end;
   ```
 
@@ -406,40 +406,44 @@ create type Time
 
   The `Ticks` representation has a single property called `Ticks` which is the total number of ticks in the given `TimeSpan` expressed as a long value.
 
-`System.DateTime` introduces the default representation `DateTime`. This representation has seven properties:
+- `AsString`
 
-- `YearsPart`
-- `MonthsPart`
-- `DaysPart`
-- `HoursPart`
-- `MinutesPart`
-- `SecondsPart`
+  The `AsString` representation has a single property called `AsString` which is the `TimeSpan` rendered as text. It is the representation named by the `DAE.AsString` tag on the type, so it is also what the presentation layer uses to display a `TimeSpan`.
+
+`System.DateTime` introduces the default representation `DateTime`. This representation has six properties:
+
+- `Year`
+- `Month`
+- `Day`
+- `Hour`
+- `Minute`
+- `Second`
 
 corresponding to the years, months, days, hours, minutes, and seconds of the `DateTime`, respectively.
 
 The `DateTime` selector takes a value for each of these properties in order to construct a `DateTime` value. For example:
 
 ```d4
-DateTime(2002, 9, 23, 7, 35, 15, 0);
+DateTime(2002, 9, 23, 7, 35, 15);
 ```
 
-builds the `DateTime` value September 23, 2002 at 7:35:15 AM. In addition to the basic selector, the Dataphor Server defines overloads for the `DateTime` operator which allow the secondary arguments to be ommitted:
+builds the `DateTime` value September 23, 2002 at 7:35:15 AM. In addition to the basic selector, the Dataphor Server defines overloads for the `DateTime` operator which allow the secondary arguments to be omitted:
 
 ```d4
 DateTime
 (
-    AYearsPart : Integer,
-    AMonthsPart : Integer,
-    ADaysPart : Integer,
-    AHoursPart : Integer,
-    AMinutesPart : Integer
+    AYears : Integer,
+    AMonths : Integer,
+    ADays : Integer,
+    AHours : Integer,
+    AMinutes : Integer
 );
 
 DateTime
 (
-    AYearsPart : Integer,
-    AMonthsPart : Integer,
-    ADaysPart : Integer
+    AYears : Integer,
+    AMonths : Integer,
+    ADays : Integer
 );
 ```
 
@@ -449,10 +453,10 @@ As with all scalar types, the properties of all possible representations are ava
 begin
     var LTimeSpan : TimeSpan := Days(10.5);
     /* 
-       HoursPart is available even though the 
+       Hour is available even though the 
        Days selector was used to build the value
     */
-    raise Error(LTimeSpan.HoursPart.ToString()); 
+    raise Error(LTimeSpan.Hour.ToString()); 
 end;
 ```
 

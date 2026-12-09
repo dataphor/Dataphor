@@ -287,7 +287,7 @@ Binary expressions in RealSQL have the following syntax:
 
 #### Arithmetic Expression
 
-An arithmetic expression consists of two operands separataed by one of the built-in arithmetic operators of the langauge. For a complete description of these operators, refer to the D4 Language Guide.
+An arithmetic expression consists of two operands separated by one of the built-in arithmetic operators of the language. For a complete description of these operators, refer to the D4 Language Guide.
 
 Arithmetic expressions in RealSQL have the following syntax:
 
@@ -354,13 +354,16 @@ Factors in RealSQL have the following syntax:
 
 #### Operator Invocation
 
-An operator invocation in RealSQL consists of the name of the operator to be invoked followed by a comma separated list of arguments to the operator in parentheses. These arguments may be expressions in themselves. Note that unlike D4, operators which take variable arguments may not be invoked, because RealSQL has no imperative mechanism for declaring a variable. Besides this restriction, any operator of D4 which returns a value may be invoked within a RealSQL expression.
+An operator invocation in RealSQL consists of the name of the operator to be invoked followed by a comma separated list of arguments to the operator in parentheses. These arguments may be expressions in themselves. Note that unlike D4, operators which take variable arguments may not be invoked. The restriction is enforced when RealSQL is translated into D4, not by the grammar: the parser accepts the `var` marker on an argument, and the translator then rejects the whole statement with `Unknown expression class "ParameterExpression"`. Besides this restriction, any operator of D4 which returns a value may be invoked within a RealSQL expression.
 
 Operator invocations in RealSQL have the following syntax:
 
 ```bnf
 <operator invocation> ::=
-    <identifier>"("<expression commalist>")"
+    <identifier>"("<actual parameter commalist>")"
+
+<actual parameter> ::=
+    [var] <expression>
 ```
 
 #### Aggregate Operator Invocation

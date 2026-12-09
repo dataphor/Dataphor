@@ -111,8 +111,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The conveyor class named on a scalar type's create statement is one the port chose, not the one 3.1 named.
 		/// One type today: System.Error moved from System.BOPObjectConveyor to System.ErrorConveyor, because BOP cannot
-		/// represent an exception and so no client program could read an error value. The published page names neither
-		/// (it says System.ObjectConveyor), so the page disagreed before the change as well.
+		/// represent an exception and so no client program could read an error value. The published page named neither:
+		/// it said System.ObjectConveyor, which no catalog has ever had, so the page disagreed before the change as
+		/// well. bug-guide-examples-contradict-the-engine corrected it to the class the catalog names, so the page no
+		/// longer differs on this line; the family stays on the entry to record that the class the page now names is
+		/// the one the port chose and not 3.1's.
 		/// </summary>
 		ConveyorClassChangedByThePort
 	}
@@ -570,10 +573,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			new ReferenceDifference("types/System.Date.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.DateTime.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.Decimal.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
-			// The one type whose create statement the port changed: the conveyor class. The published page names
+			// The one type whose create statement the port changed: the conveyor class. The page used to name
 			// System.ObjectConveyor, which no catalog has ever had - 3.1 named System.BOPObjectConveyor and 4.0 names
-			// System.ErrorConveyor - so the page disagreed before the port and still does, for the same reason plus this
-			// one. The change itself is in docs/migration-notes.md.
+			// System.ErrorConveyor - and bug-guide-examples-contradict-the-engine corrected it to the catalog's class,
+			// so the copy-script shape is all that is left of the disagreement. The change itself is in
+			// docs/migration-notes.md.
 			new ReferenceDifference("types/System.Error.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape, ReferenceDifferenceFamily.ConveyorClassChangedByThePort),
 			new ReferenceDifference("types/System.Graphic.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),
 			new ReferenceDifference("types/System.Guid.md#Type Declaration", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.CopyScriptShape),

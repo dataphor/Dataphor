@@ -500,8 +500,8 @@ operator <type name>.Read<property name>
 The following example illustrates the use of a read accessor:
 
 ```d4
-// sets LInteger to the value of the DaysPart property of a TimeSpan
-LInteger = LTimeSpan.DaysPart;
+// sets LInteger to the value of the Day property of a TimeSpan
+LInteger := LTimeSpan.Day;
 ```
 
 ##### Write Accessor
@@ -523,8 +523,8 @@ operator <type name>.Write<property name>
 The following example illustrates the use of a write accessor:
 
 ```d4
-// sets the value of the DaysPart property of the LTimeSpan variable
-LTimeSpan.DaysPart := 100;
+// sets the value of the Day property of the LTimeSpan variable
+LTimeSpan.Day := 100;
 ```
 
 ### Native Accessors

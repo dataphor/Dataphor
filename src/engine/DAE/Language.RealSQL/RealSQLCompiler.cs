@@ -907,6 +907,12 @@ namespace Alphora.Dataphor.DAE.Language.RealSQL
 				return expression;
 			else if (expression is QueryExpression)
 				return CompileQueryExpression(plan, (QueryExpression)expression);
+			// NOTE: a `var` actual parameter reaches this else. RealSQLParser.ActualParameter accepts
+			// `var` and builds a ParameterExpression, and nothing above handles one, so the user is
+			// told `Unknown expression class "ParameterExpression"` - an internal AST class name. The
+			// restriction itself is intended (see docs/developers-guide/realsql.md, Operator
+			// Invocation); only the wording is poor. If RealSQL ever gets real users, give this arm a
+			// message that names `var`.
 			else
 				throw new LanguageException(LanguageException.Codes.UnknownExpressionClass, expression.GetType().Name);
 		}

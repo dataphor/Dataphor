@@ -11,8 +11,12 @@ create type .System.Error
         Code : System.Integer,
         Message : System.String,
         InnerError : System.Error
-    } selector  class "System.SystemErrorSelectorNode"
-} class "System.ObjectConveyor" static tags { Catalog.Comment = "System Error" };
+    } selector  class "System.SystemErrorSelectorNode",
+    representation AsDisplayString
+    {
+        AsDisplayString : System.String
+    } selector  class "System.ErrorAsDisplayStringSelectorNode"
+} class "System.ErrorConveyor" static tags { Catalog.Comment = "System Error", DAE.AsDisplayString = "AsDisplayString" };
 ```
 
 **Declarations**
