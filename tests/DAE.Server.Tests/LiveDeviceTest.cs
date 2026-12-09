@@ -234,7 +234,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// Thirty bytes - 1 to 30 - because thirty is the default of the Storage.Length tag the device reads, so the column is
 		/// <c>binary(30)</c> and a value of exactly that length round-trips byte for byte. A shorter value comes back zero-padded
 		/// to the declared length, which SQL Server does to every fixed-length binary column, and the assertion would then be
-		/// about that padding rather than about the device.
+		/// about that padding rather than about the device. Measured 2026-12-09 on SQL Server 2016 LocalDB with a four-byte
+		/// write: it reads back as thirty bytes, and a restriction finds the row by the padded value and not by the value that
+		/// was written - so the padding is consistent, the stored value being what both the database and the engine see, and
+		/// there is nothing here for a second case to pin that SQL Server does not already guarantee.
 		/// </remarks>
 		private const string ByteArrayValue = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0e";
 
@@ -251,8 +254,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// A case in C# rather than one in the corpus because the corpus cannot reach it: the translation goldens pin a corpus
 		/// shared by both SQL devices and so built from system scalar types only, and the device-coverage corpus's own
 		/// MSSQLBinary cases do not insert a value selected in D4. The read-back compares the bytes in the engine rather than in
-		/// D4, so that what is asserted is the device's own round trip and not the pushed-down comparison of this type, which is
-		/// a separate question (see the note at the top of MSSQLInstructionNodes.cs). The table is dropped again, because this
+		/// D4, so that what is asserted is the device's own round trip and not the comparison of this type: the device maps that
+		/// (SQLDevice.iEqual over SQLDevice.MSSQLBinary, in this device library's SystemCatalog.d4) and so evaluates it in the
+		/// database, over the value the column holds rather than over the value that was written - and on a fixed-length column
+		/// those differ for a short value, as ByteArrayValue's remarks record. The table is dropped again, because this
 		/// fixture's database is emptied only at the start of a run. The sibling of
 		/// <see cref="LivePGSQLDeviceTest.TheDeviceRoundTripsAByteArrayColumn"/>.
 		/// </remarks>

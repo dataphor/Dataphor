@@ -375,8 +375,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the SQL Server device's own scalar type, so they are not applicable to this device, and the translation goldens pin
 		/// a corpus shared by both devices that has no column of this type. The read-back compares the bytes in the engine
 		/// rather than in D4 - through TestServerInstance.Evaluate, which the SQL Server sibling uses too - so that what is
-		/// asserted is the device's own round trip and not the pushed-down comparison of this type, which is a separate open
-		/// question (bug-binary-comparison-needs-the-mssql-device). The table is dropped
+		/// asserted is the device's own round trip and not the comparison of this type: the device maps that (SQLDevice.iEqual
+		/// over SQLDevice.MSSQLBinary, in this device library's SystemCatalog.d4) and so evaluates it in the database, over the
+		/// value the column holds rather than over the value that was written - the same value here, this device's column
+		/// being plain bytea and so not padded the way the SQL Server sibling's fixed-length column is. The table is dropped
 		/// again, because this fixture's database is emptied only at the start of a run.
 		/// </remarks>
 		[Test]
