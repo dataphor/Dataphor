@@ -338,6 +338,33 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// A command lets go of its connection even where cancelling it fails - which is the case, a connection whose
+		/// channel has faulted, in which a command left attached would be held for the rest of that connection's life.
+		/// </summary>
+		[Test]
+		public void ACommandReleasesItsConnectionEvenWhereCancelFails()
+		{
+			using (DAEConnection connection = OpenConnection())
+			{
+				CancelThrowingCommand command = new CancelThrowingCommand("select ProviderCommandDispose", connection);
+
+				Assert.That(() => command.Dispose(), Throws.InstanceOf<InvalidOperationException>(), "This command's Cancel is the test's own, and throws.");
+				Assert.That(command.Connection, Is.Null, "Dispose left the command on its connection, so the connection is still holding it.");
+			}
+		}
+
+		/// <summary>A command whose Cancel fails, as one unpreparing its plan over a faulted channel does.</summary>
+		private class CancelThrowingCommand : DAECommand
+		{
+			public CancelThrowingCommand(string commandText, DAEConnection connection) : base(commandText, connection) { }
+
+			public override void Cancel()
+			{
+				throw new InvalidOperationException("Cancel failed.");
+			}
+		}
+
+		/// <summary>
 		/// A parameter given a value and no type is declared to the engine as the Dataphor type of that value, so the
 		/// convenience overload every ADO.NET consumer reaches for - Parameters.Add(name, value) - works for a value of
 		/// any mapped type and not only for a string.

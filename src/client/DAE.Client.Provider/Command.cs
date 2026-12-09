@@ -63,23 +63,41 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 
 		protected override void Dispose(bool disposing)
 		{
-			// Both of these touch other managed objects - Cancel unprepares the plan through the connection's process,
-			// and letting go of the connection goes through the DbConnection setter - so neither may run on the path
+			// Releasing touches other managed objects - Cancel unprepares the plan through the connection's process, and
+			// letting go of the connection goes through the DbConnection setter - so it may not run on the path
 			// Component's finalizer takes. A command and the connection it is attached to reference each other (the
 			// command holds the connection; the connection's BeforeClose holds a delegate on the command), so an
 			// undisposed pair is finalized as one cycle with no ordering between its members, and an exception on the
 			// finalizer thread ends the process. The cost is that a command never disposed leaves its plan for the
 			// server to release when its process stops - which is the ADO.NET expectation to dispose, not a defect here.
-			if (disposing)
+			try
+			{
+				if (disposing)
+					Release();
+			}
+			finally
+			{
+				base.Dispose(disposing);
+			}
+		}
+
+		/// <summary> Gives up what the command holds: its prepared plan at the server, and its place on its connection. </summary>
+		private void Release()
+		{
+			try
 			{
 				// Cancel first: the Connection setter refuses a prepared command and Cancel is what unprepares it.
 				Cancel();
-				// Through the property, which is the one place that unsubscribes from the connection's BeforeClose.
-				// Without it the connection holds every command ever made on it for as long as the connection object
-				// lives - not merely until it closes - so a using block round a command inside a loop accumulates.
+			}
+			finally
+			{
+				// Through the property, which is the one place that unsubscribes from the connection's BeforeClose. Without
+				// it the connection holds every command ever made on it for as long as the connection object lives - not
+				// merely until it closes - so a using block round a command inside a loop accumulates. In the finally
+				// because a Cancel that fails - unpreparing a plan over a connection whose channel has faulted - is the
+				// case where the command would otherwise be held for the rest of the connection's life.
 				Connection = null;
 			}
-			base.Dispose(disposing);
 		}
 
 		private bool _designTimeVisible;
@@ -529,6 +547,9 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 			return Add(new DAEParameter(parameterName, type));
 		}
 
+		// NOTE: Add(name, 0) does not reach here - C# converts the literal 0 to DAEDbType, which is a better conversion
+		// target than object, so that call binds to the overload above and declares a Raw parameter with no value.
+		// A non-constant int, and any other literal, bind here. bug-provider-untyped-parameter-can-get-the-wrong-type.
 		public int Add(string parameterName, object value)
 		{
 			return Add(new DAEParameter(parameterName, value));
@@ -764,6 +785,10 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		{
 			// NOTE: these pairs are DAEDataReader.GetNativeType's read backwards, and nothing checks that the two agree;
 			// if a Dataphor type is ever added there, add its CLR type here too or a value of it will not round-trip.
+			// NOTE: double and float are absent on purpose, and adding them here alone would make things worse: Decimal's
+			// native representation is a CLR decimal and nothing between here and the engine converts a value, so a
+			// double inferred as Decimal would reach the engine as a mismatched native rather than as text.
+			// bug-provider-untyped-parameter-can-get-the-wrong-type owns both halves.
 			switch (value)
 			{
 				case bool _ : dAEDbType = DAEDbType.Boolean; return true;

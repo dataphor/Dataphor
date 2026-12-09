@@ -19,7 +19,7 @@ if (_plan == null)
 IServerCursor cursor = ((IServerExpressionPlan)_plan).Open(_dAERuntimeParams);
 ```
 
-`src/client/DAE.Client.Provider/Command.cs:296`. `ServerExpressionPlan.Open` casts the compiled plan's node to a cursor node, which only a table-valued expression has, so a scalar expression comes back as an untranslated .NET cast failure from inside the engine:
+`src/client/DAE.Client.Provider/Command.cs:329` (the line moved: `bug-provider-command-connection-lifetime` added to the file above it). `ServerExpressionPlan.Open` casts the compiled plan's node to a cursor node, which only a table-valued expression has, so a scalar expression comes back as an untranslated .NET cast failure from inside the engine:
 
 ```
 select 1                      -> System.InvalidCastException: Unable to cast object of type
