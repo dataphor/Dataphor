@@ -526,7 +526,11 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private Bitmap LoadBitmap(string resourceName)
 		{
-			Stream manifestResourceStream = GetType().Assembly.GetManifestResourceStream(resourceName);
+			// typeof(Dataphoria).Assembly, not GetType().Assembly: these bitmaps live in this assembly only, so a
+			// subclass of the development environment declared in another assembly would get the throw below instead
+			// of its toolbar images. This class is public and not sealed, so such a subclass is possible; unlike the
+			// derived designer D4Editor.InitializeStatusBar names, nothing in the product invites one.
+			Stream manifestResourceStream = typeof(Dataphoria).Assembly.GetManifestResourceStream(resourceName);
 			if (manifestResourceStream != null)
 			{
 				var result = new Bitmap(manifestResourceStream);

@@ -144,6 +144,10 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				if (!connection.HasTable("DAEServerInfo"))
 				{
 					// run the SystemStoreCatalog sql script
+					// The run-time class is deliberate here, where the rest of the product names its own assembly with
+					// typeof: each store - SQLite, SQL Server, PostgreSQL - embeds its own copy of this seed script, so
+					// the store object's assembly is exactly the one to ask, and a store brought by an extension is
+					// expected to bring one too. StoreContractTests.SeedCatalogSchema asserts that, per store.
 					using (Stream stream = _store.GetType().Assembly.GetManifestResourceStream("Alphora.Dataphor.DAE.SystemStoreCatalog.sql"))
 					{
 						connection.ExecuteScript(new StreamReader(stream).ReadToEnd());

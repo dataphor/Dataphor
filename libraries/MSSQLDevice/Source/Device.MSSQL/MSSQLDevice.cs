@@ -189,7 +189,11 @@ if not exists (select * from sysdatabases where name = '{0}')
             base.RegisterSystemObjectMaps(process);
 
             // Perform system type and operator mapping registration
-            using (Stream stream = GetType().Assembly.GetManifestResourceStream("SystemCatalog.d4"))
+            // typeof(MSSQLDevice).Assembly, not GetType().Assembly: this script is embedded in this assembly
+            // only, so in a device class derived from this one in another assembly the stream came back null and
+            // the StreamReader below threw - such a device registered no type or operator maps and could not be
+            // created at all.
+            using (Stream stream = typeof(MSSQLDevice).Assembly.GetManifestResourceStream("SystemCatalog.d4"))
             {
 #if USEISTRING
 				RunScript(AProcess, String.Format(new StreamReader(stream).ReadToEnd(), Name, IsCaseSensitive.ToString().ToLower(), IsMSSQL70.ToString().ToLower(), IsAccess.ToString().ToLower()));
@@ -285,7 +289,9 @@ if not exists (select * from sysdatabases where name = '{0}')
                 {
                     using (SQLCommand command = connection.CreateCommand(false))
                     {
-                        using (Stream stream = GetType().Assembly.GetManifestResourceStream("SystemCatalog.sql"))
+                        // typeof(MSSQLDevice).Assembly, not GetType().Assembly: this script is embedded in this
+                        // assembly only; RegisterSystemObjectMaps above says what a derived device saw.
+                        using (Stream stream = typeof(MSSQLDevice).Assembly.GetManifestResourceStream("SystemCatalog.sql"))
                         {
                             foreach (
                                 string batch in SQLUtility.ProcessBatches(new StreamReader(stream).ReadToEnd(), "go"))

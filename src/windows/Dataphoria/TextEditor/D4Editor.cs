@@ -729,7 +729,10 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			};
 
 			const string cResourceName = "Alphora.Dataphor.Dataphoria.Images.Rider.gif";
-			Stream manifestResourceStream = GetType().Assembly.GetManifestResourceStream(cResourceName);
+			// typeof(D4Editor).Assembly, not GetType().Assembly: the animation lives in this assembly only, so a
+			// designer class derived from this one in another assembly - which the catalog's Designers table lets an
+			// application register - got a null stream here and failed the assertion below while being built.
+			Stream manifestResourceStream = typeof(D4Editor).Assembly.GetManifestResourceStream(cResourceName);
 			Error.AssertFail(manifestResourceStream != null, "Resource must exist: " + cResourceName);
 			_workingAnimation = 
 				new PictureBox

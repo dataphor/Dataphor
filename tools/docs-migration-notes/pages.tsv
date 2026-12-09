@@ -139,6 +139,7 @@ docs/migration-notes/extensions-catalog.md	19ee39cf897a	A `Schema.Object` subcla
 docs/migration-notes/extensions-catalog.md	e01bd572e0f1	Every engine in a program numbers its own
 docs/migration-notes/extensions-catalog.md	5c05f107847f	A repository engine - an `Engine` that is
 docs/migration-notes/extensions-catalog.md	fcdb19f9f3f2	New public members for the summary each table
+docs/migration-notes/extensions-catalog.md	4464842ce09b	The `Version` column of `System.ServerSettings` reports the engine's
 docs/migration-notes/extensions-client-and-protocol.md	1883943b5abb	`ServiceUtility` (assembly `Alphora.Dataphor.DAE.Host`) gained one member: `bool TryGetServiceStatus(string
 docs/migration-notes/extensions-client-and-protocol.md	64c63380dff1	`ServiceUtility` and the `ServiceStatus` enum moved out of
 docs/migration-notes/extensions-client-and-protocol.md	2e8bf8237b8a	Removed public members tied to .NET Remoting: `RemoteServer`
@@ -283,6 +284,7 @@ docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.Activ
 docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
 docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the
+docs/migration-notes/extensions-user-interface.md	1c10cef11a70	**A designer class derived from `D4Editor`, and a
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	e26b3dafd915	The PostgreSQL device now recognises the names PostgreSQL
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	16848db5204e	A text column adopted from a database the
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
@@ -291,4 +293,5 @@ docs/migration-notes/devices-and-connections.md	22ab5e733b51	A money amount of a
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	473c465afe0e	The SQL Server device now declares a Unicode
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	4ee56fc0980d	The PostgreSQL device now declares a `Money` column
 docs/migration-notes/devices-and-connections.md	3441c601345c	A D4 `Time` column on a PostgreSQL device
+docs/migration-notes/devices-and-connections.md	0bcdafb7ac3d	**A device class derived from `MSSQLDevice` or `PostgreSQLDevice`
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	cfd6bd7cfb71	A PostgreSQL device now adopts a `time` column,

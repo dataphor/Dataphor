@@ -247,12 +247,16 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			// icon - and, with the window open, the bitmap - it replaces is not disposed; the finalizer releases the
 			// native handle, so this is handle churn rather than a leak. If it ever shows up in a handle count, set the
 			// images only when _serviceStatus has changed.
-			Icon icon = new Icon(this.GetType().Assembly.GetManifestResourceStream(iconName));
+			// typeof(ApplicationForm).Assembly, not GetType().Assembly, here and for the bitmap below: both images
+			// live in this assembly only, so a subclass declared in another assembly would get a null stream and
+			// throw. Nothing can be such a subclass - DAEConfigUtil is an executable nothing references - so this
+			// follows the rule the rest of the product follows rather than fixing a fault anyone could reach.
+			Icon icon = new Icon(typeof(ApplicationForm).Assembly.GetManifestResourceStream(iconName));
 			_trayIcon.Icon = icon;
 
 			if (_mainFormIsShowing == true)
 			{
-				Bitmap bitmap = new Bitmap(this.GetType().Assembly.GetManifestResourceStream(bMPName));
+				Bitmap bitmap = new Bitmap(typeof(ApplicationForm).Assembly.GetManifestResourceStream(bMPName));
 				bitmap.MakeTransparent(System.Drawing.Color.White);
 				_mainForm.ServerStatusPicture.Image = bitmap;
 			}

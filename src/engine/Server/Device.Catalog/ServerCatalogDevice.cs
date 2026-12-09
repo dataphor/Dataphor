@@ -152,7 +152,10 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		{
 			DAE.Server.Server server = (DAE.Server.Server)program.ServerProcess.ServerSession.Server;
 			row[0] = server.Name;
-			row[1] = GetType().Assembly.GetName().Version.ToString();
+			// typeof(ServerCatalogDevice).Assembly, not GetType().Assembly: this column reports the engine's version,
+			// and Engine.CreateCatalogDevice is virtual - so a Server subclass returning a catalog device of its own,
+			// declared in another assembly, made the server report that extension's version as the product's.
+			row[1] = typeof(ServerCatalogDevice).Assembly.GetName().Version.ToString();
 			row[2] = server.LogErrors;
 			row[3] = server.Catalog.TimeStamp;
 			row[4] = server.CacheTimeStamp;

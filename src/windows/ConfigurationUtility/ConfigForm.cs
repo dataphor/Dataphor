@@ -47,7 +47,11 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			InitializeComponent();
 
 			// Don't know why this is all messed up, but I'll put it here.
-			this.Icon = new Icon(this.GetType().Assembly.GetManifestResourceStream(Alphora.Dataphor.DAE.Service.ConfigurationUtility.MainForm.WindowIconName));;
+			// typeof(ConfigForm).Assembly, not GetType().Assembly: the window icon lives in this assembly only, so a
+			// subclass declared in another assembly would get a null stream and throw in its own constructor. As with
+			// ApplicationForm.SetImages, nothing can be such a subclass; this follows the rule rather than fixing a
+			// reachable fault.
+			this.Icon = new Icon(typeof(ConfigForm).Assembly.GetManifestResourceStream(Alphora.Dataphor.DAE.Service.ConfigurationUtility.MainForm.WindowIconName));;
 		}
 
 		public int Port

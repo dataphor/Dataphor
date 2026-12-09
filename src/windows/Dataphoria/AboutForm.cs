@@ -40,7 +40,9 @@ namespace Alphora.Dataphor.Dataphoria
 			FColumnHeader1.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader1.Width);
 			FColumnHeader2.Width = DAE.Client.Controls.DisplayScale.Dots(FColumnHeader2.Width);
 
-			FTxtVersion.Text = this.GetType().Assembly.GetName(false).Version.ToString();
+			// typeof(AboutForm).Assembly, not GetType().Assembly: the version wanted here is this program's, so a
+			// subclass of this form declared in another assembly must not report that assembly's version instead.
+			FTxtVersion.Text = typeof(AboutForm).Assembly.GetName(false).Version.ToString();
 
             
             string path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);            

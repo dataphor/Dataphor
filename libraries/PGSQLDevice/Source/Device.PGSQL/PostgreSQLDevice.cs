@@ -133,7 +133,11 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
             base.RegisterSystemObjectMaps(process);
 
             // Perform system type and operator mapping registration
-            using (Stream stream = GetType().Assembly.GetManifestResourceStream("SystemCatalog.d4"))
+            // typeof(PostgreSQLDevice).Assembly, not GetType().Assembly: this script is embedded in this
+            // assembly only, so in a device class derived from this one in another assembly the stream came back
+            // null - and the null check below then skipped the registration silently, leaving the device with no
+            // type or operator maps at all.
+            using (Stream stream = typeof(PostgreSQLDevice).Assembly.GetManifestResourceStream("SystemCatalog.d4"))
             {
                 if (stream != null)
                 {
@@ -270,7 +274,9 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 {
                     using (SQLCommand command = connection.CreateCommand(false))
                     {
-                        using (Stream stream = GetType().Assembly.GetManifestResourceStream("SystemCatalog.sql"))
+                        // typeof(PostgreSQLDevice).Assembly, not GetType().Assembly: this script is embedded in
+                        // this assembly only; RegisterSystemObjectMaps above says what a derived device saw.
+                        using (Stream stream = typeof(PostgreSQLDevice).Assembly.GetManifestResourceStream("SystemCatalog.sql"))
                         {
                             if (stream != null)
                             {
