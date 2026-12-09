@@ -90,11 +90,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>Every message in an exception chain, so that an assertion can look for text the engine wrapped.</summary>
-		// NOTE: this assembly walks an exception chain in seven places - CoverageScripts.ErrorText, the four copies of
-		// FindError, CatalogStoreConcurrencyTest.Innermost and this. Each is a few lines and none is wrong, and rather
-		// than adding an eighth, SamplesCorpusTest (which is not a FrontendFixture) calls this one, which is why it is
-		// public. A ninth caller is the point at which the assembly should get one shared helper and these six should
-		// drain into it.
+		// NOTE: this assembly walks an exception chain in nine places - CoverageScripts.ErrorText, the six copies of
+		// FindError, CatalogStoreConcurrencyTest.Innermost and this. Each is a few lines and none is wrong, and a caller
+		// that cannot inherit one calls a public one rather than copying it: SamplesCorpusTest calls this, which is why it
+		// is public, and LivePGSQLDeviceTest calls InProcessTestFixture.FindError, which is why that one is.
+		// Counted 2026-12-08. The count read "four copies, seven places" when it was written and was already stale by the
+		// time anyone read it, so the ninth-caller threshold it set has been passed: the next ticket with its own reason to
+		// touch any of these should give the assembly one shared helper and drain the rest into it. Nothing here is wrong,
+		// which is why that is still not a ticket of its own.
 		public static string FlattenMessages(Exception exception)
 		{
 			System.Text.StringBuilder result = new System.Text.StringBuilder();

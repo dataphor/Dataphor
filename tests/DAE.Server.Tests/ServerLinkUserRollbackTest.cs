@@ -137,15 +137,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(FindError(exception, (int)SchemaException.Codes.ServerLinkUserNotFound), Is.Not.Null, exception.ToString());
 		}
 
-		/// <summary>The engine wraps an operator's error in the statement and script errors around it, so the code is looked for down the chain.</summary>
-		private static DataphorException FindError(Exception exception, int code)
-		{
-			for (; exception != null; exception = exception.InnerException)
-				if (exception is DataphorException dataphorException && dataphorException.Code == code)
-					return dataphorException;
-			return null;
-		}
-
 		/// <summary>The account the link connects a local user with, from the catalog table rather than from the in-memory object.</summary>
 		private string LinkUserID(string linkName)
 		{

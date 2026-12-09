@@ -280,13 +280,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// has landed needs to know. The corpus records each case's outcome as a row of DeviceCaseResults, a table of the
 		/// corpus library stored on a device, and the whole corpus is one D4 statement, so one transaction; the rollback the
 		/// fix now performs discards every row written in it. So the cases that fail <em>before</em> the first server-side
-		/// failure vanish from the roll-up. After that failure the corpus is no longer inside one transaction, so each later
-		/// case's result row commits for real - which is the same reason the cascade disappeared. The two that went out of
-		/// view: "Next() returned an unexpected row", cases 706 and 707, the ordering family of
-		/// bug-mssql-device-text-columns-lose-characters, whose SQL Server side is still failing in
-		/// <see cref="LiveDeviceTest"/> - four cases of its own there, re-measured 2026-12-08; and case 70, the keyless table of
-		/// Binary, which is now
-		/// refused at compile time with "does not support comparison for the type" and belongs to
+		/// failure vanish from the roll-up - debt-the-device-corpus-loses-the-results-before-its-first-failure owns that, and
+		/// this list cannot be read as the whole truth about the corpus until it lands. After that failure the corpus is no
+		/// longer inside one transaction, so each later case's result row commits for real - which is the same reason the
+		/// cascade disappeared. The two that went out of view: "Next() returned an unexpected row", cases 706 and 707, the
+		/// ordering family of
+		/// device-pushdown-comparison-and-order-semantics - the blocked ticket that owns whether a comparison or an order
+		/// pushed into a database server is promised to give the engine's answer; bug-mssql-device-text-columns-lose-characters
+		/// carried the family until that ticket was filed and has since landed, so it is not the owner to follow. The SQL Server
+		/// side of the family is not visible in a fixture either: <see cref="LiveDeviceTest"/> stops at its own recorded known
+		/// failure (test-pre-3-1-scripts-policy) before the corpus runs at all, and the SQL Server case counts in that blocked
+		/// ticket were measured by hand with the blocking statement disabled. And case 70, the keyless table of Binary,
+		/// which is now refused at compile time with "does not support comparison for the type" and belongs to
 		/// bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device, whose body already names this entry as the one that
 		/// moves to it. Once bug-pgsql-device-time-is-timestamp lands, the first failure moves later in the corpus or goes
 		/// away altogether and both come back into view: whoever lands that ticket re-measures this list.
@@ -295,8 +300,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// One family recorded here on 2026-11-26 is pinned by neither of those and did not fail in either run on this server:
 		/// "System.UserID compared sensitively" (two cases - PostgreSQL compares a character varying column by the database
 		/// collation, which is case-sensitive, where the corpus expects D4's case-insensitive UserID; the mirror of the
-		/// case-insensitive arm of bug-mssql-device-text-columns-lose-characters, and recorded there). It was seen against
-		/// PostgreSQL 18.7 in a container and not against the 16.2 cluster measured here, whose initdb locale is
+		/// SQL Server half of device-pushdown-comparison-and-order-semantics, which records this measurement by name). It
+		/// was seen against PostgreSQL 18.7 in a container and not against the 16.2 cluster measured here, whose initdb
+		/// locale is
 		/// English_United States.1252; a collation difference between the two clusters is the obvious candidate and was not
 		/// measured, so treat the family as real and server-dependent rather than fixed.
 		/// </para>
@@ -462,7 +468,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 						Assert.That
 						(
-							FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
+							InProcessTestFixture.FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
 							Is.Not.Null,
 							String.Format("the device did not report the transaction as failed. It raised:\r\n{0}", chain)
 						);
@@ -801,20 +807,6 @@ end;
 				_instance.Server.Disconnect(session);
 			}
 		}
-
-		/// <summary>
-		/// The first exception in the chain carrying this Dataphor error code, or null. A copy of
-		/// <c>InProcessTestFixture.FindError</c>, which is protected on a base this fixture does not derive from - it starts a
-		/// server of its own.
-		/// </summary>
-		private static DataphorException FindError(Exception exception, int code)
-		{
-			for (; exception != null; exception = exception.InnerException)
-				if (exception is DataphorException dataphorException && dataphorException.Code == code)
-					return dataphorException;
-			return null;
-		}
-
 
 		/// <summary>One property of a started device, by reflection; see TheDeviceReadsTheServerVersion.</summary>
 		private object DeviceProperty(string deviceName, string name)

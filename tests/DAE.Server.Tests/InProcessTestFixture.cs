@@ -107,7 +107,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// around it, and one raised inside a plan node arrives inside RuntimeException 104229 "Runtime error" as well, so matching
 		/// the top of the chain would pin the wrapping rather than the behaviour.
 		/// </remarks>
-		protected static DataphorException FindError(Exception exception, int code)
+		// Public rather than protected for the reason FrontendFixture.FlattenMessages is: a fixture that starts a server of its
+		// own derives from no base here and would otherwise copy these five lines, and the NOTE on that method is the record of
+		// how many copies of this walk the assembly already carries.
+		public static DataphorException FindError(Exception exception, int code)
 		{
 			for (; exception != null; exception = exception.InnerException)
 				if (exception is DataphorException dataphorException && dataphorException.Code == code)
