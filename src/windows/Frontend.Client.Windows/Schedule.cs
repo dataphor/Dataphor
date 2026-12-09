@@ -14,6 +14,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Media;
 using System.Windows.Input;
 using System.IO;
+using DisplayScale = Alphora.Dataphor.DAE.Client.Controls.DisplayScale;
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
 {
@@ -736,6 +737,51 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			_elementHost.Bounds = bounds;                                          
 		}
 
+		// Design dots: the size the element asks for, as drawn for a 96 dots-per-inch display. The hosted control
+		// cannot be measured for this and these are a stated default instead: ScheduleTimeBar draws time blocks from
+		// its start time until either midnight or the height it has been given runs out, so unconstrained it asks for
+		// the whole day (measured 2026-12-09: 1920 dots at the shipped 10-minute granularity) and constrained it asks
+		// for exactly the height it was handed, which says nothing to a layout pass deciding what to hand it. 400 wide
+		// holds the day view's time gutter (measured at about 169 dots) and three group columns at their 75-dot
+		// minimum; 400 high shows 8:00 to about 11:20.
+		public const int DefaultWidth = 400;
+		public const int DefaultHeight = 400;
+
+		// Design dots: the floor a container may squeeze the element to, deliberately below the natural size so that a
+		// container with less room than the element prefers shrinks it rather than letting it overflow. Below this width
+		// the control scrolls horizontally rather than clipping, which its template already provides for.
+		public const int MinWidth = 150;
+		public const int MinHeight = 100;
+
+		/// <summary> The natural width in design dots, which the week view widens for its seven day columns. </summary>
+		public virtual int GetDefaultWidth()
+		{
+			return DefaultWidth;
+		}
+
+		protected override System.Drawing.Size InternalNaturalSize
+		{
+			get { return DisplayScale.Dots(new System.Drawing.Size(GetDefaultWidth(), DefaultHeight)); }
+		}
+
+		protected override System.Drawing.Size InternalMinSize
+		{
+			get { return DisplayScale.Dots(new System.Drawing.Size(MinWidth, MinHeight)); }
+		}
+
+		protected override System.Drawing.Size InternalMaxSize
+		{
+			// Effectively unbounded, so that a container with room to spare gives this element the slack rather than
+			// leaving it at its default size - a maximum equal to the natural size is what would do the latter. Tree and
+			// Grid answer this with Screen.FromControl(Control).WorkingArea.Size, which is deliberately not the form used
+			// here: there is no control until the node is activated, so that one throws NullReferenceException on a
+			// dormant node, and all three of these members are read on one - by the designer, and by
+			// ScheduleElementSizeTest in tests/UI.Tests. The virtual screen needs no control and is at least as large as
+			// any one screen's working area. It is a system metric, so it already carries the display's resolution and
+			// must not go through DisplayScale.
+			get { return System.Windows.Forms.SystemInformation.VirtualScreen.Size; }
+		}
+
 		// Node
 		
 		protected override void Activate()
@@ -1134,6 +1180,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 	public class ScheduleWeekGrouped : ScheduleDayGrouped
 	{
+		// Design dots: wider than the day view's default because the week view draws seven day columns beside the time
+		// gutter - measured 2026-12-09, the control wants about 613 dots for them. The height is the day view's.
+		public const int DefaultWeekWidth = 650;
+
+		public override int GetDefaultWidth()
+		{
+			return DefaultWeekWidth;
+		}
+
 		protected override Scheduler CreateControl()
 		{
 			return new ScheduleWeek();

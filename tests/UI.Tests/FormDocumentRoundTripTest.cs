@@ -264,7 +264,7 @@ namespace Alphora.Dataphor.UI.Tests
 					"tests/libraries/TestFramework.Controls/Documents/ProbeSchedule.dfd",
 					(
 						CultureDateVerdict,
-						new[] { "interface/scheduledaygrouped(DaySchedule): the attribute startdate is written back as" }
+						new[] { "interface/column(Root)/scheduledaygrouped(DaySchedule): the attribute startdate is written back as" }
 					)
 				},
 				{
