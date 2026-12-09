@@ -138,11 +138,27 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 			return (decimal)AValue;
 		}
 
+		// NOTE: accepted tradeoff - a per-column escape hatch was weighed and declined. This method is handed the column's
+		// metadata, so it could return SQLMoneyType where the column carries Storage.DomainName = "money" and keep such a
+		// column on the old type in the parameter as well as in the DDL; it is machinery keyed off free text for a case the
+		// one alter table in the migration note covers. The price is that Storage.DomainName = "money" now declares a money
+		// column whose parameter is numeric, so it goes on rounding and cannot be compared at all. Revisit only for a
+		// deployment that needs a money column it is not allowed to alter.
 		public override SQLType GetSQLType(MetaData AMetaData)
 		{
 			return new SQLNumericType(28, 8);
 		}
 
+		// NOTE: two boundaries come with sharing a PostgreSQL type with the device's D4 Decimal. An amount carrying more
+		// than eight decimal places is still rounded on the way in, silently (measured on 16.2) - decimal(28, 8) is what
+		// SQLDevice.SQLDecimal declares too, so Money is neither better nor worse off than a Decimal column here. And a
+		// column of this type reconciles back as a D4 Decimal rather than a Money: PostgreSQL reports it as numeric like
+		// any other, which PostgreSQLDevice.FindScalarType maps to System.Decimal, and the server cannot tell the two D4
+		// types apart because they are now one type to it. So a deployment that builds its catalog by reconciling a schema
+		// this device created gets Decimal columns where it used to get Money, and has to declare those columns in D4 to
+		// keep them Money. The create-side and import-side answers disagreeing is the theme of
+		// bug-pgsql-device-boolean-column-is-an-integer; this arm of it has nothing to fix, two D4 types mapping onto one
+		// PostgreSQL type being the whole of it.
 		protected override string InternalNativeDomainName(MetaData AMetaData)
 		{
 			return "decimal(28, 8)";

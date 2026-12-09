@@ -287,4 +287,4 @@ docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69
 docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated
 docs/migration-notes/devices-and-connections.md	22ab5e733b51	A money amount of a million or more,
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	473c465afe0e	The SQL Server device now declares a Unicode
-docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	4774f8211121	The PostgreSQL device now declares a `Money` column
+docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	4ee56fc0980d	The PostgreSQL device now declares a `Money` column

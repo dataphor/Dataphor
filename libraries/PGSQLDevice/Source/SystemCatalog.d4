@@ -85,6 +85,12 @@ begin
 		// of the blocked ticket device-pushdown-comparison-and-order-semantics, which is where whether a device owes the
 		// engine's answer gets decided. Do not "fix" it by dropping the ::money here - that loses the value as well as the
 		// format, giving "0.12800000".
+		// NOTE: rendering through money has a ceiling the column does not. money is a 64-bit count of hundredths, so it
+		// reaches $92,233,720,368,547,758.07 where decimal(28, 8) reaches just under 10^20: an amount between the two is
+		// stored, compared and arithmetic'd without complaint and then fails "bigint out of range" the moment one of these
+		// two maps renders it (both measured on 16.2). Such an amount could not be stored at all before this change, so
+		// nothing that worked stopped working; if a deployment ever holds one, the answer is a cast that does not go
+		// through money and a reader who accepts plain digits rather than lc_monetary's formatting.
         create operator System.Money.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::decimal(28, 8)" }},
 	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
 	    create operator System.Money.WriteAsString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::decimal(28, 8)" }},
