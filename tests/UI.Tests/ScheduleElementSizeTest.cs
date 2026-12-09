@@ -80,7 +80,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			Rectangle laidOutTo = LayOutOneScheduleInAColumn(877, 200);
 			Assert.That(laidOutTo.Height, Is.EqualTo(200 - ElementMargins));
-			Assert.That(laidOutTo.Height, Is.LessThan(ScheduleDayGrouped.DefaultHeight), "the element was laid out at its preferred height inside a column with less room than that, so it hangs out of the column");
+			Assert.That(laidOutTo.Height, Is.LessThan(ScheduleDayGrouped.NaturalHeight), "the element was laid out at its preferred height inside a column with less room than that, so it hangs out of the column");
 		}
 
 		/// <summary> Lays a column of the given size out over one schedule element, and answers the rectangle the

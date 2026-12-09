@@ -738,30 +738,33 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		}
 
 		// Design dots: the size the element asks for, as drawn for a 96 dots-per-inch display. The hosted control
-		// cannot be measured for this and these are a stated default instead: ScheduleTimeBar draws time blocks from
-		// its start time until either midnight or the height it has been given runs out, so unconstrained it asks for
-		// the whole day (measured 2026-12-09: 1920 dots at the shipped 10-minute granularity) and constrained it asks
-		// for exactly the height it was handed, which says nothing to a layout pass deciding what to hand it. 400 wide
-		// holds the day view's time gutter (measured at about 169 dots) and three group columns at their 75-dot
-		// minimum; 400 high shows 8:00 to about 11:20.
-		public const int DefaultWidth = 400;
-		public const int DefaultHeight = 400;
+		// cannot be asked for these and they are a stated default instead, because a schedule draws as many time blocks
+		// as it is given room for: constrained it wants exactly the height it was handed, and unconstrained it wants the
+		// whole day from its start time, which says nothing to a layout pass deciding what to hand it. They are chosen
+		// against what the control does ask for across the group counts a day view carries - measured 2026-12-09 at 96
+		// dots per inch, by giving a Scheduler the probe document's groups and appointments and reading its
+		// unconstrained DesiredSize: 178 dots wide for one group column, 259 for two and 309 for three, of which the
+		// template's two time bars take 38 each, and 1961 high at the shipped 10-minute granularity from a start time of
+		// 8:00. So 400 wide holds three group columns with room to spare, and 400 high shows 170 minutes - 8:00 to 10:50.
+		public const int NaturalWidth = 400;
+		public const int NaturalHeight = 400;
 
 		// Design dots: the floor a container may squeeze the element to, deliberately below the natural size so that a
-		// container with less room than the element prefers shrinks it rather than letting it overflow. Below this width
-		// the control scrolls horizontally rather than clipping, which its template already provides for.
+		// container with less room than the element prefers shrinks it rather than letting it overflow. Both are below
+		// anything the control asks for, so at the floor it scrolls horizontally rather than clipping - which its
+		// template already provides for - and shows 20 minutes of the day.
 		public const int MinWidth = 150;
 		public const int MinHeight = 100;
 
 		/// <summary> The natural width in design dots, which the week view widens for its seven day columns. </summary>
-		public virtual int GetDefaultWidth()
+		public virtual int GetNaturalWidth()
 		{
-			return DefaultWidth;
+			return NaturalWidth;
 		}
 
 		protected override System.Drawing.Size InternalNaturalSize
 		{
-			get { return DisplayScale.Dots(new System.Drawing.Size(GetDefaultWidth(), DefaultHeight)); }
+			get { return DisplayScale.Dots(new System.Drawing.Size(GetNaturalWidth(), NaturalHeight)); }
 		}
 
 		protected override System.Drawing.Size InternalMinSize
@@ -1181,12 +1184,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	public class ScheduleWeekGrouped : ScheduleDayGrouped
 	{
 		// Design dots: wider than the day view's default because the week view draws seven day columns beside the time
-		// gutter - measured 2026-12-09, the control wants about 613 dots for them. The height is the day view's.
-		public const int DefaultWeekWidth = 650;
+		// gutter. Measured the way ScheduleDayGrouped.NaturalWidth's comment describes, the week view wants 660 dots for
+		// one group column per day, 857 for two and 1206 for three. 650 is the one-group week; a week carrying more
+		// groups than that scrolls horizontally rather than asking every form that holds one to open a thousand dots
+		// wide. The height is the day view's.
+		public const int NaturalWeekWidth = 650;
 
-		public override int GetDefaultWidth()
+		public override int GetNaturalWidth()
 		{
-			return DefaultWeekWidth;
+			return NaturalWeekWidth;
 		}
 
 		protected override Scheduler CreateControl()
@@ -1434,6 +1440,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	
 		public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
 		{  			
+			// NOTE: a null colour throws here rather than falling back to the default brush - the dictionary lookup
+			// does, and the exception comes out of the template load as a XamlParseException that takes the whole
+			// element with it. No product path produces one: ScheduleDayGrouped fills BackgroundColor with
+			// String.Empty when no colour column is configured. Give it a null coalesce if a custom node deriving
+			// from ScheduleAppointmentData is ever found setting the property to null.
 			string color = (String)value;
 			if (!Brushes.ContainsKey(color))
 			{
