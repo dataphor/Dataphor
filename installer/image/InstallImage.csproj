@@ -109,6 +109,12 @@
     wrong thing for a *shipped* page to cite even after the merge: documentation installed with 4.0 would point at whatever
     master becomes later. The shipped index (docs-README.md) carries the repository's address once, for a reader who wants
     the source; a page that needs one of these documents cites its path and lets that index supply the address.
+
+    NOTE: and the wrong answer still passes both checks, because neither of them looks at an external link - a
+    https://github.com/... URL is counted and never fetched, which is exactly how those ten went unreported. There are
+    none in the shipped set today (measured 2026-12-09: no github.com anywhere in the 493 pages the list names). Closing
+    that off means teaching check_links.py a host a shipped page may not cite, which is a rule about this project rather
+    than about links; if such a URL appears again, add that rule rather than resolving the one URL.
   -->
   <!--
     Reads installed-docs.txt into the two lists the documentation is copied from: DataphorImageDocFolder, one folder name per

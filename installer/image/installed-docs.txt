@@ -5,12 +5,14 @@
 #
 # NOTE: the shipped index is installer/image/docs-README.md, installed as docs/README.md. It sits
 # outside docs/, so neither the repository-wide link check nor --installed-set ever reads its links;
-# only the check over a built image does. Fine while it stays one short page of six links, all of
-# them into the set.
+# only the check over a built image does. Fine while it stays one short page of five links into the set,
+# beside the repository's address, which is its one external link and is the point of carrying it.
 #
 # NOTE: the repository's own docs/README.md is deliberately not listed, and must not be. It indexes
-# every document under docs/, 44 of its links pointing at repository documents the image leaves out,
-# so listing it would make it a shipped page and produce 44 errors. The consequence is that a link
+# every document under docs/, 53 of its links pointing at repository documents the image leaves out,
+# so listing it would make it a shipped page and produce 53 errors (measured 2026-12-09 by listing it;
+# the comment in InstallImage.csproj counted 44 on 2026-12-01, so the figure grows with the project's
+# own documents and is not worth quoting without re-running it). The consequence is that a link
 # from a shipped page to ../README.md is reported although the image does have a file at that path -
 # it is a different document, with different anchors. No shipped page has such a link today
 # (measured 2026-12-09, over all 493 shipped pages).

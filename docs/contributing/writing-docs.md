@@ -22,7 +22,7 @@ It replaces the old *Authoring Documentation* appendix, which described editing 
 | `contributing/` | This folder: how to build, test and document the project. |
 | `images/` | Every image, for every page. |
 
-**There is no `admin/` folder.** Installing, configuring and running a deployment is in the User's Guide - [administration.md](../users-guide/administration.md), [installing-dataphor.md](../users-guide/installing-dataphor.md), [dataphor-service.md](../users-guide/dataphor-service.md), [command-line-tools.md](../users-guide/command-line-tools.md) and [troubleshooting.md](../users-guide/troubleshooting.md) - for two reasons WS8 of the plan records: there is no administrator guide in this suite, and the installer takes `users-guide/`, `developers-guide/`, `reference/` and `images/` by folder, so a page added to one of those is installed with the product where a new folder under `docs/` would not be.
+**There is no `admin/` folder.** Installing, configuring and running a deployment is in the User's Guide - [administration.md](../users-guide/administration.md), [installing-dataphor.md](../users-guide/installing-dataphor.md), [dataphor-service.md](../users-guide/dataphor-service.md), [command-line-tools.md](../users-guide/command-line-tools.md) and [troubleshooting.md](../users-guide/troubleshooting.md) - for two reasons WS8 of the plan records: there is no administrator guide in this suite, and the installer takes `users-guide/`, `developers-guide/`, `reference/` and `images/` by folder - `installer/image/installed-docs.txt` is where that is declared, and [the section on it](#what-the-installer-ships-is-a-smaller-set-and-a-stricter-one) has the rule it puts on their links - so a page added to one of those is installed with the product where a new folder under `docs/` would not be.
 
 Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/` with the [migration guide](../migrating-to-4.0.md) that orders them, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
 
@@ -45,17 +45,25 @@ The migration-notes pages are capped too, at 4,000 words, as the checker's secon
 Both are standard-library Python 3 — no packages, no network — and both run in about a second:
 
 ```
-python tools/docs-link-check/check_links.py docs
+python tools/docs-link-check/check_links.py docs --installed-set installer/image/installed-docs.txt
 python tools/docs-size-check/check_size.py
 ```
 
-The first checks every link and image reference under `docs/` and reports the ones that point at nothing: a missing file, a file name with the wrong letter case, a heading anchor that no heading produces, a path that leaves the repository. The expected result is **0 errors**: every link under `docs/` must resolve, with no exemptions. Its [README](../../tools/docs-link-check/README.md) documents the options and exactly what counts as a link.
+The first checks every link and image reference under `docs/` and reports the ones that point at nothing: a missing file, a file name with the wrong letter case, a heading anchor that no heading produces, a path that leaves the repository. The expected result is **0 errors**: every link under `docs/` must resolve, with no exemptions. Its [README](../../tools/docs-link-check/README.md) documents the options and exactly what counts as a link. `--installed-set` adds the one rule that is not about whether a link resolves here, and the section after this one explains it.
 
 The second is the word-count cap above. The expected result is **0 over the limit**.
 
-[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs both on every push and pull request that touches `docs/` or either checker. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
+[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs both on every push and pull request that touches `docs/`, either checker or the installed-set list below. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
 
 Run the link check after moving, renaming or linking a page. It is also the completeness test for a documentation change: a page you added but linked from nowhere is not reported, but a link you repointed at the wrong place is.
+
+## What the installer ships is a smaller set, and a stricter one
+
+The MSI installs part of `docs/`: `installer/image/installed-docs.txt` declares which folders and files, and both `installer/image/InstallImage.csproj`, which copies them, and the link check read that one file, so there is no second list to keep in step. Today it names `users-guide/`, `developers-guide/`, `reference/`, `images/`, `glossary.md` and `bibliography.md`.
+
+**A page in that set may link only to pages in that set.** An installed Dataphor has no `architecture/`, no `migration-notes/` and no `AGENTS.md`, so a link from the User’s Guide into one of them resolves for you and leads nowhere for the reader who installed the product. `--installed-set` reports it - `not installed: … is outside the set … declares` - and that is the whole reason to pass the option: without it such a link looks perfectly good, which is how two of them reached a push.
+
+**The fix is not a GitHub URL.** Name the document and its repository-relative path in prose, in a code span, and do not make it a link - the way `docs/reference/call-level-interface.md` cites *Sessions, processes, plans*. A `https://github.com/…` link would point at whatever that branch becomes later, and no check would report it, because external links are counted and never fetched. The shipped index carries the repository’s address once, for a reader who wants the source; the comment above the documentation lists in `installer/image/InstallImage.csproj` has the full reasoning.
 
 ## Three conventions that reach outside `docs/`
 
