@@ -356,3 +356,80 @@ begin
 	if LRow.X <> 2 then
 		raise Error("Column assignment using an rvalue referencing a variable with the same name as a column in the row failed");
 end;
+
+//* Verify a loop body that is a single variable declaration is its own scope
+// Test case for bug-a-loop-body-that-declares-a-variable-unbalances-the-stack. A loop body is a scope, so a bare
+// variable declaration as the body must give its stack slot back each turn. Every looping statement is covered, so
+// that a loop whose body is compiled without a scope around it fails here.
+create operator LoopScopeBump(var ANum : Integer) : Integer
+begin
+	ANum := ANum + 1;
+	result := ANum;
+end;
+
+begin
+	var LTable := table { row { 1 ID }, row { 2 ID }, row { 3 ID }, key { ID } };
+	var LGuard : Integer := 99;
+
+	foreach var LCursorRow in cursor(LTable) do
+		var LY1 : Integer := LCursorRow.ID;
+	if LGuard <> 99 then
+		raise Error('foreach over a cursor whose body declares a variable unbalanced the stack');
+
+	foreach row in cursor(LTable) do
+		var LY2 : Integer := ID;
+	if LGuard <> 99 then
+		raise Error('foreach row whose body declares a variable unbalanced the stack');
+
+	var LExternalRow : typeof(LTable[]);
+	foreach LExternalRow in cursor(LTable) do
+		var LY3 : Integer := LExternalRow.ID;
+	if LGuard <> 99 then
+		raise Error('foreach over an external iteration variable whose body declares a variable unbalanced the stack');
+
+	foreach var LItem in { 1, 2, 3 } do
+		var LY4 : Integer := LItem;
+	if LGuard <> 99 then
+		raise Error('foreach over a list whose body declares a variable unbalanced the stack');
+
+	var LNumber : Integer := 0;
+	while LNumber < 3 do
+		var LY5 : Integer := LoopScopeBump(var LNumber);
+	if LGuard <> 99 then
+		raise Error('while whose body declares a variable unbalanced the stack');
+
+	for var LIndex := 1 to 3 do
+		var LY6 : Integer := LIndex;
+	if LGuard <> 99 then
+		raise Error('for whose body declares a variable unbalanced the stack');
+
+	LNumber := 0;
+	do
+		var LY7 : Integer := LoopScopeBump(var LNumber);
+	while LNumber < 3;
+	if LGuard <> 99 then
+		raise Error('do..while whose body declares a variable unbalanced the stack');
+end;
+
+//* Verify a result assigned after such a loop survives
+create operator LoopScopeResult() : Integer
+begin
+	foreach var LItem in { 1, 2, 3 } do
+		var LY8 : Integer := LItem;
+	result := 42;
+end;
+
+if LoopScopeResult() <> 42 then
+	raise Error('a result assigned after a loop whose body declares a variable was lost');
+
+//* Verify such a loop gives back the streams its values held
+var LLoopScopeStreams := Diagnostics.StreamCount();
+begin
+	foreach var LItem in { 1, 2, 3, 4, 5 } do
+		var LBinary : Binary := Binary('0001');
+end;
+if Diagnostics.StreamCount() <> LLoopScopeStreams then
+	raise Error('a loop body that declares a Binary left streams behind');
+
+drop operator LoopScopeResult();
+drop operator LoopScopeBump(var Integer);

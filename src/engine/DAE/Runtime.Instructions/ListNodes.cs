@@ -1141,8 +1141,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							}
 							finally
 							{
-								program.Stack.Poke(stackIndex, null); // TODO: Stack imbalance if the iteration statement allocates a variable - reproduced and filed as
-								// bug-a-loop-body-that-declares-a-variable-unbalances-the-stack
+								// The body of the expression form is an expression, which cannot declare a variable, so it cannot leave a slot behind.
+								program.Stack.Poke(stackIndex, null);
 							}
 						}
 					}
@@ -1472,8 +1472,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								}
 								finally
 								{
-									program.Stack.Poke(stackIndex, null); // TODO: Stack imbalance if the iteration statement allocates a variable - reproduced and filed as
-									// bug-a-loop-body-that-declares-a-variable-unbalances-the-stack
+									// The body of the expression form is an expression, which cannot declare a variable, so it cannot leave a slot behind.
+									program.Stack.Poke(stackIndex, null);
 								}
 							}
 						}

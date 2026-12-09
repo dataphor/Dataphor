@@ -1490,7 +1490,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 					}
 					try
 					{
-						node.Nodes.Add(CompileStatement(plan, node.Statement.Statement));
+						// A loop body is a scope: framed so that a bare variable declaration as the body releases its slot
+						// each turn instead of growing the stack. while, for and do..while already compile their bodies this
+						// way, and the developers' guide gives the foreach expansion with begin..end around the body.
+						node.Nodes.Add(CompileFrameNode(plan, node.Statement.Statement));
 					}
 					finally
 					{
