@@ -809,16 +809,30 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return (String)AValue;
 		}
 		
+		/// <summary>The declared length of a column of this type: its capacity in characters, or a negative number where the server declared no bound.</summary>
+		/// <remarks>
+		/// A reconciled column can carry a negative Storage.Length, which means the server declared no bound at all - what
+		/// SQL Server reports for an (n)varchar(max) column and the PostgreSQL device for a column declared
+		/// character varying with no limit. The connection classes read a length at or below zero as "no width to declare":
+		/// MSSQLCommand sends such a parameter as nvarchar(max) and PostgreSQLCommand declares no size for it.
+		/// The default of 20 is for a column with no tag at all, which is why the reconciliation writes the negative number
+		/// rather than leaving the tag off - an absent tag would narrow every value written to such a column to 20
+		/// characters.
+		/// NOTE: InternalNativeDomainName renders a negative length as varchar(-1), which no server would accept. Nothing
+		/// emits it today: the only caller is SQLDevice.ReconcileTable's comparison of a column's native domain name against
+		/// the device's, where both sides come from the same length and so agree. If a path ever emits data definition from
+		/// a reconciled column's type, this is the site that has to say what an unbounded column's SQL type is.
+		/// </remarks>
 		protected int GetLength(D4.MetaData AMetaData)
 		{
 			return Int32.Parse(GetTag("Storage.Length", "20", AMetaData));
 		}
-		
+
 		public override SQLType GetSQLType(D4.MetaData AMetaData)
 		{
 			return new SQLStringType(GetLength(AMetaData));
 		}
-		
+
 		protected override string InternalNativeDomainName(D4.MetaData AMetaData)
 		{
 			return String.Format("varchar({0})", GetLength(AMetaData).ToString());

@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
@@ -13,6 +14,8 @@ using Alphora.Dataphor.DAE.Runtime.Data;
 
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
+	using D4 = Alphora.Dataphor.DAE.Language.D4;
+
 	/// <summary>
 	/// The PostgreSQL device executing against a real PostgreSQL server, through the device-coverage corpus of
 	/// TestFramework.Coverage.Devices. Ignored unless DATAPHOR_TEST_PGSQL names a server.
@@ -482,6 +485,201 @@ end;
 			{
 				_instance.ExecuteScript(CurrentTimeTableDrop);
 			}
+		}
+
+		/// <summary>
+		/// The table the unbounded-column case below adopts, in lower case because PostgreSQL folds an unquoted identifier
+		/// to lower case and the device's reconciliation query matches the folded name.
+		/// </summary>
+		private const string UnboundedTableName = "unboundedcolumntest";
+
+		/// <summary>
+		/// The table that case adopts, created on the server rather than through the device - <c>character varying</c> with
+		/// no length at all, which is idiomatic in PostgreSQL and which the device itself never writes.
+		/// </summary>
+		private static readonly string CreateTheUnboundedTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null primary key, note character varying)');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				UnboundedTableName
+			);
+
+		/// <summary>
+		/// A column PostgreSQL declared with no length bound reconciles as a D4 column that accepts a value. The device's
+		/// reconciliation query used to report such a column's length as 0 - information_schema reports null for it and the
+		/// query collapsed every null length to zero - and SQLDevice.GetDeviceTables reads that number as the column's
+		/// capacity in characters and compiles a constraint from it, so the reconciled column admitted the empty string and
+		/// rejected every other value, in the engine, before anything reached the server. The query now reports -1, which is
+		/// what GetDeviceTables already reads as "the server declared no bound" and answers by compiling no constraint at all.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The insert is the point of the case: the tag assertions are there so that a failure says which half went wrong,
+		/// but a D4 column that will not take a one-character value is the defect as a deployment meets it.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name, not the whole device, because this fixture shares one database with the
+		/// device-coverage corpus: reconciling the device whole would pull the corpus's own tables into the catalog under
+		/// the names the corpus uses for them. The table variable and its columns are then found by their Storage.Name tags
+		/// rather than by a name spelled here, because the D4 name a reconciliation produces goes through the device's
+		/// schema qualification and identifier folding - which is itself an open question
+		/// (bug-pgsql-device-identifier-case) and is not what this case is about.
+		/// </para>
+		/// <para>
+		/// NOTE: this case has not been run against a PostgreSQL server. The arm of the fix it covers was read out of the
+		/// code rather than measured - the machine that wrote it had no PostgreSQL to point at, and the SQL Server arm of
+		/// the same ticket was measured instead. The first run with DATAPHOR_TEST_PGSQL set is what proves it.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceReconcilesAColumnWithNoDeclaredLength()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL column declared with no length bound"));
+
+			_instance.ExecuteScript(CreateTheUnboundedTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(UnboundedTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(UnboundedTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", UnboundedTableName));
+
+				Schema.TableVarColumn id = ColumnByStorageName(tableVar, "id");
+				Schema.TableVarColumn note = ColumnByStorageName(tableVar, "note");
+				Assert.That
+				(
+					D4.MetaData.GetTag(note.MetaData, "Storage.Length", null),
+					Is.EqualTo("-1"),
+					"a column the server declared with no length bound did not reconcile with the length that says so."
+				);
+
+				string insert =
+					String.Format
+					(
+						"SetLibrary('{0}');\r\ninsert table {{ row {{ 1 {1}, 'a' {2} }} }} into {3};\r\n",
+						DeviceLibraryName,
+						id.Name,
+						note.Name,
+						tableVar.Name
+					);
+				try
+				{
+					_instance.ExecuteScript(insert);
+				}
+				catch (Exception exception)
+				{
+					// The engine's own refusal is what this case is about, so its message is the result rather than a stack.
+					Assert.Fail(FrontendFixture.FlattenMessages(exception));
+				}
+			}
+			finally
+			{
+				DropTheUnboundedTable();
+			}
+		}
+
+		/// <summary>
+		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
+		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
+		/// table; see the case above for why the whole device is not reconciled.
+		/// </summary>
+		/// <remarks>
+		/// No transaction of this pass's own, which is how a deployment reconciles and what MSSQLVersionMatrixTest does: the
+		/// whole reconciliation runs while the cursor is opened, so it is the open call's own implicit transaction that
+		/// carries the table variable into the catalog. Reconcile returns its failures rather than raising them, so a pass
+		/// that only executed it would report a silent partial reconciliation as a success.
+		/// </remarks>
+		private List<string> ReconcileOneTable(string nativeTableName)
+		{
+			List<string> errors = new List<string>();
+			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, DeviceLibraryName));
+			try
+			{
+				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+				try
+				{
+					IServerCursor cursor =
+						process.OpenCursor
+						(
+							String.Format("Reconcile('{0}.{1}', '{2}')", DeviceLibraryName, DeviceUnderTestName, nativeTableName),
+							null
+						);
+					try
+					{
+						while (cursor.Next())
+							using (IRow row = cursor.Select())
+								errors.Add(Convert.ToString(row["Error"]));
+					}
+					finally
+					{
+						process.CloseCursor(cursor);
+					}
+				}
+				finally
+				{
+					session.StopProcess(process);
+				}
+			}
+			finally
+			{
+				_instance.Server.Disconnect(session);
+			}
+			return errors;
+		}
+
+		/// <summary>
+		/// Takes the case's table away again - this fixture empties its database at the start of a run, not at the end. The
+		/// D4 table variable where the reconciliation made one, which takes the server's table with it because this device's
+		/// reconciliation mode includes command; the server's table directly where it did not, so that a reconciliation that
+		/// failed does not leave the table behind for the next run to adopt.
+		/// </summary>
+		private void DropTheUnboundedTable()
+		{
+			Schema.BaseTableVar tableVar = FindReconciledTableVar(UnboundedTableName);
+			_instance.ExecuteScript
+			(
+				tableVar == null
+					? String.Format
+						(
+							"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'drop table if exists {2}');\r\n",
+							DeviceLibraryName,
+							DeviceUnderTestName,
+							UnboundedTableName
+						)
+					: String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, tableVar.Name)
+			);
+		}
+
+		/// <summary>The table variable in the catalog whose Storage.Name tag is the given native table name, or null.</summary>
+		private Schema.BaseTableVar FindReconciledTableVar(string nativeTableName)
+		{
+			foreach (Schema.Object objectValue in _instance.Server.Catalog)
+				if (objectValue is Schema.BaseTableVar && D4.MetaData.GetTag(objectValue.MetaData, "Storage.Name", null) == nativeTableName)
+					return (Schema.BaseTableVar)objectValue;
+			return null;
+		}
+
+		/// <summary>The reconciled column whose Storage.Name tag is the given native column name.</summary>
+		private static Schema.TableVarColumn ColumnByStorageName(Schema.BaseTableVar tableVar, string storageName)
+		{
+			foreach (Schema.TableVarColumn column in tableVar.Columns)
+				if (D4.MetaData.GetTag(column.MetaData, "Storage.Name", column.Name) == storageName)
+					return column;
+			Assert.Fail(String.Format("{0} did not reconcile, so there is no column to read; {1} has {2}.", storageName, tableVar.Name, ColumnNames(tableVar)));
+			return null;
+		}
+
+		/// <summary>Every column of a table variable, for the failure message above.</summary>
+		private static string ColumnNames(Schema.BaseTableVar tableVar)
+		{
+			List<string> names = new List<string>();
+			foreach (Schema.TableVarColumn column in tableVar.Columns)
+				names.Add(column.Name);
+			return names.Count == 0 ? "none" : String.Join(", ", names);
 		}
 
 		/// <summary>Runs the script and returns null, or its whole error text with the newlines the roll-up puts in it.</summary>

@@ -471,6 +471,7 @@ if not exists (select * from sysdatabases where name = '{0}')
 
         /// <summary>The query the reconciliation reads the database's tables and columns with, one row per column.</summary>
         /// <remarks>
+        /// <para>
         /// The two shapes are the same query over sys.objects (SQL Server 9 and above) and over the sysobjects compatibility
         /// views below it. In both, st is the column's own type and snt is the system type behind it - the type the column
         /// filter and the type map are keyed on - which is the sys.types row whose user_type_id equals st's system_type_id.
@@ -479,6 +480,29 @@ if not exists (select * from sysdatabases where name = '{0}')
         /// column of a user-defined alias type twice likewise). The nvarchar row reconciled and the sysname row was rejected
         /// by ShouldIncludeColumn, which was harmless while a rejected column was dropped silently and became a wrong report
         /// once SQLDevice started naming the columns it excluded. The pre-9 query has always had this right.
+        /// </para>
+        /// <para>
+        /// Length is halved for an nchar or nvarchar column, and that is what makes the number mean what the one piece of
+        /// code reading it expects. SQLDevice.GetDeviceTables takes this column as the capacity in *characters* - it writes
+        /// it onto the D4 column as Storage.Length, derives Frontend.Width from it and compiles a LengthValid constraint
+        /// asserting Length(value) &lt;= it - whereas both sys.columns.max_length and the pre-9 syscolumns.length are counts
+        /// of *bytes*. For char and varchar the two coincide; for the Unicode types the byte count is twice the width, so
+        /// an nvarchar(30) column used to reconcile with a length of 60 and a constraint that admitted strings SQL Server
+        /// would refuse on the write.
+        /// </para>
+        /// <para>
+        /// The halving is here, in the query, rather than in FindScalarType where the number is interpreted, because
+        /// GetDeviceTables computes Frontend.Width and the constraint from its own local and not from the tag the device
+        /// writes: correcting it in FindScalarType would leave the constraint wrong. Keeping it here also leaves
+        /// FindScalarType's contract - it records the length it is handed - intact, which is what
+        /// DeviceColumnTypeMappingTests holds it to.
+        /// </para>
+        /// <para>
+        /// The <c>&gt; 0</c> guard is load-bearing and not defensive: SQL Server reports -1 for an (n)varchar(max) column,
+        /// which GetDeviceTables reads as "the server declared no bound" and answers by compiling no length constraint at
+        /// all. T-SQL's <c>-1 / 2</c> is 0, so halving unconditionally would turn such a column into a zero-length one
+        /// whose constraint rejects every value but the empty string.
+        /// </para>
         /// </remarks>
         protected override string GetDeviceTablesExpression(TableVar tableVar)
         {
@@ -502,7 +526,7 @@ if not exists (select * from sysdatabases where name = '{0}')
 											sc.name as ColumnTitle, 
 											snt.name as NativeDomainName, 
 											st.name as DomainName,
-											convert(integer, sc.length) as Length,
+											convert(integer, case when snt.name in ('nchar', 'nvarchar') and sc.length > 0 then sc.length / 2 else sc.length end) as Length,
 											sc.isnullable as IsNullable,
 											case when snt.name in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
 										from sysobjects as so
@@ -527,7 +551,7 @@ if not exists (select * from sysdatabases where name = '{0}')
 											sc.name as ColumnTitle, 
 											snt.name as NativeDomainName, 
 											st.name as DomainName,
-											convert(integer, sc.max_length) as Length,
+											convert(integer, case when snt.name in ('nchar', 'nvarchar') and sc.max_length > 0 then sc.max_length / 2 else sc.max_length end) as Length,
 											sc.is_nullable as IsNullable,
 											case when snt.name in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
 										from sys.objects as so

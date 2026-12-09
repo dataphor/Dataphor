@@ -276,10 +276,11 @@ docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
 docs/migration-notes/devices-and-connections.md	b1ae776d2511	A column of the shared `SQLDevice.MSSQLBinary` type on
-docs/migration-notes/devices-and-connections.md	da4ab07a8afa	The SQL Server and PostgreSQL devices now say which
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	da4ab07a8afa	The SQL Server and PostgreSQL devices now say which
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
 docs/migration-notes/forms-and-the-windows-client.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
 docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the
-docs/migration-notes/devices-and-connections.md	06f9f5208a09	The PostgreSQL device now recognises the names PostgreSQL
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	06f9f5208a09	The PostgreSQL device now recognises the names PostgreSQL
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	a4add099a704	A text column adopted from a database the
 docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated

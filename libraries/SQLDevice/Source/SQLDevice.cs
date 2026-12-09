@@ -2382,6 +2382,29 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return -1;
 		}
 		
+		/// <summary>The default field width, in characters, for a reconciled column of the given declared length.</summary>
+		/// <remarks>
+		/// <para>
+		/// The length a device's reconciliation query reports is the column's capacity in characters, or a negative number
+		/// where the server declared no bound at all - SQL Server says -1 for an (n)varchar(max) column and the PostgreSQL
+		/// device says -1 for a column declared <c>character varying</c> with no limit. A bounded column's width is its
+		/// capacity, clamped so that a very narrow column still gets a usable field and a very wide one does not get a
+		/// field the width of the form; an unbounded column takes the wide end of that range, because it can hold at least
+		/// as much as the widest bounded one can.
+		/// </para>
+		/// <para>
+		/// Before this, the clamp was written as Min(Max(3, length), 40) over the raw number, so an unbounded column -
+		/// being negative - came out at the *narrow* end: a derived form showed a three-character field for a column that
+		/// holds a string of any length.
+		/// </para>
+		/// </remarks>
+		private static int FrontendWidthForReconciledLength(int length)
+		{
+			const int narrowest = 3;
+			const int widest = 40;
+			return length < 0 ? widest : Math.Min(Math.Max(narrowest, length), widest);
+		}
+
 		public unsafe virtual void GetDeviceTables(Plan plan, Catalog serverCatalog, Catalog deviceCatalog, TableVar tableVar)
 		{
 			string deviceTablesExpression = GetDeviceTablesExpression(tableVar);
@@ -2462,7 +2485,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 							
 							if (column.MetaData.Tags.Contains("Storage.Length"))
 							{
-								column.MetaData.Tags.Add(new D4.Tag("Frontend.Width", Math.Min(Math.Max(3, length), 40).ToString()));
+								column.MetaData.Tags.Add(new D4.Tag("Frontend.Width", FrontendWidthForReconciledLength(length).ToString()));
 								if (length >= 0) // A (n)varchar(max) column in Microsoft SQL Server will reconcile with length -1
 									column.Constraints.Add(Compiler.CompileTableVarColumnConstraint(plan, localTableVar, column, new D4.ConstraintDefinition("LengthValid", new BinaryExpression(new CallExpression("Length", new Expression[]{new IdentifierExpression(D4.Keywords.Value)}), D4.Instructions.InclusiveLess, new ValueExpression(length)), null)));
 							}

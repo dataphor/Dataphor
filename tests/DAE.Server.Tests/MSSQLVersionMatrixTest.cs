@@ -93,7 +93,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				" DateTime2Column datetime2 null," +
 				" DateTimeOffsetColumn datetimeoffset null," +
 				" VarcharColumn varchar(30) null," +
-				" NVarcharColumn nvarchar(30) null" +
+				" NVarcharColumn nvarchar(30) null," +
+				" NCharColumn nchar(10) null," +
+				" NVarcharMaxColumn nvarchar(max) null" +
 			");";
 
 		/// <summary>
@@ -127,11 +129,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// failure message on that branch asks for what the device makes of it.
 		/// </para>
 		/// <para>
-		/// NVarcharColumn's length is 60 for an nvarchar(30). The device's reconciliation query selects sys.columns.max_length,
-		/// which is a count of bytes, and FindScalarType writes it into Storage.Length, which is a count of characters - so
-		/// every Unicode column reconciles twice as wide as it is, and the length constraint the engine then compiles admits
-		/// strings the server cannot store. The fourth arm of bug-mssql-device-text-columns-lose-characters owns it; a fix
-		/// makes this entry 30.
+		/// NVarcharColumn's length is 30 for an nvarchar(30), and that is the entry worth watching. It used to be 60: the
+		/// device's reconciliation query selected sys.columns.max_length, which is a count of bytes, and the length
+		/// SQLDevice.GetDeviceTables reads is a count of characters - so every Unicode column reconciled twice as wide as it
+		/// is, and the length constraint the engine compiled from it admitted strings the server would refuse on the write.
+		/// The query now halves the byte count for an nchar or nvarchar column
+		/// (bug-device-reconciled-length-is-not-a-character-count), which is what makes this entry equal to the width the
+		/// column was declared with. NCharColumn is the fixed-length half of the same arm.
+		/// </para>
+		/// <para>
+		/// NVarcharMaxColumn's length is -1, and that entry is the other end of the halving. SQL Server reports -1 for an
+		/// (n)varchar(max) column, meaning it declared no bound at all, and the device passes that through untouched -
+		/// T-SQL's -1 / 2 is 0, so halving it would give a column whose length constraint admits nothing but the empty
+		/// string. AnUnboundedColumnTakesNoLengthConstraint below reads what GetDeviceTables then does with it.
 		/// </para>
 		/// </remarks>
 		private static readonly Dictionary<string, (string D4Type, string StorageLength)> ExpectedColumns =
@@ -144,7 +154,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{ "DateTime2Column", (null, null) },
 				{ "DateTimeOffsetColumn", (null, null) },
 				{ "VarcharColumn", ("System.String", "30") },
-				{ "NVarcharColumn", ("System.String", "60") }
+				{ "NVarcharColumn", ("System.String", "30") },
+				{ "NCharColumn", ("System.String", "10") },
+				{ "NVarcharMaxColumn", ("System.String", "-1") }
 			};
 
 		private TestServerInstance _instance;
@@ -345,6 +357,58 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Assert.That(reconciled, Contains.Key(expected.Key).WithValue((expected.Value.D4Type, expected.Value.StorageLength)), String.Format("{0} did not reconcile as it did before.", expected.Key));
 
 			Assert.That(reconciled.Keys, Is.SubsetOf(ExpectedColumns.Keys), "the device reconciled a column this fixture does not know about.");
+		}
+
+		/// <summary>
+		/// A column the server declared with no length bound - <c>nvarchar(max)</c> - gets no length constraint and the wide
+		/// end of the default field width, where a bounded column gets a constraint admitting its own width.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The three things SQLDevice.GetDeviceTables makes of the reported length, read together, because a number that is
+		/// right for one of them and wrong for the others is what bug-device-reconciled-length-is-not-a-character-count was:
+		/// the Storage.Length tag (ReconcilesAPreExistingSchema pins that one, for every column), the Frontend.Width tag a
+		/// derived form sizes its field from, and the LengthValid constraint the engine enforces before a value reaches the
+		/// server.
+		/// </para>
+		/// <para>
+		/// Frontend.Width used to be 3 for an unbounded column - the clamp was written over the raw number, so a negative
+		/// length came out at the narrow end of the range instead of the wide one, and a derived form showed a
+		/// three-character field for a column that holds a string of any length.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void AnUnboundedColumnTakesNoLengthConstraint()
+		{
+			Schema.BaseTableVar tableVar = ReconciledTableVar(QualifiedTableName);
+
+			Schema.TableVarColumn unbounded = ColumnByStorageName(tableVar, "NVarcharMaxColumn");
+			Assert.That(ConstraintNames(unbounded), Is.Empty, "an nvarchar(max) column carries a length constraint, which can only have been compiled from a length the server did not declare.");
+			Assert.That(D4.MetaData.GetTag(unbounded.MetaData, "Frontend.Width", null), Is.EqualTo("40"), "an nvarchar(max) column did not get the wide end of the default field width.");
+
+			Schema.TableVarColumn bounded = ColumnByStorageName(tableVar, "NVarcharColumn");
+			Assert.That(ConstraintNames(bounded), Is.EqualTo(new[] { "LengthValid" }), "an nvarchar(30) column did not get the one length constraint the reconciliation compiles.");
+			Assert.That(D4.MetaData.GetTag(bounded.MetaData, "Frontend.Width", null), Is.EqualTo("30"), "an nvarchar(30) column did not get a field as wide as the column.");
+		}
+
+		/// <summary>The reconciled column whose Storage.Name tag is the given native column name.</summary>
+		private static Schema.TableVarColumn ColumnByStorageName(Schema.BaseTableVar tableVar, string storageName)
+		{
+			foreach (Schema.TableVarColumn column in tableVar.Columns)
+				if (D4.MetaData.GetTag(column.MetaData, "Storage.Name", column.Name) == storageName)
+					return column;
+			Assert.Fail(String.Format("{0} did not reconcile, so there is no column to read.", storageName));
+			return null;
+		}
+
+		/// <summary>The names of the constraints on a column, for the two assertions above to compare whole.</summary>
+		private static List<string> ConstraintNames(Schema.TableVarColumn column)
+		{
+			List<string> names = new List<string>();
+			if (column.HasConstraints())
+				foreach (Schema.TableVarColumnConstraint constraint in column.Constraints)
+					names.Add(constraint.Name);
+			return names;
 		}
 
 		/// <summary>

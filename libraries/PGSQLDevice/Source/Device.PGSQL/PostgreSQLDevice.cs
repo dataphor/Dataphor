@@ -480,6 +480,29 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
             return new TSQLTextEmitter();
         }
 
+        /// <summary>The query the reconciliation reads the database's tables and columns with, one row per column.</summary>
+        /// <remarks>
+        /// <para>
+        /// The Length column means the capacity in characters, or a negative number where the server declared no bound at
+        /// all - that is the contract SQLDevice.GetDeviceTables is written to, which writes the number onto the D4 column
+        /// as Storage.Length, derives Frontend.Width from it and compiles a LengthValid constraint asserting
+        /// Length(value) &lt;= it, except where the number is negative, where it compiles no constraint.
+        /// </para>
+        /// <para>
+        /// Hence the -1 in the else arm, where this query used to say 0. PostgreSQL lets a text column be declared with no
+        /// length at all - <c>character varying</c>, which holds a string of any length - and reports
+        /// information_schema.columns.character_maximum_length as null for it. Collapsing that to 0 gave the column a
+        /// Storage.Length of 0 and so a constraint rejecting every value but the empty string, in the engine, before
+        /// anything reached the server. -1 is the same thing the SQL Server device already reports for an (n)varchar(max)
+        /// column, so no new reading is being asked of GetDeviceTables.
+        /// </para>
+        /// <para>
+        /// The else arm rather than the character_maximum_length arm, because 0 was equally wrong for every other type
+        /// with no length of any kind - bytea, text, boolean, uuid, money. It is harmless for those only because no arm of
+        /// FindScalarType that they reach writes a Storage.Length tag, and without the tag GetDeviceTables derives neither
+        /// a width nor a constraint; an arm that started writing one would have acquired this defect for free.
+        /// </para>
+        /// </remarks>
         protected override string GetDeviceTablesExpression(TableVar tableVar)
         {
 			return
@@ -501,7 +524,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 										when character_maximum_length is not null then character_maximum_length
 										when numeric_precision is not null then numeric_precision
 										when datetime_precision is not null then datetime_precision
-										else 0
+										else -1
 									end as Length,
 									case when is_nullable = 'NO' then 0 else 1 end as IsNullable,
 									case when data_type in ('text', 'bytea') then 1 else 0 end as IsDeferred

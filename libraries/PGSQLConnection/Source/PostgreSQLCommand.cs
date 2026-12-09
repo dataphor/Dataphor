@@ -50,7 +50,18 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
                 if (parameter.Type is SQLStringType)
                 {
                     npgsqlParameter.NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Varchar;
-                    npgsqlParameter.Size = ((SQLStringType)parameter.Type).Length;
+                    // A declared length at or below zero means the column has no declared bound - what the PostgreSQL
+                    // device reports for a "character varying" column with no limit, and what the SQL Server device
+                    // reports for (n)varchar(max) - so no width is declared for it, which is how MSSQLCommand reads the
+                    // same number (NVarCharDescriptor turns it into nvarchar(max)).
+                    // NOTE: -1 would also have worked against the pinned driver, measured 2026-12-08 on Npgsql 10.0.4:
+                    // the Size setter accepts -1 and refuses anything below it, and NpgsqlParameter.Bind branches past
+                    // its truncation helper while Size is at or below 0. It is not sent because the setter's own message
+                    // calls any negative value invalid, so -1 is an undocumented sentinel; if a driver bump ever starts
+                    // refusing it, nothing here has to change.
+                    int length = ((SQLStringType)parameter.Type).Length;
+                    if (length > 0)
+                        npgsqlParameter.Size = length;
                 }
                 else if (parameter.Type is SQLBooleanType)
                 {
