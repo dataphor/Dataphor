@@ -18,6 +18,7 @@ on:
       - 'docs/**'
       - 'tools/docs-size-check/**'
       - 'tools/docs-link-check/**'
+      - 'installer/image/installed-docs.txt'
       - '.github/workflows/docs.yml'
   pull_request:
     branches: [master, modernization]
@@ -25,6 +26,7 @@ on:
       - 'docs/**'
       - 'tools/docs-size-check/**'
       - 'tools/docs-link-check/**'
+      - 'installer/image/installed-docs.txt'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -56,9 +58,14 @@ jobs:
 
       # Every link under docs/ is gated, with no exemptions: the reference conversion has landed, so the
       # --pending list this step used to carry is gone along with tools/docs-convert/.
+      # --installed-set adds the rule that only an installed Dataphor can see: the installer ships part of
+      # docs/ (installer/image/installed-docs.txt is what InstallImage.csproj copies), and a link from one
+      # of those pages to a page it leaves out resolves here and leads nowhere once installed. That used
+      # to be caught only by the Installer workflow's check over a built image, four minutes of publish
+      # later, which let two such links reach a push; this reports them from the source tree.
       # NOTE: only docs/ is scanned - links from AGENTS.md, the root README and CHANGELOG.md into docs/
       # are not gated (all of them resolve today), and the change log's matter because its section for a
       # version becomes the body of the GitHub release. Widening the root is not free: scanning the
       # repository also reports the tess/ paths as errors, and the checker takes directories only.
       - name: Documentation links
-        run: python3 tools/docs-link-check/check_links.py docs
+        run: python3 tools/docs-link-check/check_links.py docs --installed-set installer/image/installed-docs.txt

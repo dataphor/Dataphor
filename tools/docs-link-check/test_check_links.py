@@ -155,5 +155,67 @@ class FixtureTreeTest(unittest.TestCase):
         self.assertEqual(self.report.count("external"), 1)
 
 
+# The installer ships only part of docs/ (installer/image/installed-docs.txt says which part), so a
+# shipped page that links to a page the installer leaves out resolves in the repository and leads
+# nowhere once installed. INSTALLED is a tree of that shape: users-guide/ and glossary.md shipped,
+# architecture/ not.
+INSTALLED = {
+    "installed-docs.txt": "# the folders and files the installer ships\nusers-guide/\nglossary.md\n",
+    "installed-docs-renamed.txt": "users-guide/\nglossary.md\nreference/\n",
+    "docs/glossary.md": "# Glossary\n",
+    "docs/users-guide/a.md": (
+        "# Shipped\n"
+        "\n"
+        "[inside the set](../glossary.md)\n"
+        "[outside the set](../architecture/notes.md)\n"
+    ),
+    "docs/architecture/notes.md": "# Notes\n",
+    "docs/architecture/index.md": "# Architecture\n\n[the same page](notes.md)\n",
+}
+
+
+class InstalledSetTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tree = tempfile.mkdtemp()
+        os.mkdir(os.path.join(cls.tree, ".git"))
+        for path, text in INSTALLED.items():
+            full = os.path.join(cls.tree, *path.split("/"))
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8", newline="") as stream:
+                stream.write(text)
+        cls.docs = os.path.join(cls.tree, "docs")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tree)
+
+    def check(self, list_file):
+        installed = check_links.read_installed_set(os.path.join(self.tree, list_file))
+        report = check_links.check([self.docs], installed=installed)
+        return {(f.path, f.line): f for f in report.findings}
+
+    def test_a_shipped_page_may_link_inside_the_set_and_not_outside_it(self):
+        findings = self.check("installed-docs.txt")
+        self.assertIsNone(findings.get(("docs/users-guide/a.md", 3)))
+        outside = findings[("docs/users-guide/a.md", 4)]
+        self.assertEqual(outside.kind, "error")
+        self.assertIn("not installed", outside.message)
+        self.assertIn("docs/architecture/notes.md", outside.message)
+
+    def test_a_page_the_installer_leaves_out_may_link_to_the_same_place(self):
+        findings = self.check("installed-docs.txt")
+        self.assertEqual([], [str(f) for f in findings.values() if f.path == "docs/architecture/index.md"])
+
+    def test_a_listed_path_that_does_not_exist_is_an_error(self):
+        # A shipped folder renamed without editing the list would otherwise empty the set, and an
+        # empty set makes every page a page the installer does not ship: the check would pass by
+        # checking nothing.
+        findings = self.check("installed-docs-renamed.txt")
+        missing = findings[("installed-docs-renamed.txt", 3)]
+        self.assertEqual(missing.kind, "error")
+        self.assertIn("listed folder does not exist", missing.message)
+
+
 if __name__ == "__main__":
     unittest.main()

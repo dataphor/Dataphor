@@ -71,10 +71,15 @@
   <!--
     The documentation the MSI's Documentation feature installs: the product's own user-facing set, as Markdown. No rendered
     form of it exists and inventing one is not this item's work - a reader opens the files in any editor or on the project's
-    web pages; feat-ws8-documentation-later holds pointing the IDE's Help menu at this folder. Whole folders are taken by
-    glob, never by a file list, so a page added under docs\users-guide\ reaches the image without anyone remembering.
-    docs\architecture\, docs\contributing\, docs\migration-notes* and docs\modernization-plan* are left out, and so is any
-    folder added to docs\ later until it is named here: those are this repository's documents, not the product's.
+    web pages; feat-ws8-documentation-later holds pointing the IDE's Help menu at this folder.
+
+    Which folders and files the set is made of is declared in installed-docs.txt beside this file, not here. The target below
+    reads it into the two item lists this project copies, and tools\docs-link-check\check_links.py reads the same file, through
+    its installed-set option, to refuse a link from one of these pages to anything the list leaves out. One definition of the
+    set, because a second hand-written copy of it inside the checker would drift the first time a guide was added. Whole
+    folders are taken by glob, never by a file list, so a page added under docs\users-guide\ reaches the image without anyone
+    remembering. docs\architecture\, docs\contributing\, docs\migration-notes* and docs\modernization-plan* are left out, and
+    so is any folder added to docs\ later until the list names it: those are this repository's documents, not the product's.
 
     The repository's own docs\README.md is left out for that same reason, although in the repository it is the index of this
     set. It indexes *every* document under docs\, and 44 of its links point at the repository documents just excluded, so in
@@ -83,11 +88,17 @@
     this file, installed as docs\README.md - which names the three guides, the glossary and the bibliography and nothing that
     is not installed. It is what the MSI's Documentation shortcut opens the folder on.
 
-    Every link in the shipped set resolves inside it, and that is now checked rather than asserted: the installer's CI job
-    runs tools\docs-link-check\check_links.py over the built image's docs\ folder (installer-msi, which also resolved the ten
-    links in six pages that used to leave the set - five into docs\architecture\, three to AGENTS.md, one to
-    docs\migration-notes.md and one to the plan's appendix B). So a page added to a folder below, or a link added to a page
-    already in one, cannot quietly reintroduce a link that leads nowhere in an installed Dataphor.
+    Every link in the shipped set resolves inside it, and that is checked twice rather than asserted. Over the built image:
+    the installer's CI job runs tools\docs-link-check\check_links.py over the image's docs\ folder, where a link leaving the
+    set simply is a missing file (installer-msi, which also resolved the ten links in six pages that used to leave the set -
+    five into docs\architecture\, three to AGENTS.md, one to docs\migration-notes.md and one to the plan's appendix B). And
+    from the source tree, before anything is built: the docs workflow's Documentation links step passes the list file as its
+    installed set, which reports the same link against the repository. The second check was added because the first did not
+    hold in practice - it needs a four-minute self-contained publish of seven programs, so it lives in another workflow and
+    reports only after a build, and two such links reached a push anyway (bug-security-guide-links-to-an-uninstalled-page and
+    bug-service-guide-links-to-an-uninstalled-page, each written by a stage whose own review ran the repository-wide link
+    check, which cannot see this rule). So a page added to a folder the list names, or a link added to a page already in one,
+    cannot quietly reintroduce a link that leads nowhere in an installed Dataphor.
 
     How to resolve such a link, because the obvious answer is wrong: **name the document and its repository-relative path in
     prose, in a code span, and do not make it a link.** installer-msi first wrote those ten as absolute
@@ -99,13 +110,30 @@
     master becomes later. The shipped index (docs-README.md) carries the repository's address once, for a reader who wants
     the source; a page that needs one of these documents cites its path and lets that index supply the address.
   -->
-  <ItemGroup>
-    <DataphorImageDocFolder Include="users-guide" />
-    <DataphorImageDocFolder Include="developers-guide" />
-    <DataphorImageDocFolder Include="reference" />
-    <DataphorImageDocFolder Include="images" />
-    <DataphorImageDocFile Include="$(_DataphorRepositoryRoot)docs\glossary.md;$(_DataphorRepositoryRoot)docs\bibliography.md" />
-  </ItemGroup>
+  <!--
+    Reads installed-docs.txt into the two lists the documentation is copied from: DataphorImageDocFolder, one folder name per
+    entry ending in "/", taken whole; DataphorImageDocFile, one file per other entry, carrying its path under docs\ as
+    DataphorImageDocPath so that an entry in a subfolder is installed where the list says rather than flattened into docs\.
+    Blank lines and "#" comment lines are dropped. What the list produces can be checked without building the image:
+
+      dotnet msbuild installer/image/InstallImage.csproj -t:_DataphorReadInstalledDocsList -getItem:DataphorImageDocFolder -getItem:DataphorImageDocFile
+  -->
+  <Target Name="_DataphorReadInstalledDocsList">
+    <ReadLinesFromFile File="$(MSBuildThisFileDirectory)installed-docs.txt">
+      <Output TaskParameter="Lines" ItemName="_DataphorInstalledDocsLine" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_DataphorInstalledDocsEntry Include="@(_DataphorInstalledDocsLine->Trim())" />
+      <_DataphorInstalledDocsEntry Remove="@(_DataphorInstalledDocsEntry)" Condition="'%(Identity)' == '' or $([System.String]::Copy('%(Identity)').StartsWith('#'))" />
+      <DataphorImageDocFolder Include="@(_DataphorInstalledDocsEntry->TrimEnd('/'))" Condition="$([System.String]::Copy('%(Identity)').EndsWith('/'))" />
+      <DataphorImageDocFile Include="@(_DataphorInstalledDocsEntry->'$(_DataphorRepositoryRoot)docs\%(Identity)')" Condition="!$([System.String]::Copy('%(Identity)').EndsWith('/'))">
+        <DataphorImageDocPath>$([System.String]::Copy('%(Identity)').Replace('/','\'))</DataphorImageDocPath>
+      </DataphorImageDocFile>
+    </ItemGroup>
+    <!-- An emptied or mis-edited list would otherwise build an image with no documentation in it, and no other check here would notice: the link check over the image cannot report a page that is not there. -->
+    <Error Condition="'@(DataphorImageDocFolder)' == '' and '@(DataphorImageDocFile)' == ''"
+           Text="$(MSBuildThisFileDirectory)installed-docs.txt names no documentation folder or file, so the image would ship no documentation at all." />
+  </Target>
 
   <!-- Every write and delete below goes through _DataphorImageDirFull, which this target confines to artifacts\image\<something>\. -->
   <Target Name="_DataphorCheckImageDir">
@@ -171,7 +199,7 @@
   </Target>
 
   <!-- _DataphorImageFile: every file the image holds, with DataphorImageSource (the file to copy) and DataphorImageDestination (where it goes). -->
-  <Target Name="_DataphorComputeImage" DependsOnTargets="_DataphorCheckImageDir;_DataphorGetImagePrograms">
+  <Target Name="_DataphorComputeImage" DependsOnTargets="_DataphorCheckImageDir;_DataphorGetImagePrograms;_DataphorReadInstalledDocsList">
     <ItemGroup>
       <_DataphorImageProgramFile Include="@(_DataphorImagePublishedFile)">
         <DataphorImageDestination>$(_DataphorImageBinDir)%(_DataphorImagePublishedFile.DataphorImagePath)</DataphorImageDestination>
@@ -221,7 +249,7 @@
         <DataphorImageDestination>$(_DataphorImageDirFull)docs\%(_DataphorImageDocFolderFile.DocFolder)\%(_DataphorImageDocFolderFile.RecursiveDir)%(_DataphorImageDocFolderFile.Filename)%(_DataphorImageDocFolderFile.Extension)</DataphorImageDestination>
       </_DataphorImageFile>
       <_DataphorImageFile Include="@(DataphorImageDocFile)">
-        <DataphorImageDestination>$(_DataphorImageDirFull)docs\%(DataphorImageDocFile.Filename)%(DataphorImageDocFile.Extension)</DataphorImageDestination>
+        <DataphorImageDestination>$(_DataphorImageDirFull)docs\%(DataphorImageDocFile.DataphorImageDocPath)</DataphorImageDestination>
       </_DataphorImageFile>
 
       <!-- The shipped set's index, written for the image, installed under the name a reader expects a folder's index to have. The comment above the documentation lists says why the repository's own docs\README.md is not it. -->

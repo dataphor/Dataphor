@@ -381,6 +381,39 @@ def read_pending(path):
     return [row[column] for row in rows[1:] if len(row) > column and row[column]]
 
 
+class InstalledSetError(Exception):
+    pass
+
+
+class InstalledSet:
+    """The pages an installed product holds, and the file that declares them."""
+
+    def __init__(self, path, entries):
+        self.path = path
+        self.entries = entries
+
+
+def read_installed_set(path):
+    """An installed-set list file: [(line number, entry)] for each entry it names.
+
+    One entry per line, as a path below the root being checked; a trailing "/" means the whole
+    folder, anything else is one file. Blank lines and lines starting with "#" are comments.
+    This is the installer's own declaration of what it ships, read rather than copied:
+    installer/image/installed-docs.txt is read by InstallImage.csproj, which copies what it
+    names, and by this checker, which refuses a link off the end of it.
+    """
+    try:
+        with open(path, encoding="utf-8-sig") as stream:
+            lines = stream.read().splitlines()
+    except OSError as error:
+        raise InstalledSetError("cannot read installed-set file %s: %s" % (path, error.strerror))
+    entries = [(number, line.strip()) for number, line in enumerate(lines, 1)]
+    entries = [entry for entry in entries if entry[1] and not entry[1].startswith("#")]
+    if not entries:
+        raise InstalledSetError("installed-set file %s names no folder or file" % path)
+    return InstalledSet(path, entries)
+
+
 def find_repo_root(path):
     current = os.path.abspath(path)
     while True:
@@ -400,12 +433,16 @@ def _is_within(path, folder):
 
 
 class _Checker:
-    def __init__(self, roots, pending, repo_root):
+    def __init__(self, roots, pending, repo_root, installed=None):
         # realpath gives each root its on-disk letter case on Windows; a root typed as `Docs`
         # would otherwise make every relative link below it a wrong-case error.
         self.roots = [os.path.realpath(root) for root in roots]
         self.repo_root = os.path.realpath(repo_root) if repo_root else find_repo_root(self.roots[0])
         self.pending = {os.path.normpath(os.path.join(root, target)) for root in self.roots for target in pending}
+        self.installed = installed
+        self.installed_shown = self.display(os.path.realpath(installed.path)) if installed else None
+        self.installed_files = set()
+        self.installed_folders = []
         self.listings = {}
         self.anchors = {}
         self.report = Report()
@@ -447,7 +484,37 @@ class _Checker:
             self.anchors[path] = None if text is None else set(heading_slugs(text)) | set(extract_links(text)[1])
         return self.anchors[path]
 
+    def resolve_installed_set(self):
+        """Turn the installed set's entries into resolved paths; a missing entry is an error.
+
+        Renaming a shipped folder would otherwise empty the set and silence the check instead of
+        failing it: with nothing inside it, no scanned page is a shipped page.
+        """
+        for root in self.roots:
+            for number, entry in self.installed.entries:
+                # realpath so that the entry's letter case is the disk's, as a resolved link's is:
+                # Windows would otherwise accept `Users-Guide/` here and then compare it as written.
+                target = os.path.realpath(os.path.join(root, *entry.rstrip("/").split("/")))
+                if entry.endswith("/"):
+                    if os.path.isdir(target):
+                        self.installed_folders.append(target)
+                        continue
+                    kind = "folder"
+                else:
+                    if os.path.isfile(target):
+                        self.installed_files.add(target)
+                        continue
+                    kind = "file"
+                self.report.findings.append(Finding(
+                    self.installed_shown, number, "error",
+                    "listed %s does not exist under %s: %s" % (kind, self.display(root), entry)))
+
+    def is_installed(self, path):
+        return path in self.installed_files or any(_is_within(path, folder) for folder in self.installed_folders)
+
     def run(self):
+        if self.installed:
+            self.resolve_installed_set()
         for root in self.roots:
             boundary = self.repo_root if self.repo_root and _is_within(root, self.repo_root) else root
             for folder, subfolders, files in os.walk(root):
@@ -500,6 +567,12 @@ class _Checker:
                 return ("error", "missing file: %s" % dest)
             if problem:
                 return ("error", "%s: %s" % (problem, dest))
+        # A page the installer ships may link only to pages it also ships: the repository resolves
+        # a link into docs/architecture/ or up to AGENTS.md, and an installed Dataphor has no such
+        # file. Checked after the findings above, which name the same link for a better reason.
+        if self.installed and self.is_installed(path) and not self.is_installed(resolved):
+            return ("error", "not installed: %s is outside the set %s declares: %s"
+                    % (self.display(resolved), self.installed_shown, dest))
         if not fragment:
             return None
         if os.path.isdir(resolved):
@@ -524,15 +597,16 @@ def _read_or_none(path):
         return None
 
 
-def check(roots, pending=(), repo_root=None):
+def check(roots, pending=(), repo_root=None, installed=None):
     """Check every *.md under roots; pending is a list of root-relative targets."""
-    return _Checker(roots, pending, repo_root).run()
+    return _Checker(roots, pending, repo_root, installed).run()
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check links and image references in Markdown files.")
     parser.add_argument("roots", nargs="*", default=["docs"], metavar="ROOT", help="folders to scan (default: docs)")
     parser.add_argument("--pending", metavar="FILE", help="tab-separated file whose 'target' column lists links allowed to be missing")
+    parser.add_argument("--installed-set", metavar="FILE", help="file listing the folders and files the installer ships, as paths under the root; a link from one of those pages to anything else is an error")
     parser.add_argument("--list-external", action="store_true", help="print each external link")
     args = parser.parse_args(argv)
     for root in args.roots:
@@ -540,9 +614,10 @@ def main(argv=None):
             parser.error("not a directory: %s" % root)
     try:
         pending = read_pending(args.pending) if args.pending else []
-    except PendingFileError as error:
+        installed = read_installed_set(args.installed_set) if args.installed_set else None
+    except (PendingFileError, InstalledSetError) as error:
         parser.error(str(error))
-    report = check(args.roots, pending)
+    report = check(args.roots, pending, installed=installed)
     for finding in report.findings:
         if finding.kind != "external" or args.list_external:
             print(finding)
