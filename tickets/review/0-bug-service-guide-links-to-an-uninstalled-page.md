@@ -3,6 +3,13 @@ architecture: docs/modernization-plan.md#ws9-installer-and-release
 files: docs/users-guide/dataphor-service.md, installer/image/installed-docs.txt, installer/image/InstallImage.csproj, tools/docs-link-check/check_links.py, tools/docs-link-check/test_check_links.py, tools/docs-link-check/README.md, .github/workflows/docs.yml, AGENTS.md
 difficulty: medium
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-09T09:01:12.789Z (agent: claude)
+  Log file: c:\Projects\DataphorModernized\modernization\tickets\.logs\0-bug-service-guide-links-to-an-uninstalled-page.review.2026-12-09T09-01-12-788Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 # The service guide links to a page the installer does not ship
 
 Both halves of the ticket landed: the one dead link in the installed documentation is gone, and the rule it broke is now checkable from the source tree.
