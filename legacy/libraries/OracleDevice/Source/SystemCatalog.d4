@@ -263,6 +263,10 @@ begin
         create operator System.DateTime.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "To_Date({{0}}, 'MM/DD/YYYY HH24:MI:SS')" }},			
 	    create operator System.DateTime.ReadAsString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "To_Char({{0}}, 'MM/DD/YYYY HH24:MI:SS') " }},			
 	    create operator System.DateTime.WriteAsString(System.DateTime, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "To_Date({{1}}, 'MM/DD/YYYY HH24:MI:SS')" }},			
+		// NOTE: this map reads the *database* server's clock, which is the defect bug-device-current-time-comes-from-the-database-clock fixed in the SQL Server and PostgreSQL devices by deleting
+		// their equivalents: D4 says System.DateTime(), System.Date() and System.Time() mean the Dataphor server's clock,
+		// held still for the length of the outermost transaction. This device is parked and unbuilt, so the maps are dead
+		// rather than wrong; delete these three (here and below) before it is revived, not after.
 		create operator System.DateTime() static tags {{ Storage.TranslationString = "SysDate", DAE.IsSystem = "true" }}, 
 		create operator System.DateTime.Ticks(System.Long) static tags {{ DAE.IsSystem = "True", Storage.TranslationString = "To_Date(Trunc({{0}} / 864000000000) + 1721426,'J') + (Mod({{0}}, 864000000000) / 864000000000)" }},
 		create operator System.DateTime.ReadTicks(System.DateTime) static tags {{ DAE.IsSystem = "True", Storage.TranslationString = "(({{0}} - To_Date('01-Jan-0001')) - 2) * 864000000000" }},
@@ -599,6 +603,8 @@ begin
 		create operator System.DatePart(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Trunc" }} static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.TimePart(System.DateTime) static tags {{ Storage.TranslationString = "To_Date(To_Char({{0}}, 'HH24:MI:SS'), 'HH24:MI:SS')", DAE.IsSystem = "true" }}, 
 		create operator System.IsLeapYear(System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_IsLeapYear" }} static tags {{ DAE.IsSystem = "true" }}, 
+		// NOTE: the other two current-time maps the note above covers - the database server's clock where D4 means the
+		// Dataphor server's. Dead while this device is parked; delete them before it is revived.
 		create operator System.Time() static tags {{ DAE.IsSystem = "True", Storage.TranslationString = "To_Date(To_Char(SysDate,'01-JAN-0001 HH:MI:SS')" }},
 		create operator System.Date() class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_Today" }} static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.DayOfYear(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DayOfYear" }} static tags {{ DAE.IsSystem = "true" }}, 
