@@ -76,11 +76,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private const string DatabaseName = "dataphordevicecoverage";
 
 		/// <summary>
-		/// The library folders the server carries. Frontend first in the registration below, because System.Internet's
-		/// registration script - which nothing here needs, but which the library set could grow to include - calls a Frontend
-		/// operator without declaring the dependency (bug-system-internet-registration-needs-frontend). MSSQLDevice is here
-		/// although no SQL Server is involved: the corpus library's descriptor requires it, and registering a library
-		/// registers its requisites, so its folder has to be present or the corpus library cannot be registered at all.
+		/// The library folders the server carries. MSSQLDevice is here although no SQL Server is involved: the corpus
+		/// library's descriptor requires it, and registering a library registers its requisites, so its folder has to be
+		/// present or the corpus library cannot be registered at all.
 		/// </summary>
 		private static readonly string[] Libraries =
 		[

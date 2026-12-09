@@ -10,12 +10,15 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// Exercises <c>LibraryAssemblyResolver</c>: a library's private managed package and private native dll both live flat in
-	/// the library's folder, and the resolver finds them when its assembly asks for them. See port-library-loading.
+	/// Each arm here registers one library out of the runtime layout on a server that carries nothing else it could lean on:
+	/// its own files where the layout puts them, and no other library, driver manager or database server in reach.
 	/// </summary>
 	/// <remarks>
-	/// LibraryLoadingProbe's folder in the layout holds Newtonsoft.Json.Bson.dll (a managed package not present in the host's
-	/// bin) and Microsoft.Data.SqlClient.SNI.dll (a native dll flattened for the Windows runtime). The probe's two operators
+	/// The two LibraryLoadingProbe arms exercise <c>LibraryAssemblyResolver</c>: a library's private managed package and
+	/// private native dll both live flat in the library's folder, and the resolver finds them when its assembly asks for
+	/// them. See port-library-loading. LibraryLoadingProbe's folder in the layout holds Newtonsoft.Json.Bson.dll (a
+	/// managed package not present in the host's bin) and Microsoft.Data.SqlClient.SNI.dll (a native dll flattened for the
+	/// Windows runtime). The probe's two operators
 	/// trip the two resolver hooks: ProbeManagedResolver references a Bson type (whose assembly must be found by the managed
 	/// hook on the library folder), and ProbeNativeResolver loads the SNI dll through its own assembly's load context, which
 	/// goes through the unmanaged hook.
@@ -38,11 +41,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// through that library's own reference, the Connection library and its OLE DB package. What each arm still establishes
 	/// is its own title: the library registers out of the layout, with its files where the layout puts them and no driver
 	/// manager or database server in reach.
+	///
+	/// The System.Internet arm is the reproduction of bug-system-internet-registration-needs-frontend: that library's
+	/// registration script used to end by calling the Frontend library's ExecuteScript operator, which its descriptor does
+	/// not declare, so whether it registered depended on what else the server happened to have registered first. Frontend
+	/// is deliberately absent from the list below, so this fixture's server cannot resolve that operator at all.
 	/// </remarks>
 	[TestFixture]
 	public class LibraryLoadingTest : InProcessTestFixture
 	{
-		protected override string[] Libraries => new[] { "LibraryLoadingProbe", "Connection", "ODBCConnection", "PGSQLConnection" };
+		protected override string[] Libraries => new[] { "LibraryLoadingProbe", "Connection", "ODBCConnection", "PGSQLConnection", "System.Internet" };
 
 		protected override string[] LibrariesToRegister => new[] { "LibraryLoadingProbe" };
 
@@ -70,6 +78,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public void ODBCConnectionLibraryRegistersWithoutADriverManager()
 		{
 			Assert.DoesNotThrow(() => Instance.ExecuteScript("EnsureLibraryRegistered('ODBCConnection');"));
+		}
+
+		[Test]
+		public void InternetLibraryRegistersWithoutTheFrontendLibrary()
+		{
+			Assert.DoesNotThrow(() => Instance.ExecuteScript("EnsureLibraryRegistered('System.Internet');"));
 		}
 
 		[Test]

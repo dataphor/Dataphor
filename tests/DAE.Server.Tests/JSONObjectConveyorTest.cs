@@ -34,17 +34,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	public class JSONObjectConveyorTest : InProcessTestFixture
 	{
 		/// <summary>
-		/// Frontend comes before System.Internet because System.Internet's registration script calls the
-		/// Frontend.ExecuteScript operator without declaring the dependency (bug-system-internet-registration-needs-frontend),
-		/// and SimpleDevice is in the set because Frontend's own registration fails without it. FrontendFixture's
-		/// longer list opens with the same four, for the same reason.
+		/// All this fixture needs is the Dynamic type, which System.Internet's own registration script creates; the
+		/// library's descriptor requires nothing but System, which every server already has.
 		/// </summary>
 		private static readonly string[] InternetLibraries =
 		[
-			"System.Platform",
-			"Frontend",
 			"System.Internet",
-			"SimpleDevice",
 		];
 
 		protected override string[] Libraries => InternetLibraries;

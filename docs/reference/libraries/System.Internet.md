@@ -38,7 +38,7 @@ Every `grant` in this library's register script names `role User`. The library d
 | outbound network | `SendEmail` (three overloads), `HTTP`, `PostHTTP`, and the nine FTP operators `FTPDownloadBinary`, `FTPDownloadText`, `FTPUploadBinary`, `FTPUploadText`, `FTPList`, `FTPRename`, `FTPDeleteFile`, `FTPMakeDirectory` and `FTPRemoveDirectory` | `System.User` | **yes** |
 | nothing outside the server | the HTML, URL and Base64 encoding operators; the `XML…` tables and `LoadXML`/`SaveXML` | `System.User` | yes |
 | the server's own table variables | `Get`, `GetByKey`, `Post`, `Put`, `Patch` and `Delete`, which read and write a table variable named at compile time | nobody | no — granted to no role, so only `Admin`, `System` and the owner |
-| nothing outside the server | the `Dynamic` JSON type and its operators, registered by `Documents/Dynamic.d4` | nobody | no, for the same reason |
+| nothing outside the server | the `Dynamic` JSON type and its operators, registered by `Documents/Register.d4` | nobody | no, for the same reason |
 
 Measured 2026-12-01 from the register and upgrade scripts and against a server started from these sources: an account created with `CreateUser` can call `HTTP` and `FTPList` — each fails on the connection, not on a right — and is refused `Get`.
 

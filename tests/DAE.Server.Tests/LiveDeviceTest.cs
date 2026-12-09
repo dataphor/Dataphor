@@ -106,11 +106,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private static readonly Regex KnownFailureError =
 			new Regex(@"TestFramework\.Coverage\.Devices\.TestDevice[0-9]+", RegexOptions.CultureInvariant);
 
-		/// <summary>
-		/// The library folders the server carries. Frontend first in the registration below, because System.Internet's
-		/// registration script - which nothing here needs, but which the library set could grow to include - calls a Frontend
-		/// operator without declaring the dependency (bug-system-internet-registration-needs-frontend).
-		/// </summary>
+		/// <summary>The library folders the server carries.</summary>
 		private static readonly string[] Libraries =
 		[
 			"Frontend",

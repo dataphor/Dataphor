@@ -48,9 +48,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The repository folder holding the example applications, one library folder each.</summary>
 		public const string SamplesFolderName = "samples";
 
-		/// <summary>The library whose registration has to be forced ahead of the rest; see <see cref="Register"/>.</summary>
-		private const string FrontendLibraryName = "Frontend";
-
 		/// <summary>The one page type whose derived document is a report rather than an interface.</summary>
 		private const string ReportPageType = "Report";
 
@@ -202,7 +199,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			using (TestServerInstance instance = new TestServerInstance("corpus-" + sample.Name, closure.Select(library => library.Directory).ToList()))
 			{
 				instance.Server.Start();
-				Register(instance, sample.Name, closure);
+				Register(instance, sample.Name);
 				DeriveEverySurface(instance, sample);
 			}
 		}
@@ -221,7 +218,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				instance.Server.Start();
 				try
 				{
-					Register(instance, sample.Name, closure);
+					Register(instance, sample.Name);
 				}
 				catch (Exception exception)
 				{
@@ -274,20 +271,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// Registers the sample, which pulls in the libraries it requires. Frontend is registered first when the closure
-		/// has it: System.Internet's registration script calls the Frontend.ExecuteScript operator without declaring the
-		/// dependency, so a server that reaches System.Internet before Frontend fails - a defect in System.Internet,
-		/// tracked by bug-system-internet-registration-needs-frontend, which FrontendFixture works around by ordering its
-		/// own list. Drop the hoist when that lands.
+		/// Registers the sample, which pulls in the libraries it requires.
 		/// </summary>
 		// NOTE: a library's Upgrades\Upgrade.<version>.d4 scripts are deliberately not run here. The one such folder under
 		// samples/ is Sample.Demo's, whose single statement alters a table that registration does not create, so running it
 		// would only assert that it fails. The WS7 work item library-upgrade-scripts owns establishing what runs those
 		// scripts at all, and debt-library-upgrades-coverage owns testing the upgrade machinery.
-		private static void Register(TestServerInstance instance, string sampleName, IEnumerable<CorpusLibrary> closure)
+		private static void Register(TestServerInstance instance, string sampleName)
 		{
-			if (closure.Any(library => String.Equals(library.Name, FrontendLibraryName, StringComparison.OrdinalIgnoreCase)))
-				instance.ExecuteScript(String.Format("EnsureLibraryRegistered('{0}');", FrontendLibraryName));
 			instance.ExecuteScript(String.Format("EnsureLibraryRegistered('{0}');", sampleName));
 		}
 

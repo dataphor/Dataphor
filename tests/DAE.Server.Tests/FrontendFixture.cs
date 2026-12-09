@@ -25,14 +25,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	{
 		/// <summary>
 		/// The libraries this fixture copies and registers, in registration order. One list serves both: the copy order
-		/// has no effect, and registering in this order is what the comment below requires.
+		/// has no effect, and registering in this order is what the remark below requires.
 		/// </summary>
 		/// <remarks>
-		/// Frontend comes before System.Internet because System.Internet's registration script calls the
-		/// Frontend.ExecuteScript operator, so it cannot register on a server that has no Frontend - a defect in
-		/// System.Internet, tracked by bug-system-internet-registration-needs-frontend; drop the special ordering when
-		/// that lands. Every other library's requisites are already in this list ahead of it, so EnsureLibraryRegistered
-		/// never has to pull one in on its own.
+		/// Every library's requisites are already in this list ahead of it, so EnsureLibraryRegistered never has to pull
+		/// one in on its own.
 		/// </remarks>
 		public static readonly string[] FrontendLibraries =
 		[
