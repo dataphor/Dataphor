@@ -9,6 +9,6 @@ EXECUTE create table "AllTypes"
 	"Clock" time not null, 
 	"Identifier" uuid not null, 
 	"Payload" bytea not null, 
-	"Price" money not null
+	"Price" decimal(28, 8) not null
 );
 EXECUTE create unique index "UIDX_AllTypes_ID" on "AllTypes"("ID");

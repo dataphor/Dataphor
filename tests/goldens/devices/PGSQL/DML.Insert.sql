@@ -9,4 +9,4 @@ OPEN select
 PARAMETERS @P1 : Integer(4)
 EXECUTE insert into "Ledger"("ID", "Note", "Amount")
 	values(@P0, @P1, @P2);
-PARAMETERS @P0 : Integer(4), @P1 : String(30), @P2 : Money
+PARAMETERS @P0 : Integer(4), @P1 : String(30), @P2 : Numeric(28,8)

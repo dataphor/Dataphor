@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
@@ -396,6 +397,61 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>The amount the Money case below writes: three decimal places, which PostgreSQL's money cannot hold.</summary>
+		private const string MoneyValue = "0.128";
+
+		/// <summary>The table the Money case creates, qualified: Evaluate runs on a session with no default library.</summary>
+		private const string MoneyColumnTableName = DeviceLibraryName + ".MoneyColumnTest";
+
+		/// <summary>
+		/// A D4 <c>Money</c> value with more than two decimal places survives being stored on the device and read back. It
+		/// did not: the device declared the column PostgreSQL's <c>money</c>, which holds exactly two decimal places, and
+		/// bound the value as an <c>NpgsqlDbType.Money</c> parameter, which the driver rounds to two - so <c>$0.128</c> was
+		/// stored as <c>$0.13</c> and the rounded amount was what every later read returned, with nothing reported
+		/// (bug-pgsql-device-money-loses-precision). The column and the parameter are both <c>decimal(28, 8)</c> now.
+		/// </summary>
+		/// <remarks>
+		/// A case in C# rather than one in the corpus because the corpus cannot see this loss. Its own System.Money case
+		/// writes exactly this value into a table on the device and raises unless the value read back equals the same literal,
+		/// and it passed at HEAD with $0.13 in the column: that comparison is pushed into the server, where both sides were
+		/// the column's type, so the literal was rounded by the same cast that rounded the column and $0.13 = $0.13. Only
+		/// pulling the value into the engine shows an asymmetric loss, which is what Evaluate does here - the route the
+		/// byte-array case above takes for the same reason. The table is dropped again, because this fixture's database is
+		/// emptied only at the start of a run.
+		/// </remarks>
+		[Test]
+		public void TheDeviceRoundTripsAMoneyValueWithThreeDecimalPlaces()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("write and read a Money value with three decimal places on a PostgreSQL device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table MoneyColumnTest in {1} {{ ID : Integer, Amount : Money, key {{ ID }} }};\r\n" +
+						"insert table {{ row {{ 1 ID, ${2} Amount }} }} into MoneyColumnTest;\r\n",
+					DeviceLibraryName,
+					DeviceUnderTestName,
+					MoneyValue
+				)
+			);
+			try
+			{
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("{0}[1 by {{ ID }}].Amount", MoneyColumnTableName)),
+					Is.EqualTo(Decimal.Parse(MoneyValue, CultureInfo.InvariantCulture)),
+					"the amount read back from the Money column is not the one that was written."
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table MoneyColumnTest;\r\n", DeviceLibraryName));
 			}
 		}
 

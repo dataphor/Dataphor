@@ -71,9 +71,23 @@ begin
 		create operator System.Money(System.Decimal) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Money.ReadValue(System.Money) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Money.WriteValue(System.Money, System.Decimal) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
-        create operator System.Money.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money" }},
-	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
-	    create operator System.Money.WriteAsString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::money" }},
+		// The two string-to-Money maps below cast to decimal(28, 8) because that is the type a Money column is now
+		// (PostgreSQLMoney), and a cast through money would round the value to two decimal places. This is the one place
+		// where bug-pgsql-device-money-loses-precision narrows what the device accepts: ::money parsed a
+		// currency-formatted string such as "$1,234.57" and ::decimal(28, 8) rejects it. The string these operators are
+		// given is normally the engine's own AsString output, which is plain digits. The two Money-to-string maps cast
+		// through money on purpose, for the opposite reason: that cast is the rendering, and it is what makes the text
+		// lc_monetary's - "$0.13", "$1,000.50", "($1,234.57)" - which is exactly what the engine's own conversion
+		// produces, so a pushed-down ToString goes on agreeing with it.
+		// NOTE: ReadAsString is the one that does not agree. For $0.128 the engine's Amount.AsString is "0.13" and the
+		// pushed-down form is "$0.13", D4's AsString accessor being the canonical-text one where ToString is the display
+		// one. That divergence is older than this change and the same before it (measured on 16.2 either way); it is an arm
+		// of the blocked ticket device-pushdown-comparison-and-order-semantics, which is where whether a device owes the
+		// engine's answer gets decided. Do not "fix" it by dropping the ::money here - that loses the value as well as the
+		// format, giving "0.12800000".
+        create operator System.Money.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::decimal(28, 8)" }},
+	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
+	    create operator System.Money.WriteAsString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::decimal(28, 8)" }},
 	    //create operator System.Money.AsDisplayString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Money, {{0}})" }},
 	    //create operator System.Money.ReadAsDisplayString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "'$' + Convert(Varchar, {{1}}, 1 )" }},			
 	    //create operator System.Money.WriteAsDisplayString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Money, {{1}})" }},			
@@ -607,7 +621,10 @@ begin
 			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::date::varchar" }},
 			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "substr(({{0}})::varchar, 12)" }},
 			create operator System.ToString(System.Integer) static tags {{ DAE.IsSystem= "true", Storage.TranslationString = "({{0}})::varchar" }},
-			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
+			// The cast through money renders the amount the way the engine does, parenthesised negatives and thousands
+			// separators included; the Money.AsString maps above say why. A plain ::varchar over the decimal(28, 8)
+			// column this device now declares would give "0.12800000" where the engine gives "0.13".
+			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
 			create operator System.ToString(System.Short) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Boolean) class "SQLDevice.SQLBooleanToString" static tags {{ DAE.IsSystem = "true" }}, 

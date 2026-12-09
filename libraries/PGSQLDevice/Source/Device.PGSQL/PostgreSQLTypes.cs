@@ -92,7 +92,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 	}
 
 	/// <summary>
-	/// PostgreSQL type : money
+	/// PostgreSQL type : decimal(28, 8)
 	/// D4 Type : Money
 	/// </summary>
 	public class PostgreSQLMoney : SQLScalarType
@@ -100,17 +100,31 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 		public PostgreSQLMoney(int AID, string AName)
 			: base(AID, AName)
 		{
-			// PostgreSQL has no implicit conversion between money and numeric, and no money <> numeric operator at all, so a
-			// Money literal translated as a literal makes the whole statement fail: SQLDevice.FromScalar emits
-			// ValueExpression(ParameterFromScalar(...)) for a literal of a type that does not ask for a parameter, which for
-			// this type is a bare decimal - "where ("T1"."Salary" > 1000.0)" against a money column, which PostgreSQL rejects
-			// with "operator does not exist: money > numeric". Asking for a parameter instead sends the value as
-			// NpgsqlDbType.Money, which compares. (ToLiteral is not the fix: what it returns is only ever substituted into a
-			// statement for a cursor key parameter on a device with UseParametersForCursors off, never for a literal operand of
-			// a translated expression.)
-			// Reproductions: the Money cases of the device-coverage corpus (LivePGSQLDeviceTest); the generated text is pinned
-			// by tests/goldens/devices/PGSQL/Query.Restrict.Comparison.sql, whose pre-fix form was SQL no PostgreSQL server
-			// accepts.
+			// The column this type declares was PostgreSQL's own money until bug-pgsql-device-money-loses-precision. money
+			// holds exactly two decimal places, fixed by the server's lc_monetary, so a Money value carrying more - a unit
+			// price, a tax rate - was rounded on the way in and the rounded amount was what every later read returned, with
+			// nothing reported: "select 0.128::money" is "$0.13" on 13, 14, 16 and 18. decimal(28, 8) is what this device
+			// already declares for a D4 Decimal, so the two D4 types now share one PostgreSQL type.
+			// The parameter had to move with the column, which is why GetSQLType changed too: SQLMoneyType is what
+			// PostgreSQLCommand binds as NpgsqlDbType.Money, and the driver rounds a decimal to two places when it writes a
+			// money parameter - so changing the column alone left $0.128 stored as 0.13000000 in a numeric(28,8) column
+			// (measured).
+			// A column an existing deployment created is still money on the server, and nothing here alters it: a write to it
+			// is accepted and goes on rounding, and any comparison - a restriction, a join, a key lookup, an update or a
+			// delete keyed on that column - fails outright with "operator does not exist: money > numeric", PostgreSQL having
+			// no operator between the two types in either direction. So such a column fails loudly rather than answering
+			// wrongly, and one "alter table ... type numeric(28, 8) using ..." per column fixes it and keeps the data; the
+			// migration note on docs/migration-notes/devices-and-connections/column-types-a-device-declares.md carries the
+			// statement.
+
+			// UseParametersForLiterals is kept, but not for the reason it was set: that was the missing money/numeric
+			// operator, because SQLDevice.FromScalar emits ValueExpression(ParameterFromScalar(...)) for a literal of a type
+			// that does not ask for a parameter - a bare decimal here - so "where ("T1"."Salary" > 1000.0)" against a money
+			// column was SQL no PostgreSQL server accepts. Against a decimal column that comparison is valid, and a
+			// restriction and a key lookup were both measured working with the flag off. It stays because this device
+			// parameterizes everything else and dropping it would only move
+			// tests/goldens/devices/PGSQL/Query.Restrict.Comparison.sql and Query.Extend.sql back to literal text for no
+			// behavioural gain.
 			UseParametersForLiterals = true;
 		}
 
@@ -126,12 +140,12 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 
 		public override SQLType GetSQLType(MetaData AMetaData)
 		{
-			return new SQLMoneyType();
+			return new SQLNumericType(28, 8);
 		}
 
 		protected override string InternalNativeDomainName(MetaData AMetaData)
 		{
-			return "money";
+			return "decimal(28, 8)";
 		}
 	}
 

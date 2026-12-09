@@ -133,6 +133,10 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
                 }
                 else if (parameter.Type is SQLMoneyType)
                 {
+                    // NOTE: no scalar type in this repository asks for this parameter any more - PostgreSQLMoney moved to
+                    // SQLNumericType(28, 8) in bug-pgsql-device-money-loses-precision, because the driver rounds a money
+                    // parameter to two decimal places. The branch stays for a custom C# extension whose own scalar type
+                    // returns SQLMoneyType; without it such a parameter would raise "unknown SQL data type" below.
                     npgsqlParameter.NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Money;                    
                 }
                 else
