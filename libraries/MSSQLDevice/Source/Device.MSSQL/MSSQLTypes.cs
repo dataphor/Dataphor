@@ -461,6 +461,18 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		/// MSSQLCommand.NVarCharDescriptor sends such a parameter as. Before this class such a column's definition emitted
 		/// varchar(-1), which no server accepts, so re-creating a reconciled unbounded column failed on the create.
 		/// </remarks>
+		// NOTE: nvarchar(max) cannot be an index key, so a D4 table whose key or order includes a String column declared
+		// wider than MaxNVarCharLength characters, or with no bound at all, fails on the create where varchar(n) was
+		// accepted. Measured 2026-12-09 on SQL Server 2016 LocalDB: a unique clustered index on an nvarchar(max) column is
+		// refused with error 1919 ("is of a type that is invalid for use as a key column in an index"), where the same index
+		// on varchar(8000) or nvarchar(4000) is created with the warning that a key over 900 bytes will fail on some writes -
+		// so the old declaration indexed and then refused long values at run time, and this one refuses at the create. There
+		// is no third answer: SQL Server cannot index a Unicode column wider than 4,000 characters at all. Nothing in this
+		// repository declares such a column (grepped Storage.Length over 4,000 across every .d4 file), which is why this is
+		// recorded rather than worked around; if a deployment reports it, the question is whether such a column may be a key
+		// at all. A second consequence of max, for the 4,001-to-8,000 band only: the column comes back from reconciliation as
+		// Storage.Length = "-1", sys.columns reporting -1 for an (n)varchar(max) column, so its declared bound does not
+		// survive a round trip through the server.
 		protected override string InternalNativeDomainName(MetaData AMetaData)
 		{
 			int LLength = GetLength(AMetaData);

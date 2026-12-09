@@ -534,7 +534,7 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 			Assert.That(NativeColumnType(CreatedTableName, "Name"), Is.EqualTo("nvarchar"), "the device did not declare a D4 String column as a Unicode column.");
 			Assert.That
 			(
-				EvaluateInTheDeviceLibrary(String.Format("Name from row from ({0} where ID = 1)", QualifiedCreatedTableName)),
+				_instance.Evaluate(String.Format("Name from row from ({0} where ID = 1)", QualifiedCreatedTableName)),
 				Is.EqualTo(TextProbe),
 				"the value written to a column the device created did not come back intact."
 			);
@@ -574,28 +574,6 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 						columnName
 					)
 				);
-		}
-
-		/// <summary>Evaluates a D4 expression on a session whose current library is the one the device and its tables are in.</summary>
-		private object EvaluateInTheDeviceLibrary(string expression)
-		{
-			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, LibraryName));
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					return ((ServerProcess)process).Evaluate(expression, null).AsNative;
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				_instance.Server.Disconnect(session);
-			}
 		}
 
 		/// <summary>
