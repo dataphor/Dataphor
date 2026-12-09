@@ -583,8 +583,8 @@ end;
 		}
 
 		/// <summary>
-		/// The table the unbounded-column case below adopts, in lower case because PostgreSQL folds an unquoted identifier
-		/// to lower case and the device's reconciliation query matches the folded name.
+		/// The table the unbounded-column case below adopts, in lower case because the create statement below does not
+		/// quote the name and PostgreSQL folds an unquoted identifier to lower case.
 		/// </summary>
 		private const string UnboundedTableName = "unboundedcolumntest";
 
@@ -618,14 +618,14 @@ end;
 		/// One table reconciled by name, not the whole device, because this fixture shares one database with the
 		/// device-coverage corpus: reconciling the device whole would pull the corpus's own tables into the catalog under
 		/// the names the corpus uses for them. The table variable and its columns are then found by their Storage.Name tags
-		/// rather than by a name spelled here, because the D4 name a reconciliation produces goes through the device's
-		/// schema qualification and identifier folding - which is itself an open question
-		/// (bug-pgsql-device-identifier-case) and is not what this case is about.
+		/// rather than by a name spelled here, because the D4 name a reconciliation produces is the native name as
+		/// PostgreSQL holds it, qualified by the schema it is in - library.public.table for a table in the public schema -
+		/// which is a detail of the device's naming rather than anything this case is about.
 		/// </para>
 		/// <para>
-		/// NOTE: this case has not been run against a PostgreSQL server. The arm of the fix it covers was read out of the
-		/// code rather than measured - the machine that wrote it had no PostgreSQL to point at, and the SQL Server arm of
-		/// the same ticket was measured instead. The first run with DATAPHOR_TEST_PGSQL set is what proves it.
+		/// Measured 2026-12-08 against PostgreSQL 16.2, on the first run of this case with DATAPHOR_TEST_PGSQL set: the
+		/// column reconciles with a Storage.Length of -1 and takes the insert. Until then the arm of the fix it covers had
+		/// been read out of the code rather than measured, the machine that wrote it having had no PostgreSQL to point at.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -673,7 +673,85 @@ end;
 			}
 			finally
 			{
-				DropTheUnboundedTable();
+				DropTheTable(UnboundedTableName);
+			}
+		}
+
+		/// <summary>
+		/// The table the mixed-case case below adopts, created with its name quoted so that PostgreSQL keeps the capital
+		/// letters - which is what the device does to every table it creates itself, its emitter quoting every identifier.
+		/// </summary>
+		private const string MixedCaseTableName = "MixedCaseTest";
+
+		/// <summary>
+		/// That table, created on the server rather than through the device: a quoted mixed-case name, a quoted mixed-case
+		/// primary-key column and a second column, so that an imposed key over every column is distinguishable from the
+		/// table's own key.
+		/// </summary>
+		private static readonly string CreateTheMixedCaseTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'create table \"{2}\" (\"ID\" integer not null primary key, \"Note\" varchar(20))');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				MixedCaseTableName
+			);
+
+		/// <summary>
+		/// A table whose name has capital letters in it reconciles, with the primary key the table declares. All three of the
+		/// device's per-table reconciliation queries used to match the D4 name folded to lower case, so a reconciliation of
+		/// such a table matched nothing in any of them: Reconcile reported no error and created no table variable, and a
+		/// caller who had spelled the native name exactly right was told nothing had gone wrong. PostgreSQL preserves a
+		/// quoted identifier's case and this device quotes every identifier it writes, so the tables affected include every
+		/// table the device created itself from a mixed-case D4 name.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The key is the assertion, because it covers both halves of the fix in one: the tables query has to match for a
+		/// table variable to exist at all, and the indexes query has to match for the key to be the table's own rather than
+		/// the key the engine imposes over every column of a table it found no index for. The columns are asserted first so
+		/// that a failure says which half went wrong.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the case above records: this fixture
+		/// shares one database with the device-coverage corpus. The foreign-keys query is corrected with the other two and
+		/// is deliberately not covered here - SQLDevice.GetDeviceForeignKeys builds a reference only where both its source
+		/// and its target table are in the device catalog, and a per-table reconciliation puts one table there, so no
+		/// foreign key but a self-reference can reconcile on this path whatever the case of the name.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceReconcilesATableWhoseNameHasCapitalLetters()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table whose name has capital letters in it"));
+
+			_instance.ExecuteScript(CreateTheMixedCaseTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(MixedCaseTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(MixedCaseTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", MixedCaseTableName));
+
+				Schema.TableVarColumn id = ColumnByStorageName(tableVar, "ID");
+				ColumnByStorageName(tableVar, "Note");
+
+				Assert.That(tableVar.Keys.Count, Is.EqualTo(1), String.Format("{0} reconciled with {1} keys.", tableVar.Name, tableVar.Keys.Count));
+				Schema.Key key = tableVar.Keys[0];
+				Assert.That
+				(
+					D4.MetaData.GetTag(key.MetaData, "Storage.IsImposedKey", "false"),
+					Is.EqualTo("false"),
+					String.Format("the table's primary key did not reconcile, so the engine imposed {0} instead.", key.Name)
+				);
+				Assert.That(key.Columns.Count, Is.EqualTo(1), String.Format("the reconciled key is {0}.", key.Name));
+				Assert.That(key.Columns[0].Name, Is.EqualTo(id.Name), String.Format("the reconciled key is {0}.", key.Name));
+			}
+			finally
+			{
+				DropTheTable(MixedCaseTableName);
 			}
 		}
 
@@ -727,23 +805,27 @@ end;
 		}
 
 		/// <summary>
-		/// Takes the case's table away again - this fixture empties its database at the start of a run, not at the end. The
+		/// Takes a case's table away again - this fixture empties its database at the start of a run, not at the end. The
 		/// D4 table variable where the reconciliation made one, which takes the server's table with it because this device's
 		/// reconciliation mode includes command; the server's table directly where it did not, so that a reconciliation that
 		/// failed does not leave the table behind for the next run to adopt.
 		/// </summary>
-		private void DropTheUnboundedTable()
+		/// <remarks>
+		/// The native name is quoted in the drop statement: unquoted, PostgreSQL folds it, and a drop of a table whose name
+		/// has a capital letter in it would silently drop nothing and leave the table for the next run to adopt.
+		/// </remarks>
+		private void DropTheTable(string nativeTableName)
 		{
-			Schema.BaseTableVar tableVar = FindReconciledTableVar(UnboundedTableName);
+			Schema.BaseTableVar tableVar = FindReconciledTableVar(nativeTableName);
 			_instance.ExecuteScript
 			(
 				tableVar == null
 					? String.Format
 						(
-							"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'drop table if exists {2}');\r\n",
+							"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'drop table if exists \"{2}\"');\r\n",
 							DeviceLibraryName,
 							DeviceUnderTestName,
-							UnboundedTableName
+							nativeTableName
 						)
 					: String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, tableVar.Name)
 			);

@@ -480,6 +480,50 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
             return new TSQLTextEmitter();
         }
 
+        /// <summary>
+        /// The <c>and &lt;column&gt; = ...</c> clause narrowing a reconciliation query to one table, or an empty string
+        /// where there is no table to narrow to. Matches the native name under either of the two spellings this device
+        /// deals in: the D4 name as the deployment gave it, and that name folded to lower case.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Both spellings, because the device writes one and expects the other. It creates its own tables with quoted
+        /// identifiers, so a table variable called Invoices is a PostgreSQL table literally called Invoices; a schema a
+        /// person wrote by hand has unquoted, therefore folded, names, and adopting one under a mixed-case D4 name needs
+        /// the fold. Matching only the folded name - which all three queries used to do - meant a per-table
+        /// reconciliation of a table whose name has a capital letter in it matched nothing, silently, including every
+        /// table this device had created itself.
+        /// </para>
+        /// <para>
+        /// An <c>in</c> over the two spellings rather than <c>lower(column) = lower(name)</c>: a case-insensitive
+        /// comparison would also adopt a table called invOICes, which this device neither writes nor expects. A quoted
+        /// upper-case table is therefore still not matched by a differently-cased D4 name - that is a deployment
+        /// spelling its Storage.Name tag, whose value is what ToSQLIdentifier returns and which the fold used to
+        /// destroy.
+        /// </para>
+        /// <para>
+        /// NOTE: where a schema holds two tables differing only in case, a reconciliation naming either adopts both, as
+        /// two table variables each carrying its own Storage.Name. Measured 2026-12-08 against PostgreSQL 16.2: nothing
+        /// is lost and no error is raised, so the sibling nobody asked for is a surprise rather than a defect. Narrow
+        /// this to the exact spelling asked for only if a deployment is ever bothered by it.
+        /// </para>
+        /// <para>
+        /// ToLowerInvariant, not ToLower, for the reason PGSQLStoreConnection.HasTable records: on a Turkish or Azeri
+        /// machine ToLower turns an I into a dotless i and the fold then matches nothing.
+        /// </para>
+        /// </remarks>
+        private string TableNameFilter(string columnName, TableVar tableVar)
+        {
+			if (tableVar == null)
+				return String.Empty;
+			string name = ToSQLIdentifier(tableVar);
+			string folded = name.ToLowerInvariant();
+			return
+				name == folded
+					? String.Format("and {0} = '{1}'", columnName, name)
+					: String.Format("and {0} in ('{1}', '{2}')", columnName, name, folded);
+        }
+
         /// <summary>The query the reconciliation reads the database's tables and columns with, one row per column.</summary>
         /// <remarks>
         /// <para>
@@ -536,9 +580,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 						:
 							DeviceTablesExpression,
 					Schema == String.Empty ? String.Empty : String.Format("and table_schema = '{0}'", Schema),
-					tableVar == null
-						? String.Empty
-						: String.Format("and table_name = '{0}'", ToSQLIdentifier(tableVar).ToLower())
+					TableNameFilter("table_name", tableVar)
 				);
         }
 
@@ -571,9 +613,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 						:
 							DeviceIndexesExpression,
 					Schema == String.Empty ? String.Empty : String.Format("and tn.nspname = '{0}'", Schema),
-					tableVar == null
-						? String.Empty
-						: String.Format("and tc.relname = '{0}'", ToSQLIdentifier(tableVar).ToLower())
+					TableNameFilter("tc.relname", tableVar)
 				);
         }
 
@@ -610,9 +650,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 						:
 							DeviceForeignKeysExpression,
 					Schema == String.Empty ? String.Empty : String.Format("and tc.table_schema = '{0}'", Schema),
-					tableVar == null
-						? String.Empty
-						: String.Format("and tc.table_name = '{0}'", ToSQLIdentifier(tableVar).ToLower())
+					TableNameFilter("tc.table_name", tableVar)
 				);
         }
 
