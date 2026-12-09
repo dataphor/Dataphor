@@ -6,7 +6,7 @@ Dataphor is an application development platform designed to streamline the proce
 
 The following diagram depicts these layers:
 
-![Dataphor Logo](../images/dataphor-overall-simplified.svg)
+![The three layers of the Dataphor architecture. At the top, the presentation layer: a Windows Client box holding a sample data entry form, and a Custom Clients box. In the middle, the logical layer: one wide Data Access Engine box. At the bottom, the physical layer: cylinders for PostgreSQL, SQL Server and further storage devices. A double headed arrow joins the engine to each client box above it and to each storage device below it.](../images/dataphor-overall-simplified.svg)
 
 This diagram shows the components of the Dataphor architecture, and the interactions between them. At the center of the architecture is the Dataphor Data Access Engine (DAE), or Dataphor Server. The Dataphor Server exposes application schemas that are consumed by Windows-based and other clients, and manages the coordination of the presentation layer data retrieval and manipulation requests with the various storage devices in the physical layer.
 

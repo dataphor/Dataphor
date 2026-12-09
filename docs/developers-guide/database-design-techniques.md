@@ -24,7 +24,7 @@ Reference constraints are depicted as directed lines connecting tables. The line
 
 The following example diagram illustrates each of these design notations:
 
-![Dataphor Logo](../images/modeling-notation-diagram.svg)
+![An example design drawn in the modeling notation: four labelled boxes, Contact, ContactCategory, Vendor and ContactAddress, each listing its columns down the box, with an asterisk to the left of every column that takes part in a key. Directed lines run from the source columns of one box to the target columns of another, one arrow head per column, showing the references between them.](../images/modeling-notation-diagram.svg)
 
 *Modeling Notation Diagram*
 
