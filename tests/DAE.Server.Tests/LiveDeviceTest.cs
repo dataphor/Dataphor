@@ -97,9 +97,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// corpus's own type and sequence: System.Guid/300 and /301, where D4 and SQL Server really do order a uniqueidentifier
 		/// differently, and System.String/108 and /109, where the column's collation compares case-insensitively and D4's
 		/// String does not - both on bug-mssql-device-text-columns-lose-characters; and System.Binary/200, the keyless table,
-		/// an arm of bug-binary-comparison-needs-the-mssql-device, which now fails with *the device does not support
-		/// comparison for the type "System.Binary" of key column "Binary1"* - the message that ticket's landing predicted,
-		/// seen here for the first time.
+		/// which is now an arm of feat-let-a-sql-device-key-a-binary-column. That case was briefly refused when the table
+		/// was created, with *the device does not support comparison for the type "System.Binary" of key column "Binary1"*;
+		/// bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device took that away by inferring a keyless
+		/// declaration's key over the columns the device can compare, so the table is created again with a key of no
+		/// columns - which holds one row, and refuses the corpus's second distinct value with *Violation of insert
+		/// transition for constraint "Key"*. That last message is the engine's own constraint and not a device's, and it
+		/// was measured in the PostgreSQL sibling's roll-up (<see cref="LivePGSQLDeviceTest"/>, PostgreSQL 16.2,
+		/// 2026-12-09) rather than here, because this fixture stops at the known failure above before the corpus runs.
 		/// </para>
 		/// </remarks>
 		private const string KnownFailureTicket = "test-pre-3-1-scripts-policy";

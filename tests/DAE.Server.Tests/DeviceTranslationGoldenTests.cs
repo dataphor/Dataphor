@@ -64,17 +64,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public override string ToString() => String.Format("{0} ({1})", Name, Kind);
 	}
 
-	/// <summary>A D4 expression the device must refuse to translate, and the error code the refusal must carry.</summary>
+	/// <summary>A piece of D4 the device must refuse, and the error code the refusal must carry.</summary>
+	/// <remarks>
+	/// A <see cref="TranslationCaseKind.Query"/> case is an expression the device cannot push down, refused while it is
+	/// translated; a <see cref="TranslationCaseKind.Statement"/> case is a statement the device cannot store, refused while
+	/// it is compiled. The two go through different code and are both part of what a device is: an expression it cannot
+	/// translate must raise rather than come back half-translated, and a table it cannot hold must be refused rather than
+	/// created and then unreadable.
+	/// </remarks>
 	public sealed class UnsupportedCase
 	{
-		public UnsupportedCase(string name, string d4, int errorCode)
+		public UnsupportedCase(string name, TranslationCaseKind kind, string d4, int errorCode)
 		{
 			Name = name;
+			Kind = kind;
 			D4 = d4;
 			ErrorCode = errorCode;
 		}
 
 		public string Name { get; }
+
+		public TranslationCaseKind Kind { get; }
 
 		public string D4 { get; }
 
@@ -165,6 +175,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>The expressions this device refuses to translate, with the error code each refusal must carry.</summary>
 		protected abstract UnsupportedCase[] UnsupportedCases { get; }
+
+		/// <summary>What every SQL device refuses identically, which is therefore here rather than in the subclasses.</summary>
+		/// <remarks>
+		/// A key clause the writer wrote naming a column the device cannot compare is still refused, and that refusal is
+		/// now the only way to reach the error: the key a declaration with no key clause infers is narrowed to the columns
+		/// the device can compare instead of walking into it
+		/// (bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device). Refusing is the right answer and not a gap -
+		/// without it the table would be created and then raise "does not support retrieval" on every read, because a read
+		/// of a device table is given an order over the clustering key that the device has to be able to write.
+		/// </remarks>
+		private static readonly UnsupportedCase[] SharedUnsupportedCases =
+		[
+			// Schema.SchemaException.Codes.UnsupportedKeyType
+			new UnsupportedCase
+			(
+				"ExplicitKeyOverBinary",
+				TranslationCaseKind.Statement,
+				@"create table RefusedKeyOverBinary in " + DeviceName + @" { ID : Integer, Payload : Binary, key { Payload } };",
+				113221
+			),
+		];
 
 		/// <summary>
 		/// Connection-string text every connection this device opens must carry, whatever the device definition asked for -
@@ -269,6 +300,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		Note : String tags { Storage.Length = ""-1"" },
 		key { ID }
 	};"
+			),
+			// The two keyless tables. A declaration with no key clause infers its key from the columns the device holding it
+			// can compare, and a SQL device maps no comparison for Binary or Graphic - so the picture column is left out and
+			// the SQL shows the narrowed key as the columns of the unique index. The first case indexes the Integer column
+			// alone; the second infers a key of no columns at all and so gets no index, which is the table of one row that
+			// feat-let-a-sql-device-key-a-binary-column owns. Both of these failed to compile between
+			// bug-binary-comparison-needs-the-mssql-device and bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device,
+			// which is what they are here for; what key was inferred is asserted by TheInferredKeyIsOverWhatTheDeviceCanCompare,
+			// since SQL that omits a column cannot say whether the key or the index lost it.
+			new TranslationCase
+			(
+				"Table.KeylessWithBinary",
+				TranslationCaseKind.Statement,
+				@"create table KeylessWithBinary in " + DeviceName + @" { ID : Integer, Payload : Binary };"
+			),
+			new TranslationCase
+			(
+				"Table.KeylessBinaryOnly",
+				TranslationCaseKind.Statement,
+				@"create table KeylessBinaryOnly in " + DeviceName + @" { Payload : Binary };"
 			),
 			// Inserting a row into a device table makes the engine check the key first, with a select the recorder has
 			// to answer before the insert is issued - so the case arms it: the fragment is the shape of that generated
@@ -646,19 +697,28 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 		}
 
 		/// <summary>
-		/// What the device refuses to translate, which is as much a part of its behaviour as the text it produces: an
-		/// expression it cannot push down must raise rather than silently come back translated or half-translated.
+		/// What the device refuses, which is as much a part of its behaviour as the text it produces: an expression it
+		/// cannot push down must raise rather than silently come back translated or half-translated, and a table it cannot
+		/// hold must be refused while it is compiled rather than created and then unreadable.
 		/// </summary>
 		[Test]
 		public void TheDeviceRefusesWhatItCannotTranslate()
 		{
 			List<string> problems = new List<string>();
-			foreach (UnsupportedCase unsupported in UnsupportedCases)
+			foreach (UnsupportedCase unsupported in SharedUnsupportedCases.Concat(UnsupportedCases))
 			{
 				try
 				{
-					string translated = TranslateQuery(unsupported.D4);
-					problems.Add(String.Format("{0}: expected error {1}, but the expression translated to: {2}", unsupported.Name, unsupported.ErrorCode, translated));
+					if (unsupported.Kind == TranslationCaseKind.Statement)
+					{
+						Execute(unsupported.D4);
+						problems.Add(String.Format("{0}: expected error {1}, but the statement ran.", unsupported.Name, unsupported.ErrorCode));
+					}
+					else
+					{
+						string translated = TranslateQuery(unsupported.D4);
+						problems.Add(String.Format("{0}: expected error {1}, but the expression translated to: {2}", unsupported.Name, unsupported.ErrorCode, translated));
+					}
 				}
 				catch (Exception exception)
 				{
@@ -668,6 +728,36 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			}
 
 			Assert.That(problems, Is.Empty, String.Join("\n  ", problems));
+		}
+
+		/// <summary>
+		/// The key a declaration with no key clause infers, which the generated SQL cannot show: a device table whose
+		/// every column is a picture gets a key of no columns and so no index at all, and SQL with no index in it says
+		/// nothing about whether a key was inferred. The catalog is asked instead, through the script the engine writes for
+		/// the table.
+		/// </summary>
+		/// <remarks>
+		/// The two tables are the corpus's own, created by the statement cases in the fixture's set-up. The in-memory
+		/// device infers a wider key for the same declaration - it compares Binary and Graphic, and the key-inference
+		/// probes of the coverage script BinaryComparison.d4 hold that - so this is the device half of one principle and
+		/// not a contradiction of it.
+		/// </remarks>
+		[Test]
+		public void TheInferredKeyIsOverWhatTheDeviceCanCompare()
+		{
+			Assert.That
+			(
+				EvaluateString("Script(ObjectName('KeylessWithBinary'))"),
+				Does.Contain("key { .ID }"),
+				"A keyless table of an Integer and a Binary column in a SQL device must infer its key over the Integer column alone: the device maps no comparison for Binary, and a key over a column it cannot compare is one it would refuse."
+			);
+
+			Assert.That
+			(
+				EvaluateString("Script(ObjectName('KeylessBinaryOnly'))"),
+				Does.Contain("key {  }"),
+				"A keyless table of nothing but a Binary column in a SQL device must infer a key of no columns, which is a table of one row - what the engine did before Binary became an orderable type, and what feat-let-a-sql-device-key-a-binary-column owns."
+			);
 		}
 
 		/// <summary>

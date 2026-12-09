@@ -61,9 +61,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		protected override UnsupportedCase[] UnsupportedCases =>
 		[
 			// SQLException.Codes.QueryUnsupported
-			new UnsupportedCase("Difference", "(Employee over { ID }) minus (Department over { ID })", 126125),
+			new UnsupportedCase("Difference", TranslationCaseKind.Query, "(Employee over { ID }) minus (Department over { ID })", 126125),
 			// SQLException.Codes.QuerySupportedByDifferentDevice
-			new UnsupportedCase("TableInAnotherDevice", OtherDeviceTableName, 126124),
+			new UnsupportedCase("TableInAnotherDevice", TranslationCaseKind.Query, OtherDeviceTableName, 126124),
 		];
 	}
 }

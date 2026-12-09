@@ -57,11 +57,12 @@ Files are read as UTF-8 with or without a byte-order mark, and CRLF is handled. 
 **Split the page. Do not raise the limit, and do not add an exception.** The shape to split into is the one both sets already have: a parent page beside a folder of the same name holding its children, with the parent keeping the overview and linking to each child. So a `docs/architecture/catalog-and-store.md` that outgrows the limit becomes a shorter `docs/architecture/catalog-and-store.md` beside `docs/architecture/catalog-and-store/` holding one page per part. A migration-notes page splits the same way, and `docs/migration-notes/d4-language.md` has two children already. The point of the limit is that the hierarchy keeps forming on its own; a raised limit or a new exception is the one change that stops it.
 
 ```
-NOTE: the pages nearest their limit, re-measured 2026-12-01. Architecture: hosting-protocol-discovery.md
-(~1,453 words) and catalog-and-store.md (~1,451), each within 50 words of 1,500. Migration notes:
-d4-language.md (3,597) and extensions-user-interface.md (3,565), each within 450 of 4,000 and growing with
-every landing entry. When one trips the check, split that page into a parent page beside a folder of the
-same name rather than raising it.
+NOTE: the pages nearest their limit, re-measured 2026-12-09. Architecture: operand-ownership.md is *at*
+1,500, then value-lifetime.md (1,493), sessions-processes-plans.md (1,491), libraries-and-class-loading.md
+(1,489) and devices.md (1,485) - five pages with no room for a sentence, so the next ticket with text for
+one of them splits it first. Migration notes: d4-language.md (3,935) and devices-and-connections.md
+(3,841), each within 160 of 4,000 and growing with every landing entry. When one trips the check, split
+that page into a parent page beside a folder of the same name rather than raising it.
 ```
 
 `EXCEPTIONS` maps a page to the reason it is allowed over the limit. **It is empty, and is meant to stay empty.** It exists for a page whose length is not a choice — generated content, say — and an entry in it is a decision for a human to make, not a way past a red gate.

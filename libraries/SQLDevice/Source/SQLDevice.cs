@@ -1725,7 +1725,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return false;
 		}
 		
-		public bool SupportsComparison(Plan plan, Schema.IDataType dataType)
+		public override bool SupportsComparison(Plan plan, Schema.IDataType dataType)
 		{
 			Schema.Signature signature = new Schema.Signature(new SignatureElement[]{new SignatureElement(dataType), new SignatureElement(dataType)});
 			OperatorBindingContext context = new OperatorBindingContext(null, "iCompare", plan.NameResolutionPath, signature, true);

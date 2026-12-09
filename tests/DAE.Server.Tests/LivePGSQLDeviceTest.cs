@@ -307,8 +307,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// Of the two families that are here, neither is this device's translation: case 70 is a keyless table of Binary,
-		/// refused at compile time rather than by the server, and cases 1017 and 1018 are PostgreSQL comparing a character
-		/// varying column by the database collation, which is case-sensitive, where the corpus expects D4's
+		/// which this device holds with a key of no columns and so with one row, so the engine refuses the corpus's second
+		/// distinct value rather than the server refusing anything, and cases 1017 and 1018 are PostgreSQL comparing a
+		/// character varying column by the database collation, which is case-sensitive, where the corpus expects D4's
 		/// case-insensitive UserID.
 		/// </para>
 		/// <para>
@@ -322,9 +323,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				// Case 70. The message is the engine's, not the server's: the table is refused at compile time.
-				"bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device",
-				new Regex(@"does not support comparison for the type ""System\.Binary""", RegexOptions.CultureInvariant)
+				// Case 70, and the message is the engine's rather than the server's. The table is created now - a keyless
+				// declaration infers its key over the columns the device can compare, and this device compares no Binary
+				// column, so the key has no columns at all and the table holds exactly one row. The corpus's second,
+				// distinct value is what that key then refuses. Measured against PostgreSQL 16.2 on 2026-12-09; the
+				// table name is matched loosely because the library qualifying it is the corpus library's, not this
+				// fixture's.
+				"feat-let-a-sql-device-key-a-binary-column",
+				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
 			),
 			(
 				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same blocked ticket.

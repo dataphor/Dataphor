@@ -3242,6 +3242,47 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return context.Operator != null;
 		}
 		
+		/// <summary>
+		/// The key a table variable with no key of its own infers: the columns whose values the storage holding it can
+		/// actually tell apart.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// For a base table variable that is the columns the engine can compare <i>and</i> the device holding it can
+		/// compare. Both halves are needed because a device refuses to store a key over a column it cannot compare
+		/// (Schema.Device.CheckSupported), and because every read of a device table is given an order over the table's
+		/// clustering key, which the device then has to be able to write - a table keyed on a column the device cannot
+		/// compare could be created and then never read. A SQL device maps no comparison for Binary or Graphic, so this is
+		/// what keeps a declaration with no key clause and a picture column in it compiling.
+		/// </para>
+		/// <para>
+		/// NOTE: the device arm can narrow an inferred key to no columns at all - a device table every one of whose columns
+		/// is a picture then holds exactly one row. That is deliberate and is what the engine did before Binary and Graphic
+		/// became orderable types; feat-let-a-sql-device-key-a-binary-column owns making such a table hold one row per
+		/// distinct value. For the same reason the same declaration infers a wider key in the in-memory device than in a SQL
+		/// device, which is the point of inferring over what the storage can tell apart rather than over what D4 can.
+		/// </para>
+		/// <para>
+		/// A device is never asked during catalog load: a stored table definition always carries its key explicitly, so the
+		/// inference does not fire there, and starting a device to answer a question nobody asked would be a hazard for
+		/// nothing. Outside a loading context the device is started first, because an unstarted device resolves no operator
+		/// at all and would answer no to every column.
+		/// </para>
+		/// </remarks>
+		private static Schema.Key InferKey(Plan plan, Schema.TableVar tableVar)
+		{
+			Schema.BaseTableVar baseTableVar = tableVar as Schema.BaseTableVar;
+			Schema.Device device = ((baseTableVar != null) && !plan.InLoadingContext()) ? baseTableVar.Device : null;
+			if (device != null)
+				plan.EnsureDeviceStarted(device);
+
+			Schema.Key key = new Schema.Key(plan.GetNextObjectID());
+			foreach (Schema.TableVarColumn column in tableVar.Columns)
+				if (SupportsComparison(plan, column.DataType) && ((device == null) || device.SupportsComparison(plan, column.DataType)))
+					key.Columns.Add(column);
+			return key;
+		}
+		
 		public static void CompileTableVarKeys(Plan plan, Schema.TableVar tableVar, KeyDefinitions keys, bool ensureKey)
 		{
 			foreach (KeyDefinition keyDefinition in keys)
@@ -3254,13 +3295,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 
 			if (ensureKey && (tableVar.Keys.Count == 0))
-			{
-				Schema.Key key = new Schema.Key(plan.GetNextObjectID());
-				foreach (Schema.TableVarColumn tableColumn in tableVar.Columns)
-					if (SupportsComparison(plan, tableColumn.DataType))
-						key.Columns.Add(tableColumn);
-				tableVar.Keys.Add(key);
-			}
+				tableVar.Keys.Add(InferKey(plan, tableVar));
 		}
 		
 		public static Schema.Key KeyFromKeyColumnDefinitions(Plan plan, Schema.TableVar tableVar, KeyColumnDefinitions keyColumns)
@@ -3309,16 +3344,12 @@ namespace Alphora.Dataphor.DAE.Compiling
 			throw new Schema.SchemaException(Schema.SchemaException.Codes.KeyRequired, tableVar.DisplayName);
 		}
 		
+		/// <summary>Gives a table variable with no key of its own the key <see cref="InferKey"/> works out, which is the same
+		/// inference the ensureKey arm of <see cref="CompileTableVarKeys"/> makes.</summary>
 		public static void EnsureKey(Plan plan, Schema.TableVar tableVar)
 		{
 			if (tableVar.Keys.Count == 0)
-			{
-				Schema.Key key = new Schema.Key(plan.GetNextObjectID());
-				foreach (Schema.TableVarColumn column in tableVar.Columns)
-					if (SupportsComparison(plan, column.DataType))
-						key.Columns.Add(column);
-				tableVar.Keys.Add(key);
-			}
+				tableVar.Keys.Add(InferKey(plan, tableVar));
 		}
 
 		public static Schema.Sort GetSort(Plan plan, Schema.IDataType dataType)

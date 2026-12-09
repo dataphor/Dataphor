@@ -1308,6 +1308,19 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _reconcileMaster = value; }
         }
         
+		/// <summary>Whether this device can compare two values of the given type, which is what it takes for a column of that type to be part of a key.</summary>
+		/// <remarks>
+		/// True here because a device that stores D4 values natively - the in-memory device, the catalog device - compares
+		/// whatever the engine itself compares. A device that hands its storage to something else overrides this to say what
+		/// that something else can do: <c>SQLDevice</c> answers for whether the database server has been given a comparison
+		/// for the type. The answer decides two things - a column the device says no to is left out of a key the compiler
+		/// infers (<c>Compiler.CompileTableVarKeys</c>), and refused in a key the writer named (<c>CheckSupported</c>).
+		/// </remarks>
+		public virtual bool SupportsComparison(Plan plan, IDataType dataType)
+		{
+			return true;
+		}
+		
 		// verify that all types in the given table are mapped into this device
         public virtual void CheckSupported(Plan plan, TableVar tableVar)
         {
