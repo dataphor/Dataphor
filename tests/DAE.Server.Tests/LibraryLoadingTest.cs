@@ -29,8 +29,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	///
 	/// The PGSQLConnection arm is that guard again for the library device-pgsql-connection-port brought back: its folder
 	/// holds one private managed package, the Npgsql driver, and its .d4l lists Npgsql.dll, so registering the library must
-	/// need no PostgreSQL server, the driver connecting only when a device or a catalog store asks it to. Unlike the other
-	/// three arms it no longer shows where the driver was loaded from; the note in the case says why.
+	/// need no PostgreSQL server, the driver connecting only when a device or a catalog store asks it to.
+	///
+	/// Only the two LibraryLoadingProbe arms still show *where* a private package was loaded from. The three library arms do
+	/// not, because this project now has each of those assemblies in its own folder: the PostgreSQL catalog store brought the
+	/// Npgsql library in (store-pgsql-port; the note in that case says what it cost), and the reference this project makes to
+	/// the ODBC library for ODBCParameterTest (bug-odbc-money-parameter-precision) brings System.Data.Odbc.dll with it and,
+	/// through that library's own reference, the Connection library and its OLE DB package. What each arm still establishes
+	/// is its own title: the library registers out of the layout, with its files where the layout puts them and no driver
+	/// manager or database server in reach.
 	/// </remarks>
 	[TestFixture]
 	public class LibraryLoadingTest : InProcessTestFixture

@@ -704,5 +704,56 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				" end $$;";
 
 		#endregion
+
+		#region The configured ODBC data source
+
+		/// <summary>
+		/// Set to a whole ODBC connection string to run the passes that need a live ODBC data source; see AGENTS.md
+		/// "Build and test".
+		/// </summary>
+		/// <remarks>
+		/// Unlike <see cref="MSSQLVariable"/> and <see cref="PGSQLVariable"/>, which name a server and leave the harness to
+		/// build each pass's connection string around it, this one holds the string that is opened as it stands. An ODBC
+		/// connection string has to name a driver or a registered data source as well as a server - there is no one driver to
+		/// default to - and the data source behind it need not be a SQL Server at all, so there is nothing for the harness to
+		/// fill in and nothing it could parse that would hold for every driver.
+		/// </remarks>
+		public const string ODBCVariable = "DATAPHOR_TEST_ODBC";
+
+		/// <summary>What <see cref="ODBCVariable"/> holds, or null where it is unset or empty.</summary>
+		public static string ODBCConnectionString
+		{
+			get
+			{
+				string result = Environment.GetEnvironmentVariable(ODBCVariable);
+				return String.IsNullOrEmpty(result) ? null : result;
+			}
+		}
+
+		/// <summary>Whether this machine has been given an ODBC data source to test against.</summary>
+		/// <remarks>
+		/// The variable being set is the only test, for the reason given on <see cref="MSSQLConfigured"/>: nothing may connect
+		/// in order to decide whether to connect.
+		/// </remarks>
+		public static bool ODBCConfigured => ODBCConnectionString != null;
+
+		/// <summary>
+		/// What a case says when it is skipped for want of an ODBC data source. <paramref name="whatWouldRun"/> completes the
+		/// sentence "Set DATAPHOR_TEST_ODBC ... to &lt;whatWouldRun&gt;."
+		/// </summary>
+		public static string ODBCNotConfigured(string whatWouldRun)
+		{
+			return
+				String.Format
+				(
+					"Set {0} to a whole ODBC connection string, naming a driver installed on this machine - for example "
+						+ "\"Driver={{ODBC Driver 17 for SQL Server}};Server=(localdb)\\MSSQLLocalDB;Trusted_Connection=Yes;\" "
+						+ "after sqllocaldb start MSSQLLocalDB - to {1}.",
+					ODBCVariable,
+					whatWouldRun
+				);
+		}
+
+		#endregion
 	}
 }

@@ -59,6 +59,18 @@
     <ProjectReference Include="..\..\src\engine\Store.MSSQL\DAE.MSSQL.csproj" />
     <ProjectReference Include="..\..\src\engine\Store.PGSQL\DAE.PGSQL.csproj" />
     <ProjectReference Include="..\..\src\engine\Store.SQLite\DAE.SQLite.csproj" />
+    <!--
+      The ODBC connection class, driven directly by ODBCParameterTest. The only reference this project makes into
+      libraries/, and it is direct because there is no ODBC catalog store to reach it through: the PostgreSQL connection
+      classes arrive here as a dependency of the PostgreSQL store (see the remarks on TestEnvironment.PGSQLSetting), and
+      the SQL Server ones are in src/engine/Server. Like that one it puts the driver assembly - here System.Data.Odbc.dll -
+      in this assembly's own folder, and through the ODBC library's own reference the Connection library and its OLE DB
+      package as well, so none of those loads shows any more that the runtime layout puts a library's private package where
+      the library can find it. What still shows that is the .d4l file check in tools/layout/Layout.csproj and the
+      LibraryLoadingProbe arms of LibraryLoadingTest, whose two packages are in no other folder this process can load from;
+      the remarks on that fixture say what each of its arms is left proving.
+    -->
+    <ProjectReference Include="..\..\libraries\ODBCConnection\Source\DAE.Connection.ODBC.csproj" />
     <!-- Builds the runtime layout before this project, so that dotnet test and Visual Studio never run the tests against a stale or missing layout. Nothing is compiled against it or copied from it. -->
     <ProjectReference Include="..\..\tools\layout\Layout.csproj" ReferenceOutputAssembly="false" Private="false" />
     <!--

@@ -185,11 +185,35 @@ jobs:
           (Get-Service -Name 'postgresql-x64-14').Status
           if ((Get-Service -Name 'postgresql-x64-14').Status -ne 'Running') { throw 'postgresql-x64-14 is not running; the live PostgreSQL passes will report Inconclusive.' }
 
+      # The ODBC parameter cases read DATAPHOR_TEST_ODBC, which holds a whole ODBC connection string rather than a server:
+      # an ODBC connection string has to name a driver as well, and the data source behind it need not be a SQL Server at
+      # all. The driver is what this step finds. The runner image's installed drivers are not something this workflow
+      # assumes - the development machine this was written on has ODBC Driver 13 and 17, and nothing says a runner image
+      # has either - so it reads the ODBC driver registry (the 64-bit view, which is the one a 64-bit test host uses),
+      # prints what it finds and takes the highest-numbered SQL Server driver. Guarded like the two steps above: an empty
+      # output leaves the variable empty and the cases are skipped with the reason, rather than turning a runner image
+      # change into a red run. The data source is the LocalDB instance the step above started, so this also needs that
+      # step to have succeeded.
+      - name: Find an ODBC driver for SQL Server
+        id: odbc
+        continue-on-error: true
+        run: |
+          $installed = Get-ItemProperty -Path 'HKLM:\SOFTWARE\ODBC\ODBCINST.INI\ODBC Drivers' -ErrorAction Stop
+          $installed
+          $drivers = @($installed.PSObject.Properties |
+            Where-Object { $_.Name -match '^ODBC Driver (\d+) for SQL Server$' -and $_.Value -eq 'Installed' } |
+            Sort-Object { [int]($_.Name -replace '\D', '') } -Descending)
+          $driver = ''
+          if ($drivers.Count -gt 0) { $driver = $drivers[0].Name }
+          "Chosen driver: '$driver'"
+          "driver=$driver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Test
         env:
           # Empty where the step above failed; TestEnvironment reads an empty value as "no server configured".
           DATAPHOR_TEST_MSSQL: ${{ steps.localdb.outcome == 'success' && 'Data Source=(localdb)\MSSQLLocalDB;Integrated Security=SSPI' || '' }}
           DATAPHOR_TEST_PGSQL: ${{ steps.postgres.outcome == 'success' && 'Host=localhost;Port=5432;Username=postgres;Password=root' || '' }}
+          DATAPHOR_TEST_ODBC: ${{ (steps.localdb.outcome == 'success' && steps.odbc.outputs.driver != '') && format('Driver={{{0}}};Server=(localdb)\MSSQLLocalDB;Trusted_Connection=Yes;', steps.odbc.outputs.driver) || '' }}
         run: dotnet test Dataphor.slnx -c ${{ matrix.configuration }} --no-build --logger trx --results-directory artifacts/TestResults/${{ matrix.configuration }}
 
       - name: Upload test results

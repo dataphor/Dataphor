@@ -87,6 +87,18 @@ namespace Alphora.Dataphor.DAE.Connection.ODBC
 				{
 					oDBCParameter.OdbcType = OdbcType.Image;
 				}
+				else if (parameter.Type is SQLByteArrayType)
+				{
+					// The branch this class never had: a parameter of this type - which is every value written to, or keyed
+					// on, an SQLDevice.MSSQLBinary column - fell through to the throw below, so such a column could be created
+					// over an ODBC connection and never written to. Binary with Size, as OLEDBConnection and MSSQLCommand
+					// describe theirs. Measured 2026-12-08 against ODBC Driver 17 for SQL Server: a value shorter than Size
+					// arrives padded with zero bytes out to Size, which is harmless here because the column the device
+					// declares for this type is binary(n) (MSSQLMSSQLBinary.GetSQLType) and pads to the same width however the
+					// value reaches it.
+					oDBCParameter.OdbcType = OdbcType.Binary;
+					oDBCParameter.Size = ((SQLByteArrayType)parameter.Type).Length;
+				}
 				else if (parameter.Type is SQLTextType)
 				{
 					oDBCParameter.OdbcType = OdbcType.Text;
@@ -110,8 +122,16 @@ namespace Alphora.Dataphor.DAE.Connection.ODBC
 				else if (parameter.Type is SQLMoneyType)
 				{
 					oDBCParameter.OdbcType = OdbcType.Decimal;
-					oDBCParameter.Scale = 28;
-					oDBCParameter.Precision = 8;
+					// Transposed: this said Scale = 28, Precision = 8 - a number of eight digits of which twenty-eight are
+					// after the point, which is no number at all. Both values do reach the driver rather than being ignored.
+					// The SQL Server driver takes precision as a hard limit on the digits of the value and clamps the
+					// impossible scale, so every amount needing more than eight digits was refused before it left the client,
+					// with SQLSTATE 22003, numeric value out of range - 1000000.00 among them. With the pair this way round,
+					// 922337203685477.5807, the largest value SQL Server's money type holds, round-trips exactly (measured
+					// 2026-12-08 against ODBC Driver 17 for SQL Server). This order is also the one the parked Oracle
+					// connection under legacy/libraries/MSOracleConnection has, which is plainly what these were meant to be.
+					oDBCParameter.Precision = 28;
+					oDBCParameter.Scale = 8;
 				}
 				else
 					throw new ConnectionException(ConnectionException.Codes.UnknownSQLDataType, parameter.Type.GetType().Name);
