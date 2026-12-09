@@ -88,7 +88,7 @@ The following table lists the settings available only for the MSSQL device. Sett
 <td></td>
 </tr>
 <tr>
-<td><code>ShoudEnsureOperators</code></td>
+<td><code>ShouldEnsureOperators</code></td>
 <td><pre class="text"><code>true | false</code></pre></td>
 <td>Determines whether the device should ensure that the user-defined functions used to support operator mapping exist in the target system. This setting has no effect if the value of the <code>IsMSSQL70</code> attribute is true. The default value for this attribute is true. All the user-defined functions created by the MSSQL device are prefixed by <code>DAE_</code>.</td>
 <td></td>

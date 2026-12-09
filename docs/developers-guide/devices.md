@@ -61,7 +61,7 @@ For more information on using the simple device, refer to the [Simple Device Lib
 
 ### SQL Devices
 
-The Dataphor toolset includes several devices designed to support various commercial SQL-based DBMSs. The common aspects of supporting these systems are handled by the base SQL device, introduced in the SQLDevice library. The base SQL device does not contain any actual devices, but provides services and host-implementations that other devices utilize.
+The Dataphor toolset includes several devices designed to support various SQL-based DBMSs. The common aspects of supporting these systems are handled by the base SQL device, introduced in the SQLDevice library. The base SQL device does not contain any actual devices, but provides services and host-implementations that other devices utilize.
 
 Note that while this device could be said to support the ANSI standard version of SQL, this is not entirely correct. No system implements the standard completely, and each system deviates from the standard enough to prevent the construction of a single device capable of supporting all SQL systems. As a result, the SQL that is common among the different systems is only the portion that they all implement the same way. For this reason, we choose to call the SQL support implemented by the base device *Common SQL*.
 
