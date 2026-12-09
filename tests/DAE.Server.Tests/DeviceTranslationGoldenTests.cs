@@ -333,6 +333,17 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			new TranslationCase("Query.Union", TranslationCaseKind.Query, "(Employee over { ID }) union (Department over { ID })"),
 			new TranslationCase("Query.Order", TranslationCaseKind.Query, "Employee order by { Name }"),
 			new TranslationCase("Query.Exists", TranslationCaseKind.Query, "(Department rename D) where exists (Employee where Department_ID = D.ID)"),
+			// The Time operator maps, in the two shapes that reach the parts of them a column read does not. A
+			// restriction on a selector is where the defect this pair was added for showed: the device declares a D4
+			// Time column as a PostgreSQL time, and every translation over it used to be written against a timestamp
+			// on 1900-01-01, which PostgreSQL will not compare with a time at all
+			// (bug-pgsql-device-time-is-timestamp). The extend covers the five maps a restriction never reaches - a
+			// component read, the rendered string, a write accessor, the Time part of a DateTime, and the String
+			// conversion - because what each one emits is the whole of what is wrong or right about it, and no
+			// fixture without a database server could see it before. The SQL Server side is pinned by the same two
+			// cases for the first time as well.
+			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
 		];
 

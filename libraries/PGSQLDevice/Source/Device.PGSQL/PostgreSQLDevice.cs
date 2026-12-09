@@ -370,30 +370,29 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 case "varbinary":
                 case "timestamp":
 				case "timestamp without time zone":
+                case "time":
+				case "time without time zone":
                     return true;
-                // Deliberately absent, each because the D4 side of the mapping is unsettled rather than because the
-                // PostgreSQL spelling was overlooked. "time without time zone" is what this device creates for a D4
-                // Time column, and bug-pgsql-device-time-is-timestamp owns it: the device declares that column time
-                // while every operator it registers over it is translated to SQL written against timestamp, so a
-                // Time value can be written but not compared on the server - mapping the column here first would
-                // reconcile it into a table variable that cannot be restricted or joined on. The commented-out time
-                // arm in FindScalarType is the other half of the same question. "timestamp with time zone" and
-                // "time with time zone" are absent because D4 has no time-zone-aware type to map them to at all -
-                // the same gap datetimeoffset is on the SQL Server device, where feat-mssql-datetime2-column-mapping
-                // is where a device-level type for both would come from. A column of any of the three is excluded,
-                // and SQLDevice reports the exclusion in the server log and in the reconciled table variable's
-                // Storage.ExcludedColumns tag.
+                // Deliberately absent: "timestamp with time zone" and "time with time zone", because D4 has no
+                // time-zone-aware type to map them to at all - the same gap datetimeoffset is on the SQL Server
+                // device, where feat-mssql-datetime2-column-mapping is where a device-level type for both would come
+                // from. A column of either is excluded, and SQLDevice reports the exclusion in the server log and in
+                // the reconciled table variable's Storage.ExcludedColumns tag. The two time-zone-free spellings above
+                // were absent for the same kind of reason until bug-pgsql-device-time-is-timestamp settled what a
+                // Time column on this device is: the operators this device registers over one are now translated to
+                // SQL written against PostgreSQL time, so a reconciled time column is a D4 Time that can be
+                // restricted, joined and looked up on like any other.
                 //
                 // Of the names above, a PostgreSQL server can report only the canonical spellings its
                 // information_schema normalizes every column to: boolean, smallint, integer, bigint, numeric, real,
-                // double precision, date, money, uuid, character, character varying, text, bytea and timestamp
-                // without time zone. The rest are dead there, either because PostgreSQL has no such type at all
-                // (datetime, smalldatetime, smallmoney, uniqueidentifier, nchar, nvarchar, ntext, image, varbinary)
-                // or because it accepts the spelling in a create table statement and reports the column under a
-                // canonical name instead (int, decimal, float, char, varchar, timestamp). Every one of them is kept
-                // because each has a matching arm in FindScalarType, so no column can fail through one, and because
-                // a PostgreSQL-compatible server may report one; DeviceColumnTypeMappingTests records which names
-                // are which.
+                // double precision, date, money, uuid, character, character varying, text, bytea, timestamp
+                // without time zone and time without time zone. The rest are dead there, either because PostgreSQL
+                // has no such type at all (datetime, smalldatetime, smallmoney, uniqueidentifier, nchar, nvarchar,
+                // ntext, image, varbinary) or because it accepts the spelling in a create table statement and
+                // reports the column under a canonical name instead (int, decimal, float, char, varchar, timestamp,
+                // time). Every one of them is kept because each has a matching arm in FindScalarType, so no column
+                // can fail through one, and because a PostgreSQL-compatible server may report one;
+                // DeviceColumnTypeMappingTests records which names are which.
                 default:
                     return false;
             }
@@ -425,11 +424,12 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                     return plan.DataTypes.SystemDecimal;
 				case "date":
 					return plan.DataTypes.SystemDate;
-				// TODO: Support time type. "time without time zone" is what PostgreSQL reports for the column this
-				// device creates for a D4 Time, and ShouldIncludeColumn excludes both spellings until
-				// bug-pgsql-device-time-is-timestamp settles what a Time column on this device means.
-				//case "time":
-				//    return plan.DataTypes.SystemTime;
+				// "time without time zone" is what PostgreSQL reports for the column this device creates for a D4
+				// Time, and a bare "time" is what it accepts in a create table; both resolve System.Time, whose maps
+				// on this device are written against PostgreSQL time (bug-pgsql-device-time-is-timestamp).
+				case "time":
+				case "time without time zone":
+					return plan.DataTypes.SystemTime;
 				case "datetime":
                 case "smalldatetime":
                 // timestamp is T-SQL's name for a row version rather than PostgreSQL's for a date and time, and

@@ -358,6 +358,14 @@ create or replace function DAE_DTDatePart(ADateTime timestamp)
 	end;
 	$$ LANGUAGE plpgsql;
 \
+-- DAE_DTTimePart
+-- No translation calls this any more: System.TimePart(DateTime) is a Time-valued operator, so it now translates to
+-- ({0})::time rather than to this function, which returns the 1900-01-01 timestamp the device used to represent a
+-- Time with (bug-pgsql-device-time-is-timestamp). It stays, and keeps its timestamp return type, for two reasons. A
+-- deployment may have a view or a function of its own that calls it, and EnsureOperators runs this whole script in one
+-- transaction at every device start, where PostgreSQL refuses a create or replace that changes an existing function's
+-- return type ("cannot change return type of existing function") - so narrowing it to time would stop the device
+-- starting against every database it has ever run against. Measured against PostgreSQL 16.2.
 create or replace function DAE_DTTimePart(ADateTime timestamp)
 	RETURNS timestamp
 	AS $$

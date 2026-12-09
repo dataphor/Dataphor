@@ -44,3 +44,27 @@ Three shapes were visible from the code; none was measured, and choosing between
 - **Have the fixture read the results rather than the raised error.** The fixture could query `DeviceCaseResults` itself after the run instead of reading the script's error text. It does not help by itself - the rows are gone either way - but it would let the fixture also check that it has a row per applicable case, which is the assertion that would have caught this.
 
 A reproduction belongs with whichever shape is chosen: the lowest layer that shows it is a corpus run against a server whose first failure is part-way through, asserting that the summary accounts for every applicable case rather than only the tail.
+
+## Second arm, added 2026-12-09 by bug-pgsql-device-time-is-timestamp: no operator case runs at all
+
+The premise above - "1,180 recorded cases - one per D4 scalar type and per operator - run against a real device" - is wrong, and measuring it was how this was found. **No operator case is applicable to a SQL device, so none has ever run.** The corpus therefore checks that a value of each D4 scalar type survives a round trip through the device, and checks nothing about how the device translates an operator, on either SQL device.
+
+Measured 2026-12-09 against PostgreSQL 16.2, by driving the corpus by hand through `dataphor d4 run --in-process` so that each case's result row committed (the loss this ticket's first arm describes otherwise hides the picture), then reading the tables with `psql`:
+
+- `DeviceCase` holds **1,184** rows, of which **1,062** are enabled: 252 of `Type` = `Type`, 810 of `Type` = `Operator`.
+- `ApplicableDeviceCases` after `PrepareApplicableDeviceCases('TestDevice')` holds **210** rows, and `select "Type", count(*) ... group by 1` on it returns one row: `Type | 210`. Not one `Operator` case.
+- `DeviceCaseResults` then holds 210 rows, 3 of them `Failed` (cases 70, 1017 and 1018).
+
+The site is the operator arm of `PrepareApplicableDeviceCases`, `tests/libraries/TestFramework.Coverage.Devices/Documents/Logic.d4` lines 27-65. It joins `DeviceOperators` to `Operators { Name, OperatorName }`, then to `IdealDeviceOperators where IsSupported over { OperatorName }`, and then to `DeviceCase where Enabled = true`. The last join is natural, so it joins on `Name` - and the two `Name`s are different spellings of an operator:
+
+- `Operators.Name` (and so `DeviceOperators.Operator_Name`) is the engine's generated name: `System.Time.ReadAsString0000000256`.
+- `DeviceCase.Name` for an operator case is the corpus's own mangled spelling: `System.Time.ReadAsString_System_Time_`.
+
+They never match, so the operator half of the union is always empty. The type half matches because `DeviceCase.Name` for a type case is the scalar type's name exactly (`System.Time`), which is what makes 210 cases appear and hides the hole. `IdealDeviceOperators` is not the problem: `System.Time.ReadAsString` and the other fourteen `Time` operators are all there with `IsSupported = 1`.
+
+Why it belongs here rather than in a ticket of its own: it is the same document, it is measured the same way, and the third lead above - "check that it has a row per applicable case" - would be satisfied by 210 rows and still miss 810 cases, so a fix for the first arm that did not know about this one would close the ticket while the hole stayed open. A correct outcome for this arm is that an operator case applies to a device that maps its operator, and that a run says how many cases of each kind it ran. The 1,062 expected values stay untouched either way.
+
+**Expect failures when the operator cases start running.** Two were measured by hand on 2026-12-09 and neither is new:
+
+- `System.Time.ReadAsString` disagrees with its own stored expectation on *every* device, the in-memory one included. The corpus expects `"11:01:00"` for `Time(11,1,1)`, `"12:32:32"` and `"23:59:59"` - a twenty-four-hour form, and the first of the three does not even match its input - where the engine's own `TimeAsStringReadAccessorNode` renders `DateTime.ToString("T")`, giving `11:01:01 AM`, `12:32:32 PM` and `11:59:59 PM`. So the expectation, not the device, is what disagrees with the engine, and the project's rule forbids editing it: whoever lands this arm has to settle which is the specification and route that to `blocked/` if the answer is not in the reference documentation.
+- The SQL Server device's `System.Time` string maps are wrong against the engine, verified on SQL Server 2016 LocalDB: `System.Time.ReadAsString` translates to `Convert(varchar, <datetime>)`, which returns `Jan  1 1900  2:30PM` for `Time(14,30,45)` where the engine returns `2:30:45 PM` - a date it should not carry, no seconds; and `System.ToString(System.Time)`, which is hand-built in `libraries/MSSQLDevice/Source/SystemCatalog.d4`, returns `0:00:45 AM` for `Time(0,0,45)` where the engine returns `12:00:45 AM`, because its hour arm tests `DatePart(hh, …) > 12` and so renders the midnight hour as `0`. The PostgreSQL side of both is correct as of `bug-pgsql-device-time-is-timestamp`; `tests/goldens/devices/MSSQL/Query.Extend.Time.sql` pins the first of the two SQL Server translations, so the golden is where a fix for it shows up.

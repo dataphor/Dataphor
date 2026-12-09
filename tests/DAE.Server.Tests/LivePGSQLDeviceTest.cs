@@ -264,48 +264,54 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-08 against PostgreSQL 16.2, twice on the same build with identical results: the corpus fails 8
-		/// cases, 786 to 793, and every one of them is the Time family below. That is the whole roll-up, which is why there is
-		/// one entry here where there were four.
+		/// Measured 2026-12-09 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
+		/// English_United States.1252: the corpus fails 3 cases - 70, 1017 and 1018 - and they are the two families below.
+		/// That is the whole roll-up, and for the first time it is the whole truth rather than a tail; the paragraph after
+		/// the next says why.
 		/// </para>
 		/// <para>
-		/// Three entries went with bug-pgsql-connection-discards-the-error-code, and only one of the three was fixed by it.
-		/// The fixed one was that ticket's own: a PostgreSQL transaction is unusable after any failed statement, the
-		/// connection class did not report the failure, so the first server-side error (the Time one) was followed by about
-		/// sixty cases failing with 25P02 or with a leftover table from the case that could not clean up - 62 failed cases
-		/// against the 8 above, measured here on the same server and build. The connection class now reports it, the engine
-		/// rolls the transaction back, and the cascade is gone.
+		/// <b>What the roll-up is 3 out of.</b> Not 1,180. The corpus holds 1,184 DeviceCase rows of which 1,062 are
+		/// enabled - 252 of type Type and 810 of type Operator - and PrepareApplicableDeviceCases (Logic.d4) decides
+		/// which apply to the device in front of it. Counted by running the corpus by hand against this cluster, so that
+		/// each result row committed, and reading DeviceCaseResults and ApplicableDeviceCases directly: 210 cases
+		/// applied, every one of them a Type case, and <b>not one of the 810 Operator cases</b>. The operator arm of that
+		/// query joins the corpus's own spelling of an operator (System.Time.ReadAsString_System_Time_) against the
+		/// engine's generated operator name (System.Time.ReadAsString0000000256), which never matches. So this fixture
+		/// proves that a value of each D4 type survives a round trip through the device and proves nothing at all about
+		/// how the device translates an operator -
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure carries that as a second arm. It is also why
+		/// bug-pgsql-device-time-is-timestamp measured its fifteen corrected translations by hand rather than here, and
+		/// why the Time family below was 8 Type cases and no operator case at all.
 		/// </para>
 		/// <para>
-		/// The other two are <em>no longer reported</em> rather than fixed, which anyone reading this list as a record of what
-		/// has landed needs to know. The corpus records each case's outcome as a row of DeviceCaseResults, a table of the
-		/// corpus library stored on a device, and the whole corpus is one D4 statement, so one transaction; the rollback the
-		/// fix now performs discards every row written in it. So the cases that fail <em>before</em> the first server-side
-		/// failure vanish from the roll-up - debt-the-device-corpus-loses-the-results-before-its-first-failure owns that, and
-		/// this list cannot be read as the whole truth about the corpus until it lands. After that failure the corpus is no
-		/// longer inside one transaction, so each later case's result row commits for real - which is the same reason the
-		/// cascade disappeared. The two that went out of view: "Next() returned an unexpected row", cases 706 and 707, the
-		/// ordering family of
-		/// device-pushdown-comparison-and-order-semantics - the blocked ticket that owns whether a comparison or an order
-		/// pushed into a database server is promised to give the engine's answer; bug-mssql-device-text-columns-lose-characters
-		/// carried the family until that ticket was filed and has since landed, so it is not the owner to follow. The SQL Server
-		/// side of the family is not visible in a fixture either: <see cref="LiveDeviceTest"/> stops at its own recorded known
-		/// failure (test-pre-3-1-scripts-policy) before the corpus runs at all, and the SQL Server case counts in that blocked
-		/// ticket were measured by hand with the blocking statement disabled. And case 70, the keyless table of Binary,
-		/// which is now refused at compile time with "does not support comparison for the type" and belongs to
-		/// bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device, whose body already names this entry as the one that
-		/// moves to it. Once bug-pgsql-device-time-is-timestamp lands, the first failure moves later in the corpus or goes
-		/// away altogether and both come back into view: whoever lands that ticket re-measures this list.
+		/// The Time family that stood here alone until 2026-12-09 has gone, and nothing replaces its message. It was 8
+		/// cases, 786 to 793, every one of them "operator does not exist: time without time zone &lt;&gt; timestamp without
+		/// time zone": this device declares a D4 Time column as a PostgreSQL time and translated every operator over one to
+		/// SQL written against a timestamp on 1900-01-01, which PostgreSQL will not compare with a time at all.
+		/// bug-pgsql-device-time-is-timestamp rewrote those fifteen translations against time. Its going had a second effect
+		/// this list predicted. The corpus records each case's outcome as a row of DeviceCaseResults, a table of the corpus
+		/// library stored on a device, and the whole corpus is one D4 statement and so one transaction; a PostgreSQL
+		/// transaction is unusable after any failed statement, so the engine rolled back that transaction at the Time
+		/// error - the corpus's first server-side failure - and every result row written before it vanished from the
+		/// roll-up (debt-the-device-corpus-loses-the-results-before-its-first-failure owns that). With no server-side
+		/// failure left there is no rollback, so the two families below are reported where before they were not.
 		/// </para>
 		/// <para>
-		/// One family recorded here on 2026-11-26 is pinned by neither of those and did not fail in either run on this server:
-		/// "System.UserID compared sensitively" (two cases - PostgreSQL compares a character varying column by the database
-		/// collation, which is case-sensitive, where the corpus expects D4's case-insensitive UserID; the mirror of the
-		/// SQL Server half of device-pushdown-comparison-and-order-semantics, which records this measurement by name). It
-		/// was seen against PostgreSQL 18.7 in a container and not against the 16.2 cluster measured here, whose initdb
-		/// locale is
-		/// English_United States.1252; a collation difference between the two clusters is the obvious candidate and was not
-		/// measured, so treat the family as real and server-dependent rather than fixed.
+		/// Two cases the earlier measurement expected back did not come back: 706 and 707, "Next() returned an unexpected
+		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the blocked ticket that owns
+		/// whether a comparison or an order pushed into a database server is promised to give the engine's answer. They
+		/// pass on this cluster. They were measured against PostgreSQL 18.7 in a container, which is also where the UserID
+		/// family below was first seen, so read the ordering family as server- or collation-dependent in the same way
+		/// rather than as fixed. The SQL Server side of that family is not visible in a fixture either:
+		/// <see cref="LiveDeviceTest"/> stops at its own recorded known failure (test-pre-3-1-scripts-policy) before the
+		/// corpus runs at all, and the SQL Server case counts in that blocked ticket were measured by hand with the
+		/// blocking statement disabled.
+		/// </para>
+		/// <para>
+		/// Of the two families that are here, neither is this device's translation: case 70 is a keyless table of Binary,
+		/// refused at compile time rather than by the server, and cases 1017 and 1018 are PostgreSQL comparing a character
+		/// varying column by the database collation, which is case-sensitive, where the corpus expects D4's
+		/// case-insensitive UserID.
 		/// </para>
 		/// <para>
 		/// One family has been removed outright rather than repointed: the current-time one, which was two cases -
@@ -318,8 +324,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				"bug-pgsql-device-time-is-timestamp",
-				new Regex(@"operator does not exist: time without time zone <> timestamp without time zone", RegexOptions.CultureInvariant)
+				// Case 70. The message is the engine's, not the server's: the table is refused at compile time.
+				"bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device",
+				new Regex(@"does not support comparison for the type ""System\.Binary""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same blocked ticket.
+				"device-pushdown-comparison-and-order-semantics",
+				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
 			)
 		];
 

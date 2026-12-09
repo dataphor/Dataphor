@@ -135,22 +135,33 @@ begin
 		create operator System.DateTime.ReadAsString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 		create operator System.DateTime.WriteAsString(System.DateTime, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::timestamp" }},
 
+		// A D4 Time column on this device is a PostgreSQL time: PostgreSQLTime.GetSQLType returns SQLTimeType and
+		// PostgreSQLCommand binds such a parameter as NpgsqlDbType.Time. So every map below is written against time.
+		// Before bug-pgsql-device-time-is-timestamp they were written against a timestamp on 1900-01-01 - the
+		// representation this device abandoned in 2009, when InternalNativeDomainName stopped returning "datetime"
+		// and started returning "time" - and PostgreSQL will not compare a timestamp with a time column at all, so a
+		// Time value could be written but not restricted, joined or looked up on. Do not reintroduce a 1900-01-01
+		// timestamp here, and do not cast a Time operand to timestamp.
+		// NOTE: the two rendering maps (Time.ReadAsString and ToString(Time), the latter further down) spell AM and PM
+		// in English, as the SQL Server device's hand-built ToString(Time) does, where the engine renders a Time with
+		// DateTime.ToString("T") in the process culture; if this device ever has to agree with a non-English engine
+		// culture, both maps need the culture in them.
 		create type System.Time class "PostgreSQLDevice.PostgreSQLTime" static tags {{ DAE.IsSystem = "true" }},
 		// System.Time() is deliberately unmapped, as System.DateTime() and System.Date() are below: a current-time
 		// operator means the Dataphor server's clock, held still for the length of the transaction, so translating one
 		// substituted the database server's clock. Unmapped, the engine evaluates it and the value reaches the server
 		// as a parameter, so the expression is still pushed down. Do not add a map here.
-		create operator System.Time(System.Integer,System.Integer) static tags {{ Storage.TranslationString = "DAE_DateTimeSelector(1900, 1, 1, {{0}}, {{1}})", DAE.IsSystem = "true" }},
-		create operator System.Time(System.Integer,System.Integer,System.Integer) static tags {{ Storage.TranslationString = "DAE_DateTimeSelector(1900, 1, 1, {{0}}, {{1}}, {{2}})", DAE.IsSystem = "true" }},
+		create operator System.Time(System.Integer,System.Integer) static tags {{ Storage.TranslationString = "make_time({{0}}, {{1}}, 0)", DAE.IsSystem = "true" }},
+		create operator System.Time(System.Integer,System.Integer,System.Integer) static tags {{ Storage.TranslationString = "make_time({{0}}, {{1}}, {{2}})", DAE.IsSystem = "true" }},
 		create operator System.Time.ReadHour(System.Time) static tags {{ Storage.TranslationString = "date_part('h', {{0}})", DAE.IsSystem = "true" }},
 		create operator System.Time.ReadMinute(System.Time) static tags {{ Storage.TranslationString = "date_part('m', {{0}})", DAE.IsSystem = "true" }},
 		create operator System.Time.ReadSecond(System.Time) static tags {{ Storage.TranslationString = "date_part('s', {{0}})", DAE.IsSystem = "true" }},
-		create operator System.Time.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "('1900-1-1 ' || {{0}})::timestamp" }},
-		create operator System.Time.ReadAsString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "substr(({{0}})::varchar, 12)" }},
-		create operator System.Time.WriteAsString(System.Time, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "('1900-1-1 ' || {{1}})::timestamp" }},
-		create operator System.Time.Ticks(System.Long) static tags {{ Storage.TranslationString = "('1900-1-1'::timestamp + ((({{0}} / 10000000) % 86400) || ' s')::interval)", DAE.IsSystem = "true" }},
+		create operator System.Time.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::time" }},
+		create operator System.Time.ReadAsString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char({{0}}, 'FMHH12:MI:SS AM')" }},
+		create operator System.Time.WriteAsString(System.Time, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::time" }},
+		create operator System.Time.Ticks(System.Long) static tags {{ Storage.TranslationString = "('00:00:00'::time + ((({{0}} / 10000000) % 86400) || ' s')::interval)", DAE.IsSystem = "true" }},
 		create operator System.Time.ReadTicks(System.Time) static tags {{ Storage.TranslationString = "((date_part('h', {{0}}) * 3600 + date_part('m', {{0}}) * 60 + date_part('s', {{0}})) * 10000000::bigint)", DAE.IsSystem = "true" }},
-		create operator System.Time.WriteTicks(System.Time, System.Long) static tags {{ Storage.TranslationString = "('1900-1-1'::timestamp + ((({{1}} / 10000000) % 86400) || ' s')::interval)", DAE.IsSystem = "true" }},
+		create operator System.Time.WriteTicks(System.Time, System.Long) static tags {{ Storage.TranslationString = "('00:00:00'::time + ((({{1}} / 10000000) % 86400) || ' s')::interval)", DAE.IsSystem = "true" }},
 
 		create type System.Date class "PostgreSQLDevice.PostgreSQLDate" static tags {{ DAE.IsSystem = "true" }},
 		create operator System.Date.ReadYear(System.Date) static tags {{ Storage.TranslationString = "date_part('y', {{0}})", DAE.IsSystem = "true" }}, 
@@ -166,13 +177,20 @@ begin
 		create operator System.iSubtraction(System.Date,System.Date) static tags {{ Storage.TranslationString = "((({{0}})::date - ({{1}})::date) * 864000000000)", DAE.IsSystem = "true" }},
 		create operator System.iSubtraction(System.Date,System.TimeSpan) static tags {{ Storage.TranslationString = "((({{0}})::date - ((({{1}}) / 864000000000) || ' d')::interval)::date)", DAE.IsSystem = "true" }},
 		create operator System.iSubtraction(System.DateTime,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}})::timestamp - ((({{1}}) / 10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
-		create operator System.iSubtraction(System.Time,System.Time) static tags {{ Storage.TranslationString = "(extract(epoch from (({{0}})::timestamp - ({{1}})::timestamp)) * 10000000)", DAE.IsSystem = "true" }},
+		create operator System.iSubtraction(System.Time,System.Time) static tags {{ Storage.TranslationString = "(extract(epoch from (({{0}}) - ({{1}}))) * 10000000)", DAE.IsSystem = "true" }},
 		create operator System.iSubtraction(System.TimeSpan, System.TimeSpan) static tags {{ Storage.TranslationString = "(cast({{0}}-{{1}} as bigint))", DAE.IsSystem = "true" }},
-	    create operator System.iSubtraction(System.Time,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}})::timestamp + ((cast({{1}} as BigInt) / cast(-36000000000 as BigInt)) || ' h')::interval + ((((cast({{1}} as BigInt) % cast(36000000000 as BigInt))) / -10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
+	    create operator System.iSubtraction(System.Time,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}}) + ((cast({{1}} as BigInt) / cast(-36000000000 as BigInt)) || ' h')::interval + ((((cast({{1}} as BigInt) % cast(36000000000 as BigInt))) / -10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
 		create operator System.iSubtraction(System.DateTime,System.DateTime) static tags {{ Storage.TranslationString = "(CAST(extract(epoch from ({{0}}) - ({{1}})) AS bigint) * 10000000)", DAE.IsSystem = "true" }},
 
 		create operator System.iAddition(System.Date,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}}) + ((({{1}}) / 864000000000) || ' d')::interval)", DAE.IsSystem = "true" }},
 		create operator System.iAddition(System.DateTime,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}}) + ((({{1}})/10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
+		// Unchanged by bug-pgsql-device-time-is-timestamp, and verified to agree with the engine on a time column -
+		// including the wrap at midnight, which PostgreSQL does in both directions as the engine does. One case does
+		// not agree, and it is the engine that cannot do it: Time(0, 0, 0) + a negative TimeSpan raises
+		// "Ticks must be between DateTime.MinValue.Ticks and DateTime.MaxValue.Ticks" in the engine, where this map
+		// pushed to the server returns the wrapped time. NOTE: pre-existing and not this device's to settle - what a
+		// D4 Time means at the bottom of its range is an engine question - but if an application ever meets it, the
+		// two answers differ by which side of the seam the expression landed on. Measured on PostgreSQL 16.2.
 		create operator System.iAddition(System.Time,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}}) + (((cast(({{1}}) as bigint) % cast(864000000000 as bigint))/10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
 
 		create operator System.iAddition(System.Name, System.Name) class "SQLDevice.SQLConcatenation" static tags {{ DAE.IsSystem = "true" }},
@@ -271,7 +289,7 @@ begin
 		create operator System.ToDate(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::date" }},
 		create operator System.ToDateTime(System.Date) static tags {{ Storage.TranslationString = "({{0}})::timestamp", DAE.IsSystem = "true" }},
 		create operator System.ToDateTime(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::timestamp" }},
-		create operator System.ToTime(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "('1900-1-1 ' || {{0}})::timestamp" }},
+		create operator System.ToTime(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::time" }},
 
 		create operator System.iCompare(System.Name, System.Name) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.iCompare(System.UserID, System.UserID) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
@@ -625,7 +643,7 @@ begin
 
 			create operator System.ToString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::date::varchar" }},
-			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "substr(({{0}})::varchar, 12)" }},
+			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char({{0}}, 'FMHH12:MI:SS AM')" }},
 			create operator System.ToString(System.Integer) static tags {{ DAE.IsSystem= "true", Storage.TranslationString = "({{0}})::varchar" }},
 			// The cast through money renders the amount the way the engine does, parenthesised negatives and thousands
 			// separators included; the Money.AsString maps above say why. A plain ::varchar over the decimal(28, 8)
@@ -686,9 +704,9 @@ begin
 			create operator System.TimeSpan.ReadMillisecond(System.TimeSpan) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_TSReadMillisecond" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.TimeSpan.WriteMillisecond(System.TimeSpan, System.Decimal) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_TSWriteMillisecond" }} static tags {{ DAE.IsSystem = "true" }}, 
 
-			create operator System.Time.WriteHour(System.Time, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTWriteHour" }} static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Time.WriteMinute(System.Time, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTWriteMinute" }} static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Time.WriteSecond(System.Time, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTWriteSecond" }} static tags {{ DAE.IsSystem = "true" }}, 
+			create operator System.Time.WriteHour(System.Time, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(({{0}}) + (({{1}} - date_part('h', {{0}})) || ' h')::interval)" }}, 
+			create operator System.Time.WriteMinute(System.Time, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(({{0}}) + (({{1}} - date_part('m', {{0}})) || ' m')::interval)" }}, 
+			create operator System.Time.WriteSecond(System.Time, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(({{0}}) + (({{1}} - date_part('s', {{0}})) || ' s')::interval)" }}, 
 
 			create operator System.Date(System.Integer, System.Integer, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "DAE_DateTimeSelector({{0}}, {{1}}, {{2}}, 0, 0, 0, 0)" }},
 			create operator System.Date.WriteYear(System.Date, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTWriteYear" }} static tags {{ DAE.IsSystem = "true" }}, 
@@ -709,7 +727,7 @@ begin
 			create operator System.DateTime.WriteSecond(System.DateTime, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTWriteSecond" }} static tags {{ DAE.IsSystem = "true" }}, 
 
 			create operator System.DatePart(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTDatePart" }} static tags {{ DAE.IsSystem = "true" }},
-			create operator System.TimePart(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DTTimePart" }} static tags {{ DAE.IsSystem = "true" }},
+			create operator System.TimePart(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(({{0}})::time)" }},
 			create operator System.DayOfYear(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DayOfYear" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.DayOfWeek(System.DateTime) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DayOfWeek" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.DaysInMonth(System.Integer, System.Integer) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DAE_DaysInMonth" }} static tags {{ DAE.IsSystem = "true" }}, 

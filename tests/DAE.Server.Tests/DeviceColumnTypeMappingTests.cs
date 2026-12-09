@@ -198,8 +198,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <para>
 		/// The names a PostgreSQL server never reports - the types it does not have (datetime, smalldatetime,
 		/// smallmoney, uniqueidentifier, nchar, nvarchar, ntext, image, varbinary) and the spellings it normalizes to
-		/// a canonical name instead (int, decimal, float, char, varchar, timestamp) - are recorded here as what they
-		/// are: still accepted, still mapped, harmless because the two switches agree about them.
+		/// a canonical name instead (int, decimal, float, char, varchar, timestamp, time) - are recorded here as what
+		/// they are: still accepted, still mapped, harmless because the two switches agree about them.
 		/// </para>
 		/// <para>
 		/// boolean maps to System.Boolean, which is what the device does rather than what it should do: System.Boolean
@@ -211,10 +211,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <para>
 		/// binary is excluded, which is the correction of a defect rather than a limitation: its arm resolved the D4
 		/// type SQLDevice.PostgreSQLBinary, which no library declares, so a column a server reported that way raised an
-		/// identifier error instead of mapping. time without time zone is what the device creates for a D4 Time and is
-		/// left out until bug-pgsql-device-time-is-timestamp settles what such a column means here; the two with time
-		/// zone types are left out because D4 has no time-zone-aware type at all. json stands for the rest of
-		/// PostgreSQL's own types that no list names.
+		/// identifier error instead of mapping. time without time zone maps to System.Time, which it did not until
+		/// bug-pgsql-device-time-is-timestamp rewrote this device's Time operator translations against PostgreSQL
+		/// time: before that a reconciled time column would have arrived as a D4 Time the device then compared as a
+		/// timestamp, which PostgreSQL refuses. The two with time zone types are left out because D4 has no
+		/// time-zone-aware type at all. json stands for the rest of PostgreSQL's own types that no list names.
 		/// </para>
 		/// </remarks>
 		private static readonly ColumnTypeCase[] PGSQLCases =
@@ -234,6 +235,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ColumnTypeCase.Mapped("smalldatetime", "System.DateTime"),
 			ColumnTypeCase.Mapped("timestamp", "System.DateTime"),
 			ColumnTypeCase.Mapped("timestamp without time zone", "System.DateTime"),
+			ColumnTypeCase.Mapped("time", "System.Time"),
+			ColumnTypeCase.Mapped("time without time zone", "System.Time"),
 			ColumnTypeCase.Mapped("money", "System.Money"),
 			ColumnTypeCase.Mapped("smallmoney", "System.Money"),
 			ColumnTypeCase.Mapped("uniqueidentifier", "System.Guid"),
@@ -250,7 +253,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ColumnTypeCase.Sized("varbinary", "System.Binary"),
 			ColumnTypeCase.Mapped("image", "System.Binary"),
 			ColumnTypeCase.Excluded("binary"),
-			ColumnTypeCase.Excluded("time without time zone"),
 			ColumnTypeCase.Excluded("time with time zone"),
 			ColumnTypeCase.Excluded("timestamp with time zone"),
 			ColumnTypeCase.Excluded("json"),
