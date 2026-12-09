@@ -163,7 +163,7 @@ end;
 
 **Remarks**
 
-`System.Integration.CopyTables` duplicates the tables and data from on device to another. This operator can be used to import data and its structure, for example from Oracle to MS-SQL.
+`System.Integration.CopyTables` duplicates the tables and data from on device to another. This operator can be used to import data and its structure, for example from PostgreSQL to Microsoft SQL Server.
 
 `System.Integration.CopyTables` creates (if they do not exists) all tables of the `ASourceLibrary` in the `ATargetLibrary` and copies the data into them by executing `System.Integration.Copy`.
 

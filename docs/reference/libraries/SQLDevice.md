@@ -38,10 +38,9 @@ Alphora.Dataphor.DAE.Device.SQL
 For a list of additional settings available for specific SQL devices see:
 
 - [MSSQL device settings](MSSQLDevice.md#settings)
-- Oracle device settings
-- DB2 device settings
+- [PostgreSQL device settings](PGSQLDevice.md#settings)
 
-The following table lists the settings available for all SQL devices, e.g. MSSQL, Oracle, etc. These settings are configured using the attributes of the class definition: The format is "AttributeName"="Value".
+The following table lists the settings available for all SQL devices, e.g. MSSQL and PostgreSQL. These settings are configured using the attributes of the class definition: The format is "AttributeName"="Value".
 
 **Examples**
 

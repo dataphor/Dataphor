@@ -24,7 +24,7 @@ The following information describes the definition of the SimpleDevice library.
 
 **See Also**
 
-[SQLDevice](SQLDevice.md) \| [MSSQLDevice](MSSQLDevice.md) \| OracleDevice \| DB2Device
+[SQLDevice](SQLDevice.md) \| [MSSQLDevice](MSSQLDevice.md) \| [PGSQLDevice](PGSQLDevice.md)
 
 ### Registered Assemblies
 

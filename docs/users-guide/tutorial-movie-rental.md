@@ -71,7 +71,7 @@ If during this tutorial you close Dataphoria, when you come back to the tutorial
 
 The Dataphor Server stores and queries data through a storage device system. A device can be a SQL device which talks to a particular SQL server, it can be the Memory Device which stores data in RAM, or it can be the Simple Device. Note that the Simple Device, while it will persists the data, is intended for small amounts of infrequently accessed data. Custom devices can also be created for any type of data source you may have. For more information on creating custom devices and to download the Dataphor Storage Device Developer’s Kit, go to <http://www.alphora.com/tiern.asp?ID=DATDEVFAQ>.
 
-Data inside of a memory device will be lost when the Dataphor Server shuts down, but the table definitions will be kept and restored as part of the catalog. This makes it useful for tasks such as development. For production use, a persistent device such as MSSQL, Oracle, SAS, DB2, or AS400 is used. The Dataphor Server will hand off entire queries to the device, when it can, to optimize performance.
+Data inside of a memory device will be lost when the Dataphor Server shuts down, but the table definitions will be kept and restored as part of the catalog. This makes it useful for tasks such as development. For production use, a persistent device such as MSSQL or PostgreSQL is used. The Dataphor Server will hand off entire queries to the device, when it can, to optimize performance.
 
 The default device and required libraries for a library can be specified by editing the library settings. This can be done by selecting the library then pressing F2.
 

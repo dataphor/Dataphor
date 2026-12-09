@@ -19,11 +19,8 @@ The simple device provides basic persistence for tables in the Dataphor Server. 
 **Microsoft SQL Server**  
 This device provides full integration with Microsoft SQL Server.
 
-**Oracle**  
-This device provides full integration with the Oracle database system.
-
-**DB2**  
-This device provides full integration with the IBM DB2 Universal DBMS. It is also capable of providing full integration with the IBM DB2/400 DBMS, by setting the Product attribute of the device.
+**PostgreSQL**  
+This device provides full integration with the PostgreSQL database system.
 
 **Generic SQL**  
 This device provides a starting point for building Device interfaces to other SQL based database systems.
@@ -99,16 +96,14 @@ Each device also introduces an emitter for use in transforming abstract syntax t
 
 Common SQL support introduces a connectivity layer for handling communication with different SQL-based DBMSs. This layer abstractly describes the behaviors required by the Common SQL device, and its descendants. Specific implementations of connectivity layers are then provided to communicate with the different data access methodologies available for existing systems.
 
-The Dataphor toolset provides several implementations of this connectivity layer. These wrap common data access technologies, and expose them to the SQL devices. In addition, new data access technologies can easily be exposed by providing an SQL Connectivity implementation. The following table lists the available implementations as of the preparation of this document. More may be made available in the future as necessary.
+The Dataphor toolset provides several implementations of this connectivity layer. These wrap common data access technologies, and expose them to the SQL devices. In addition, new data access technologies can easily be exposed by providing an SQL Connectivity implementation. The following table lists the implementations this release provides. More may be made available in the future as necessary.
 
 | Data Access Technology | SQL Connectivity Connection Class |
 |----|----|
-| ADO | ADOConnection.ADOConnection |
-| ADO.NET Provider for Microsoft SQL Server | SQLDevice.MSSQLConnection |
-| ADO.NET Provider for OLE DB | SQLDevice.OLEDBConnection |
+| ADO.NET Provider for Microsoft SQL Server | Connection.MSSQLConnection |
+| ADO.NET Provider for OLE DB | Connection.OLEDBConnection |
 | ADO.NET Provider for ODBC | ODBCConnection.ODBCConnection |
-| Microsoft ADO.NET Provider for Oracle | MSOracleConnection.OracleConnection |
-| IBM ADO.NET Data Provider for DB2 | DB2Connection.DB2Connection |
+| Npgsql, the ADO.NET provider for PostgreSQL | PostgreSQLConnection.PostgreSQLConnection |
 
 The connectivity layer for the base SQL device handles most of the tasks involved in connecting to the target systems. These tasks include basic connectivity, transaction coordination, and connection management.
 

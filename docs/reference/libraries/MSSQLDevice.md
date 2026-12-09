@@ -102,7 +102,7 @@ The following table lists the settings available only for the MSSQL device. Sett
 </tbody>
 </table>
 
-The following table lists the settings available for all SQL devices, e.g. MSSQL, Oracle, etc. These settings are configured using the attributes of the class definition: The format is "AttributeName"="Value".
+The following table lists the settings available for all SQL devices, e.g. MSSQL and PostgreSQL. These settings are configured using the attributes of the class definition: The format is "AttributeName"="Value".
 
 **Examples**
 
