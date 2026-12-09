@@ -191,6 +191,9 @@ begin
 		// pushed to the server returns the wrapped time. NOTE: pre-existing and not this device's to settle - what a
 		// D4 Time means at the bottom of its range is an engine question - but if an application ever meets it, the
 		// two answers differ by which side of the seam the expression landed on. Measured on PostgreSQL 16.2.
+		// The Ticks selector and WriteTicks above have the same property for a negative Long, and for the same
+		// reason: the engine's SystemTimeTicksSelectorNode hands the negative tick count to new DateTime(), where
+		// PostgreSQL adds a negative interval to '00:00:00'::time and wraps. One tripwire covers all three.
 		create operator System.iAddition(System.Time,System.TimeSpan) static tags {{ Storage.TranslationString = "(({{0}}) + (((cast(({{1}}) as bigint) % cast(864000000000 as bigint))/10000000) || ' s')::interval)", DAE.IsSystem = "true" }},
 
 		create operator System.iAddition(System.Name, System.Name) class "SQLDevice.SQLConcatenation" static tags {{ DAE.IsSystem = "true" }},
