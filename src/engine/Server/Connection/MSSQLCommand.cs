@@ -315,9 +315,10 @@ namespace Alphora.Dataphor.DAE.Connection
 		// column is nvarchar - means carrying each column's native type down to its parameter, which neither SQLParameter nor
 		// the SQL syntax tree the devices build has any room for today. The two remedies a deployment has are in
 		// docs/migration-notes.md. Revisit if a deployment reports the regression and neither remedy is open to it, and then
-		// look at plumbing the column's type rather than at going back to varchar. The first remedy is not open to a table the
-		// device itself created: its own DDL for a D4 string column is varchar(n) (SQLString.InternalNativeDomainName), which
-		// is a second half of this defect rather than a schema choice - bug-mssql-device-text-columns-lose-characters owns it.
+		// look at plumbing the column's type rather than at going back to varchar. A table the device itself created does not
+		// pay this at all any more: the device declares a D4 string column nvarchar(n) (MSSQLDevice.MSSQLString), so the
+		// parameter and the column agree and a restriction on an indexed string column seeks the index again. What is left is
+		// a varchar schema the device did not create, where the first remedy - declaring the column nvarchar - is open.
 		private static string GetParamTypeDescriptor(SQLParameter parameter)
 		{
 			if (parameter.Type is SQLStringType)

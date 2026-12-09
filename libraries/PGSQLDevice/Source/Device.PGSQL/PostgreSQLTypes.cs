@@ -459,9 +459,17 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 	{
 		public PostgreSQLString(int id, string name) : base(id, name) { }
 
+		/// <remarks>
+		/// A length at or below zero means the server declared no bound at all - what this device's reconciliation records for a
+		/// column declared <c>character varying</c> with no limit, see SQLString.GetLength - and PostgreSQL spells that as the
+		/// bare type with no modifier; <c>character varying(-1)</c> is rejected outright, so re-creating such a column's
+		/// definition failed on the create. PostgreSQLCommand.PrepareParameters declares no size for such a parameter, so the two
+		/// agree. The SQL Server device answers the same question with <c>nvarchar(max)</c> (MSSQLDevice.MSSQLString).
+		/// </remarks>
 		protected override string InternalNativeDomainName(MetaData metaData)
 		{
-			return String.Format("character varying({0})", GetLength(metaData).ToString());
+			int length = GetLength(metaData);
+			return length <= 0 ? "character varying" : String.Format("character varying({0})", length.ToString());
 		}
 	}
 }

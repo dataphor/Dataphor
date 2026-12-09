@@ -818,17 +818,18 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// The default of 20 is for a column with no tag at all, which is why the reconciliation writes the negative number
 		/// rather than leaving the tag off - an absent tag would narrow every value written to such a column to 20
 		/// characters.
-		/// NOTE: InternalNativeDomainName renders a negative length as varchar(-1), and no server accepts that - so a table
-		/// created in a SQL device from a reconciled unbounded column's definition fails on the create. Measured 2026-12-09
-		/// against SQL Server 2016 LocalDB: a reconciliation-master-server device given
+		/// NOTE: this class still renders a negative length as varchar(-1), which no server accepts, and that is deliberate: the
+		/// two devices that ship override InternalNativeDomainName and answer an unbounded length themselves - nvarchar(max) in
+		/// MSSQLDevice.MSSQLString, a bare character varying in PostgreSQLDevice.PostgreSQLString - because neither spelling is
+		/// portable, and varchar(max) is not SQL. A third device deriving from this class without overriding it would emit the
+		/// bad text again, which is why the measurement stays recorded here. Measured 2026-12-09 against SQL Server 2016 LocalDB,
+		/// before those overrides existed: a reconciliation-master-server device given
 		/// create table T in D { ID : Integer, Note : String tags { Storage.Length = "-1" }, key { ID } } answers
 		/// "Incorrect syntax near ')'", where the same statement with a length of 30 succeeds. SQLDevice.TranslateCreateTable
 		/// emits DomainName(column), which falls through to here when the column carries no Storage.DomainName tag - which a
 		/// reconciled (n)varchar(max) or unlimited character varying column does not, its native and declared type names being
-		/// the same - and CreateServerTableInDevice and DeviceReconciliationScript both go through it. Pre-existing for SQL
-		/// Server, which has always reported -1 for (n)varchar(max); the PostgreSQL device now reports it too. What an
-		/// unbounded column's SQL type should be is per device (nvarchar(max), character varying), so the fix belongs with the
-		/// device string classes: it is an arm of bug-mssql-device-text-columns-lose-characters, which creates MSSQLString.
+		/// the same - and CreateServerTableInDevice and DeviceReconciliationScript both go through it. The Table.Unbounded case
+		/// of DeviceTranslationGoldenTests pins each device's answer to it.
 		/// </remarks>
 		protected int GetLength(D4.MetaData AMetaData)
 		{

@@ -254,6 +254,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		key { ID }
 	};"
 			),
+			// A string column the server declared with no bound at all, which reconciliation records as a negative
+			// Storage.Length (SQLString.GetLength). Each device has to spell that as its own unbounded type - nvarchar(max),
+			// a bare character varying - because the shared class renders the number and emits varchar(-1), which no server
+			// accepts: the create fails, so a reconciled unbounded column could not be re-created from its own definition.
+			new TranslationCase
+			(
+				"Table.Unbounded",
+				TranslationCaseKind.Statement,
+				@"create table Unbounded
+	in " + DeviceName + @"
+	{
+		ID : Integer,
+		Note : String tags { Storage.Length = ""-1"" },
+		key { ID }
+	};"
+			),
 			// Inserting a row into a device table makes the engine check the key first, with a select the recorder has
 			// to answer before the insert is issued - so the case arms it: the fragment is the shape of that generated
 			// select, and 1 is the answer that means "this key is not already there". The knowledge of what the engine

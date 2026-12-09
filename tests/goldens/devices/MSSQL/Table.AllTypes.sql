@@ -3,7 +3,7 @@ EXECUTE create table "AllTypes"
 	"ID" integer not null, 
 	"Flag" integer not null, 
 	"Amount" decimal(28, 8) not null, 
-	"Note" varchar(8000) not null, 
+	"Note" nvarchar(max) not null, 
 	"Stamp" datetime not null, 
 	"Calendar" datetime not null, 
 	"Clock" datetime not null, 

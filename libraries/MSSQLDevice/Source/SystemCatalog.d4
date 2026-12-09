@@ -582,7 +582,7 @@ begin
 */
 		alter device {0}
 		{{
-			create type System.String class "SQLDevice.SQLString" static tags {{ DAE.IsSystem = "true" }}, 
+			create type System.String class "MSSQLDevice.MSSQLString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.String(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.String.ReadValue(System.String) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.String.WriteValue(System.String, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
@@ -641,7 +641,13 @@ begin
 			
 			create type SQLDevice.SQLText class "MSSQLDevice.MSSQLText" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.SQLText(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }},
-			create operator SQLDevice.SQLText.ReadValue(SQLDevice.SQLText) static tags {{ Storage.TranslationString = "cast({{0}} as varchar(8000))", DAE.IsSystem = "true" }},
+			// nvarchar(max), not varchar(8000): a single-byte cast loses every character the database collation's code page has
+			// no room for, on the way out of a column that could hold it. max rather than nvarchar(4000) because that is the
+			// widest an nvarchar cast can be - measured on SQL Server 2016: a 6,000-character value casts to 4,000 characters
+			// through nvarchar(4000) and to all 6,000 through nvarchar(max), where varchar(8000) also returned all 6,000, so a
+			// length-bounded nvarchar cast would trade the lost characters for a lost tail. max has existed since SQL Server
+			// 2005, well below this release's supported minimum.
+			create operator SQLDevice.SQLText.ReadValue(SQLDevice.SQLText) static tags {{ Storage.TranslationString = "cast({{0}} as nvarchar(max))", DAE.IsSystem = "true" }},
 			create operator SQLDevice.SQLText.WriteValue(SQLDevice.SQLText, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.iLike(SQLDevice.SQLText, System.String) class "SQLDevice.SQLLike" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator SQLDevice.iIndexer(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }},
@@ -656,7 +662,7 @@ begin
 		    create operator System.UserID.ReadValue(System.UserID) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		    create operator System.UserID.WriteValue(System.UserID, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		
-		    create type System.Name class "SQLDevice.SQLString" static tags {{ DAE.IsSystem = "true" }},
+		    create type System.Name class "MSSQLDevice.MSSQLString" static tags {{ DAE.IsSystem = "true" }},
             create operator System.Name(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		    create operator System.Name.ReadValue(System.Name) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		    create operator System.Name.WriteValue(System.Name, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }} 
@@ -676,7 +682,7 @@ begin
 	begin
 		alter device {0}
 		{{
-			create type System.IString class "SQLDevice.SQLString" static tags {{ DAE.IsSystem = "true" }}, 
+			create type System.IString class "MSSQLDevice.MSSQLString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.IString(System.IString) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.IString.ReadValue(System.IString) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.IString.WriteValue(System.IString, System.IString) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},

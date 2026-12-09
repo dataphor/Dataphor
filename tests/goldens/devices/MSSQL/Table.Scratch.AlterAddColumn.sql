@@ -1,1 +1,1 @@
-EXECUTE alter table "Scratch" add "Note" varchar(20) null;
+EXECUTE alter table "Scratch" add "Note" nvarchar(20) null;

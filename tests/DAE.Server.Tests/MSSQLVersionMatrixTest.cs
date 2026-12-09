@@ -31,7 +31,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// could take away. Third, what the device makes of a table that already exists on the server, which is how a
 	/// deployment adopts a schema it did not create: SQL Server has had date, time, datetime2 and datetimeoffset since
 	/// 2008 and the device's column filter accepts only the first two, so a schema using the other two loses columns, on
-	/// every version in the matrix.
+	/// every version in the matrix. Fourth, what the device <em>creates</em> - the ordinary case, a D4 create table in a
+	/// device - declares and can then hold, which is a question about the data definition the device emits and so about the
+	/// server that has to accept it.
 	/// </para>
 	/// <para>
 	/// Both devices this suite otherwise drives live are reconciliation masters that create their own tables
@@ -76,6 +78,48 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private const string MappedTableName = "MatrixMappedTypes";
 
 		private static string QualifiedMappedTableName => LibraryName + ".dbo." + MappedTableName;
+
+		/// <summary>
+		/// A second device, whose reconciliation mode includes <c>command</c>, so that a D4 <c>create table</c> in it issues the
+		/// data definition on the server. The fixture's first device is in mode <c>none</c>, which reconciles nothing and issues
+		/// nothing (SQLDevice's DDL path tests the mode before it executes), so it cannot show what the device creates.
+		/// </summary>
+		private const string CreateDeviceName = "MatrixCreateDevice";
+
+		/// <summary>The table the device itself creates, from a D4 definition, for the two cases that read what it declared.</summary>
+		private const string CreatedTableName = "MatrixCreated";
+
+		private static string QualifiedCreatedTableName => LibraryName + "." + CreatedTableName;
+
+		/// <summary>
+		/// Chinese, Greek and Cyrillic beside a letter a Latin-1 code page does hold, so that a value coming back with only the
+		/// accented letter intact is recognisable as one converted to a code page rather than lost some other way. The same probe
+		/// as StoreContractTests and MSSQLTextParameterTest use, which is what makes the three results comparable.
+		/// </summary>
+		private const string TextProbe = "中文 αβγ Привет é";
+
+		/// <summary>
+		/// The D4 that creates <see cref="CreatedTableName"/> in the command-mode device and puts the probe in both of its text
+		/// columns. <c>Name</c> takes whatever the device declares a D4 string column; <c>Legacy</c> asks for a single-byte column
+		/// by name, which is the documented per-column opt-out (<c>SQLScalarType.DomainName</c> reads the tag in front of the
+		/// device's own type name).
+		/// </summary>
+		private static string CreateTheTableThroughTheDevice =>
+			String.Format
+			(
+				@"create table {0} in {1}
+	{{
+		ID : Integer,
+		Name : String tags {{ Storage.Length = ""40"" }},
+		Legacy : String tags {{ Storage.Length = ""40"", Storage.DomainName = ""varchar(40)"" }},
+		key {{ ID }}
+	}};
+insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
+",
+				CreatedTableName,
+				CreateDeviceName,
+				TextProbe
+			);
 
 		/// <summary>The library folders the server carries: the device and the two libraries it requires.</summary>
 		private static readonly string[] Libraries = ["Connection", "SQLDevice", "MSSQLDevice"];
@@ -227,6 +271,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// The schema the device did not make, for the reconciliation cases to read.
 				TestEnvironment.ExecuteOnMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), CreateTheTable + CreateTheMappedTable);
 				_reconciliationErrors = Reconcile();
+
+				// The other half of the fixture, and deliberately after the reconciliation so that the table the device creates
+				// is not among the ones it found. A second device because this one is in reconciliation mode none, and SQLDevice
+				// tests the mode before it executes a data-definition statement - so a create table in this device would reach
+				// the catalog and never reach the server.
+				_instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}');\r\n" +
+							"{1}" +
+							"Diagnostics.EnsureDeviceStarted('{2}');\r\n" +
+							"{3}",
+						LibraryName,
+						TestEnvironment.MSSQLDeviceDefinition(CreateDeviceName, DatabaseName, "command"),
+						CreateDeviceName,
+						CreateTheTableThroughTheDevice
+					)
+				);
 			}
 			catch
 			{
@@ -448,6 +511,91 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Is.Null,
 				String.Format("{0} has nothing but columns the device maps, so it should carry no Storage.ExcludedColumns tag.", MappedTableName)
 			);
+		}
+
+		/// <summary>
+		/// A table the device creates from a D4 definition keeps every character written to it: the device declares a D4 String
+		/// column as a Unicode column, so the server has no code page to convert the value to on the way in.
+		/// </summary>
+		/// <remarks>
+		/// The reproduction of bug-mssql-device-text-columns-lose-characters, and the Legacy column of the same table still shows
+		/// what it was: the device declared both columns varchar(40), and on a SQL_Latin1_General_CP1_CI_AS database the probe's
+		/// fifteen characters came back as the code points 63 63 32 97 223 63 32 63 63 63 63 63 63 32 233 - the Chinese pair and
+		/// the whole Cyrillic word gone to question marks, Greek alpha and beta folded onto Latin a and sharp s, gamma lost, only
+		/// the accented e surviving. Measured 2026-12-08 against SQL Server 2016 LocalDB, and character for character the loss K47
+		/// recorded for the parameter half. The parameter already carried the characters by then (MSSQLTextParameterTest,
+		/// device-mssql-string-parameters); it was the column that could not keep them - which is why this case reads the declared
+		/// type as well as the value, a value surviving on a database whose code page happens to hold the probe saying nothing
+		/// about the column.
+		/// </remarks>
+		[Test]
+		public void ATableTheDeviceCreatesKeepsEveryCharacter()
+		{
+			Assert.That(NativeColumnType(CreatedTableName, "Name"), Is.EqualTo("nvarchar"), "the device did not declare a D4 String column as a Unicode column.");
+			Assert.That
+			(
+				EvaluateInTheDeviceLibrary(String.Format("Name from row from ({0} where ID = 1)", QualifiedCreatedTableName)),
+				Is.EqualTo(TextProbe),
+				"the value written to a column the device created did not come back intact."
+			);
+		}
+
+		/// <summary>
+		/// The per-column opt-out works: a Storage.DomainName tag naming a single-byte type is what the device declares, so a
+		/// deployment that does not want its text storage to double can ask for the columns it had.
+		/// </summary>
+		/// <remarks>
+		/// This is the remedy the migration notes give for the storage cost that comes with Unicode columns, so it should not be
+		/// able to rot silently. Only the declared type is asserted: what such a column then holds is the database collation's
+		/// business, and losing characters is the point of asking for it.
+		/// </remarks>
+		[Test]
+		public void AStorageDomainNameTagStillAsksForASingleByteColumn()
+		{
+			Assert.That(NativeColumnType(CreatedTableName, "Legacy"), Is.EqualTo("varchar"), "a Storage.DomainName tag naming varchar(40) did not reach the server, so the documented opt-out from Unicode columns does not work.");
+		}
+
+		/// <summary>The SQL type of a column of a table in this pass's database, as the server itself reports it.</summary>
+		/// <remarks>
+		/// Read off sys.columns rather than inferred from what a value round-trips, so that the two cases above assert the data
+		/// definition the device issued and not the database's collation.
+		/// </remarks>
+		private static string NativeColumnType(string tableName, string columnName)
+		{
+			return
+				TestEnvironment.QueryMSSQL
+				(
+					TestEnvironment.MSSQLConnectionStringFor(DatabaseName),
+					String.Format
+					(
+						"select cast(t.name as nvarchar(128)) from sys.columns c join sys.types t on t.user_type_id = c.user_type_id" +
+							" where c.object_id = object_id('{0}') and c.name = '{1}'",
+						tableName,
+						columnName
+					)
+				);
+		}
+
+		/// <summary>Evaluates a D4 expression on a session whose current library is the one the device and its tables are in.</summary>
+		private object EvaluateInTheDeviceLibrary(string expression)
+		{
+			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, LibraryName));
+			try
+			{
+				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+				try
+				{
+					return ((ServerProcess)process).Evaluate(expression, null).AsNative;
+				}
+				finally
+				{
+					session.StopProcess(process);
+				}
+			}
+			finally
+			{
+				_instance.Server.Disconnect(session);
+			}
 		}
 
 		/// <summary>

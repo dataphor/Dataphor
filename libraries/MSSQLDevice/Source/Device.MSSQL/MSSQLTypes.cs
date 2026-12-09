@@ -40,9 +40,9 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
             Time		|	datetime														|	MSSQLTime
             Money		|	money															|	MSSQLMoney
             Guid		|	uniqueidentifier												|	MSSQLGuid
-            String		|	varchar(Storage.Length)											|	SQLString
+            String		|	nvarchar(Storage.Length)										|	MSSQLString
             Binary		|	image															|	MSSQLBinary
-            SQLText		|	text															|	MSSQLText
+            SQLText		|	ntext															|	MSSQLText
             MSSQLBinary |	binary(Storage.Length)											|	MSSQLMSSQLBinary
 
     */
@@ -419,9 +419,65 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	}
 
 	/// <summary>
-	/// MSSQL type : text
+	/// MSSQL type : nvarchar(Storage.Length), or nvarchar(max) where the length cannot be named
+	/// D4 Type : String, Name, IString
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Unicode, where the shared <see cref="SQLString"/> declares <c>varchar(n)</c>. SQL Server converts a value to the
+	/// column's collation code page on the way into a single-byte column, and every character that code page has no room for
+	/// becomes a question mark, silently and with nothing left to read back - so a table D4 created on SQL Server lost the text
+	/// the parameter had carried to it intact. The parameter half is MSSQLCommand.GetParamTypeDescriptor, where the same
+	/// decision and its measured cost are recorded; making the column Unicode too also removes the index regression that half
+	/// accepted, because the parameter and the column agree again and a restriction on an indexed string column can seek it
+	/// rather than convert it. A deployment that wants its old single-byte columns asks per column with
+	/// <c>Storage.DomainName = "varchar(n)"</c>, which SQLScalarType.DomainName reads in front of this method.
+	/// nvarchar is not portable - PostgreSQL has no such type - which is why this lives here rather than in SQLString.
+	/// </para>
+	/// <para>
+	/// NOTE: a column's collation is the database's, and nothing here sets one, so a D4 String comparison pushed into the
+	/// server is still answered by the database collation - case-insensitively on a stock SQL Server, where D4's String is
+	/// case-sensitive. Whether a device may push a comparison or an order into a server whose semantics differ from D4's is
+	/// device-pushdown-comparison-and-order-semantics' question and is not settled here; a column collation is one of the
+	/// answers open to that ruling, and it would land on this class.
+	/// </para>
+	/// </remarks>
+	public class MSSQLString : SQLString
+	{
+		public MSSQLString(int AID, string AName) : base(AID, AName) { }
+
+		/// <summary>The longest nvarchar a column declaration can name; past it the declaration has to say max instead.</summary>
+		/// <remarks>
+		/// T-SQL varchar counts bytes to 8,000 and nvarchar counts characters to 4,000, so a Storage.Length between the two is
+		/// declarable as varchar(n) and not as nvarchar(n). MSSQLCommand.NVarCharDescriptor clamps the parameter half at the same
+		/// number and the two have to go on agreeing; it is a second constant rather than a reference because that one is in the
+		/// Server assembly and this is a library the server loads at run time.
+		/// </remarks>
+		private const int MaxNVarCharLength = 4000;
+
+		/// <remarks>
+		/// A length at or below zero means the server declared no bound at all - what reconciliation records for an
+		/// (n)varchar(max) column, see SQLString.GetLength - and nvarchar(max) is how T-SQL spells that. It is also what
+		/// MSSQLCommand.NVarCharDescriptor sends such a parameter as. Before this class such a column's definition emitted
+		/// varchar(-1), which no server accepts, so re-creating a reconciled unbounded column failed on the create.
+		/// </remarks>
+		protected override string InternalNativeDomainName(MetaData AMetaData)
+		{
+			int LLength = GetLength(AMetaData);
+			return ((LLength <= 0) || (LLength > MaxNVarCharLength)) ? "nvarchar(max)" : String.Format("nvarchar({0})", LLength);
+		}
+	}
+
+	/// <summary>
+	/// MSSQL type : ntext
 	/// D4 Type : SQLText, SQLIText
 	/// </summary>
+	/// <remarks>
+	/// ntext rather than text, for the reason <see cref="MSSQLString"/> gives, and because ntext is what
+	/// MSSQLCommand.GetParamTypeDescriptor already says for an SQLText parameter - a text column would convert that parameter
+	/// on the way in and lose the characters again. Both text and ntext are deprecated in SQL Server; keeping the symmetry with
+	/// the parameter is the smaller change, and moving either of them to nvarchar(max) is a separate question nobody has asked.
+	/// </remarks>
 	public class MSSQLText : SQLText
 	{
 		public MSSQLText(int AID, string AName) : base(AID, AName) { }
@@ -431,7 +487,7 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 
 		protected override string InternalNativeDomainName(MetaData AMetaData)
 		{
-			return "text";
+			return "ntext";
 		}
 	}
 
