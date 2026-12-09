@@ -45,8 +45,9 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// NOTE: this sees one spelling of the mistake, the one the product used. The same wrong assembly reached another
 	/// way - <c>Assembly.GetAssembly(GetType())</c>, <c>GetType().Module.Assembly</c>, a type handed to a helper that
-	/// reads its <c>Assembly</c> - would go unseen. If one of those ever turns up, widen <see cref="_runTimeClass"/>
-	/// rather than adding a second fixture.
+	/// reads its <c>Assembly</c> - would go unseen, and so would this spelling split across two lines, the scan
+	/// being line by line. If one of those ever turns up, widen <see cref="_runTimeClass"/> - over the whole file
+	/// rather than a line, if it is a split - rather than adding a second fixture.
 	/// </para>
 	/// </remarks>
 	[TestFixture]

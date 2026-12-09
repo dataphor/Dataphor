@@ -249,8 +249,9 @@ namespace Alphora.Dataphor.DAE.Service.ConfigurationUtility
 			// images only when _serviceStatus has changed.
 			// typeof(ApplicationForm).Assembly, not GetType().Assembly, here and for the bitmap below: both images
 			// live in this assembly only, so a subclass declared in another assembly would get a null stream and
-			// throw. Nothing can be such a subclass - DAEConfigUtil is an executable nothing references - so this
-			// follows the rule the rest of the product follows rather than fixing a fault anyone could reach.
+			// throw. No application can be such a subclass - DAEConfigUtil is a program, referenced by nothing but
+			// this repository's own test project, where these public unsealed forms could still be derived from - so
+			// this follows the rule the rest of the product follows rather than fixing a fault anyone has hit.
 			Icon icon = new Icon(typeof(ApplicationForm).Assembly.GetManifestResourceStream(iconName));
 			_trayIcon.Icon = icon;
 
