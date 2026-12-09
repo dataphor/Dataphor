@@ -63,7 +63,22 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 
 		protected override void Dispose(bool disposing)
 		{
-			Cancel();
+			// Both of these touch other managed objects - Cancel unprepares the plan through the connection's process,
+			// and letting go of the connection goes through the DbConnection setter - so neither may run on the path
+			// Component's finalizer takes. A command and the connection it is attached to reference each other (the
+			// command holds the connection; the connection's BeforeClose holds a delegate on the command), so an
+			// undisposed pair is finalized as one cycle with no ordering between its members, and an exception on the
+			// finalizer thread ends the process. The cost is that a command never disposed leaves its plan for the
+			// server to release when its process stops - which is the ADO.NET expectation to dispose, not a defect here.
+			if (disposing)
+			{
+				// Cancel first: the Connection setter refuses a prepared command and Cancel is what unprepares it.
+				Cancel();
+				// Through the property, which is the one place that unsubscribes from the connection's BeforeClose.
+				// Without it the connection holds every command ever made on it for as long as the connection object
+				// lives - not merely until it closes - so a using block round a command inside a loop accumulates.
+				Connection = null;
+			}
 			base.Dispose(disposing);
 		}
 
@@ -730,7 +745,40 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 		public DAEParameter(string name, object value)
 		{
 			_name = name;
+			DAEDbType inferredType;
+			// Through the property rather than the field, so that the setter keeps DbType in step with it.
+			if (TryInferDAEDbType(value, out inferredType))
+				DAEDbType = inferredType;
 			_value = value;
+		}
+
+		/// <summary> True where the value's CLR type maps to a Dataphor type, which it gives back; false where there is none to infer. </summary>
+		/// <remarks>
+		/// The pairs are <see cref="DAEDataReader.GetNativeType(Schema.IDataType, Schema.DataTypes)"/>'s read the other
+		/// way round, so that a value this provider hands back goes out again as a parameter of the same type. Money has
+		/// no CLR type of its own - that method collapses Money and Decimal onto decimal - so a decimal infers Decimal.
+		/// A null value, a DBNull and a type that is not in the map infer nothing, and the caller keeps the default
+		/// rather than guessing.
+		/// </remarks>
+		private static bool TryInferDAEDbType(object value, out DAEDbType dAEDbType)
+		{
+			// NOTE: these pairs are DAEDataReader.GetNativeType's read backwards, and nothing checks that the two agree;
+			// if a Dataphor type is ever added there, add its CLR type here too or a value of it will not round-trip.
+			switch (value)
+			{
+				case bool _ : dAEDbType = DAEDbType.Boolean; return true;
+				case byte _ : dAEDbType = DAEDbType.Byte; return true;
+				case short _ : dAEDbType = DAEDbType.Short; return true;
+				case int _ : dAEDbType = DAEDbType.Integer; return true;
+				case long _ : dAEDbType = DAEDbType.Long; return true;
+				case decimal _ : dAEDbType = DAEDbType.Decimal; return true;
+				case string _ : dAEDbType = DAEDbType.String; return true;
+				case DateTime _ : dAEDbType = DAEDbType.DateTime; return true;
+				case TimeSpan _ : dAEDbType = DAEDbType.TimeSpan; return true;
+				case Guid _ : dAEDbType = DAEDbType.GUID; return true;
+				case byte[] _ : dAEDbType = DAEDbType.Raw; return true;
+				default : dAEDbType = DAEDbType.String; return false;
+			}
 		}
 
 		public DAEParameter

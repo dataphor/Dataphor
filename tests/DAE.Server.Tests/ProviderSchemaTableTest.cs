@@ -40,8 +40,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			using (DAEConnection connection = new DAEConnection())
 			{
 				connection.Open(Server, Session, Process);
-				// The command is built from its documented constructor rather than from connection.CreateCommand(),
-				// which returns a command with no connection on it at all (bug-provider-command-connection-lifetime).
+				// The constructor rather than connection.CreateCommand(), so that the whole command is one expression;
+				// which of the two routes a command comes from is ProviderCommandTest's subject, not this fixture's.
 				using (DbCommand command = new DAECommand("select ProviderSchemaTableTestTable", connection))
 				{
 					using (DbDataReader reader = command.ExecuteReader())

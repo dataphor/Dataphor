@@ -177,6 +177,8 @@ docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	c9d31
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	2631265e4c66	Posting a change through a remote cursor works.
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9d2e3d2e3267	The ADO.NET provider opens a connection over a
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	ccfc00521527	An error a client is told about now arrives
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	ed7f9b8d512f	The ADO.NET provider's commands can be made and disposed the
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	d0555126ea19	A parameter the ADO.NET provider is given a value and
 docs/migration-notes/extensions-user-interface.md	2d7c80476d36	`Alphora.Dataphor.DAE.Client.Design.ColumnNameEditor` moved from assembly `Alphora.Dataphor.DAE.Client` to `Alphora.Dataphor.DAE.Client.Controls`. Its
 docs/migration-notes/extensions-user-interface.md	0170101be3be	Design-time-only types are removed from the two client
 docs/migration-notes/extensions-user-interface.md	0893368eecdf	The development environment's `app.config` and application manifest are

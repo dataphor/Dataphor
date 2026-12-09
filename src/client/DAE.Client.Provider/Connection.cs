@@ -204,7 +204,11 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 
 		protected override DbCommand CreateDbCommand()
 		{
-			return new DAECommand();
+			// Attached to this connection, which is what DbConnection.CreateCommand is documented to return and what a
+			// consumer written against the abstract ADO.NET classes relies on. No transaction: BeginDbTransaction hands
+			// out a DAETransaction and keeps no reference to it, so there is no current transaction to copy, and
+			// SqlConnection.CreateCommand leaves Transaction unassigned for the consumer to set as well.
+			return new DAECommand(String.Empty, this);
 		}
 
 		public event EventHandler BeforeOpen;

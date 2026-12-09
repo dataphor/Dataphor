@@ -362,13 +362,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				Assert.That(connection.State, Is.EqualTo(System.Data.ConnectionState.Open), "The connection did not report itself open.");
 
+				// CreateCommand rather than a constructor, because that is what an ADO.NET consumer calls; the command
+				// arrives already attached to the connection, as DbConnection.CreateCommand is documented to return.
 				using (DbCommand command = connection.CreateCommand())
 				{
-					// CreateCommand returns a command with no connection on it at all, so the association the ADO.NET
-					// contract promises has to be made by hand (bug-provider-command-connection-lifetime, arm one). The
-					// deleted case had this same line; it is kept, rather than switched to the constructor that takes a
-					// connection, because CreateCommand is what an ADO.NET consumer calls.
-					command.Connection = connection;
 					command.CommandText = "select Libraries group add { Count() LibCount }";
 
 					object count = command.ExecuteScalar();
