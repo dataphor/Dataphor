@@ -970,9 +970,12 @@ end;
 		/// </para>
 		/// <para>
 		/// Measured 2026-12-09 against PostgreSQL 16.2, both ways: with the old map in place this case reads 8,000 of the
-		/// 9,000 characters and fails, and with the map it has now it reads all 9,000. The libraries this fixture runs
-		/// against are copied into the test output when the test project is built, so re-measuring the old behaviour means
-		/// rebuilding this project after patching the device script, not only the device.
+		/// 9,000 characters and fails, and with the map it has now it reads all 9,000. Re-measured by the review of that
+		/// fix, the same way and to the same two numbers. The fixture reads the device out of the runtime layout
+		/// (<c>artifacts/layout/&lt;configuration&gt;/Libraries</c>) rather than out of the device project's own output, and
+		/// the catalog script is an embedded resource of the device assembly, so re-measuring the old behaviour means a
+		/// solution build - <c>dotnet build Dataphor.slnx</c> - after patching the script. A narrower build cost the first
+		/// attempt to measure the old behaviour a false green, so check the layout copy rather than assuming it moved.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -999,11 +1002,21 @@ end;
 						String.Format("({0} add {{ ({1}).ReadValue() S }})[1 by {{ {2} }}].S", tableVar.Name, note.Name, id.Name)
 					);
 				Assert.That(value, Is.InstanceOf<string>(), "reading the text column as a String did not produce a string.");
+				string noteValue = (string)value;
 				Assert.That
 				(
-					((string)value).Length,
+					noteValue.Length,
 					Is.EqualTo(TextColumnLength),
 					"the value read out of the text column is not the length it was stored at; the device truncated it."
+				);
+				// The characters as well as the count, which is what "arrives whole" means - and by trimming rather than
+				// comparing against a 9,000-character expectation, so a failure prints the characters that are wrong
+				// rather than the whole value twice.
+				Assert.That
+				(
+					noteValue.TrimStart('x'),
+					Is.Empty,
+					"the value read out of the text column is not the characters it was stored with."
 				);
 			}
 			finally
