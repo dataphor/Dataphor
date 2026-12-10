@@ -6,6 +6,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.RegularExpressions;
+
+using NUnit.Framework;
 
 using Alphora.Dataphor.DAE.Runtime.Data;
 
@@ -112,6 +115,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// go with the transaction that failure rolled back, and nothing said so.
 		/// </summary>
 		public IReadOnlyList<DeviceCheck> Unrecorded => _unrecorded;
+
+		/// <summary>
+		/// The same set as <see cref="Unrecorded"/> as bare ids, so that an assertion over it prints the checks rather than
+		/// a list of objects.
+		/// </summary>
+		public IReadOnlyList<int> UnrecordedIDs
+		{
+			get
+			{
+				List<int> result = new List<int>();
+				foreach (DeviceCheck check in _unrecorded)
+					result.Add(check.ID);
+				return result;
+			}
+		}
 
 		private readonly List<string> _escapes;
 		/// <summary>
@@ -265,6 +283,65 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			List<DeviceCheckResult> results = ReadResults(instance, device);
 
 			return new DeviceCoverageCorpusRun(qualifiedDeviceName ?? deviceName, applicable, results, escapes);
+		}
+
+		/// <summary>
+		/// The bargain every live device fixture strikes with the corpus, in one place because each of them strikes the
+		/// same one: the run must account for every check that applied, both kinds of check must have applied, and what is
+		/// left must still fail in the families the fixture records - so a family that is fixed, or a new one in place of a
+		/// recorded one, is reported rather than absorbed. The whole roll-up reaches the result either way, as a warning
+		/// when the run is what the fixture recorded and in the failure otherwise, because the roll-up <em>is</em> the
+		/// result of the run.
+		/// </summary>
+		/// <remarks>
+		/// The first four are what make the roll-up readable as a result rather than as a tail. A report that accounts for
+		/// fewer checks than applied cannot distinguish "no other check failed" from "no other check was reported", which
+		/// is exactly what this pass was blind to while the whole corpus ran in one statement. And both kinds of check must
+		/// apply: an applicability query that silently stops matching one kind is the defect
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure found, and it had cost both fixtures every
+		/// operator check the corpus holds. An escape is the same category as an unrecorded check and not a device failure,
+		/// so it fails the run rather than reaching the warning the way an unrecorded failure message does: it is the
+		/// harness losing a verdict, not the device giving a new answer.
+		/// </remarks>
+		/// <param name="server">How the fixture names the server it measured, for the assertion messages.</param>
+		public static void AssertTheRecordedFailureFamilies
+		(
+			DeviceCoverageCorpusRun run,
+			string server,
+			IEnumerable<(string Ticket, Regex Pattern)> knownFailureFamilies
+		)
+		{
+			string rollUp = run.RollUp;
+
+			Assert.That
+			(
+				run.ApplicableOf("Type"), Is.GreaterThan(0),
+				String.Format("no device case of kind Type applies to this device, so the corpus checked no type at all. Against {0}:\r\n{1}", server, rollUp)
+			);
+			Assert.That
+			(
+				run.ApplicableOf("Operator"), Is.GreaterThan(0),
+				String.Format("no device case of kind Operator applies to this device, so the corpus checked no operator translation at all - which is what the applicability query did until debt-the-device-corpus-loses-the-results-before-its-first-failure. Against {0}:\r\n{1}", server, rollUp)
+			);
+			Assert.That
+			(
+				run.UnrecordedIDs, Is.Empty,
+				String.Format("the corpus recorded no result for some of the device cases that apply to it, so the roll-up below is not the whole run. Against {0}:\r\n{1}", server, rollUp)
+			);
+			Assert.That
+			(
+				run.Escapes, Is.Empty,
+				String.Format("a device case statement raised past the corpus's own error handling, so what that case found is not in the roll-up. Against {0}:\r\n{1}", server, rollUp)
+			);
+
+			if (run.Failures.Count == 0)
+				Assert.Fail(String.Format("the corpus now runs to the end against {0}. Every recorded failure family has gone: record what it does now in the fixture, which is what the fixture is for.\r\n{1}", server, rollUp));
+
+			foreach ((string ticket, Regex pattern) in knownFailureFamilies)
+				if (!pattern.IsMatch(rollUp))
+					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. Against {2} the corpus reported:\r\n{3}", ticket, pattern, server, rollUp));
+
+			Assert.Warn(String.Format("known failures against {0}:\r\n{1}", server, rollUp));
 		}
 
 		/// <summary>One D4 script on a session and process of its own, so that it is one statement and one transaction.</summary>
@@ -424,6 +501,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							// A statement that raised can leave the process holding a transaction the device has already
 							// thrown away, and the next statement's implicit transaction cannot begin over one. Once, not in
 							// a loop: a rollback that raises is itself worth reporting rather than retrying.
+							// NOTE: no statement has raised on either configured device (936 and 962 checks, measured
+							// 2026-12-10), so this recovery is unexercised. Kept because the catch around it is not: without
+							// it one escaping check would end the run and leave every later check unreported, which is the
+							// defect this driver exists to remove. If a device ever does produce an escape, that run is the
+							// first measurement of this path - read it rather than trusting it.
 							try
 							{
 								if (process.InTransaction)

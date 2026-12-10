@@ -4,7 +4,6 @@
 */
 
 using System;
-using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -53,8 +52,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	[TestFixture]
 	public class LiveDeviceTest
 	{
-		/// <summary>The library holding the device-coverage corpus and the script that runs it.</summary>
-		private const string CorpusLibraryName = "TestFramework.Coverage.Devices";
+		/// <summary>The library holding the device-coverage corpus, named where the driver that runs it names it.</summary>
+		private const string CorpusLibraryName = DeviceCoverageCorpus.LibraryName;
 
 		/// <summary>The library the two devices are created in; see the fixture's remarks.</summary>
 		private const string DeviceLibraryName = "TestFramework.Coverage.Base";
@@ -290,12 +289,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// result of the run.
 		/// </summary>
 		/// <remarks>
-		/// Three assertions come before the families, and they are what makes the roll-up readable as a result rather than as
-		/// a tail. Every applicable case must have recorded something - a report that accounts for fewer cases than applied
-		/// cannot distinguish "no other case failed" from "no other case was reported". And both kinds of case must apply: an
-		/// applicability query that silently stops matching one kind is the defect
-		/// debt-the-device-corpus-loses-the-results-before-its-first-failure found, and it had cost both live device fixtures
-		/// every operator case the corpus holds. The sibling assertions are in <see cref="LivePGSQLDeviceTest"/>.
+		/// Three assertions come before the families - that every applicable case recorded something, and that both kinds of
+		/// case apply - and <see cref="DeviceCoverageCorpus.AssertTheRecordedFailureFamilies"/> carries them, and why, for
+		/// every fixture that drives the corpus.
 		/// </remarks>
 		[Test]
 		public void TheDeviceCoverageCorpusRunsAgainstTheServer()
@@ -303,45 +299,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			if (!TestEnvironment.MSSQLConfigured)
 				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("run the device-coverage corpus against a SQL Server"));
 
-			DeviceCoverageCorpusRun run = DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName);
-			string rollUp = run.RollUp;
-
-			Assert.That
+			DeviceCoverageCorpus.AssertTheRecordedFailureFamilies
 			(
-				run.ApplicableOf("Type"), Is.GreaterThan(0),
-				String.Format("no device case of kind Type applies to this device, so the corpus checked no type at all. {0}", rollUp)
+				DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName),
+				"SQL Server",
+				KnownFailureFamilies
 			);
-			Assert.That
-			(
-				run.ApplicableOf("Operator"), Is.GreaterThan(0),
-				String.Format("no device case of kind Operator applies to this device, so the corpus checked no operator translation at all - which is what the applicability query did until debt-the-device-corpus-loses-the-results-before-its-first-failure. {0}", rollUp)
-			);
-			Assert.That
-			(
-				UnrecordedCases(run), Is.Empty,
-				String.Format("the corpus recorded no result for some of the device cases that apply to it, so the roll-up below is not the whole run:\r\n{0}", rollUp)
-			);
-
-			if (run.Failures.Count == 0)
-				Assert.Fail(String.Format("the corpus now runs to the end. Every recorded failure family has gone: record what it does now here, which is what this fixture is for.\r\n{0}", rollUp));
-
-			foreach ((string ticket, Regex pattern) in KnownFailureFamilies)
-				if (!pattern.IsMatch(rollUp))
-					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. The corpus reported:\r\n{2}", ticket, pattern, rollUp));
-
-			Assert.Warn(String.Format("known failures against SQL Server:\r\n{0}", rollUp));
-		}
-
-		/// <summary>
-		/// The ids of the applicable device cases that recorded nothing, so that the assertion's own actual value names them
-		/// rather than printing a list of objects.
-		/// </summary>
-		private static List<int> UnrecordedCases(DeviceCoverageCorpusRun run)
-		{
-			List<int> result = new List<int>();
-			foreach (DeviceCheck check in run.Unrecorded)
-				result.Add(check.ID);
-			return result;
 		}
 
 		/// <summary>The value the byte-array case below writes and reads back, as D4 spells one - the base64 the MSSQLBinary selector takes.</summary>

@@ -59,8 +59,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	[TestFixture]
 	public class LivePGSQLDeviceTest
 	{
-		/// <summary>The library holding the device-coverage corpus and the script that runs it.</summary>
-		private const string CorpusLibraryName = "TestFramework.Coverage.Devices";
+		/// <summary>The library holding the device-coverage corpus, named where the driver that runs it names it.</summary>
+		private const string CorpusLibraryName = DeviceCoverageCorpus.LibraryName;
 
 		/// <summary>The library the two devices are created in; see the fixture's remarks.</summary>
 		private const string DeviceLibraryName = "TestFramework.Coverage.Base";
@@ -370,12 +370,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the result of the run.
 		/// </summary>
 		/// <remarks>
-		/// Three assertions come before the families, and they are what makes the roll-up readable as a result rather than
-		/// as a tail. Every applicable case must have recorded something - a report that accounts for fewer cases than
-		/// applied cannot distinguish "no other case failed" from "no other case was reported", which is exactly what this
-		/// pass was blind to. And both kinds of case must apply: an applicability query that silently stops matching one
-		/// kind is the defect debt-the-device-corpus-loses-the-results-before-its-first-failure found, and it had cost this
-		/// fixture every operator case the corpus holds.
+		/// Three assertions come before the families - that every applicable case recorded something, and that both kinds
+		/// of case apply - and <see cref="DeviceCoverageCorpus.AssertTheRecordedFailureFamilies"/> carries them, and why,
+		/// for every fixture that drives the corpus.
 		/// </remarks>
 		[Test]
 		public void TheDeviceCoverageCorpusRunsAgainstTheServer()
@@ -383,45 +380,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			if (!TestEnvironment.PGSQLConfigured)
 				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("run the device-coverage corpus against a PostgreSQL server"));
 
-			DeviceCoverageCorpusRun run = DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName);
-			string rollUp = run.RollUp;
-
-			Assert.That
+			DeviceCoverageCorpus.AssertTheRecordedFailureFamilies
 			(
-				run.ApplicableOf("Type"), Is.GreaterThan(0),
-				String.Format("no device case of kind Type applies to this device, so the corpus checked no type at all. {0}", rollUp)
+				DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName),
+				String.Format("PostgreSQL ({0})", _serverVersion),
+				KnownFailureFamilies
 			);
-			Assert.That
-			(
-				run.ApplicableOf("Operator"), Is.GreaterThan(0),
-				String.Format("no device case of kind Operator applies to this device, so the corpus checked no operator translation at all - which is what the applicability query did until debt-the-device-corpus-loses-the-results-before-its-first-failure. {0}", rollUp)
-			);
-			Assert.That
-			(
-				UnrecordedCases(run), Is.Empty,
-				String.Format("the corpus recorded no result for some of the device cases that apply to it, so the roll-up below is not the whole run. Against PostgreSQL ({0}):\r\n{1}", _serverVersion, rollUp)
-			);
-
-			if (run.Failures.Count == 0)
-				Assert.Fail(String.Format("the corpus now runs to the end against PostgreSQL ({0}). Every recorded failure family has gone: record what it does now here, which is what this fixture is for.\r\n{1}", _serverVersion, rollUp));
-
-			foreach ((string ticket, Regex pattern) in KnownFailureFamilies)
-				if (!pattern.IsMatch(rollUp))
-					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. Against PostgreSQL ({2}) the corpus reported:\r\n{3}", ticket, pattern, _serverVersion, rollUp));
-
-			Assert.Warn(String.Format("known failures against PostgreSQL ({0}):\r\n{1}", _serverVersion, rollUp));
-		}
-
-		/// <summary>
-		/// The ids of the applicable device cases that recorded nothing, so that the assertion's own actual value names
-		/// them rather than printing a list of objects.
-		/// </summary>
-		private static List<int> UnrecordedCases(DeviceCoverageCorpusRun run)
-		{
-			List<int> result = new List<int>();
-			foreach (DeviceCheck check in run.Unrecorded)
-				result.Add(check.ID);
-			return result;
 		}
 
 		/// <summary>How many rows the corpus holds, how many of each kind are switched on, and what it is named after.</summary>
@@ -527,6 +491,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				if (mapped.Contains(operatorCase.Value) && idealSupported.Contains(operatorCase.Value))
 					expected.Add(operatorCase.Key);
 			expected.Sort();
+
+			// Before the comparison, because the two sides derive the corpus's spelling of an operator the same way - one in
+			// D4 and one in CorpusOperatorName below - and a derivation wrong in both would leave both sets empty, which
+			// compares equal. This is what says the rule has something to decide.
+			Assert.That(expected, Is.Not.Empty, "no switched-on operator case of the corpus names an overload this device maps and the ideal table marks supported, so the comparison below would hold over two empty sets.");
 
 			List<int> applicable = new List<int>();
 			DeviceCoverageCorpus.ReadRows

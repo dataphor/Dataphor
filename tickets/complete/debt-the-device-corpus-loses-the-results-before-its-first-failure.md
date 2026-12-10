@@ -1,0 +1,67 @@
+description: The suite of checks that proves a database device works now runs every check it holds, keeps every result, and says how many of each kind ran. It had been throwing most of its results away and skipping three quarters of the checks; both are fixed, and the checks that were skipped turn out to fail in numbers that have their own tickets.
+architecture: docs/modernization-plan.md#ws3-test-suite
+files: tests/libraries/TestFramework.Coverage.Devices/Documents/Logic.d4, tests/DAE.Server.Tests/DeviceCoverageCorpus.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, tests/libraries/TestFramework.Coverage.Devices/Documents/TestPGSQLDevice.d4, tests/libraries/TestFramework.Coverage.Devices/Documents/TestMSSQLDevice.d4, AGENTS.md, docs/users-guide/dataphor-service.md, tickets/fix/bug-mssql-device-operator-coverage-failures.md
+----
+# The device corpus keeps every result, and runs every check — landed
+
+The device-coverage corpus of `TestFramework.Coverage.Devices` is the recorded specification for what a SQL device must do: 1,184 checks, 1,062 of them switched on, each carrying the D4 to run and the answer it must give. Two defects, fixed together because each hid the other.
+
+**The applicability query matched no operator check, ever.** The operator arm of `PrepareApplicableDeviceCases` (`Logic.d4`) joined the corpus's own spelling of an operator against `Operators.Name`, the engine's generated catalog name, which carries the operator's object id (`System.Time.ReadAsString0000000256`). It never matched on any version, so neither live device fixture had ever checked an operator translation. The arm derives the corpus's spelling from the catalog now — `Operators.OperatorName` followed by `Operators.Signature` with `(`, `)`, `, ` and `.` each turned into `_` — and joins `IdealDeviceOperators` on its `Name`, which keeps the join signature-exact. No expected value in the library was touched.
+
+**Results were lost before the first server-side failure.** The corpus records each check's outcome as a row of a table held on the device, inside a D4 `try … commit` — a nested level that reaches the database only when the outermost one commits. Run as one statement, which is what the library's own `TestPGSQLDevice.d4` and `TestMSSQLDevice.d4` do, the whole corpus is one transaction, and a check that fails on the server can take the rows written before it with it. The driving loop moved into C# (`tests/DAE.Server.Tests/DeviceCoverageCorpus.cs`, new): it prepares the applicable checks in a statement of its own, clears that device's old results in another, runs one `TestDevice(ObjectName('<device>'), <id>)` statement per check, reads every result row back, and returns a roll-up — a counts header, one line per failed check, and a block naming any applicable check that recorded nothing or whose statement raised past the corpus's own handling. Both live fixtures call it; the two scripts stay in the library for Dataphoria and for a run by hand, each with a comment saying what it can and cannot report.
+
+The implement stage is commit `ticket(implement): debt-the-device-corpus-loses-the-results-before-its-first-failure`.
+
+## What the corpus now says
+
+Measured 2026-12-10 and reproduced in the review pass on the same date, both figures identical to the digit on a second run:
+
+| | PostgreSQL 16.2 (throwaway cluster, port 15432) | SQL Server 2016 LocalDB |
+|---|---|---|
+| Applicable | **936** — 210 `Type`, 726 `Operator` | **962** — 210 `Type`, 752 `Operator` |
+| Recorded a result | 936 | 962 |
+| Passed / failed | 763 / **173** (3 `Type`, 170 `Operator`) | 708 / **254** (5 `Type`, 249 `Operator`) |
+| Corpus case wall clock | 1 m 18 s | 1 m 34 s |
+
+On PostgreSQL, 104 of the 170 operator failures record *No transaction in progress for this process* — the server rightly refuses the check's statement, the engine then loses every transaction level and the corpus's own `commit` raises, so the check's real outcome is unknown (`bug-a-nested-transaction-is-not-reflected-at-the-database`); 2 are checks whose own text names an operator the engine does not have (`test-pre-3-1-scripts-policy`); 66 are real and filed as `bug-pgsql-device-operator-coverage-failures`.
+
+On SQL Server, where the corpus had never run at all, 172 of the 254 failures are one cascade — twenty of the corpus's shared test tables end up present on the server and absent from the D4 catalog — and 29 more record only *Unable to open cursor*, so as many as 201 of the 254 report no verdict on anything. Filed as `tickets/fix/bug-mssql-device-operator-coverage-failures.md`, a triage ticket whose first and gating arm is the cascade.
+
+`AGENTS.md` (both live-fixture bullets and the skip list) and `docs/users-guide/dataphor-service.md` (the SQL Server measurement paragraph, a new *What the device-coverage checks now say* section, and the two PostgreSQL paragraphs that stated 210-of-1,180 and "none at all of the 810 operator cases") carry the new figures. No migration note and no architecture page: nothing here is in an application, a deployment script or a public product type, and the corpus is described in `AGENTS.md`.
+
+## Review findings
+
+The implement diff was read first, before the handoff, and the applicability query was checked against the corpus's actual naming rather than against the comment at the site: sampling `InsertDeviceCase.d4` confirms a table-typed signature mangles correctly (`System.iLeftJoin_table_table_`, which both devices run and fail), and the one odd form in the corpus — `System.All_System_Boolean` with no trailing underscore — is the corpus's own broken text and is excluded for an unrelated reason, that the device maps nothing for `System.All`. Three facts about the driver were checked by reading the tables rather than assumed: `DeviceCaseResults` is keyed `{DeviceCase_ID, DeviceName}`, which is what makes "936 recorded a result" a count of checks rather than of rows; the driver's up-front delete of that device's rows is what gives "recorded nothing" a meaning across runs; and `TestDevice`'s own cursor reads `ApplicableDeviceCases where ID = …` **without** filtering on the device, which is harmless only because `PrepareApplicableDeviceCases` empties the table and fills it for one device, which the driver does in a statement of its own. Session, process and cursor are each closed in a `finally` on every path.
+
+**Minor findings, fixed in this pass.**
+
+- **The new characterization test could pass over two empty sets.** `AnOperatorCaseAppliesWhereTheDeviceMapsThatOverload` derives the corpus's spelling of an operator twice — once in D4 inside the query and once in C# in `CorpusOperatorName` — and compares the two sets. A derivation wrong in *both* leaves both sets empty, which compares equal, so the case would have reported success over nothing. It now asserts the expected set is non-empty before comparing. (The case does catch the defect it was written for: the old query gives 0 applicable against 726 expected.)
+- **A statement that raised past the corpus's own error handling was counted, printed and never gated.** `DeviceCoverageCorpusRun.Escapes` reached the roll-up and so the warning text, but nothing failed on it. Mostly it would have been caught indirectly — a check whose handler failed records nothing, and "recorded nothing" was asserted empty — but not where the corpus records a result and *then* raises. An escape is the harness losing a verdict, the same category as an unrecorded check and not a new answer from the device, so it now fails the run like one. Both devices measured zero escapes across 1,898 statements.
+- **Each fixture carried its own copy of the whole assertion block.** The four pre-assertions, the all-families-gone branch, the families loop and the warning were duplicated between `LiveDeviceTest` and `LivePGSQLDeviceTest`, as was a `UnrecordedCases` helper, and the driver's own class comment anticipates a third fixture. They are one `DeviceCoverageCorpus.AssertTheRecordedFailureFamilies(run, server, families)` now, parameterised on how the fixture names its server; `UnrecordedIDs` moved onto the run object. Each fixture keeps its own recorded families and its own measurement remarks, which are the part that is genuinely per-device. The corpus library's name was spelled a third time as a public const on the driver and then not used: both fixtures name `DeviceCoverageCorpus.LibraryName` now.
+- **`AGENTS.md` contradicted itself on the PostgreSQL fixture's case count** — "nine more cases" followed by an enumeration of ten and a total of "(11 cases)", which the fixture's eleven `[Test]` methods confirm. Corrected to ten.
+
+**Major findings: none.** Each of the six gaps the handoff lists honestly was weighed against the filing bar and none of them clears it; three of the six are already tickets and the rest are stated trades at their sites.
+
+- The characterization test needs `DATAPHOR_TEST_PGSQL` and so does not run in CI. The stated reason was checked and is real: registering the corpus library runs `DataTypesMSSQL.d4`, which alters the library's own default device to add storage-length type maps that a memory device cannot answer, so the corpus's tables need a SQL device before any of it can be read. A D4-only pin that needs no server would be a real improvement, and the fixture's own remark at the site already records the whole analysis and invites it — that remark is the tripwire, and nothing is gained by copying it into a ticket.
+- The known-failure families assert that each recorded pattern still appears and not that every failure falls in a family, and the failure count is deliberately not pinned. With 37 distinct messages on PostgreSQL alone, several collation- or version-dependent, a count pinned to one cluster would fail against the next server the support matrix is measured against. Both fixtures state the trade in their remarks; it stands.
+- The handoff's own correction of the ticket's "before" magnitude (934 of 936 results surviving the single-statement path, not 928) is the honest reading and needs no ticket: both defects of that path are real, and the per-check driver removes both.
+- The 29 SQL Server checks that record only *Unable to open cursor*, and the absence of a measurement against any PostgreSQL other than 16.2 or any SQL Server other than 2016 LocalDB, are each already written down where someone will meet them — the new fix ticket and the version matrix in the user's guide respectively.
+
+**Tripwire recorded.** `DeviceCoverageCorpus.RunEachCheck` rolls back a leftover transaction after a statement raises, and that path has never run — no statement raised on either device. The `catch` around it *is* exercised in intent and is the reason the driver exists (one escaping check must not end the run), so the recovery is kept; the site now carries a `NOTE:` saying it is unexercised, why it is kept, and that the first run to produce an escape is the first measurement of it rather than a confirmation.
+
+**Documentation.** Treated as stale until read. All three edited files were read whole in the regions they touch, plus `docs/architecture/devices/postgresql-device.md`, which the change does not falsify: its "every case of the corpus generates" is about the translation-golden corpus, not this one, and the claim it does make about this corpus points at the user's guide section that was rewritten. A sweep for the retired numbers (`1,180`, `810 operator`, "none at all of the 810") finds no survivor outside the two tickets the implement stage corrected in place.
+
+**Tests.** None cut and no new test file. The two assertions above were added inside tests that already exist — one a guard against a vacuous pass, one a gate on a value that was computed and ignored. The driver itself is wiring plus a report and is exercised by the two corpus cases on every configured run; the project's characterization rule is served by the existing case, which pins the applicability rule as a rule rather than as a number.
+
+**What was run**, once, after the fixes, on both servers brought up locally (`initdb` trust cluster on port 15432; `sqllocaldb start MSSQLLocalDB`):
+
+```
+dotnet build Dataphor.slnx                                                     0 errors
+ParserRoundTripCorpusTest + DeviceTranslationGoldenTests                       712 passed, 19 skipped
+LivePGSQLDeviceTest (DATAPHOR_TEST_PGSQL)                                      10 passed, 1 skipped of 11
+LiveDeviceTest (DATAPHOR_TEST_MSSQL)                                           2 passed, 1 skipped of 3
+MSSQLVersionMatrixTest, MSSQLStoreContractTests, MSSQLTextParameterTest, PGSQLStore*   46 passed
+tools/docs-link-check, docs-size-check, docs-migration-notes                   0 errors each
+```
+
+One ring wider than the implement stage, which ran the parser corpus and the two live fixtures: the added ring is the neighbouring device and store fixtures, and the translation goldens, which are the other passes over the two SQL devices. No part run and none owed — nothing outside the test assembly and the corpus library's own harness query changed, and no coverage script reads either; `CoverageScripts.cs` and `FormCustomizationTest.cs` mention `TestFramework.Coverage.Devices` only in comments and register neither. The corpus case shows as Skipped in both fixtures because it reports its roll-up as a warning, which is what `AGENTS.md`'s skip list says. No pre-existing failure surfaced.
