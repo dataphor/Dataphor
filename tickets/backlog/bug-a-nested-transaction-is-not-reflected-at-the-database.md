@@ -3,8 +3,8 @@ prereq: bug-pgsql-connection-discards-the-error-code
 architecture: docs/modernization-plan.md#ws7-devices-and-libraries
 files: libraries/SQLDevice/Source/SQLDevice.cs, src/engine/DAE/Connection/SQLConnection.cs, src/engine/Server/Connection/MSSQLConnection.cs, libraries/PGSQLConnection/Source/PostgreSQLConnection.cs, src/engine/DAE/Store/SQLStore.cs
 severity: wrong-result
-likelihood: unusual
-tradeoffs: It is shared code both SQL devices go through, to fix something that costs nothing visible on SQL Server and that an application only meets if it nests transactions and expects the outer one to survive an inner failure - a maintainer may reasonably say that the honest failure the prerequisite ticket delivers is enough, and that nesting against a SQL device is simply not supported.
+likelihood: normal-use
+tradeoffs: It is shared code that every SQL device and every SQL-backed catalog store goes through, to fix something that costs nothing visible on SQL Server - a maintainer may reasonably say that the honest failure the prerequisite ticket delivers is enough, that nesting against a SQL device is simply not supported, and that the misleading "No transaction in progress" of the second arm could be answered far more cheaply by reporting the failure that took the level away.
 ----
 ## What a reader needs to know first
 
@@ -29,3 +29,36 @@ The same gap is already recognised one layer over: `src/engine/DAE/Store/SQLStor
 The case for doing it: a D4 promise the engine makes and a SQL device quietly does not keep, and on PostgreSQL the gap turns an inner failure into the loss of the outer transaction's work.
 
 The case against, honestly: nesting transactions over a SQL device is not something most applications do, the prerequisite ticket already turns silence into a named, diagnosable failure, and the change touches shared code that every device and store rests on. If the answer is "not supported", that is a legitimate answer - but it should be written down where an application developer will meet it (`docs/migration-notes/d4-transactions.md`), not left as a difference between what D4 says and what a device does.
+
+## Second arm (added 2026-12-10 by debt-the-device-corpus-loses-the-results-before-its-first-failure): the application does not even learn what failed
+
+Measured against PostgreSQL 16.2 on a trust-authentication `initdb` cluster. The loss this ticket describes has a second half that is worse than losing the outer transaction's work: the program is told something that is not true about *why*. When the stop-error rollback takes the levels away, the enclosing `try ... commit;` is still running, and its own `commit` then raises **"No transaction in progress for this process."** - so the real error, which the program had already handled, is replaced by a bogus one about the program's own transaction block.
+
+A reproduction in plain D4, no corpus and no test fixture, through `dataphor d4 run --in-process` against a PostgreSQL device named `TestDevice`:
+
+```
+SetLibrary('TestFramework.Coverage.Base');
+begin
+	var LLog : String := '';
+	Execute('create table W10Table in TestDevice { I : Integer, key { I } };');
+	try
+		try
+			Execute('insert table { row { -2147483648 I } } into W10Table;');
+			Execute('if Count(W10Table where Abs(I) > 0) < 0 then raise Error(''unreachable'');');
+			LLog := 'no error';
+		except
+			on E : Error do
+				LLog := 'handled: ' + GetErrorDescription(E).SubString(0, 90);
+		end;
+	commit;
+	raise Error(LLog + ' || enclosing commit succeeded');
+end;
+```
+
+The statement fails with *No transaction in progress for this process.* and never reaches its own `raise`. With the `try ... commit;` removed and the same error allowed to propagate, the chain the program would have seen is visible: *22003: integer out of range* → *Exceptions occurred while executing SQL command.* → *Transaction failure on device "...". All active transactions have been rolled back.* So the diagnosis exists; what the `try ... commit;` form does is throw it away and substitute a complaint about transaction nesting.
+
+The same experiment with `SQLDevice.SQLExecute` in place of the device query does **not** reproduce it: that route does not go through the device's exception wrapping, so no stop error is set and the `commit` succeeds. The failure has to arrive from a statement the device itself ran, which is why the reproduction creates a table on the device and queries it.
+
+**Where this was met, and how much it costs.** The device-coverage corpus of `TestFramework.Coverage.Devices` holds 145 switched-on checks whose `BeforeScript` calls `NegativeTest` - the corpus's helper for "the server must refuse this statement". Of the 726 operator checks that apply to a PostgreSQL device, **104 record *No transaction in progress for this process.* instead of their real verdict**, every one of them a `NegativeTest` check, measured 2026-12-10 by driving all 936 applicable checks one per statement. `NegativeTest` itself handles the error and returns normally; what raises is the corpus's own enclosing `try ... commit;`. So on a PostgreSQL device the corpus cannot currently say whether a single one of its 104 negative operator checks passes. A savepoint for the inner level, which is what this ticket proposes, makes all 104 report their real outcome.
+
+**`likelihood:` changed here from `unusual` to `normal-use`**, on this evidence. The header was written for a program that deliberately nests transactions and expects the outer one to survive. This arm shows the reachable shape is narrower than that: one `try ... commit;` block - which the D4 parser desugars to `BeginTransaction()`/`CommitTransaction()`, so it is an inner level inside the statement's own implicit transaction - around work that touches a PostgreSQL device, with the error handled. That is ordinary defensive D4, not transaction nesting by design, and every such block on a PostgreSQL device reports the wrong error today.
