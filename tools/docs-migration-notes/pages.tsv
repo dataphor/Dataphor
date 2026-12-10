@@ -299,5 +299,5 @@ docs/migration-notes/devices-and-connections.md	0bcdafb7ac3d	**A device class de
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	cfd6bd7cfb71	A PostgreSQL device now adopts a `time` column,
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	d7789a905a62	**The scheduling calendar asks for a size of
 docs/migration-notes/catalog-and-libraries.md	7198d1b306d4	The `System.Internet` library registers on a server that
-docs/migration-notes/forms-and-the-windows-client/element-sizes.md	99c385dfff0d	**An element whose width a form document declares
+docs/migration-notes/forms-and-the-windows-client/element-sizes.md	3f88065340a8	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	82706e625e97	**`AlignedElement` owns what a control spends on its

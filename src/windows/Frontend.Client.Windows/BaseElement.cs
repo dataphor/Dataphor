@@ -637,7 +637,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 	{
 		// DefaultWidth is a count of characters, not of dots: Width is put through CharacterWidths.DotsFor, which is what
 		// a count of characters costs in the control's own font.
-		// MinWidth is declared and never read - GetControlMinWidth answers one average character's width instead.
+		// MinWidth is declared and never read - GetControlMinWidth answers one average character's width plus the
+		// control's own chrome instead.
 		public const int DefaultWidth = 10;
 		public const int MinWidth = 16;
 
@@ -711,7 +712,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		}
 
 		/// <summary> What the control spends on itself between its outer width and the area its text is drawn in - a
-		/// text box's frame, a composite control's button and the frame of the text box inside it. </summary>
+		/// text box's frame, a composite control's button, the frame of the text box inside it, and the scroll bar a
+		/// multi-line text box is always given. </summary>
 		/// <remarks>
 		/// <para>
 		/// An element's bounds are its control's <em>outer</em> bounds (<see cref="TitledElement.LayoutControl"/> ends
@@ -719,14 +721,17 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		/// draw, so every width answered here carries this or the frame comes out of the characters.
 		/// </para>
 		/// <para>
-		/// NOTE: the two dots a native edit control formats its text inside its own client area are not in this and
-		/// cannot be - <see cref="WinForms.Control.DisplayRectangle"/> does not report them, and the only way to ask is
-		/// <c>EM_GETRECT</c> on a window that exists, where a width member runs before the control is realised.
-		/// Measured 2026-12-09, the gap between the two text engines covers them several times over: the arithmetic is
-		/// calibrated with GDI+ (<see cref="CharacterWidths.Measure"/> reads
-		/// <see cref="Graphics.MeasureString(string, Font)"/>) and a native edit control draws with GDI, which lays the
-		/// same digits out about 15 % tighter. Revisit if a font or a theme ever brings the two engines together, which
-		/// would take that cover away; <c>tests/UI.Tests/AlignedElementWidthTest.cs</c> is what would say so.
+		/// NOTE: a native edit control formats its text a few dots inside its own client area - measured 2026-12-09 at
+		/// 96 dots per inch, two dots on a single-line box and eight on a multi-line one - and that inset is not in
+		/// this and is not worth putting in it. <see cref="WinForms.Control.DisplayRectangle"/> does not report it, so
+		/// the only way to ask is <c>EM_GETRECT</c>, a native message about a window, and what it would buy is already
+		/// covered by the gap between the two text engines: the arithmetic is calibrated with GDI+
+		/// (<see cref="CharacterWidths.Measure"/> reads <see cref="Graphics.MeasureString(string, Font)"/>) and a
+		/// native edit control draws with GDI, which lays the same digits out about 15 % tighter - about a dot per
+		/// character, so it covers two dots from one character up and eight from four. The one case the cover does not
+		/// reach is a multi-line box declared two or three characters wide, which is a dot or two short of its last
+		/// digit and which no form document writes. Revisit if a font or a theme ever brings the two engines together,
+		/// which would take that cover away; <c>tests/UI.Tests/AlignedElementWidthTest.cs</c> is what would say so.
 		/// </para>
 		/// </remarks>
 		protected virtual int GetControlChromeWidth()

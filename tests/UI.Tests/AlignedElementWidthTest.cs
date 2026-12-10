@@ -353,7 +353,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// control's size afterwards rather than being frozen at that moment, which is what the sweep demonstrates:
 		/// the handle is created at the control's default width of about a hundred dots, and the sixty-character case
 		/// passes needing over three hundred.
-		/// </summary>
+		/// </remarks>
 		private static int FormattingWidthOf(WinForms.Control control)
 		{
 			RECT formatting = new RECT();

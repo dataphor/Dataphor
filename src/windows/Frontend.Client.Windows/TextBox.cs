@@ -507,11 +507,18 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			get { return NumericControl.TextBox.Width - NumericControl.TextBox.DisplayRectangle.Width; }
 		}
 
+		/// <summary> What the scroll box spends on itself: its spin buttons. This is the rectangle the text box inside
+		/// it is given, so it is not the whole of this element's chrome. </summary>
+		private int ScrollBoxChromeWidth
+		{
+			get { return base.GetControlChromeWidth(); }
+		}
+
 		/// <summary> The scroll box's own chrome is its spin buttons; the text box inside it keeps its frame within
 		/// what that leaves, so a declared width has to carry both. </summary>
 		protected override int GetControlChromeWidth()
 		{
-			return base.GetControlChromeWidth() + TextBoxChromeWidth;
+			return ScrollBoxChromeWidth + TextBoxChromeWidth;
 		}
 
 		protected override bool EnforceMaxHeight()
@@ -542,7 +549,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			Control.Location = bounds.Location;
 			// The inner text box gets what the scroll box's own chrome leaves, and its floor is what the text plus its
 			// own frame needs - not GetControlNaturalWidth, which is the outer width and carries both chromes.
-			int textBoxWidth = bounds.Width - (NumericControl.Width - NumericControl.DisplayRectangle.Width);
+			int textBoxWidth = bounds.Width - ScrollBoxChromeWidth;
 			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, TextWidth + TextBoxChromeWidth), textBoxWidth);
 			NumericControl.TextBox.WidthRange.Range = range;
 			if (NumericControl.TextBox.Width > range.Maximum)
@@ -694,11 +701,18 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			get { return DateLookupControl.TextBox.Width - DateLookupControl.TextBox.DisplayRectangle.Width; }
 		}
 
+		/// <summary> What the lookup box spends on itself: the button that drops the calendar down. This is the
+		/// rectangle the text box inside it is given, so it is not the whole of this element's chrome. </summary>
+		private int LookupBoxChromeWidth
+		{
+			get { return base.GetControlChromeWidth(); }
+		}
+
 		/// <summary> The lookup box's own chrome is the button that drops the calendar down; the text box inside it
 		/// keeps its frame within what that leaves, so a declared width has to carry both. </summary>
 		protected override int GetControlChromeWidth()
 		{
-			return base.GetControlChromeWidth() + TextBoxChromeWidth;
+			return LookupBoxChromeWidth + TextBoxChromeWidth;
 		}
 
 		protected override bool EnforceMaxHeight()
@@ -745,7 +759,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			Control.Location = bounds.Location;
 			// The inner text box gets what the lookup box's own chrome leaves, and its floor is what the text plus its
 			// own frame needs - not GetControlNaturalWidth, which is the outer width and carries both chromes.
-			int textBoxWidth = bounds.Width - (Control.Width - Control.DisplayRectangle.Width);
+			int textBoxWidth = bounds.Width - LookupBoxChromeWidth;
 			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, TextWidth + TextBoxChromeWidth), textBoxWidth);
 			DateLookupControl.TextBox.WidthRange.Range = range;
 			if (DateLookupControl.TextBox.Width > range.Maximum)
