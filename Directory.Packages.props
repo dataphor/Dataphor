@@ -100,6 +100,12 @@
       through that one, and NuGet takes the highest requested version), because
       CentralPackageTransitivePinningEnabled stays false for the reason given at the top of this file. The package
       declares no dependencies of its own for net10.0, so the reference adds one assembly and no new graph edges.
+
+      NOTE: the force reaches every project only because all 32 that resolve this package reach it through
+      src/engine/Server, measured 2026-12-09 with the `dotnet list` package report over the solution including
+      transitive packages. A project added later that pulls Microsoft.Data.SqlClient or CoreWCF without
+      referencing that one would resolve the transitive version again; the package audit in the build workflow
+      is what reports it, and the fix is a second PackageReference in the new project, not transitive pinning.
     -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!--
