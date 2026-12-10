@@ -6,7 +6,7 @@ repro: verified
 ----
 ## Why this exists
 
-The device-coverage corpus of `tests/libraries/TestFramework.Coverage.Devices` holds 810 switched-on checks of kind `Operator` - one per D4 operator signature - and not one of them has ever run against either SQL device, because the corpus's applicability query joins on the wrong spelling of an operator name. `debt-the-device-corpus-loses-the-results-before-its-first-failure` owns that and has the corrected query.
+The device-coverage corpus of `tests/libraries/TestFramework.Coverage.Devices` holds 810 switched-on checks of kind `Operator` - one per D4 operator signature - and until 10 December 2026 not one of them had ever run against either SQL device, because the corpus's applicability query joined on the wrong spelling of an operator name. `debt-the-device-corpus-loses-the-results-before-its-first-failure` corrected that query and the two live device fixtures now drive the corpus one check per statement, so these checks run on every pass of `LivePGSQLDeviceTest` against a configured server.
 
 With the corrected query, 726 of those checks apply to a PostgreSQL device, and they were run by hand on 2026-12-10 against PostgreSQL 16.2. **556 pass. 170 fail.** 104 of the 170 record *No transaction in progress for this process.* and are not verdicts at all - the server refused the statement as the check intended, the device's transaction-failure handling then rolled every transaction level away, and the corpus's own `commit` raised; that is an arm of `bug-a-nested-transaction-is-not-reflected-at-the-database`.
 
@@ -50,7 +50,7 @@ artifacts/layout/debug/bin/dataphor.exe d4 run --in-process --instance corpus --
 
 with `DATAPHOR_INSTANCE_DIRECTORY` set to the same instance directory. The setup script registers `Frontend`, `TestFramework`, `PGSQLDevice` and `TestFramework.Coverage.Base`, sets the current library to the last of those, creates `TestingDevice` and `TestDevice` as `class "PostgreSQLDevice.PostgreSQLDevice"` with `reconciliation { mode = { command }, master = device }` and attributes `"Server"`, `"Port"`, `"Database"` and `"ShouldDetermineVersion" = "True"`, gives each a device user (`CreateDeviceUser('Admin', '<device>', 'postgres', '')`), starts `TestingDevice`, registers `TestFramework.Coverage.Devices` and starts `TestDevice`.
 
-Then, with the corrected applicability query patched into `Logic.d4` **in the copied `Libraries` folder** (the query is in `debt-the-device-corpus-loses-the-results-before-its-first-failure`):
+Then (the corrected applicability query is in `Logic.d4` in the tree, so a copied `Libraries` folder built from the current layout already has it):
 
 - `PrepareApplicableDeviceCases(ObjectName('TestDevice'));` as a statement of its own, so its rows are committed;
 - a generated script with one `TestDevice(ObjectName('TestDevice'), <id>);` line per applicable id - one statement per check is what makes every result survive; a single statement loses them all at the first server-side failure;

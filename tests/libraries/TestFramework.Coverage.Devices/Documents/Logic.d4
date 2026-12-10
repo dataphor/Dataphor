@@ -43,24 +43,34 @@ begin
 			rename { Device_Name DeviceName }
 	   )
 		union
+		// An operator check applies where the device maps that operator. The corpus spells an operator check's Name as the
+		// operator's unqualified-signature form - OperatorName followed by Signature with '(', ')', ', ' and '.' each turned
+		// into '_', so System.Time.ReadAsString becomes System.Time.ReadAsString_System_Time_ - which is also how
+		// IdealDeviceOperators.Name is written. Operators.Name is not that: it is the engine's generated catalog name, which
+		// carries the operator's object id (System.Time.ReadAsString0000000256). Joining on it, as this arm did until
+		// debt-the-device-corpus-loses-the-results-before-its-first-failure, matched no DeviceCase row on any version, so no
+		// operator check had ever run against a SQL device. Derive the corpus's spelling from the catalog instead, and join on
+		// that - signature-exact, so a check for an overload this device does not map stays out.
 		(
 			(
 				(
-					( 
-						DeviceOperators
-						   where (Device_Name = ADeviceName)	
-							over { Operator_Name, Device_Name } 
-							rename { Operator_Name Name } 
+					(
+						(
+							DeviceOperators
+								where (Device_Name = ADeviceName)
+								over { Operator_Name, Device_Name }
+						)
+							join (Operators over { Name, OperatorName, Signature } rename { Name Operator_Name })
 					)
-			      join 
-			       	(Operators over { Name, OperatorName } )
+						add { (OperatorName + Signature.Replace('(', '_').Replace(')', '_').Replace(', ', '_').Replace('.', '_')) MangledName }
 				)
-				join 
-					(IdealDeviceOperators where IsSupported over { OperatorName } )
+					// Projected with { } rather than over: over directly after an add reports
+					// 'Target table type does not have a column named "Device_Name"'.
+					{ MangledName, Device_Name } rename { MangledName Name }
 			)
-			join
-			   (DeviceCase where (Enabled = true))
-			over { ID, Device_Name, Type } rename { Device_Name DeviceName }
+				join (IdealDeviceOperators where IsSupported over { Name })
+				join (DeviceCase where (Enabled = true))
+				over { ID, Device_Name, Type } rename { Device_Name DeviceName }
 	) into ApplicableDeviceCases;	
 end;
 

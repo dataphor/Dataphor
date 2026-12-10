@@ -9,6 +9,23 @@
 	database "DataphorTests", which only one machine ever had. LiveDeviceTest (tests/DAE.Server.Tests) creates it in
 	TestFramework.Coverage.Base from the server the environment variable DATAPHOR_TEST_MSSQL names, and D4 has no way to read
 	an environment variable. Nothing else in this script changed.
+
+	What this script reports is not the whole run, and that is why the two live fixtures of tests/DAE.Server.Tests do not
+	run it any more. It puts the whole corpus in one statement, so the corpus is one transaction: a case that fails on the
+	server can take that transaction with it, and the result rows written before it - each written inside a D4
+	try ... commit, which is a nested level and reaches the database only when the outermost one commits - go with it. So
+	the roll-up at the end can name fewer cases than ran, with nothing saying so, and a case that runs after the first
+	failure may have had its own test data discarded. LivePGSQLDeviceTest and LiveDeviceTest drive TestDevice themselves
+	instead, one case per statement, through DeviceCoverageCorpus; that class records the whole of why.
+
+	This script stays because it is still the way to run the corpus from Dataphoria or by hand against a device already
+	set up, where a report of the cases after the first server-side failure is worth having. Read its result as that, not
+	as the corpus's verdict.
+
+	For this script there is a second reason: its third statement cannot succeed on any version. It raises an error naming
+	every catalog object called TestFramework.Coverage.Devices.TestDevice-something, and this library's own Logic.d4
+	creates an operator TestDevice(Name, Integer) whose catalog name is exactly that, so the statement always fires and
+	the corpus is never reached. test-pre-3-1-scripts-policy owns whether it may be repaired.
 */
 
 // Make sure the device is functional and connected

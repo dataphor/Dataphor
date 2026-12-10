@@ -30,11 +30,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// its error codes are actually exercised.
 	/// </para>
 	/// <para>
-	/// The oracle is the D4 script, not this file (decision D2). TestPGSQLDevice.d4 runs the corpus - one row of
-	/// Coverage.Devices.DeviceCase per case - against a device and raises an error naming every case that failed; this
-	/// fixture creates the device the script needs, runs the script and reports what came back. There is deliberately no
-	/// assertion here about what PostgreSQL ought to do with a value: a new expectation written in C# would be a second,
-	/// unreviewed oracle beside the one the corpus already is.
+	/// The oracle is the corpus, not this file (decision D2): one row of Coverage.Devices.DeviceCase per case, each
+	/// carrying the D4 to run and the answer it must give. This fixture creates the device the corpus needs and then drives
+	/// it through <see cref="DeviceCoverageCorpus"/>, one case per statement, and reports the roll-up that comes back.
+	/// There is deliberately no assertion here about what PostgreSQL ought to do with a value: a new expectation written in
+	/// C# would be a second, unreviewed oracle beside the one the corpus already is.
+	/// </para>
+	/// <para>
+	/// The library's own TestPGSQLDevice.d4 is no longer what runs: it puts the whole corpus in one statement, and a case
+	/// that fails on the server takes that statement's transaction - and result rows written inside it - with it. The
+	/// script stays in the library for Dataphoria and for a run by hand, with a comment at its top saying so;
+	/// <see cref="DeviceCoverageCorpus"/> records the whole of why.
 	/// </para>
 	/// <para>
 	/// Two devices, for the reason <see cref="LiveDeviceTest"/> gives: registering TestFramework.Coverage.Devices runs its
@@ -64,9 +70,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>The device TestPGSQLDevice.d4 drives.</summary>
 		private const string DeviceUnderTestName = "TestDevice";
-
-		/// <summary>The script that runs the corpus, in the corpus library's Documents folder.</summary>
-		private const string ScriptName = "TestPGSQLDevice";
 
 		/// <summary>
 		/// The database this pass puts both devices' tables in, on the server DATAPHOR_TEST_PGSQL names. Lower case because
@@ -257,67 +260,68 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The families of device-case failure this corpus still has against a PostgreSQL server, each with the ticket that
 		/// owns it and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest
-		/// strikes, and the one <see cref="LiveDeviceTest"/> strikes in C#: the corpus must fail, and fail in these ways, or
-		/// the run fails - so a family that is fixed, or a new one that appears, is reported rather than absorbed.
+		/// strikes: the corpus must fail, and fail in these ways, or the run fails - so a family that is fixed, or a new one
+		/// that appears in place of a recorded one, is reported rather than absorbed.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-09 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252: the corpus fails 3 cases - 70, 1017 and 1018 - and they are the two families below.
-		/// That is the whole roll-up, and for the first time it is the whole truth rather than a tail; the paragraph after
-		/// the next says why.
+		/// Measured 2026-12-10 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
+		/// English_United States.1252, and this is the first measurement that is of the whole corpus: <b>936 cases apply -
+		/// 210 of kind Type and 726 of kind Operator - 763 pass and 173 fail (3 Type, 170 Operator)</b>. Until
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query matched no operator
+		/// case at all, so what this fixture reported was 210 type cases and nothing whatever about how the device
+		/// translates an operator; the 726 operator cases are new coverage, and most of the failures below are theirs.
 		/// </para>
 		/// <para>
-		/// <b>What the roll-up is 3 out of.</b> Not 1,180. The corpus holds 1,184 DeviceCase rows of which 1,062 are
-		/// enabled - 252 of type Type and 810 of type Operator - and PrepareApplicableDeviceCases (Logic.d4) decides
-		/// which apply to the device in front of it. Counted by running the corpus by hand against this cluster, so that
-		/// each result row committed, and reading DeviceCaseResults and ApplicableDeviceCases directly: 210 cases
-		/// applied, every one of them a Type case, and <b>not one of the 810 Operator cases</b>. The operator arm of that
-		/// query joins the corpus's own spelling of an operator (System.Time.ReadAsString_System_Time_) against the
-		/// engine's generated operator name (System.Time.ReadAsString0000000256), which never matches. So this fixture
-		/// proves that a value of each D4 type survives a round trip through the device and proves nothing at all about
-		/// how the device translates an operator -
-		/// debt-the-device-corpus-loses-the-results-before-its-first-failure carries that as a second arm. It is also why
-		/// bug-pgsql-device-time-is-timestamp measured its fifteen corrected translations by hand rather than here, and
-		/// why the Time family below was 8 Type cases and no operator case at all.
+		/// The failures are not one per defect, and two of the families below are not verdicts on this device at all.
+		/// <b>104 of the 170 operator failures record "No transaction in progress for this process."</b> - each is a case
+		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
+		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
+		/// and the corpus's own enclosing commit raises. So the case's real outcome is unknown, and the cause is the
+		/// engine's transaction handling rather than the device:
+		/// bug-a-nested-transaction-is-not-reflected-at-the-database proposes reflecting a nested D4 transaction at the
+		/// database as a savepoint, which would let these 104 report what they actually found. <b>Two more are cases whose
+		/// own text cannot compile</b> - it names System.GroupName(String), which the engine does not have - which is the
+		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns.
 		/// </para>
 		/// <para>
-		/// The Time family that stood here alone until 2026-12-09 has gone, and nothing replaces its message. It was 8
-		/// cases, 786 to 793, every one of them "operator does not exist: time without time zone &lt;&gt; timestamp without
-		/// time zone": this device declares a D4 Time column as a PostgreSQL time and translated every operator over one to
-		/// SQL written against a timestamp on 1900-01-01, which PostgreSQL will not compare with a time at all.
-		/// bug-pgsql-device-time-is-timestamp rewrote those fifteen translations against time. Its going had a second effect
-		/// this list predicted. The corpus records each case's outcome as a row of DeviceCaseResults, a table of the corpus
-		/// library stored on a device, and the whole corpus is one D4 statement and so one transaction; a PostgreSQL
-		/// transaction is unusable after any failed statement, so the engine rolled back that transaction at the Time
-		/// error - the corpus's first server-side failure - and every result row written before it vanished from the
-		/// roll-up (debt-the-device-corpus-loses-the-results-before-its-first-failure owns that). With no server-side
-		/// failure left there is no rollback, so the two families below are reported where before they were not.
+		/// <b>66 of the operator failures are real</b>, and they are the first operator coverage this device has ever had.
+		/// bug-pgsql-device-operator-coverage-failures carries them grouped by family with every case id and message, and
+		/// owns splitting them into one fix per family; the two patterns below are its two largest families - 29 cases
+		/// where the device pushes a cast or an arithmetic operation into PostgreSQL, which does not apply D4's range, and
+		/// 5 where a date, time or amount renders as the wrong text.
 		/// </para>
 		/// <para>
-		/// Two cases the earlier measurement expected back did not come back: 706 and 707, "Next() returned an unexpected
-		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the blocked ticket that owns
-		/// whether a comparison or an order pushed into a database server is promised to give the engine's answer. They
-		/// pass on this cluster. They were measured against PostgreSQL 18.7 in a container, which is also where the UserID
-		/// family below was first seen, so read the ordering family as server- or collation-dependent in the same way
-		/// rather than as fixed. The SQL Server side of that family is not visible in a fixture either:
-		/// <see cref="LiveDeviceTest"/> stops at its own recorded known failure (test-pre-3-1-scripts-policy) before the
-		/// corpus runs at all, and the SQL Server case counts in that blocked ticket were measured by hand with the
-		/// blocking statement disabled.
-		/// </para>
-		/// <para>
-		/// Of the two families that are here, neither is this device's translation: case 70 is a keyless table of Binary,
+		/// Of the 3 type failures, neither family is this device's translation: case 70 is a keyless table of Binary,
 		/// which this device holds with a key of no columns and so with one row, so the engine refuses the corpus's second
 		/// distinct value rather than the server refusing anything, and cases 1017 and 1018 are PostgreSQL comparing a
 		/// character varying column by the database collation, which is case-sensitive, where the corpus expects D4's
 		/// case-insensitive UserID.
 		/// </para>
 		/// <para>
-		/// One family has been removed outright rather than repointed: the current-time one, which was two cases -
-		/// "System.DateTime current time values were not retrieved properly" and its System.Date sibling. Its cause was that
-		/// both SQL devices translated the three current-time operators to the database server's clock, and the fix was to
-		/// stop translating them (bug-device-current-time-comes-from-the-database-clock, landed), so nothing replaces the
-		/// message: it is gone, not changed. Measured gone here as well - neither case is in the roll-up above.
+		/// Two families that stood here have gone outright rather than being repointed, and nothing replaces their
+		/// messages. The Time family was 8 type cases, 786 to 793, every one of them "operator does not exist: time
+		/// without time zone &lt;&gt; timestamp without time zone": this device declared a D4 Time column as a PostgreSQL
+		/// time and translated every operator over one against a timestamp on 1900-01-01, and
+		/// bug-pgsql-device-time-is-timestamp rewrote those fifteen translations. The current-time family was two cases,
+		/// "System.DateTime current time values were not retrieved properly" and its System.Date sibling, and
+		/// bug-device-current-time-comes-from-the-database-clock stopped both SQL devices translating the three
+		/// current-time operators to the database server's clock. Neither is in the roll-up above.
+		/// </para>
+		/// <para>
+		/// Two cases an earlier measurement expected back did not come back: 706 and 707, "Next() returned an unexpected
+		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the blocked ticket that owns
+		/// whether a comparison or an order pushed into a database server is promised to give the engine's answer. They
+		/// pass on this cluster. They were measured against PostgreSQL 18.7 in a container, which is also where the UserID
+		/// family below was first seen, so read the ordering family as server- or collation-dependent in the same way
+		/// rather than as fixed.
+		/// </para>
+		/// <para>
+		/// What is deliberately <em>not</em> asserted is the number of failures, or that every failure falls in a family
+		/// here: 37 distinct messages were measured, several of them collation- or version-dependent, so a count pinned to
+		/// one cluster would fail on the next server this matrix is measured against. The roll-up carries the counts and
+		/// every failure line and is reported whole as a warning, so what a run found reaches the TRX whether or not a
+		/// pattern here names it.
 		/// </para>
 		/// </remarks>
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
@@ -326,9 +330,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// Case 70, and the message is the engine's rather than the server's. The table is created now - a keyless
 				// declaration infers its key over the columns the device can compare, and this device compares no Binary
 				// column, so the key has no columns at all and the table holds exactly one row. The corpus's second,
-				// distinct value is what that key then refuses. Measured against PostgreSQL 16.2 on 2026-12-09; the
-				// table name is matched loosely because the library qualifying it is the corpus library's, not this
-				// fixture's.
+				// distinct value is what that key then refuses. The table name is matched loosely because the library
+				// qualifying it is the corpus library's, not this fixture's.
 				"feat-let-a-sql-device-key-a-binary-column",
 				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
 			),
@@ -336,29 +339,220 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same blocked ticket.
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
+			),
+			(
+				// 104 operator cases, every one of them a NegativeTest whose refusal the engine then could not report.
+				"bug-a-nested-transaction-is-not-reflected-at-the-database",
+				new Regex(@"No transaction in progress for this process\.", RegexOptions.CultureInvariant)
+			),
+			(
+				// 29 operator cases: a value outside a D4 type's range that PostgreSQL accepts where the engine refuses it.
+				// Matched without regard to case because the corpus writes both "failed to throw on positive overflow" and
+				// "failed to throw on Negative Overflow".
+				"bug-pgsql-device-operator-coverage-failures",
+				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+			),
+			(
+				// 5 operator cases: System.Date, System.DateTime (twice), System.Money and System.Time rendering as text.
+				"bug-pgsql-device-operator-coverage-failures",
+				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 2 operator cases whose own text names System.GroupName(String), an operator the engine does not have.
+				"test-pre-3-1-scripts-policy",
+				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
 			)
 		];
 
 		/// <summary>
 		/// The device-coverage corpus against a real PostgreSQL server, checked against the failure families recorded above.
-		/// The script's own error is reported whole: it is the list of every device case that failed, and that list is the
-		/// result of the run.
+		/// The roll-up is reported whole: it is the counts of what ran and one line per device case that failed, and that is
+		/// the result of the run.
 		/// </summary>
+		/// <remarks>
+		/// Three assertions come before the families, and they are what makes the roll-up readable as a result rather than
+		/// as a tail. Every applicable case must have recorded something - a report that accounts for fewer cases than
+		/// applied cannot distinguish "no other case failed" from "no other case was reported", which is exactly what this
+		/// pass was blind to. And both kinds of case must apply: an applicability query that silently stops matching one
+		/// kind is the defect debt-the-device-corpus-loses-the-results-before-its-first-failure found, and it had cost this
+		/// fixture every operator case the corpus holds.
+		/// </remarks>
 		[Test]
 		public void TheDeviceCoverageCorpusRunsAgainstTheServer()
 		{
 			if (!TestEnvironment.PGSQLConfigured)
-				Assert.Ignore(TestEnvironment.PGSQLNotConfigured(String.Format("run the device-coverage corpus ({0}) against a PostgreSQL server", ScriptName)));
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("run the device-coverage corpus against a PostgreSQL server"));
 
-			string error = RunTheScript();
-			if (error == null)
-				Assert.Fail(String.Format("{0} now runs to the end against PostgreSQL ({1}). Every recorded failure family has gone: record what it does now here, which is what this fixture is for.", ScriptName, _serverVersion));
+			DeviceCoverageCorpusRun run = DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName);
+			string rollUp = run.RollUp;
+
+			Assert.That
+			(
+				run.ApplicableOf("Type"), Is.GreaterThan(0),
+				String.Format("no device case of kind Type applies to this device, so the corpus checked no type at all. {0}", rollUp)
+			);
+			Assert.That
+			(
+				run.ApplicableOf("Operator"), Is.GreaterThan(0),
+				String.Format("no device case of kind Operator applies to this device, so the corpus checked no operator translation at all - which is what the applicability query did until debt-the-device-corpus-loses-the-results-before-its-first-failure. {0}", rollUp)
+			);
+			Assert.That
+			(
+				UnrecordedCases(run), Is.Empty,
+				String.Format("the corpus recorded no result for some of the device cases that apply to it, so the roll-up below is not the whole run. Against PostgreSQL ({0}):\r\n{1}", _serverVersion, rollUp)
+			);
+
+			if (run.Failures.Count == 0)
+				Assert.Fail(String.Format("the corpus now runs to the end against PostgreSQL ({0}). Every recorded failure family has gone: record what it does now here, which is what this fixture is for.\r\n{1}", _serverVersion, rollUp));
 
 			foreach ((string ticket, Regex pattern) in KnownFailureFamilies)
-				if (!pattern.IsMatch(error))
-					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. Against PostgreSQL ({2}) {3} failed with:\r\n{4}", ticket, pattern, _serverVersion, ScriptName, error));
+				if (!pattern.IsMatch(rollUp))
+					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. Against PostgreSQL ({2}) the corpus reported:\r\n{3}", ticket, pattern, _serverVersion, rollUp));
 
-			Assert.Warn(String.Format("known failures against PostgreSQL ({0}): {1} failed with:\r\n{2}", _serverVersion, ScriptName, error));
+			Assert.Warn(String.Format("known failures against PostgreSQL ({0}):\r\n{1}", _serverVersion, rollUp));
+		}
+
+		/// <summary>
+		/// The ids of the applicable device cases that recorded nothing, so that the assertion's own actual value names
+		/// them rather than printing a list of objects.
+		/// </summary>
+		private static List<int> UnrecordedCases(DeviceCoverageCorpusRun run)
+		{
+			List<int> result = new List<int>();
+			foreach (DeviceCheck check in run.Unrecorded)
+				result.Add(check.ID);
+			return result;
+		}
+
+		/// <summary>How many rows the corpus holds, how many of each kind are switched on, and what it is named after.</summary>
+		/// <remarks>
+		/// Checked in rather than counted, because InsertDeviceCase.d4 is the record of what the corpus asserts and a count
+		/// that drifted silently would be a corpus someone had edited. 1,184 rows of which 1,062 are enabled; the 122
+		/// disabled ones carry a leading Z in the source script's own naming and were switched off before this port.
+		/// </remarks>
+		private const int CorpusCaseCount = 1184;
+		private const int EnabledTypeCaseCount = 252;
+		private const int EnabledOperatorCaseCount = 810;
+
+		/// <summary>
+		/// An operator case of the corpus applies to this device exactly when the device maps that operator's own overload
+		/// and the corpus's IdealDeviceOperators table marks it supported - no more and no fewer. This is the one piece of
+		/// the harness no server can show is right: it decides what runs, so when it matches nothing it reports success
+		/// over an empty set, which is what it did on every version until
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The corpus names an operator case after the operator's <em>unqualified-signature</em> form - OperatorName
+		/// followed by Signature with each of "(", ")", ", " and "." turned into "_", so System.Time.ReadAsString(Time)
+		/// is System.Time.ReadAsString_System_Time_ - and so does IdealDeviceOperators.Name. The engine's own
+		/// Operators.Name is not that: it carries the operator's object id (System.Time.ReadAsString0000000256). The
+		/// applicability query joined on that name and therefore matched no operator case at all, on any version, which
+		/// cost both live device fixtures every operator case the corpus holds. It derives the corpus's spelling from
+		/// Operators.OperatorName and Operators.Signature now.
+		/// </para>
+		/// <para>
+		/// This case restates that rule in C# and compares the two sets, in both directions, rather than asserting a
+		/// number. The number is a function of this device's operator maps and moves whenever the device maps one more
+		/// operator; the rule does not. Asserted both ways deliberately: a query that matched nothing would fail the
+		/// "every mapped operator has its case" half, and the looser join on Operators.OperatorName - which also produces
+		/// a plausible-looking set - 758 cases against this device, 32 of them for overloads the device does not map, as
+		/// measured while this fix was written - fails the "every applicable case is a mapped overload" half.
+		/// </para>
+		/// <para>
+		/// In a live fixture rather than in a D4 script that needs no server, which would be cheaper and would run in CI:
+		/// the corpus library cannot be registered without a SQL device. Registering it runs DataTypesMSSQL.d4, which
+		/// alters the library's own default device to add three storage-length type maps, and a memory device answers that
+		/// with "Unable to determine a default scalar type map for scalar type TestFramework.D4Expression" (measured
+		/// 2026-12-10). So the corpus's own tables need a database server before any of it can be read, and this is where
+		/// the server is. One fixture rather than both: the rule is the corpus's, not a device's.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void AnOperatorCaseAppliesWhereTheDeviceMapsThatOverload()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read which device cases the corpus decides apply to a device"));
+
+			// Its own statement, so that the rows are committed and this case does not depend on another having run.
+			_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\nPrepareApplicableDeviceCases(ObjectName('{1}'));\r\n", CorpusLibraryName, DeviceUnderTestName));
+
+			Dictionary<int, string> enabledOperatorCases = new Dictionary<int, string>();
+			int cases = 0;
+			int enabledTypeCases = 0;
+			DeviceCoverageCorpus.ReadRows
+			(
+				_instance,
+				"DeviceCase over { ID, Name, Type, Enabled }",
+				row =>
+				{
+					cases++;
+					if (!Convert.ToBoolean(row["Enabled"]))
+						return;
+					if (Convert.ToString(row["Type"]) == "Type")
+						enabledTypeCases++;
+					else if (Convert.ToString(row["Type"]) == "Operator")
+						enabledOperatorCases.Add(Convert.ToInt32(row["ID"]), Convert.ToString(row["Name"]));
+				}
+			);
+			Assert.That(cases, Is.EqualTo(CorpusCaseCount), "the corpus does not hold the number of cases it is recorded as holding.");
+			Assert.That(enabledTypeCases, Is.EqualTo(EnabledTypeCaseCount), "the corpus does not hold the number of switched-on Type cases it is recorded as holding.");
+			Assert.That(enabledOperatorCases.Count, Is.EqualTo(EnabledOperatorCaseCount), "the corpus does not hold the number of switched-on Operator cases it is recorded as holding.");
+
+			HashSet<string> mapped = new HashSet<string>();
+			DeviceCoverageCorpus.ReadRows
+			(
+				_instance,
+				String.Format
+				(
+					"(DeviceOperators where Device_Name = ObjectName('{0}') over {{ Operator_Name }})"
+						+ " join (Operators over {{ Name, OperatorName, Signature }} rename {{ Name Operator_Name }})"
+						+ " over {{ OperatorName, Signature }}",
+					DeviceUnderTestName
+				),
+				row => mapped.Add(CorpusOperatorName(Convert.ToString(row["OperatorName"]), Convert.ToString(row["Signature"])))
+			);
+			Assert.That(mapped, Is.Not.Empty, "this device maps no operator at all, so there is nothing for an operator case to apply to.");
+
+			HashSet<string> idealSupported = new HashSet<string>();
+			DeviceCoverageCorpus.ReadRows
+			(
+				_instance,
+				"IdealDeviceOperators where IsSupported over { Name }",
+				row => idealSupported.Add(Convert.ToString(row["Name"]))
+			);
+
+			List<int> expected = new List<int>();
+			foreach (KeyValuePair<int, string> operatorCase in enabledOperatorCases)
+				if (mapped.Contains(operatorCase.Value) && idealSupported.Contains(operatorCase.Value))
+					expected.Add(operatorCase.Key);
+			expected.Sort();
+
+			List<int> applicable = new List<int>();
+			DeviceCoverageCorpus.ReadRows
+			(
+				_instance,
+				String.Format("ApplicableDeviceCases where DeviceName = ObjectName('{0}') and Type = 'Operator' over {{ ID }}", DeviceUnderTestName),
+				row => applicable.Add(Convert.ToInt32(row["ID"]))
+			);
+			applicable.Sort();
+
+			TestContext.Out.WriteLine("{0} operator overloads mapped; {1} switched-on corpus cases name one of them and are supported by the ideal table.", mapped.Count, expected.Count);
+			Assert.That
+			(
+				applicable, Is.EqualTo(expected),
+				"the operator cases the corpus decided apply to this device are not the cases for the operator overloads it maps."
+			);
+		}
+
+		/// <summary>
+		/// The corpus's own spelling of an operator: its name followed by its signature with each of "(", ")", ", " and
+		/// "." turned into "_". The same derivation the applicability query makes in D4, restated here so that the two can
+		/// be compared - see the case above for why that is worth doing.
+		/// </summary>
+		private static string CorpusOperatorName(string operatorName, string signature)
+		{
+			return operatorName + signature.Replace("(", "_").Replace(")", "_").Replace(", ", "_").Replace(".", "_");
 		}
 
 		/// <summary>The value the byte-array case below writes and reads back, as D4 spells one - the base64 the MSSQLBinary selector takes.</summary>
@@ -1138,37 +1332,6 @@ end;
 			foreach (Schema.TableVarColumn column in tableVar.Columns)
 				names.Add(column.Name);
 			return names.Count == 0 ? "none" : String.Join(", ", names);
-		}
-
-		/// <summary>Runs the script and returns null, or its whole error text with the newlines the roll-up puts in it.</summary>
-		private string RunTheScript()
-		{
-			// The session's default library is the corpus library: the script's objects are created in the current library,
-			// and the corpus resolves its own tables and operators there.
-			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, CorpusLibraryName));
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					process.ExecuteScript(String.Format("ExecuteScript('{0}', '{1}');", CorpusLibraryName, ScriptName));
-					return null;
-				}
-				catch (Exception exception)
-				{
-					// Not CoverageScripts.ErrorText, which flattens the message onto one line: the roll-up this script raises
-					// is one line per failed device case, and that shape is the reason to read it.
-					return FrontendFixture.FlattenMessages(exception);
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				_instance.Server.Disconnect(session);
-			}
 		}
 
 		/// <summary>One property of a started device, by reflection; see TheDeviceReadsTheServerVersion.</summary>

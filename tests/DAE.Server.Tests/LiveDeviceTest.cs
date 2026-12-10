@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -16,24 +17,33 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The oracle is the D4 script, not this file (decision D2). TestMSSQLDevice.d4 runs the corpus - one row of
-	/// Coverage.Devices.DeviceCase per case, 1180 of them - against a device and raises an error naming every case that
-	/// failed; all this fixture does is create the device the script needs, run the script and report what came back. There is
+	/// The oracle is the corpus, not this file (decision D2): one row of Coverage.Devices.DeviceCase per case, each carrying
+	/// the D4 to run and the answer it must give. This fixture creates the device the corpus needs and then drives it through
+	/// <see cref="DeviceCoverageCorpus"/>, one case per statement, and reports the roll-up that comes back. There is
 	/// deliberately no assertion here about what the device ought to do: a new expectation written in C# would be a second,
-	/// unreviewed oracle beside the one the scripts already are.
+	/// unreviewed oracle beside the one the corpus already is.
 	/// </para>
 	/// <para>
-	/// Two devices, because the library needs one before it can be registered at all and the script under test needs one of
+	/// The library's own TestMSSQLDevice.d4 is no longer what runs, and that is why this fixture reaches the corpus at all:
+	/// its third statement cannot succeed on any version (see the known failures below), so until now this pass stopped
+	/// before the corpus began. Driving TestDevice directly skips that statement - and puts each case in a statement of its
+	/// own, which is what keeps every case's result when one of them fails on the server. The script stays in the library for
+	/// Dataphoria and for a run by hand, with a comment at its top saying so; <see cref="DeviceCoverageCorpus"/> records the
+	/// whole of why.
+	/// </para>
+	/// <para>
+	/// Two devices, because the library needs one before it can be registered at all and the device under test needs one of
 	/// its own: registering TestFramework.Coverage.Devices runs its Register.d4, which sets TestingDevice as the library's
 	/// default device and alters it to add three storage-length mappings, so that device has to exist first and the library's
-	/// tables - DeviceCase and the rest, 1180 rows of corpus - are created on it. TestMSSQLDevice.d4 then drives TestDevice.
+	/// tables - DeviceCase and the rest, 1,184 rows of corpus - are created on it. The corpus is then driven against
+	/// TestDevice.
 	/// Both used to be created by the library's own scripts against a hard-coded server and the database DataphorTests, which
 	/// is why neither could run on another machine. Both now live in TestFramework.Coverage.Base: it is registered before
 	/// Coverage.Devices and is one of its requisites, so an object the library creates may reference a device there, where an
 	/// object in a library that does not require the device's library may not.
 	/// </para>
 	/// <para>
-	/// Why this is a fixture of its own rather than a coverage-manifest entry: TestMSSQLDevice.d4 is in
+	/// Why this is a fixture of its own rather than a coverage-manifest entry: the corpus lives in
 	/// TestFramework.Coverage.Devices, not in TestFramework.Coverage.Scripts, so the coverage runner never sees it - and it
 	/// should not move, because every script that runner finds becomes a case on a server that must need no database.
 	/// </para>
@@ -52,64 +62,126 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The device the corpus library's own registration needs, as its descriptor's default device name.</summary>
 		private const string LibraryDeviceName = "TestingDevice";
 
-		/// <summary>The device TestMSSQLDevice.d4 drives.</summary>
+		/// <summary>The device the corpus is driven against.</summary>
 		private const string DeviceUnderTestName = "TestDevice";
-
-		/// <summary>The script that runs the corpus, in the corpus library's Documents folder.</summary>
-		private const string ScriptName = "TestMSSQLDevice";
 
 		/// <summary>The database this pass puts both devices' tables in, on the server DATAPHOR_TEST_MSSQL names.</summary>
 		private const string DatabaseName = "DataphorDeviceCoverage";
 
-		/// <summary>The ticket that owns the script's failure, and an ordinal substring the failure must contain.</summary>
+		/// <summary>
+		/// The families of device-case failure this corpus has against a real SQL Server, each with the ticket that owns it
+		/// and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest strikes,
+		/// in C# because the corpus is not in that manifest: the corpus must fail, and fail in these ways, or the run fails -
+		/// so a family that is fixed, or a new one that appears in place of a recorded one, is reported rather than absorbed.
+		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The same bargain a known-failure entry of the coverage manifest strikes, in C# because this script is not in that
-		/// manifest: the script must fail, and fail with this text, or the run fails.
+		/// <b>This is the first time the corpus has run against a SQL Server at all.</b> Until
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure this fixture ran TestMSSQLDevice.d4, whose
+		/// third statement cannot succeed on any version - it raises an error naming every catalog object called
+		/// TestFramework.Coverage.Devices.TestDevice-something, and the library's own Logic.d4 creates an operator
+		/// TestDevice(Name, Integer) whose catalog name is exactly that. So the run stopped there, the corpus untouched, and
+		/// that one statement was this fixture's whole known failure. Driving TestDevice directly never runs it;
+		/// test-pre-3-1-scripts-policy still owns whether the script itself may be repaired, and its third arm is where
+		/// that question lives.
 		/// </para>
 		/// <para>
-		/// What it fails on is the third statement of the script, which cannot succeed on any version: it raises an error
-		/// naming every catalog object called TestFramework.Coverage.Devices.TestDevice-something, and the library's own
-		/// Logic.d4 creates an operator TestDevice(Name, Integer) whose catalog name is exactly that. Its two neighbours are
-		/// a commented-out check and a raise Error('WTF'), so it reads as a developer's scaffolding rather than an assertion;
-		/// but whether a statement of a coverage script may be repaired is the owner's call, and test-pre-3-1-scripts-policy
-		/// owns that question (it has a third arm for this script, with the evidence and the proposed change).
+		/// Measured 2026-12-10 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 708 pass and 254 fail (5
+		/// Type, 249 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched
+		/// no operator case on either SQL device until that ticket corrected it.
 		/// </para>
 		/// <para>
-		/// A pattern rather than a substring, and it requires the object id: what the broken statement prints is a row of
-		/// Objects.Name, which is the operator's name with its object id appended, and only the catalog spells an operator
-		/// that way - an error raised anywhere inside the corpus names the operator by its signature or names a table. So a
-		/// regression in the corpus cannot be mistaken for this known failure, where "contains TestDevice" could be.
+		/// <b>172 of the 254 failures are one cascade, and it has to be resolved before the rest can be read.</b> Twenty
+		/// of the corpus's own test tables are left behind on the server: the first case to use such a table fails with
+		/// SQL Server's own "There is already an object named 'X' in the database" - the server has the table and the D4
+		/// catalog does not - and every later case that creates the same table then fails with the engine's "An object
+		/// named ... is already defined". A further 29 cases record only "Unable to open cursor.", which may be more of
+		/// the same. None of those 201 cases reports a verdict on anything. It shows up now and not before because each
+		/// case is its own statement and so commits: under one statement for the whole corpus the final rollback took
+		/// every leftover with it. bug-mssql-device-operator-coverage-failures owns the cascade and the triage of
+		/// everything below it, and the PostgreSQL device shows no cascade at all (every server error there is a
+		/// transaction failure, so the create is rolled back with the case), which is a lead on where to look.
 		/// </para>
 		/// <para>
-		/// What this fixture therefore proves today, and it is not nothing: the three libraries register, both SQL Server
-		/// devices are created from a device definition that names only a server and a database and connect to the configured
-		/// server, the corpus library's tables and its 1180 rows are created on one of them through the device, and the script
-		/// runs as far as its own broken statement. What it does not yet prove is the corpus itself. Disabling that one
-		/// statement by hand runs the whole corpus in about 10 s. On 2026-11-25 against SQL Server 2016 LocalDB it failed 8 to
-		/// 12 cases, and *which* of them failed changed between identical runs; that instability was an engine defect and is
-		/// fixed (bug-a-memory-table-order-index-uses-a-random-key - the in-memory device broke a tie between two rows with a
-		/// random value, so each ordering case whose data contains a tie was an independent coin toss). Re-measured on
-		/// 2026-12-08 against the same server, three runs from a clean database: the same six cases every time, and the
-		/// tie-bearing ordering cases all pass. One of the six has since gone. Re-measured the same day after
-		/// bug-device-current-time-comes-from-the-database-clock landed - which stopped both SQL devices translating the three
-		/// current-time operators to the database server's clock - System.DateTime/100 passes and five cases are left, by the
-		/// corpus's own type and sequence: System.Guid/300 and /301, where D4 and SQL Server really do order a uniqueidentifier
-		/// differently, and System.String/108 and /109, where the column's collation compares case-insensitively and D4's
-		/// String does not - both on bug-mssql-device-text-columns-lose-characters; and System.Binary/200, the keyless table,
-		/// which is now an arm of feat-let-a-sql-device-key-a-binary-column. That case was briefly refused when the table
-		/// was created, with *the device does not support comparison for the type "System.Binary" of key column "Binary1"*;
-		/// bug-a-keyless-table-of-pictures-cannot-be-created-in-a-device took that away by inferring a keyless
-		/// declaration's key over the columns the device can compare, so the table is created again with a key of no
-		/// columns - which holds one row, and refuses the corpus's second distinct value with *Violation of insert
-		/// transition for constraint "Key"*. That last message is the engine's own constraint and not a device's, and it
-		/// was measured in the PostgreSQL sibling's roll-up (<see cref="LivePGSQLDeviceTest"/>, PostgreSQL 16.2,
-		/// 2026-12-09) rather than here, because this fixture stops at the known failure above before the corpus runs.
+		/// Of the remaining 53, about half mirror families the PostgreSQL device has - a value outside a D4 type's range
+		/// that the server accepts, a date or amount rendered as the wrong text, bit shifts, outer joins, Guid - and the
+		/// rest are this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length, a datediff overflow, and two
+		/// cases that record "Object reference not set to an instance of an object". Four of them are already owned by
+		/// bug-mssql-device-time-renders-as-wrong-text, which found the same three operator maps by reading them: these are
+		/// the measurements its arms predicted. The sibling grouping for PostgreSQL is in
+		/// bug-pgsql-device-operator-coverage-failures, and <see cref="LivePGSQLDeviceTest"/> carries its families.
+		/// </para>
+		/// <para>
+		/// The failure count and the full attribution of every failure to a family are deliberately not asserted: the set
+		/// is collation- and version-dependent, and a count pinned to one server would fail on the next. The roll-up
+		/// carries the counts and every failure line and is reported whole as a warning, so what a run found reaches the
+		/// TRX whether or not a pattern here names it.
+		/// </para>
+		/// <para>
+		/// What this fixture proved before it reached the corpus, and still proves: the three libraries register, both SQL
+		/// Server devices are created from a device definition that names only a server and a database and connect to the
+		/// configured server, and the corpus library's tables and its 1,184 rows are created on one of them through the
+		/// device.
 		/// </para>
 		/// </remarks>
-		private const string KnownFailureTicket = "test-pre-3-1-scripts-policy";
-		private static readonly Regex KnownFailureError =
-			new Regex(@"TestFramework\.Coverage\.Devices\.TestDevice[0-9]+", RegexOptions.CultureInvariant);
+		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
+		[
+			(
+				// 20 cases: the server has the corpus's test table and the catalog does not, so the case's own create fails
+				// in SQL Server. The first failure for each of the twenty tables left behind.
+				"bug-mssql-device-operator-coverage-failures",
+				new Regex(@"There is already an object named '[^']*TestTable' in the database", RegexOptions.CultureInvariant)
+			),
+			(
+				// 152 cases: every later case that creates one of those twenty tables, refused by the engine's own catalog.
+				"bug-mssql-device-operator-coverage-failures",
+				new Regex(@"An object named ""[^""]*TestTable"" is already defined", RegexOptions.CultureInvariant)
+			),
+			(
+				// 29 cases whose whole recorded error is this, with no cause under it.
+				"bug-mssql-device-operator-coverage-failures",
+				new Regex(@"Unable to open cursor\.", RegexOptions.CultureInvariant)
+			),
+			(
+				// 10 cases: a value outside a D4 type's range that SQL Server accepts where the engine refuses it. Matched
+				// without regard to case because the corpus writes both "out of range" and "Negative Overflow".
+				"bug-mssql-device-operator-coverage-failures",
+				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+			),
+			(
+				// 4 cases: System.Date, System.DateTime (twice) and System.Time rendering as text. Already owned, and found
+				// by reading the device's operator maps rather than by running the corpus - these are the measurements its
+				// three arms predicted.
+				"bug-mssql-device-time-renders-as-wrong-text",
+				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 5 cases where the column's collation answers a comparison the device pushed down, and D4's own answer
+				// differs: System.String/108 and /109, and the iEqual, iGreater and iGreater(Name,Name) cases.
+				"device-pushdown-comparison-and-order-semantics",
+				new Regex(@"compared insensitively|Did not compare case sensitively", RegexOptions.CultureInvariant)
+			),
+			(
+				// 2 cases, the ordering half of the same blocked ticket: SQL Server orders a uniqueidentifier differently.
+				"device-pushdown-comparison-and-order-semantics",
+				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 70, the keyless table of Binary, measured in the PostgreSQL sibling's roll-up first and now here
+				// too: a keyless declaration infers its key over the columns the device can compare, this device compares
+				// no Binary column, so the key has no columns and the table holds one row - and the corpus's second,
+				// distinct value is what that key refuses.
+				"feat-let-a-sql-device-key-a-binary-column",
+				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
+			),
+			(
+				// 2 cases whose own text names System.GroupName(String), an operator the engine does not have - the same
+				// "live intent, broken text" category as the script this fixture no longer runs.
+				"test-pre-3-1-scripts-policy",
+				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
+			)
+		];
 
 		/// <summary>The library folders the server carries.</summary>
 		private static readonly string[] Libraries =
@@ -213,21 +285,63 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// The device-coverage corpus against a real SQL Server, checked against the failure recorded above. The script's own
-		/// error is reported whole: it is the list of every device case that failed, and that list is the result of the run.
+		/// The device-coverage corpus against a real SQL Server, checked against the failure families recorded above. The
+		/// roll-up is reported whole: it is the counts of what ran and one line per device case that failed, and that is the
+		/// result of the run.
 		/// </summary>
+		/// <remarks>
+		/// Three assertions come before the families, and they are what makes the roll-up readable as a result rather than as
+		/// a tail. Every applicable case must have recorded something - a report that accounts for fewer cases than applied
+		/// cannot distinguish "no other case failed" from "no other case was reported". And both kinds of case must apply: an
+		/// applicability query that silently stops matching one kind is the defect
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure found, and it had cost both live device fixtures
+		/// every operator case the corpus holds. The sibling assertions are in <see cref="LivePGSQLDeviceTest"/>.
+		/// </remarks>
 		[Test]
 		public void TheDeviceCoverageCorpusRunsAgainstTheServer()
 		{
 			if (!TestEnvironment.MSSQLConfigured)
-				Assert.Ignore(TestEnvironment.MSSQLNotConfigured(String.Format("run the device-coverage corpus ({0}) against a SQL Server", ScriptName)));
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("run the device-coverage corpus against a SQL Server"));
 
-			string error = RunTheScript();
-			if (error == null)
-				Assert.Fail(String.Format("{0} now runs to the end. Its known failure ({1}) has gone: record what it does now here, which is what this fixture is for.", ScriptName, KnownFailureTicket));
-			if (!KnownFailureError.IsMatch(error))
-				Assert.Fail(String.Format("known-failure ({0}): expected the error to match \"{1}\", but {2} failed with: {3}", KnownFailureTicket, KnownFailureError, ScriptName, error));
-			Assert.Warn(String.Format("known-failure ({0}): {1} failed with: {2}", KnownFailureTicket, ScriptName, error));
+			DeviceCoverageCorpusRun run = DeviceCoverageCorpus.Run(_instance, DeviceUnderTestName);
+			string rollUp = run.RollUp;
+
+			Assert.That
+			(
+				run.ApplicableOf("Type"), Is.GreaterThan(0),
+				String.Format("no device case of kind Type applies to this device, so the corpus checked no type at all. {0}", rollUp)
+			);
+			Assert.That
+			(
+				run.ApplicableOf("Operator"), Is.GreaterThan(0),
+				String.Format("no device case of kind Operator applies to this device, so the corpus checked no operator translation at all - which is what the applicability query did until debt-the-device-corpus-loses-the-results-before-its-first-failure. {0}", rollUp)
+			);
+			Assert.That
+			(
+				UnrecordedCases(run), Is.Empty,
+				String.Format("the corpus recorded no result for some of the device cases that apply to it, so the roll-up below is not the whole run:\r\n{0}", rollUp)
+			);
+
+			if (run.Failures.Count == 0)
+				Assert.Fail(String.Format("the corpus now runs to the end. Every recorded failure family has gone: record what it does now here, which is what this fixture is for.\r\n{0}", rollUp));
+
+			foreach ((string ticket, Regex pattern) in KnownFailureFamilies)
+				if (!pattern.IsMatch(rollUp))
+					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. The corpus reported:\r\n{2}", ticket, pattern, rollUp));
+
+			Assert.Warn(String.Format("known failures against SQL Server:\r\n{0}", rollUp));
+		}
+
+		/// <summary>
+		/// The ids of the applicable device cases that recorded nothing, so that the assertion's own actual value names them
+		/// rather than printing a list of objects.
+		/// </summary>
+		private static List<int> UnrecordedCases(DeviceCoverageCorpusRun run)
+		{
+			List<int> result = new List<int>();
+			foreach (DeviceCheck check in run.Unrecorded)
+				result.Add(check.ID);
+			return result;
 		}
 
 		/// <summary>The value the byte-array case below writes and reads back, as D4 spells one - the base64 the MSSQLBinary selector takes.</summary>
@@ -373,35 +487,5 @@ end;
 			}
 		}
 
-		/// <summary>Runs the script and returns null, or its whole error text with the newlines the roll-up puts in it.</summary>
-		private string RunTheScript()
-		{
-			// The session's default library is the corpus library, as it was for the fixture this replaces: the script's
-			// objects are created in the current library, and the corpus resolves its own tables and operators there.
-			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, CorpusLibraryName));
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					process.ExecuteScript(String.Format("ExecuteScript('{0}', '{1}');", CorpusLibraryName, ScriptName));
-					return null;
-				}
-				catch (Exception exception)
-				{
-					// Not CoverageScripts.ErrorText, which flattens the message onto one line: the roll-up this script raises
-					// is one line per failed device case, and that shape is the reason to read it.
-					return FrontendFixture.FlattenMessages(exception);
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				_instance.Server.Disconnect(session);
-			}
-		}
 	}
 }
