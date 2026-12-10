@@ -51,7 +51,7 @@ Also check the sibling forms of the same statement while you are in there: `crea
 ## Records to update
 
 - `docs/migration-notes/d4-language.md` - the `Binary`/`Graphic` entry's *What to do* cell currently tells an application owner that a `create table ... from` in a SQL device "still needs an explicit clause". Once this lands, that sentence comes out, which also gives the page back a little of the headroom it is short of (it was at 3,961 of 4,000 words on 2026-12-09).
-- `docs/architecture/devices.md` - the paragraph on what key a device table infers says it of "a declaration with no `key` clause", which the reader will read as covering both forms. It should say which form infers and which copies, but the page was at 1,485 of its 1,500-word cap on 2026-12-09 and has no room for the sentence: split the page first, per the hierarchy rule in the project's ticket rules.
+- `docs/architecture/devices.md` - the paragraph on what key a device table infers says it of "a declaration with no `key` clause", which the reader will read as covering both forms. It should say which form infers and which copies. The page was at 1,485 of its 1,500-word cap when this line was written and had no room for the sentence; `bug-pgsql-device-boolean-column-is-an-integer` split it later the same day - the PostgreSQL-device paragraph moved to `docs/architecture/devices/postgresql-device.md` - and the parent is at 1,082, so the sentence fits as it stands and no split is needed first.
 
 ## Reproduction to keep
 

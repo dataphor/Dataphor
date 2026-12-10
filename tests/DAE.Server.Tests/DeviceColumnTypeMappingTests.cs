@@ -208,9 +208,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// truth value becomes <c>&lt;column&gt; = 1</c> - and PostgreSQL converts between boolean and integer in
 		/// neither direction, so a column adopted from a server's boolean could be read and ordered by and nothing
 		/// else. The integer column this device creates for a D4 Boolean is a compatibility surface and stays an
-		/// integer, which docs/architecture/devices/postgresql-device.md records, so the adopted column is left out and named in the
-		/// reconciled table variable's Storage.ExcludedColumns tag instead - LivePGSQLDeviceTest has that half, against
-		/// a real server. feat-pgsql-device-native-boolean-columns is where taking the column would come from.
+		/// integer, which docs/architecture/devices/postgresql-device.md records, so the adopted column is left out and
+		/// named in the reconciled table variable's Storage.ExcludedColumns tag instead - LivePGSQLDeviceTest has that
+		/// half, against a real server. feat-pgsql-device-native-boolean-columns is where taking the column would come
+		/// from.
 		/// </para>
 		/// <para>
 		/// binary is excluded, which is the correction of a defect rather than a limitation: its arm resolved the D4

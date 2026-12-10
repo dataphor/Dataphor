@@ -10,11 +10,22 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 {
 
 	/// <summary>
-	/// PostgreSQL type : bit
+	/// PostgreSQL type : boolean
 	///	D4 Type : Boolean
 	/// 0 = false
 	/// 1 = true
 	/// </summary>
+	/// <remarks>
+	/// Unreachable: the registration that would name this class is commented out in SystemCatalog.d4, and the live one
+	/// points System.Boolean at SQLDevice.SQLBoolean, whose native type is integer - so this device declares a D4
+	/// Boolean column integer, deliberately and as a compatibility surface
+	/// (docs/architecture/devices/postgresql-device.md). Registering this class instead is not the one-line fix it looks
+	/// like: the shared SQL layer writes a D4 Boolean as the integer 0 or 1 whatever the column type is, so it fixes the
+	/// write path and leaves the read path failing, and it regresses a column the device created itself
+	/// (feat-pgsql-device-native-boolean-columns has the measurements and the whole site list). Meanwhile a boolean
+	/// column of a schema the device adopts is excluded from the reconciliation and the exclusion is reported
+	/// (PostgreSQLDevice.ShouldIncludeColumn says why).
+	/// </remarks>
 	public class PostgreSQLBoolean : SQLScalarType
 	{
 		public PostgreSQLBoolean(int AID, string AName)

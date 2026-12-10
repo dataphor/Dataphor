@@ -43,7 +43,7 @@ Two facts about the code that bear on the decision, both read out of the tree on
 
 **Recommended: say that a comparison or an order a device evaluates follows that database's rules, write it down, and change no comparison semantics - but fix the `Guid` order, where the server can be made to agree exactly and for nothing.**
 
-Concretely, the proposed text for `docs/architecture/devices.md` (the page that owns the subject; note it is at 1,336 of its 1,500-word cap, so something there has to give or the page has to split):
+Concretely, the proposed text for `docs/architecture/devices.md` (the page that owns the subject; it stands at 1,082 of its 1,500-word cap since `bug-pgsql-device-boolean-column-is-an-integer` split the PostgreSQL-device paragraph onto a child page on 2026-12-09, so there is room for text here now - the earlier count in this line, 1,336, was already two landings out of date when the split re-measured it at 1,485):
 
 > **A device answers with its own comparison and its own order.** An expression Dataphor pushes into a database server is evaluated by that server, so the equality, the ordering and the collation are the database's and not D4's. Where the two disagree - a D4 `String` column on a case-insensitive SQL Server collation, a D4 `UserID` column on a case-sensitive PostgreSQL one - the device's answer is the database's. Dataphor does not promise otherwise, and a comparison whose answer must be D4's belongs in the engine rather than in a device.
 

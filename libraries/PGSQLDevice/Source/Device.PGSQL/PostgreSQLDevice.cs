@@ -396,8 +396,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 // and ordered by and nothing else: restriction, join, Any, All, ToString and every write fail on the
                 // server (measured against PostgreSQL 16.2 - ten of twelve operations). The integer column this device
                 // creates for a D4 Boolean is a compatibility surface and stays an integer, which
-                // docs/architecture/devices/postgresql-device.md records, so excluding the adopted column is the device's established
-                // answer for a type it cannot fully support rather than a new policy;
+                // docs/architecture/devices/postgresql-device.md records, so excluding the adopted column is the
+                // device's established answer for a type it cannot fully support rather than a new policy;
                 // feat-pgsql-device-native-boolean-columns is where taking the column would come from, and needs a
                 // seam in the shared layer as well as a type class here.
                 //
