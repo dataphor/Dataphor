@@ -68,6 +68,19 @@ namespace Alphora.Dataphor.UI.Tests
 			"  </column>\r\n" +
 			"</interface>";
 
+		/// <summary>
+		/// A form holding a source and a grid bound to it, with a sibling container to copy the grid onto: the
+		/// settings a copy can lose are the ones naming an element outside the copy, and a grid's source is one.
+		/// </summary>
+		private const string BoundDocument =
+			"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Bound\" text=\"Bound form\">\r\n" +
+			"  <source bop:name=\"Source1\" expression=\"table { row { 1 ID } }\" />\r\n" +
+			"  <column bop:name=\"Root\">\r\n" +
+			"    <grid bop:name=\"Grid\" source=\"Source1\" />\r\n" +
+			"    <column bop:name=\"Target\" />\r\n" +
+			"  </column>\r\n" +
+			"</interface>";
+
 		private HostedInstance _instance;
 		private DataSession _dataSession;
 		private WindowsSession _frontendSession;
@@ -190,6 +203,61 @@ namespace Alphora.Dataphor.UI.Tests
 					Assert.That(copy.Name, Is.Not.EqualTo(source.Node.Name), "the copy has the name of the element it was copied from");
 					Assert.That(copy.Name, Is.Not.Null.And.Not.Empty, "the copy was not given a name");
 					Assert.That(target.Nodes.Count, Is.EqualTo(1), "the designer's tree does not show the copy");
+					Assert.That
+					(
+						_dataphoria.ReportedWarnings(), Is.EqualTo(warningsBefore),
+						"the copy was reported to the errors pane"
+					);
+				}
+				finally
+				{
+					tree.Dispose();
+				}
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// The copy keeps the settings that name elements outside it: a grid copied onto another container is still
+		/// bound to the form's source, and nothing is reported to the errors pane.
+		/// </summary>
+		/// <remarks>
+		/// The serializer deletes such attributes unless told not to, which left a dragged copy of a grid unbound and
+		/// silent while the same copy made through <em>Copy</em> and <em>Paste</em> arrived bound.
+		/// </remarks>
+		[Test]
+		public void CopyingAnElementKeepsWhatItPointsAt()
+		{
+			IHost host = _frontendSession.CreateHost();
+			try
+			{
+				Deserializer deserializer = _frontendSession.CreateDeserializer();
+				INode root = (INode)deserializer.Deserialize(BoundDocument, _frontendSession.NodeTypeTable.CreateInstance(RootClassName));
+
+				// Into the host's tree rather than owned by it, as the designer does when it loads a document: the copy
+				// resolves the names it keeps by searching the host, so the elements it names have to be reachable from there.
+				host.Children.Add(root);
+
+				DesignerTree tree = new DesignerTree();
+				try
+				{
+					tree.FormDesigner = _designer;
+					DesignerNode rootNode = tree.AddNode(root);
+
+					DesignerNode source = FindNode(rootNode, "Grid");
+					DesignerNode target = FindNode(rootNode, "Target");
+					ISource bound = ((IGrid)source.Node).Source;
+					Assert.That(bound, Is.Not.Null, "the grid this case copies is not bound to the form's source");
+					int warningsBefore = _dataphoria.ReportedWarnings();
+
+					target.CopyFromNode(source, DropLinePosition.OnNode);
+
+					Assert.That(target.Node.Children.Count, Is.EqualTo(1), "the target did not gain the copy");
+					INode copy = target.Node.Children[0];
+					Assert.That(((IGrid)copy).Source, Is.SameAs(bound), "the copy lost the source its author bound it to");
 					Assert.That
 					(
 						_dataphoria.ReportedWarnings(), Is.EqualTo(warningsBefore),

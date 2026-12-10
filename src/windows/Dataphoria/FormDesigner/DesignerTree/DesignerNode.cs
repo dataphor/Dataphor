@@ -211,6 +211,10 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             using (MemoryStream stream = new MemoryStream())
             {
                 BOP.Serializer serializer = DesignerTree.FormDesigner.FrontendSession.CreateSerializer();
+                // As CopyToClipboard does: without this the serializer drops every attribute naming an element outside the
+                // copy, so a copied grid would arrive with no source. The deserializer below resolves such a name against
+                // the live tree, so the copy keeps the setting its author wrote.
+                serializer.RemoveReferencesToObjectsNotSerialized = false;
                 serializer.Serialize(stream, source.Node);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, serializer.Errors, true);
                 stream.Position = 0;
