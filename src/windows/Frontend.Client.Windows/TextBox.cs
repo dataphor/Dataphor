@@ -500,19 +500,18 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		// TitledElement
 
-		protected override int GetControlMinWidth()
+		/// <summary> What the text box inside the scroll box spends on its own frame, which is inside the rectangle the
+		/// scroll box leaves it rather than inside the scroll box's own chrome. </summary>
+		private int TextBoxChromeWidth
 		{
-			return base.GetControlMinWidth() + (Control.Width - Control.DisplayRectangle.Width);
+			get { return NumericControl.TextBox.Width - NumericControl.TextBox.DisplayRectangle.Width; }
 		}
 
-		protected override int GetControlNaturalWidth()
+		/// <summary> The scroll box's own chrome is its spin buttons; the text box inside it keeps its frame within
+		/// what that leaves, so a declared width has to carry both. </summary>
+		protected override int GetControlChromeWidth()
 		{
-			return base.GetControlNaturalWidth() + (Control.Width - Control.DisplayRectangle.Width);
-		}
-
-		protected override int GetControlMaxWidth()
-		{
-			return base.GetControlMaxWidth() + (Control.Width - Control.DisplayRectangle.Width);
+			return base.GetControlChromeWidth() + TextBoxChromeWidth;
 		}
 
 		protected override bool EnforceMaxHeight()
@@ -541,8 +540,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected override void LayoutControl(Rectangle bounds)
 		{
 			Control.Location = bounds.Location;
+			// The inner text box gets what the scroll box's own chrome leaves, and its floor is what the text plus its
+			// own frame needs - not GetControlNaturalWidth, which is the outer width and carries both chromes.
 			int textBoxWidth = bounds.Width - (NumericControl.Width - NumericControl.DisplayRectangle.Width);
-			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, base.GetControlNaturalWidth()), textBoxWidth);
+			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, TextWidth + TextBoxChromeWidth), textBoxWidth);
 			NumericControl.TextBox.WidthRange.Range = range;
 			if (NumericControl.TextBox.Width > range.Maximum)
 				NumericControl.TextBox.Width = range.Maximum;
@@ -686,19 +687,18 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		// TitledElement
 
-		protected override int GetControlMinWidth()
+		/// <summary> What the text box inside the lookup box spends on its own frame, which is inside the rectangle the
+		/// lookup box leaves it rather than inside the lookup box's own chrome. </summary>
+		private int TextBoxChromeWidth
 		{
-			return base.GetControlMinWidth() + (Control.Width - Control.DisplayRectangle.Width);
+			get { return DateLookupControl.TextBox.Width - DateLookupControl.TextBox.DisplayRectangle.Width; }
 		}
 
-		protected override int GetControlNaturalWidth()
+		/// <summary> The lookup box's own chrome is the button that drops the calendar down; the text box inside it
+		/// keeps its frame within what that leaves, so a declared width has to carry both. </summary>
+		protected override int GetControlChromeWidth()
 		{
-			return base.GetControlNaturalWidth() + (Control.Width - Control.DisplayRectangle.Width);
-		}
-
-		protected override int GetControlMaxWidth()
-		{
-			return base.GetControlMaxWidth() + (Control.Width - Control.DisplayRectangle.Width);
+			return base.GetControlChromeWidth() + TextBoxChromeWidth;
 		}
 
 		protected override bool EnforceMaxHeight()
@@ -743,8 +743,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		protected override void LayoutControl(Rectangle bounds)
 		{
 			Control.Location = bounds.Location;
+			// The inner text box gets what the lookup box's own chrome leaves, and its floor is what the text plus its
+			// own frame needs - not GetControlNaturalWidth, which is the outer width and carries both chromes.
 			int textBoxWidth = bounds.Width - (Control.Width - Control.DisplayRectangle.Width);
-			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, base.GetControlNaturalWidth()), textBoxWidth);
+			DAE.Client.Controls.Range range = new DAE.Client.Controls.Range(Math.Min(textBoxWidth, TextWidth + TextBoxChromeWidth), textBoxWidth);
 			DateLookupControl.TextBox.WidthRange.Range = range;
 			if (DateLookupControl.TextBox.Width > range.Maximum)
 				DateLookupControl.TextBox.Width = range.Maximum;

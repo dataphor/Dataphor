@@ -703,16 +703,53 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 
 		// TitledElement
 
+		/// <summary> What the declared count of characters costs in the control's own font: the text alone, with
+		/// nothing allowed for what the control draws around it. </summary>
+		protected int TextWidth
+		{
+			get { return CharacterWidths.DotsFor(_width); }
+		}
+
+		/// <summary> What the control spends on itself between its outer width and the area its text is drawn in - a
+		/// text box's frame, a composite control's button and the frame of the text box inside it. </summary>
+		/// <remarks>
+		/// <para>
+		/// An element's bounds are its control's <em>outer</em> bounds (<see cref="TitledElement.LayoutControl"/> ends
+		/// in an assignment to them), while a declared width is a count of characters the control has to be able to
+		/// draw, so every width answered here carries this or the frame comes out of the characters.
+		/// </para>
+		/// <para>
+		/// NOTE: the two dots a native edit control formats its text inside its own client area are not in this and
+		/// cannot be - <see cref="WinForms.Control.DisplayRectangle"/> does not report them, and the only way to ask is
+		/// <c>EM_GETRECT</c> on a window that exists, where a width member runs before the control is realised.
+		/// Measured 2026-12-09, the gap between the two text engines covers them several times over: the arithmetic is
+		/// calibrated with GDI+ (<see cref="CharacterWidths.Measure"/> reads
+		/// <see cref="Graphics.MeasureString(string, Font)"/>) and a native edit control draws with GDI, which lays the
+		/// same digits out about 15 % tighter. Revisit if a font or a theme ever brings the two engines together, which
+		/// would take that cover away; <c>tests/UI.Tests/AlignedElementWidthTest.cs</c> is what would say so.
+		/// </para>
+		/// </remarks>
+		protected virtual int GetControlChromeWidth()
+		{
+			return Control.Width - Control.DisplayRectangle.Width;
+		}
+
 		protected override int GetControlNaturalWidth()
 		{
-			return CharacterWidths.DotsFor(_width);
+			return TextWidth + GetControlChromeWidth();
 		}
 		
+		protected override int GetControlMinWidth()
+		{
+			return base.GetControlMinWidth() + GetControlChromeWidth();
+		}
+
 		protected override int GetControlMaxWidth()
 		{
 			if (_maxWidth > 0)
-				return CharacterWidths.DotsFor(_maxWidth);
+				return CharacterWidths.DotsFor(_maxWidth) + GetControlChromeWidth();
 			else
+				// A ceiling rather than a width this element asked for, so the chrome would be noise in it.
 				return WinForms.Screen.FromControl(Control).WorkingArea.Width;
 		}
 		

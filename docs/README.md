@@ -129,6 +129,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
+    - [How big an element on a form is](architecture/frontend/layout.md): what an element asks for, what the container gives it, and what its control spends on its own frame.
   - [High-resolution displays](architecture/high-resolution.md): how the Windows client sizes itself for the screen's real resolution, and what a size written as a fixed number of dots means.
   - [High-resolution displays in the development environment](architecture/high-resolution-dataphoria.md): the same question for the IDE, which answers it by a different convention.
     - [The query plan diagram](architecture/high-resolution-dataphoria/plan-diagram.md): the one surface that computes its own coordinates, and the rule it follows.
@@ -154,6 +155,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
   - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.
     - [Saving a form in the designer](migration-notes/forms-and-the-windows-client/saving-in-the-designer.md): what a *Save* in the designer writes into a document, and what it no longer writes.
+    - [How big an element on a form is](migration-notes/forms-and-the-windows-client/element-sizes.md): the size a form element asks for and the size it is given, and the dots a width declared in characters buys.
   - [Extensions: the engine](migration-notes/extensions-engine.md): engine, compiler and runtime types a custom extension builds against.
     - [Value ownership](migration-notes/extensions-engine/value-ownership.md): who owns a value a plan node is handed or hands back.
   - [Extensions: the catalog](migration-notes/extensions-catalog.md): the catalog device session, the store abstraction, schema object identity.

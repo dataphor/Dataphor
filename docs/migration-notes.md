@@ -26,6 +26,7 @@ A running list of every change that an existing application, a deployment or a c
   - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
 - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.
   - [Saving a form in the designer](migration-notes/forms-and-the-windows-client/saving-in-the-designer.md): what a *Save* in the designer writes into a document, and what it no longer writes.
+  - [How big an element on a form is](migration-notes/forms-and-the-windows-client/element-sizes.md): the size a form element asks for and the size it is given, and the dots a width declared in characters buys.
 - [Extensions: the engine](migration-notes/extensions-engine.md): engine, compiler and runtime types an extension builds against.
   - [Value ownership](migration-notes/extensions-engine/value-ownership.md): who owns a value a plan node is handed or hands back.
 - [Extensions: the catalog](migration-notes/extensions-catalog.md): the catalog device session, the store abstraction, schema object identity.
