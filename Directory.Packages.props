@@ -87,6 +87,22 @@
     -->
     <PackageVersion Include="ICSharpCode.TextEditorEx" Version="1.4.0" />
     <!--
+      Microsoft.Bcl.Cryptography is not referenced by any code here: it arrives transitively, twice - through
+      Microsoft.Data.SqlClient, and through CoreWCF.Primitives' Microsoft.IdentityModel.Tokens. Versions 10.0.0
+      through 10.0.15 are covered by CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, High/7.5, ".NET Denial of Service
+      Vulnerability": JSON and CBOR input that costs far more CPU to validate than its size suggests), which made
+      CI's package audit fail on 32 of the 50 projects. 10.0.16 is the first patched version.
+
+      Raising either direct package does not fix it, which is why the version is forced here: the newest
+      Microsoft.Data.SqlClient, 8.0.0, asks for [10.0.15, ) - a lower bound only, so it resolves to 10.0.15, still
+      affected - and the newest Microsoft.IdentityModel.Tokens, 8.25.0, still asks for 10.0.2. The force takes the
+      form of one direct PackageReference in src/engine/Server (every project that reaches this package reaches it
+      through that one, and NuGet takes the highest requested version), because
+      CentralPackageTransitivePinningEnabled stays false for the reason given at the top of this file. The package
+      declares no dependencies of its own for net10.0, so the reference adds one assembly and no new graph edges.
+    -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!--
       Roslyn, the compiler ScriptAction compiles a form's script actions with (ui-scriptaction-roslyn); CodeDom, which it
       used, throws PlatformNotSupportedException on .NET 10. 5.12.0 is the newest stable release of both packages as of
       2026-11-29 (`dotnet package search Microsoft.CodeAnalysis.CSharp` with the exact-match switch; the only prerelease

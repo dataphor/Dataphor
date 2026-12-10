@@ -51,6 +51,14 @@
   <ItemGroup>
     <PackageReference Include="CoreWCF.Primitives" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <!--
+      Microsoft.Bcl.Cryptography is here to force its version, not because anything in this assembly calls into it:
+      it is a transitive dependency of Microsoft.Data.SqlClient and of CoreWCF.Primitives' Microsoft.IdentityModel.Tokens,
+      both of which still ask for a version covered by CVE-2026-128145. Directory.Packages.props records the detail.
+      Do not remove it as unused - every project that reaches that package reaches it through this one, and removing
+      this line puts the vulnerable version back in all 32 of them.
+    -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="System.ServiceModel.Primitives" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
