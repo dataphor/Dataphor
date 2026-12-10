@@ -25,7 +25,7 @@ At four and at ten characters the text area is smaller than the text, which is e
 
 ## Why this is its own ticket, and not the grid one's second arm
 
-The grid ticket's root cause was the arithmetic that turns a character count into dots, and that arithmetic is now right and tested. This is a different site and a different question: who owns the difference between a control's bounds and the area it draws text in. It is also not `bug-static-text-and-trigger-captions-are-cut`, which is about the layout handing an element far less than the size it asked for - here the element asks for the wrong size in the first place, and gets exactly what it asked for.
+The grid ticket's root cause was the arithmetic that turns a character count into dots, and that arithmetic is now right and tested. This is a different site and a different question: who owns the difference between a control's bounds and the area it draws text in. It is also not `bug-static-text-and-trigger-captions-are-cut`, which asked whether the layout hands an element far less than the size it asked for: measured 2026-12-09 through the running probe form, it does not, and that ticket is now the correction of its own record. Here the element asks for the wrong size in the first place, and gets exactly what it asked for. The other element measured to ask for the wrong width is `bug-text-editor-asks-for-no-width`, which asks for none at all; read it alongside this one, since both land in the width members of `BaseElement.cs`'s descendants.
 
 ## What a reproduction pass has to establish
 
