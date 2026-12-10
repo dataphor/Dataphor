@@ -346,7 +346,6 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
         {
             switch (domainName.ToLower())
             {
-                case "boolean":                
                 case "smallint":
                 case "int":
                 case "integer":
@@ -389,8 +388,21 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
                 // SQL written against PostgreSQL time, so a reconciled time column is a D4 Time that can be
                 // restricted, joined and looked up on like any other.
                 //
+                // "boolean" is absent too, and that one a PostgreSQL server really does report. This device maps
+                // System.Boolean to SQLDevice.SQLBoolean, whose native type is integer, and the shared SQL layer
+                // represents a D4 Boolean as the integer 0 or 1 in every statement it writes - a Boolean used as a
+                // truth value becomes "<column> = 1", and a Boolean parameter binds an integer. PostgreSQL has no
+                // implicit conversion between boolean and integer in either direction, so such a column could be read
+                // and ordered by and nothing else: restriction, join, Any, All, ToString and every write fail on the
+                // server (measured against PostgreSQL 16.2 - ten of twelve operations). The integer column this device
+                // creates for a D4 Boolean is a compatibility surface and stays an integer, which
+                // docs/architecture/devices/postgresql-device.md records, so excluding the adopted column is the device's established
+                // answer for a type it cannot fully support rather than a new policy;
+                // feat-pgsql-device-native-boolean-columns is where taking the column would come from, and needs a
+                // seam in the shared layer as well as a type class here.
+                //
                 // Of the names above, a PostgreSQL server can report only the canonical spellings its
-                // information_schema normalizes every column to: boolean, smallint, integer, bigint, numeric, real,
+                // information_schema normalizes every column to: smallint, integer, bigint, numeric, real,
                 // double precision, date, money, uuid, character, character varying, text, bytea, timestamp
                 // without time zone and time without time zone. The rest are dead there, either because PostgreSQL
                 // has no such type at all (datetime, smalldatetime, smallmoney, uniqueidentifier, nchar, nvarchar,
@@ -409,8 +421,9 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
         {
             switch (domainName.ToLower())
             {
-                case "boolean":
-                    return plan.DataTypes.SystemBoolean;                
+                // No "boolean" arm, deliberately: the comment in ShouldIncludeColumn above says why a server's boolean
+                // column is left out of the table variable rather than mapped, and the two switches have to agree -
+                // a name this one maps that the filter rejects is dropped whatever the mapping would make of it.
                 case "smallint":
                     return plan.DataTypes.SystemShort;
                 case "int":

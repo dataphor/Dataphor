@@ -830,6 +830,95 @@ end;
 		}
 
 		/// <summary>
+		/// The table the boolean-column case below adopts, in lower case because the create statement does not quote the
+		/// name and PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string BooleanColumnTableName = "booleancolumntest";
+
+		/// <summary>The boolean column of that table, which is the one column that must not reach the table variable.</summary>
+		private const string BooleanColumnName = "ok";
+
+		/// <summary>
+		/// That table, created on the server rather than through the device: a PostgreSQL <c>boolean</c> column beside an
+		/// integer key and a text column. The device never writes such a column itself - it creates a D4 <c>Boolean</c>
+		/// column <c>integer</c> - so only a schema written for PostgreSQL rather than for Dataphor holds one.
+		/// </summary>
+		private static readonly string CreateTheBooleanTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null primary key, {3} boolean not null, note varchar(10))');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				BooleanColumnTableName,
+				BooleanColumnName
+			);
+
+		/// <summary>
+		/// A PostgreSQL <c>boolean</c> column is left out of the table variable the device builds from an existing schema,
+		/// and named as left out, while the rest of the table adopts. The device used to take the column and map it to a D4
+		/// <c>Boolean</c>, which it then wrote and compared as an integer - <c>System.Boolean</c> on this device is
+		/// <c>SQLDevice.SQLBoolean</c>, whose native type is <c>integer</c>, and the shared SQL layer writes a D4
+		/// <c>Boolean</c> as the integer 0 or 1, a truth value becoming <c>&lt;column&gt; = 1</c>. PostgreSQL converts
+		/// between <c>boolean</c> and <c>integer</c> in neither direction, so the adopted column supported two of twelve
+		/// operations: it could be read and ordered by, and restriction, join, <c>Any</c>, <c>All</c>, <c>ToString</c>,
+		/// insert and update all failed on the server.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The tag's content is the assertion and not just its presence: a column that is simply missing is a trap, and the
+		/// <c>Storage.ExcludedColumns</c> tag naming the column and its PostgreSQL type is the whole of what tells a
+		/// deployment which column went missing and why. The two other columns are asserted first so that a failure
+		/// distinguishes a table variable that lost everything from one that kept the boolean column.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the two cases above record: this
+		/// fixture shares one database with the device-coverage corpus.
+		/// </para>
+		/// <para>
+		/// The column stays out by decision rather than for want of a mapping - the <c>integer</c> column the device
+		/// creates for a D4 <c>Boolean</c> is a compatibility surface and stays one, so there is nothing a server's
+		/// <c>boolean</c> column can be mapped to that the device can write - and taking it needs a device seam in the
+		/// shared SQL layer, which is feat-pgsql-device-native-boolean-columns.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceLeavesABooleanColumnOutAndSaysSo()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table holding a boolean column"));
+
+			_instance.ExecuteScript(CreateTheBooleanTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(BooleanColumnTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(BooleanColumnTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", BooleanColumnTableName));
+
+				ColumnByStorageName(tableVar, "id");
+				ColumnByStorageName(tableVar, "note");
+
+				Assert.That
+				(
+					FindColumnByStorageName(tableVar, BooleanColumnName),
+					Is.Null,
+					String.Format("the device adopted the boolean column; {0} has {1}.", tableVar.Name, ColumnNames(tableVar))
+				);
+				Assert.That
+				(
+					D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedColumns", null),
+					Is.EqualTo(BooleanColumnName + " boolean"),
+					"nothing on the table variable says which column the device left out of it, or it names the wrong one."
+				);
+			}
+			finally
+			{
+				DropTheTable(BooleanColumnTableName);
+			}
+		}
+
+		/// <summary>
 		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
 		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
 		/// table; see the case above for why the whole device is not reconciled.
@@ -914,13 +1003,24 @@ end;
 			return null;
 		}
 
-		/// <summary>The reconciled column whose Storage.Name tag is the given native column name.</summary>
+		/// <summary>The reconciled column whose Storage.Name tag is the given native column name, failing where there is none.</summary>
 		private static Schema.TableVarColumn ColumnByStorageName(Schema.BaseTableVar tableVar, string storageName)
+		{
+			Schema.TableVarColumn column = FindColumnByStorageName(tableVar, storageName);
+			if (column == null)
+				Assert.Fail(String.Format("{0} did not reconcile, so there is no column to read; {1} has {2}.", storageName, tableVar.Name, ColumnNames(tableVar)));
+			return column;
+		}
+
+		/// <summary>
+		/// The reconciled column whose Storage.Name tag is the given native column name, or null where the table variable has
+		/// none - for a case whose point is that a column was left out.
+		/// </summary>
+		private static Schema.TableVarColumn FindColumnByStorageName(Schema.BaseTableVar tableVar, string storageName)
 		{
 			foreach (Schema.TableVarColumn column in tableVar.Columns)
 				if (D4.MetaData.GetTag(column.MetaData, "Storage.Name", column.Name) == storageName)
 					return column;
-			Assert.Fail(String.Format("{0} did not reconcile, so there is no column to read; {1} has {2}.", storageName, tableVar.Name, ColumnNames(tableVar)));
 			return null;
 		}
 

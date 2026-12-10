@@ -58,11 +58,15 @@ Files are read as UTF-8 with or without a byte-order mark, and CRLF is handled. 
 
 ```
 NOTE: the pages nearest their limit, re-measured 2026-12-09. Architecture: operand-ownership.md is *at*
-1,500, then value-lifetime.md (1,493), sessions-processes-plans.md (1,491), libraries-and-class-loading.md
-(1,489) and devices.md (1,485) - five pages with no room for a sentence, so the next ticket with text for
-one of them splits it first. Migration notes: d4-language.md (3,961, one sentence from the 4,000-word
-limit) and devices-and-connections.md (3,841), both growing with every landing entry. When one trips
-the check, split that page into a parent page beside a folder of the same name rather than raising it.
+1,500, then value-lifetime.md (1,493), sessions-processes-plans.md (1,491) and
+libraries-and-class-loading.md (1,489) - four pages with no room for a sentence, so the next ticket with
+text for one of them splits it first. devices.md was the fifth at 1,485 until
+bug-pgsql-device-boolean-column-is-an-integer had a sentence for it and did split it, moving the
+PostgreSQL-device paragraph to devices/postgresql-device.md: the parent is 1,082 and the child 628, which
+is what a split buys and what the four above are each worth doing for. Migration notes: d4-language.md
+(3,961, one sentence from the 4,000-word limit) and devices-and-connections.md (3,841), both growing with
+every landing entry. When one trips the check, split that page into a parent page beside a folder of the
+same name rather than raising it.
 ```
 
 `EXCEPTIONS` maps a page to the reason it is allowed over the limit. **It is empty, and is meant to stay empty.** It exists for a page whose length is not a choice — generated content, say — and an entry in it is a decision for a human to make, not a way past a red gate.

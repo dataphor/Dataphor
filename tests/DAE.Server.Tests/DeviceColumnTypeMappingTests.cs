@@ -202,11 +202,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// they are: still accepted, still mapped, harmless because the two switches agree about them.
 		/// </para>
 		/// <para>
-		/// boolean maps to System.Boolean, which is what the device does rather than what it should do: System.Boolean
-		/// on this device is SQLDevice.SQLBoolean, whose native type is integer, so a column reconciled from a server's
-		/// boolean arrives as a D4 column the device then writes and compares as an integer, which PostgreSQL refuses -
-		/// bug-pgsql-device-boolean-column-is-an-integer. The case records today's answer, so that fix has to change it
-		/// deliberately.
+		/// boolean is excluded, and that is a limitation the device chooses rather than a name it overlooked: a
+		/// PostgreSQL server does report boolean, and System.Boolean on this device is SQLDevice.SQLBoolean, whose
+		/// native type is integer. The shared SQL layer writes a D4 Boolean as the integer 0 or 1 - a Boolean used as a
+		/// truth value becomes <c>&lt;column&gt; = 1</c> - and PostgreSQL converts between boolean and integer in
+		/// neither direction, so a column adopted from a server's boolean could be read and ordered by and nothing
+		/// else. The integer column this device creates for a D4 Boolean is a compatibility surface and stays an
+		/// integer, which docs/architecture/devices/postgresql-device.md records, so the adopted column is left out and named in the
+		/// reconciled table variable's Storage.ExcludedColumns tag instead - LivePGSQLDeviceTest has that half, against
+		/// a real server. feat-pgsql-device-native-boolean-columns is where taking the column would come from.
 		/// </para>
 		/// <para>
 		/// binary is excluded, which is the correction of a defect rather than a limitation: its arm resolved the D4
@@ -220,7 +224,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </remarks>
 		private static readonly ColumnTypeCase[] PGSQLCases =
 		[
-			ColumnTypeCase.Mapped("boolean", "System.Boolean"),
 			ColumnTypeCase.Mapped("smallint", "System.Short"),
 			ColumnTypeCase.Mapped("int", "System.Integer"),
 			ColumnTypeCase.Mapped("integer", "System.Integer"),
@@ -255,6 +258,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ColumnTypeCase.Excluded("binary"),
 			ColumnTypeCase.Excluded("time with time zone"),
 			ColumnTypeCase.Excluded("timestamp with time zone"),
+			ColumnTypeCase.Excluded("boolean"),
 			ColumnTypeCase.Excluded("json"),
 		];
 
