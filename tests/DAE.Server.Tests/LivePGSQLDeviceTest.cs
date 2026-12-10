@@ -919,6 +919,100 @@ end;
 		}
 
 		/// <summary>
+		/// The table the text-column case below adopts, in lower case because the create statement does not quote the name
+		/// and PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string TextColumnTableName = "textcolumnreadtest";
+
+		/// <summary>
+		/// How many characters that table's one row holds: more than the 8,000 the device's read map used to cast the column
+		/// down to, by enough that a truncation cannot be mistaken for anything else.
+		/// </summary>
+		private const int TextColumnLength = 9000;
+
+		/// <summary>
+		/// That table and its one row, created on the server rather than through the device: a PostgreSQL <c>text</c> column,
+		/// which has no length bound, holding a value longer than any bounded character type on this device could carry.
+		/// repeat() builds the value on the server, so that nothing about the length depends on how a literal of that size
+		/// travels through the device's parameter handling.
+		/// </summary>
+		private static readonly string CreateTheTextTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null primary key, note text not null)');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, repeat(''x'', {3}))');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				TextColumnTableName,
+				TextColumnLength
+			);
+
+		/// <summary>
+		/// A value in a PostgreSQL <c>text</c> column arrives in the engine whole when it is read as a <c>String</c>. It did
+		/// not: the device mapped <c>SQLDevice.SQLText.ReadValue</c> to a cast to <c>varchar(8000)</c> - a width copied from
+		/// the SQL Server device, where 8000 is T-SQL's widest single-byte type and means nothing in PostgreSQL - and
+		/// PostgreSQL truncates rather than raising on an explicit cast to a length-bounded character type, so a longer value
+		/// came back with its tail cut off and nothing reported (bug-pgsql-device-truncates-a-text-column-on-read). The map
+		/// is the bare column now.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The golden corpus pins the SQL this emits, for both devices and without a server; only this case says that the
+		/// characters survive the whole way into the engine. The read goes through an <c>add</c> rather than a plain select
+		/// because a plain select of such a column emits the column bare and the engine reads the value as a deferred stream,
+		/// which is the shape that was never short - the representation's read accessor is what an application reaches for a
+		/// <c>String</c>, and is where the cast was.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture
+		/// shares one database with the device-coverage corpus.
+		/// </para>
+		/// <para>
+		/// Measured 2026-12-09 against PostgreSQL 16.2, both ways: with the old map in place this case reads 8,000 of the
+		/// 9,000 characters and fails, and with the map it has now it reads all 9,000. The libraries this fixture runs
+		/// against are copied into the test output when the test project is built, so re-measuring the old behaviour means
+		/// rebuilding this project after patching the device script, not only the device.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceReadsAWholeTextColumnAsAString()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a PostgreSQL text column longer than 8,000 characters as a String"));
+
+			_instance.ExecuteScript(CreateTheTextTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(TextColumnTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(TextColumnTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", TextColumnTableName));
+
+				Schema.TableVarColumn id = ColumnByStorageName(tableVar, "id");
+				Schema.TableVarColumn note = ColumnByStorageName(tableVar, "note");
+
+				object value =
+					_instance.Evaluate
+					(
+						String.Format("({0} add {{ ({1}).ReadValue() S }})[1 by {{ {2} }}].S", tableVar.Name, note.Name, id.Name)
+					);
+				Assert.That(value, Is.InstanceOf<string>(), "reading the text column as a String did not produce a string.");
+				Assert.That
+				(
+					((string)value).Length,
+					Is.EqualTo(TextColumnLength),
+					"the value read out of the text column is not the length it was stored at; the device truncated it."
+				);
+			}
+			finally
+			{
+				DropTheTable(TextColumnTableName);
+			}
+		}
+
+		/// <summary>
 		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
 		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
 		/// table; see the case above for why the whole device is not reconciled.

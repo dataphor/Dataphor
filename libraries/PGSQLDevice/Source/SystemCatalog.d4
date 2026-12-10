@@ -661,7 +661,18 @@ begin
 
 			create type SQLDevice.SQLText class "PostgreSQLDevice.PostgreSQLText" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.SQLText(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }},
-			create operator SQLDevice.SQLText.ReadValue(SQLDevice.SQLText) static tags {{ Storage.TranslationString = "cast({{0}} as varchar(8000))", DAE.IsSystem = "true" }},
+			// The bare column, not a cast: PostgreSQL text has no length bound, and an explicit cast to a
+			// length-bounded character type truncates rather than raising - so the cast to varchar(8000) this line
+			// carried, copied from the SQL Server device where 8000 is T-SQL's widest single-byte width, dropped every
+			// character past the eight thousandth of a longer value with nothing reported
+			// (bug-pgsql-device-truncates-a-text-column-on-read; measured against PostgreSQL 16.2, a 9,000-character
+			// value read back as 8,000). The SQL Server device next door keeps its cast to nvarchar(max) on the
+			// equivalent line deliberately: T-SQL ntext cannot be compared or used in most expression positions at
+			// all, where PostgreSQL text can be compared, ordered and indexed like any other character type. The two
+			// lines are meant to differ. A cast to text measures identically to the bare column and was not taken: it
+			// emits a no-op cast on every pushed-down read and would differ from this device's own System.String map
+			// above, for no gain.
+			create operator SQLDevice.SQLText.ReadValue(SQLDevice.SQLText) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.SQLText.WriteValue(SQLDevice.SQLText, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.iLike(SQLDevice.SQLText, System.String) class "SQLDevice.SQLLike" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator SQLDevice.iIndexer(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }},

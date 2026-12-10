@@ -217,8 +217,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// reaches a customer's database.
 		/// </summary>
 		/// <remarks>
-		/// Only system scalar types appear, so that the corpus compiles on every SQL device rather than naming one
-		/// device's own types. Employee.Name carries an explicit Storage.Length tag and Employee.Nickname carries none,
+		/// Only types every SQL device has appear, so that the corpus compiles on every device rather than naming one
+		/// device's own types: the system scalar types, and SQLDevice.SQLText, which is a catalog type of the SQLDevice
+		/// library that every case's libraries already include and that each device declares as its own unbounded
+		/// character type. Employee.Name carries an explicit Storage.Length tag and Employee.Nickname carries none,
 		/// so that the generated column list shows both the tag and the device's default string width - which is the
 		/// device's documented mapping, not a defect.
 		/// </remarks>
@@ -298,6 +300,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	{
 		ID : Integer,
 		Note : String tags { Storage.Length = ""-1"" },
+		key { ID }
+	};"
+			),
+			// A column of the device's own unbounded text type, which reaches D4 either by reconciliation of a PostgreSQL
+			// text or a SQL Server ntext column or, as here, by name. It is in the corpus so that what each device declares
+			// such a column as, and what it emits to read one as a String (Query.Extend.TextRead below), stop being
+			// untested: the PostgreSQL device read one through a cast to varchar(8000) and so truncated every longer value
+			// (bug-pgsql-device-truncates-a-text-column-on-read).
+			// NOTE: the SQL Server golden for this case prints ntext, which is what MSSQLDevice.MSSQLText declares today.
+			// That is current behaviour and deliberate, not a fresh defect: the type name is a compatibility surface, and
+			// Microsoft deprecates ntext rather than removing it. Changing it would need its own ticket.
+			new TranslationCase
+			(
+				"Table.TextColumn",
+				TranslationCaseKind.Statement,
+				@"create table TextColumn
+	in " + DeviceName + @"
+	{
+		ID : Integer,
+		Note : SQLDevice.SQLText,
 		key { ID }
 	};"
 			),
@@ -404,6 +426,12 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// cases for the first time as well.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
 			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V }"),
+			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
+			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
+			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's
+			// truncating cast went unnoticed for so long. The same map is what a restriction or a join over such a column
+			// goes through, so this one case pins all of them.
+			new TranslationCase("Query.Extend.TextRead", TranslationCaseKind.Query, "TextColumn add { (Note).ReadValue() S }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
 			// Reading the table whose inferred key has no columns, which is what makes narrowing a key to nothing safe
 			// rather than a way to create a table that can never be read: the select carries no order by, so nothing asks
