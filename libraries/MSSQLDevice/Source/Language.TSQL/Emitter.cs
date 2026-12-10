@@ -53,10 +53,11 @@ namespace Alphora.Dataphor.DAE.Language.TSQL
 		// to learn and should not acquire for this.
 		protected override void EmitValueExpression(ValueExpression expression)
 		{
+			// The prefix is written in front of the literal the base emitter writes rather than beside a literal of this method's
+			// own, so that how a literal is quoted - and how an apostrophe inside one is escaped - goes on being stated once.
 			if ((expression.Token == TokenType.String) && (expression.Value != null) && NeedsAUnicodeLiteral((string)expression.Value))
-				Append("N'" + ((string)expression.Value).Replace("'", "''") + "'");
-			else
-				base.EmitValueExpression(expression);
+				Append("N");
+			base.EmitValueExpression(expression);
 		}
 
 		/// <summary>Whether the given string literal holds a character a varchar literal could lose: anything above ASCII.</summary>
