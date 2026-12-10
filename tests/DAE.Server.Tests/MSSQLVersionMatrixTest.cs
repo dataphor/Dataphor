@@ -541,6 +541,39 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		}
 
 		/// <summary>
+		/// A restriction whose comparison value is a literal rather than a parameter finds the row it names, even where the value
+		/// holds characters outside ASCII.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-mssql-device-sends-single-byte-string-literals, the third arm of K47: before the fix this
+		/// counted 0 rows, not 1. The device pushes such a literal into the statement as its text between apostrophes, and T-SQL
+		/// reads a literal written that way as a varchar - the server converts it to the database collation's code page while it
+		/// parses the statement, so every character the code page has no room for became a question mark before the comparison
+		/// happened. The column holds the probe (the case above) and the literal no longer did, so the two disagreed. The literal
+		/// now carries T-SQL's N prefix where it holds a character outside ASCII (TSQLTextEmitter.EmitValueExpression), and the
+		/// two translation goldens of Query.Restrict.NonASCIIStringLiteral are what pin that text.
+		/// </para>
+		/// <para>
+		/// A count rather than a read of the value, so that the failure is the row not being found rather than an exception from
+		/// an empty result - the value itself is what the case above reads. There is deliberately no case asserting that the
+		/// single-byte Legacy column matches the same literal: it matched before only because both halves were mangled alike, and
+		/// after the fix the column honestly does not contain that text. What must not rot about that column is the type it was
+		/// declared, which AStorageDomainNameTagStillAsksForASingleByteColumn holds.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ARestrictionOnANonASCIILiteralFindsItsRow()
+		{
+			Assert.That
+			(
+				_instance.Evaluate(String.Format("Count({0} where Name = \"{1}\")", QualifiedCreatedTableName, TextProbe)),
+				Is.EqualTo(1),
+				"a restriction comparing a column against a non-ASCII literal found no row of a table that holds the value."
+			);
+		}
+
+		/// <summary>
 		/// The per-column opt-out works: a Storage.DomainName tag naming a single-byte type is what the device declares, so a
 		/// deployment that does not want its text storage to double can ask for the columns it had.
 		/// </summary>

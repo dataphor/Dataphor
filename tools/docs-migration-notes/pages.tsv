@@ -82,7 +82,7 @@ docs/migration-notes/devices-and-connections.md	08865fc5f2d5	The `PGSQLDevice` l
 docs/migration-notes/devices-and-connections.md	a9d2319cf01c	What an application can see in the PostgreSQL
 docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
 docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
-docs/migration-notes/devices-and-connections.md	591ed1499ef8	Text written to SQL Server through the SQL
+docs/migration-notes/devices-and-connections.md	7a7bf9a47cbd	Text written to SQL Server through the SQL
 docs/migration-notes/forms-and-the-windows-client.md	e1aac86594b7	Form documents (`.dfd`, `.dfdx`), node type tables (`.dnt`)
 docs/migration-notes/forms-and-the-windows-client.md	481645291ad5	The order chooser of a derived browse form
 docs/migration-notes/forms-and-the-windows-client.md	de0e0180ef95	Opening a file held in a `DBFile` control

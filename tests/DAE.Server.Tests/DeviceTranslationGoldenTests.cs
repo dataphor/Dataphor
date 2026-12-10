@@ -363,6 +363,15 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 		[
 			new TranslationCase("Query.Table", TranslationCaseKind.Query, "Employee"),
 			new TranslationCase("Query.Restrict.StringLiteralWithQuote", TranslationCaseKind.Query, @"Employee where Name = ""O'Brien"""),
+			// The two arms of the SQL Server device's Unicode literal condition, which only a pair of cases can state: the case
+			// above holds an ASCII literal and its SQL Server golden must stay bare, and this one holds the same Chinese, Greek
+			// and Cyrillic probe the live Unicode fixtures use and its SQL Server golden must carry T-SQL's N prefix. Without the
+			// prefix the server reads the literal as a varchar and converts it to the database collation's code page while it
+			// parses the statement, so the comparison is made against question marks and matches no row of the nvarchar column the
+			// device now creates (bug-mssql-device-sends-single-byte-string-literals). The prefix is T-SQL's alone - PostgreSQL
+			// literals are already Unicode - so the PostgreSQL goldens of both cases are bare, which is what pins the prefix to the
+			// one device.
+			new TranslationCase("Query.Restrict.NonASCIIStringLiteral", TranslationCaseKind.Query, @"Employee where Name = ""中文 αβγ Привет é"""),
 			new TranslationCase("Query.Restrict.Comparison", TranslationCaseKind.Query, "Employee where Salary > $1000.00"),
 			new TranslationCase("Query.Restrict.Precedence", TranslationCaseKind.Query, "Employee where (ID = 1) or ((ID = 2) and (Department_ID = 3))"),
 			new TranslationCase("Query.Restrict.Nil", TranslationCaseKind.Query, "Employee where IsNil(Department_ID)"),
