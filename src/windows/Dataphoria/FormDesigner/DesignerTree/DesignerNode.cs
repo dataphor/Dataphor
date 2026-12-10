@@ -175,31 +175,39 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             DesignerTree.Modified();
         }
 
+        /// <summary> Puts a new element into the form's tree at the drop position and builds the designer's rows for it. </summary>
+        /// <remarks>
+        /// The element is named in between, and in that order for two reasons: a copied container's own nodes count
+        /// towards name uniqueness only once they are reachable from the host, without which two of them can be given
+        /// the same name; and each row takes its text from the name it finds when it is built.
+        /// </remarks>
         private DesignerNode PlaceNewNode(INode node, DropLinePosition position)
         {
-            DesignerNode designerNode;
+            DesignerNode rowParent;
             int index;
             switch (position)
             {
                 case DropLinePosition.OnNode :
+                    rowParent = this;
+                    index = Nodes.Count;
                     Node.Children.Add(node);
-                    designerNode = AddNode(node);
                     break;
                 case DropLinePosition.AboveNode :
+                    rowParent = Parent;
                     index = Parent.Nodes.IndexOf(this);
                     Node.Parent.Children.Insert(index, node);
-                    designerNode = Parent.InsertNode(index, node);
                     break;
                 case DropLinePosition.BelowNode :
+                    rowParent = Parent;
                     index = Parent.Nodes.IndexOf(this) + 1;
                     Node.Parent.Children.Insert(index, node);
-                    designerNode = Parent.InsertNode(index, node);
                     break;
                 default :
-                    System.Diagnostics.Debug.Fail("Invalid DropLinePosition passed to CopyFromNode()");
-                    designerNode = null;
-                    break;
+                    System.Diagnostics.Debug.Fail("Invalid DropLinePosition passed to PlaceNewNode()");
+                    return null;
             }
+            RecursiveGetUniqueName(node);
+            DesignerNode designerNode = rowParent.InsertNode(index, node);
             TreeView.SelectedNode = designerNode;
             designerNode.ExpandAll();
             return designerNode;
@@ -211,9 +219,10 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             using (MemoryStream stream = new MemoryStream())
             {
                 BOP.Serializer serializer = DesignerTree.FormDesigner.FrontendSession.CreateSerializer();
-                // As CopyToClipboard does: without this the serializer drops every attribute naming an element outside the
-                // copy, so a copied grid would arrive with no source. The deserializer below resolves such a name against
-                // the live tree, so the copy keeps the setting its author wrote.
+                // As CopyToClipboard does: otherwise the serializer drops every attribute naming an element outside the
+                // copy, and a copied grid arrives with no source; the deserializer below resolves such a name instead.
+                // NOTE: it resolves as it reads, so a reference to an element inside the copy but written after it binds to
+                // the original. Paste has always done this; deferring to BOP.Deserializer's fixup pass would fix both.
                 serializer.RemoveReferencesToObjectsNotSerialized = false;
                 serializer.Serialize(stream, source.Node);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, serializer.Errors, true);
@@ -223,8 +232,6 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
                 node = (INode)deserializer.Deserialize(stream, null);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, deserializer.Errors, true);
             }
-            RecursiveGetUniqueName(node);
-
             PlaceNewNode(node, position);
             DesignerTree.Modified();
         }
@@ -291,7 +298,6 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             INode node = (INode)DesignerTree.FormDesigner.FrontendSession.NodeTypeTable.CreateInstance(item.ClassName);
             try
             {
-                Node.HostNode.GetUniqueName(node);
                 PlaceNewNode(node, position).Rename();
             }
             catch

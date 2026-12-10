@@ -26,6 +26,7 @@ using Alphora.Dataphor.TestFixtures;
 
 using DesignerForm = Alphora.Dataphor.Dataphoria.FormDesigner.FormDesigner;
 using DropLinePosition = Alphora.Dataphor.Dataphoria.FormDesigner.DropLinePosition;
+using PaletteItem = Alphora.Dataphor.Dataphoria.FormDesigner.PaletteItem;
 using WindowsSession = Alphora.Dataphor.Frontend.Client.Windows.Session;
 
 namespace Alphora.Dataphor.UI.Tests
@@ -77,6 +78,22 @@ namespace Alphora.Dataphor.UI.Tests
 			"  <source bop:name=\"Source1\" expression=\"table { row { 1 ID } }\" />\r\n" +
 			"  <column bop:name=\"Root\">\r\n" +
 			"    <grid bop:name=\"Grid\" source=\"Source1\" />\r\n" +
+			"    <column bop:name=\"Target\" />\r\n" +
+			"  </column>\r\n" +
+			"</interface>";
+
+		/// <summary>
+		/// A form holding a container of two elements whose names differ only by a trailing number, and a sibling
+		/// container to copy that container onto: naming a copied element walks back over trailing numbers, so this is
+		/// the shape in which two copied elements can both arrive at the same name.
+		/// </summary>
+		private const string SiblingDocument =
+			"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Siblings\" text=\"Siblings form\">\r\n" +
+			"  <column bop:name=\"Root\">\r\n" +
+			"    <column bop:name=\"Group\">\r\n" +
+			"      <statictext bop:name=\"Text\" text=\"first\" />\r\n" +
+			"      <statictext bop:name=\"Text1\" text=\"second\" />\r\n" +
+			"    </column>\r\n" +
 			"    <column bop:name=\"Target\" />\r\n" +
 			"  </column>\r\n" +
 			"</interface>";
@@ -237,9 +254,8 @@ namespace Alphora.Dataphor.UI.Tests
 				Deserializer deserializer = _frontendSession.CreateDeserializer();
 				INode root = (INode)deserializer.Deserialize(BoundDocument, _frontendSession.NodeTypeTable.CreateInstance(RootClassName));
 
-				// Into the host's tree rather than owned by it, as the designer does when it loads a document: the copy
-				// resolves the names it keeps by searching the host, so the elements it names have to be reachable from there.
-				host.Children.Add(root);
+				// The copy resolves the names it keeps by searching the host, so the form has to be in the host's tree.
+				root.Owner = host;
 
 				DesignerTree tree = new DesignerTree();
 				try
@@ -273,6 +289,106 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				host.Dispose();
 			}
+		}
+
+		/// <summary>
+		/// Every element in a copied container is given a name of its own: a form cannot carry two elements of the same
+		/// name, because a setting naming one of them - and the designer's own search - resolves to whichever comes
+		/// first in the tree.
+		/// </summary>
+		[Test]
+		public void CopyingAContainerGivesEveryCopiedElementItsOwnName()
+		{
+			IHost host = _frontendSession.CreateHost();
+			try
+			{
+				Deserializer deserializer = _frontendSession.CreateDeserializer();
+				INode root = (INode)deserializer.Deserialize(SiblingDocument, _frontendSession.NodeTypeTable.CreateInstance(RootClassName));
+				root.Owner = host;
+
+				DesignerTree tree = new DesignerTree();
+				try
+				{
+					tree.FormDesigner = _designer;
+					DesignerNode rootNode = tree.AddNode(root);
+
+					DesignerNode source = FindNode(rootNode, "Group");
+					DesignerNode target = FindNode(rootNode, "Target");
+
+					target.CopyFromNode(source, DropLinePosition.OnNode);
+
+					List<string> names = new List<string>();
+					CollectNames(root, names);
+					Assert.That
+					(
+						names, Is.Unique,
+						"the copy gave two elements the same name, so a setting naming one of them resolves to the wrong element"
+					);
+				}
+				finally
+				{
+					tree.Dispose();
+				}
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// An element dropped from the palette is given a name too: the drop and the copy share the step that puts a new
+		/// element into the tree, and the row the user is about to type a name into shows the name it was given.
+		/// </summary>
+		[Test]
+		public void DroppingAPaletteItemNamesTheNewElement()
+		{
+			IHost host = _frontendSession.CreateHost();
+			try
+			{
+				Deserializer deserializer = _frontendSession.CreateDeserializer();
+				INode root = (INode)deserializer.Deserialize(Document, _frontendSession.NodeTypeTable.CreateInstance(RootClassName));
+				root.Owner = host;
+
+				DesignerTree tree = new DesignerTree();
+				try
+				{
+					tree.FormDesigner = _designer;
+					DesignerNode rootNode = tree.AddNode(root);
+					DesignerNode target = FindNode(rootNode, "Target");
+
+					PaletteItem item = new PaletteItem();
+					item.ClassName = "StaticText";
+
+					target.AddNew(item, DropLinePosition.OnNode);
+
+					Assert.That(target.Node.Children.Count, Is.EqualTo(1), "the target did not gain the element");
+					INode added = target.Node.Children[0];
+					Assert.That(added.Name, Is.Not.Null.And.Not.Empty, "the new element was not given a name");
+					Assert.That(target.Nodes.Count, Is.EqualTo(1), "the designer's tree does not show the new element");
+					Assert.That
+					(
+						((DesignerNode)target.Nodes[0]).Text, Does.Contain(added.Name),
+						"the row the user types into does not show the name the element was given"
+					);
+				}
+				finally
+				{
+					tree.Dispose();
+				}
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>The names of the element and of everything under it, in tree order.</summary>
+		private static void CollectNames(INode node, List<string> names)
+		{
+			names.Add(node.Name);
+			foreach (INode child in node.Children)
+				CollectNames(child, names);
 		}
 
 		/// <summary>The designer node for the element of the given name, which is the row a user would drag.</summary>
