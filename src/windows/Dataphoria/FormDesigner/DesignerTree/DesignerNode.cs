@@ -211,7 +211,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             using (MemoryStream stream = new MemoryStream())
             {
                 BOP.Serializer serializer = DesignerTree.FormDesigner.FrontendSession.CreateSerializer();
-                serializer.Serialize(stream, source);
+                serializer.Serialize(stream, source.Node);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, serializer.Errors, true);
                 stream.Position = 0;
                 BOP.Deserializer deserializer = DesignerTree.FormDesigner.FrontendSession.CreateDeserializer();
