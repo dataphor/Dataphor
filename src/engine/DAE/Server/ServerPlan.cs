@@ -464,12 +464,27 @@ namespace Alphora.Dataphor.DAE.Server
 		/// That is the invariant being protected; Open cannot reach that state anyway, since SetActiveCursor refuses a second
 		/// cursor from one plan (ServerException.Codes.PlanCursorActive), so the guard is Evaluate's.
 		/// </para>
+		/// <para>
+		/// Skipped too for a plan marked <see cref="IsServerInternal"/>; that property says why.
+		/// </para>
 		/// </remarks>
 		private void RecompileIfStale(DataParams paramsValue)
 		{
-			if ((ActiveCursor == null) && (SourceStatement != null) && IsStale)
+			if (!IsServerInternal && (ActiveCursor == null) && (SourceStatement != null) && IsStale)
 				_process.RecompileExpressionPlan(this, paramsValue);
 		}
+
+		// IsServerInternal
+		/// <summary>True for a plan the server prepares over a session table of its own; such a plan is never recompiled as stale.</summary>
+		/// <remarks>
+		/// The deferred-constraint check tables (ServerCheckTable) are the case: their plans select from a session table the
+		/// server created with a fixed shape, and are prepared in the global context, which RecompileExpressionPlan does not
+		/// reproduce - it compiles in the process's context at the time of use. A recompilation therefore has nothing to bring
+		/// up to date and can only fail, and it does: those plans are last opened while a process is being disposed, after
+		/// the rollback of a failed library registration has taken the library's types out of the catalog, and the error
+		/// the recompilation raised escaped ServerProcess.Dispose and replaced the error the registration had raised.
+		/// </remarks>
+		internal bool IsServerInternal { get; set; }
 		
 		/// <summary>Raises error 106214 unless the given compilation describes the same result as the one this plan has published.</summary>
 		/// <remarks>
