@@ -14,7 +14,7 @@ Every element on a form reports the size it would like, and a container shares o
 
 The element is a `TitledElement`, whose `GetControlNaturalWidth()` returns 0 unless a descendant overrides it. The two other `TitledElement` descendants that are not `AlignedElement`s do override it - `File` and `Image` both answer a real width - and `AlignedElement` answers `CharacterWidths.DotsFor(_width)`, what the author's declared count of characters costs in the control's own font. `TextEditor` overrides the three height members (`GetControlNaturalHeight`, `GetControlMinHeight`, `GetControlMaxHeight`, all from its `height` attribute in rows of text) and none of the width ones. So the whole of a text editor's natural width is whatever its *title* needs, and its minimum width is one average character.
 
-Measured 2026-12-09 on `ProbeControls`, offscreen, through the running client (the recipe is in `tickets/implement/bug-static-text-and-trigger-captions-are-cut.md`), at 96 dots per inch:
+Measured 2026-12-09 on `ProbeControls`, offscreen, through the running client (the recipe is in the `bug-static-text-and-trigger-captions-are-cut` ticket, under "How to measure the running form again"), at 96 dots per inch:
 
 - `NotesEditor`, a `texteditor` with `title="&Notes"` and `height="6"`, reports minimum {51, 65}, natural {51, 155} and maximum {1924, 1066}. The 51 is its title label (47 dots) plus its margins (4).
 - Sharing a `row` 430 dots wide with a `file` and an `image`, it is handed **65 dots**, of which 17 go to the vertical scroll bar: a text area 48 dots wide, about four characters of the Courier New 10 point the editor draws in, for a value 343 dots long. On screen it reads "Type".
