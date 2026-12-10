@@ -37,18 +37,22 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <em>below</em> its natural size so that a short container may squeeze it.
 	/// </para>
 	/// <para>
-	/// Each case asserts the rectangle the container handed the element against the element's own measurement of its
-	/// own text, taken from a real control of the fixture's own, rather than against a dot count written in here - so
+	/// Each case asserts the room the element ended up with against the element's own measurement of its own text,
+	/// taken from a real control of the fixture's own, rather than against a dot count written in here - so
 	/// the case is a statement about the code and not about the font or the display of the machine running it, for the
 	/// reason <see cref="CharacterWidthTest"/> gives at more length.
 	/// </para>
 	/// <para>
-	/// Both elements need a host for exactly two things, and nothing else here is stood in for: the control they draw
-	/// on, which activation creates and the fixture hands them instead, and <c>InternalLayout</c>, which assigns to
-	/// that control and is overridden to record the rectangle - the same shape, for the same reason, as
-	/// <c>ScheduleElementSizeTest.RecordingSchedule</c>. The sizes under test are the shipped
-	/// <c>InternalNaturalSize</c>, <c>MinSize</c> and <c>MaxSize</c>, and the allocation is the shipped
-	/// <c>Column.InternalLayout</c>, <c>Row.InternalLayout</c> and <c>ContainerElement.AllocateProportionally</c>.
+	/// Both elements need a host for one thing, which the fixture hands them instead: the control they draw on, which
+	/// activation creates. The sizes under test are the shipped <c>InternalNaturalSize</c>, <c>MinSize</c> and
+	/// <c>MaxSize</c>, and the allocation is the shipped <c>Column.InternalLayout</c>, <c>Row.InternalLayout</c> and
+	/// <c>ContainerElement.AllocateProportionally</c>. The trigger's own <c>InternalLayout</c> - which aligns within
+	/// the space it was given and clamps the height back to its natural height before assigning to the button - runs
+	/// too, and the case reads the button's resulting bounds, so what is asserted is what would be drawn. The static
+	/// text's <c>InternalLayout</c> is the assignment alone and is overridden to record the rectangle instead, the same
+	/// shape as <c>ScheduleElementSizeTest.RecordingSchedule</c>: a label left at the <c>AutoSize</c> that activation
+	/// turns off would size itself to its text whatever it was assigned, which would make the assertion true by
+	/// construction.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -83,9 +87,9 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 		}
 
-		/// <summary> A trigger drawing on a button of the fixture's own, with its one host-dependent member replaced by
-		/// a recorder. </summary>
-		private class RecordingTrigger : Trigger
+		/// <summary> A trigger drawing on a button of the fixture's own - the one piece of activation state it is given
+		/// rather than making. Its layout is the shipped one, so the case reads the button's bounds. </summary>
+		private class DormantTrigger : Trigger
 		{
 			// The button is the one piece of activation state a subclass cannot reach: Trigger keeps it in a private
 			// field whose only setter registers the control with the host session, and its natural size reads that
@@ -95,11 +99,9 @@ namespace Alphora.Dataphor.UI.Tests
 				typeof(Trigger).GetField("_button", BindingFlags.Instance | BindingFlags.NonPublic)
 					?? throw new InvalidOperationException("Trigger no longer holds its button in a private field named _button");
 
-			public Rectangle LaidOutTo;
-
 			/// <param name="button"> The button the element draws on, with its caption already set; the caller owns it.
 			/// </param>
-			public RecordingTrigger(ExtendedButton button)
+			public DormantTrigger(ExtendedButton button)
 			{
 				_buttonField.SetValue(this, button);
 
@@ -107,11 +109,6 @@ namespace Alphora.Dataphor.UI.Tests
 				// caption's accelerator through the parent form, which a dormant node has none of.
 				using (Graphics graphics = button.CreateGraphics())
 					_textPixelSize = Size.Ceiling(graphics.MeasureString(button.Text, button.Font));
-			}
-
-			protected override void InternalLayout(Rectangle bounds)
-			{
-				LaidOutTo = bounds;
 			}
 		}
 
@@ -183,16 +180,17 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				using (Row row = new Row())
 				{
-					List<RecordingTrigger> triggers = new List<RecordingTrigger>();
 					foreach (string caption in captions)
 					{
 						ExtendedButton button = new ExtendedButton();
 						buttons.Add(button);
 						button.Text = caption;
 
-						RecordingTrigger trigger = new RecordingTrigger(button);
-						triggers.Add(trigger);
-						row.Children.Add(trigger);
+						// So that a button the layout never reached fails rather than passing on the default size a
+						// Windows Forms button is born with, which is wide enough for the shorter captions here.
+						button.Size = Size.Empty;
+
+						row.Children.Add(new DormantTrigger(button));
 					}
 
 					Size asked = row.NaturalSize;
@@ -213,8 +211,8 @@ namespace Alphora.Dataphor.UI.Tests
 								TextFormatFlags.SingleLine | TextFormatFlags.NoPadding
 							);
 
-						Assert.That(triggers[i].LaidOutTo.Width, Is.GreaterThanOrEqualTo(drawn.Width), "the trigger captioned \"" + captions[i] + "\" was laid out narrower than its caption, so the caption is cut");
-						Assert.That(triggers[i].LaidOutTo.Height, Is.GreaterThanOrEqualTo(drawn.Height), "the trigger captioned \"" + captions[i] + "\" was laid out shorter than its caption");
+						Assert.That(buttons[i].Width, Is.GreaterThanOrEqualTo(drawn.Width), "the trigger captioned \"" + captions[i] + "\" was laid out narrower than its caption, so the caption is cut");
+						Assert.That(buttons[i].Height, Is.GreaterThanOrEqualTo(drawn.Height), "the trigger captioned \"" + captions[i] + "\" was laid out shorter than its caption");
 					}
 				}
 			}
