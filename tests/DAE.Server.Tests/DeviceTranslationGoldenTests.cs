@@ -155,6 +155,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		public const string OtherDeviceTableName = "NotInDevice";
 
+		/// <summary>The table outside the golden device that is keyed both over a column the device can compare and over one it cannot.</summary>
+		public const string TwoKeySourceTableName = "TwoKeySource";
+
+		/// <summary>The table in the golden device copied from <see cref="TwoKeySourceTableName"/>.</summary>
+		public const string CopiedFromTwoKeysTableName = "CopiedFromTwoKeys";
+
 		/// <summary>The D4 library the device's class comes from (MSSQLDevice), which is also the library the corpus is created in.</summary>
 		protected abstract string DeviceLibraryName { get; }
 
@@ -555,6 +561,14 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			Execute(CreateDeviceStatement);
 			Execute(String.Format("create table {0} {{ ID : Integer, key {{ ID }} }};", OtherDeviceTableName));
 
+			// The pair that shows a copied key being dropped whole rather than trimmed. The source is outside the golden
+			// device, where a key over a picture column is legal, and carries two keys of which the device can hold only
+			// one; TheKeyCopiedFromAnExpressionIsNarrowedToWhatTheDeviceCanHold reads what the copy kept. They are here
+			// rather than in the corpus because the SQL is the same either way - a trimmed key would be a key of no
+			// columns, which gets no index - so a golden of theirs would restate Table.CreateFromKeyless and show nothing.
+			Execute(String.Format("create table {0} {{ TID : Integer, TPayload : Binary, key {{ TID }}, key {{ TPayload }} }};", TwoKeySourceTableName));
+			Execute(String.Format("create table {0} in {1} from ({2});", CopiedFromTwoKeysTableName, DeviceName, TwoKeySourceTableName));
+
 			foreach (TranslationCase statementCase in Cases().Where(translationCase => translationCase.Kind == TranslationCaseKind.Statement))
 			{
 				Execute("SQLRecorderClear();");
@@ -866,8 +880,10 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 		/// <remarks>
 		/// A whole key is dropped rather than trimmed, because trimming would be a stronger constraint than the source's
 		/// and could displace a sibling key the device can hold; Compiler.NarrowCopiedKeysToWhatTheDeviceCanHold's remark
-		/// is where that reasoning is. The three tables are the corpus's own, created by the statement cases in the
-		/// fixture's set-up, and the key of the third one is also the key whose enforcement its golden shows.
+		/// is where that reasoning is. The first three tables are the corpus's own, created by the statement cases in the
+		/// fixture's set-up, and the key of the third one is also the key whose enforcement its golden shows. The fourth
+		/// is the one pair the set-up creates outside the corpus, and it is the only one of the four that tells dropping a
+		/// key from trimming it: the other three end up with the same key either way.
 		/// </remarks>
 		[Test]
 		public void TheKeyCopiedFromAnExpressionIsNarrowedToWhatTheDeviceCanHold()
@@ -891,6 +907,22 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 				EvaluateString("Script(ObjectName('CreateFromKeylessWithRow'))"),
 				Does.Contain("key { .PID }"),
 				"The table whose golden shows the key being checked before its row was inserted must be the one keyed over the Integer column, or that golden pins the enforcement of some other key."
+			);
+
+			string copiedFromTwoKeys = EvaluateString(String.Format("Script(ObjectName('{0}'))", CopiedFromTwoKeysTableName));
+
+			Assert.That
+			(
+				copiedFromTwoKeys,
+				Does.Contain("key { .TID }"),
+				"A table copied from a source keyed both over an Integer column and over a Binary one must keep the Integer key: it is the one key of the two the device can hold."
+			);
+
+			Assert.That
+			(
+				copiedFromTwoKeys,
+				Does.Not.Contain("key {  }"),
+				"The key the device cannot hold must be dropped whole, not trimmed to the columns it can: trimming the Binary column out of it leaves a key of no columns, which says the table holds one row, beside a perfectly good key over the Integer column."
 			);
 		}
 
