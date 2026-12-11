@@ -419,13 +419,19 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// restriction on a selector is where the defect this pair was added for showed: the device declares a D4
 			// Time column as a PostgreSQL time, and every translation over it used to be written against a timestamp
 			// on 1900-01-01, which PostgreSQL will not compare with a time at all
-			// (bug-pgsql-device-time-is-timestamp). The extend covers the five maps a restriction never reaches - a
-			// component read, the rendered string, a write accessor, the Time part of a DateTime, and the String
-			// conversion - because what each one emits is the whole of what is wrong or right about it, and no
-			// fixture without a database server could see it before. The SQL Server side is pinned by the same two
-			// cases for the first time as well.
+			// (bug-pgsql-device-time-is-timestamp). The extend covers the maps a restriction never reaches - a
+			// component read, a write accessor, the Time part of a DateTime, the String conversion, and every map
+			// that renders a date or a time of day as text - because what each one emits is the whole of what is
+			// wrong or right about it, and no fixture without a database server could see it before. The SQL Server
+			// side is pinned by the same two cases for the first time as well.
+			// The six rendering columns - S, TC, RS, TS, RD and TD, the ReadAsString and ToString maps over each of
+			// Time, DateTime and Date - are together the whole of what bug-mssql-device-time-renders-as-wrong-text
+			// was: five of the SQL Server device's six disagreed with the text the engine renders for the same
+			// expression, so holding all six in one case is what keeps a rendering map and the engine from drifting
+			// apart again. The PostgreSQL device's Date and DateTime halves still render ISO text rather than the
+			// engine's, which is a family of bug-pgsql-device-operator-coverage-failures; its golden records that.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
-			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V }"),
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD }"),
 			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
 			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's

@@ -149,10 +149,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			),
 			(
-				// 4 cases: System.Date, System.DateTime (twice) and System.Time rendering as text. Already owned, and found
-				// by reading the device's operator maps rather than by running the corpus - these are the measurements its
-				// three arms predicted.
-				"bug-mssql-device-time-renders-as-wrong-text",
+				// 3 cases: System.DateTime (twice) and System.Time read as text. The device is no longer what is wrong here.
+				// bug-mssql-device-time-renders-as-wrong-text corrected the five rendering maps that disagreed with the
+				// engine, and the System.Date case this family used to match a fourth time now passes; what these three
+				// record is the corpus's own expectation disagreeing with the engine, which is the coverage ticket's to
+				// settle and not a defect in the translation. The Time check expects a twenty-four-hour "11:01:00" for
+				// Time(11,1,1), which does not match its own input; the DateTime check's two sequences expect two different
+				// forms for the one operator ("2/4/2004 11:01:01" and "2004-2-4 11:01:01"), so no device can pass both.
+				// There is no reference runtime to re-derive a corpus expectation from, so none of the three was edited.
+				"bug-mssql-device-operator-coverage-failures",
 				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
 			),
 			(
