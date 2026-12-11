@@ -526,4 +526,16 @@ begin
 	end;
 	if LGuard <> 99 then
 		raise Error('a try..finally whose arms declare variables unbalanced the stack');
+
+	// A selected case runs its else body with the selector on the stack, so a variable the body reads or assigns is
+	// one slot deeper there than anywhere else in the routine. LText is a String beside Integers on purpose: were the
+	// body to read a neighbouring slot it would report a cast failure rather than answer with a plausible value.
+	var LText : String := 'a';
+	var LCount : Integer := 1;
+	case 1
+		when 2 then LCount := 100;
+		else LText := LText + 'b';
+	end;
+	if (LText <> 'ab') or (LCount <> 1) then
+		raise Error('a selected case read the wrong slot in its else body');
 end;

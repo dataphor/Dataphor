@@ -1140,6 +1140,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return node;
 		}
 		
+		// NOTE: unreachable - the only caller is this function's own recursion, reached from the commented-out line at
+		// the top of CompileCaseStatement. Kept in step with CompileCaseStatement so that the file does not hold one
+		// copy of the branch-is-a-scope rule and one of the defect it fixes; delete both together or neither.
 		public static PlanNode CompileCaseItemStatement(Plan plan, CaseStatement statement, int index)
 		{
 			PlanNode whenNode = CompileExpression(plan, statement.CaseItems[index].WhenExpression);
@@ -1220,19 +1223,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 						caseItemNode.DetermineCharacteristics(plan);
 						node.Nodes.Add(caseItemNode);
 					}
+					
+					if (localStatement.ElseStatement != null)
+					{
+						// Inside the selector's symbol scope because the run pushes the selector for the else body too -
+						// SelectedCaseNode.InternalExecute pushes it around every case item, the else included - so
+						// compiling it outside that scope gives it offsets one slot shallower than it executes with.
+						CaseItemNode caseItemNode = new CaseItemNode();
+						caseItemNode.SetLineInfo(plan, localStatement.ElseStatement.LineInfo);
+						caseItemNode.Nodes.Add(CompileFrameNode(plan, localStatement.ElseStatement));
+						caseItemNode.DetermineCharacteristics(plan);
+						node.Nodes.Add(caseItemNode);
+					}
 				}
 				finally
 				{
 					plan.Symbols.Pop();
-				}
-				
-				if (localStatement.ElseStatement != null)
-				{	
-					CaseItemNode caseItemNode = new CaseItemNode();
-					caseItemNode.SetLineInfo(plan, localStatement.ElseStatement.LineInfo);
-					caseItemNode.Nodes.Add(CompileFrameNode(plan, localStatement.ElseStatement));
-					caseItemNode.DetermineCharacteristics(plan);
-					node.Nodes.Add(caseItemNode);
 				}
 		
 				node.DetermineCharacteristics(plan);		
