@@ -3264,10 +3264,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// (Schema.Device.CheckSupported), and because every read of a device table is given an order over the table's
 		/// clustering key, which the device then has to be able to write - a table keyed on a column the device cannot
 		/// compare could be created and then never read. A SQL device maps no comparison for Binary or Graphic, so this is
-		/// what keeps a declaration with no key clause and a picture column in it compiling. Only a declaration that names
-		/// its columns reaches here: create table ... from an expression copies the source's keys instead
-		/// (Schema.TableVar.CopyTableVar), which are the engine's inference and can still carry a column the device cannot
-		/// compare - bug-a-table-copied-from-a-query-cannot-be-created-in-a-device.
+		/// what keeps a declaration with no key clause and a picture column in it compiling. A declaration that names its
+		/// columns reaches here directly; create table ... from an expression reaches it only when none of the keys it
+		/// copied from the expression survived NarrowCopiedKeysToWhatTheDeviceCanHold, because those keys are the
+		/// engine's inference and can name a column the device cannot compare.
 		/// </para>
 		/// <para>
 		/// NOTE: the device arm can narrow an inferred key to no columns at all - a device table every one of whose columns
@@ -3297,6 +3297,57 @@ namespace Alphora.Dataphor.DAE.Compiling
 				if (SupportsComparison(plan, column.DataType) && ((device == null) || device.SupportsComparison(plan, column.DataType)))
 					key.Columns.Add(column);
 			return key;
+		}
+		
+		/// <summary>
+		/// Drops from a table variable the copied keys the device holding it could not identify a row by, and infers one
+		/// in their place if that leaves none.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// create table ... from an expression infers no key of its own: Schema.TableVar.CopyTableVar copies the
+		/// expression's keys, which are the <i>engine's</i> inference and so can name a column the device cannot compare -
+		/// a picture or a document in a SQL device. Schema.Device.CheckSupported refuses such a key, which is what used to
+		/// make the whole statement fail; narrowing here is what the column-naming form gets from InferKey, which asks the
+		/// device in the first place. CheckSupported is left where it is and still does its other job - refusing a key
+		/// clause the writer wrote, and a column whose type the device does not map at all.
+		/// </para>
+		/// <para>
+		/// A whole key is dropped rather than the offending column trimmed out of it, because a trimmed key is a
+		/// <i>stronger</i> constraint than the one it replaces and can displace a perfectly good sibling: a source keyed
+		/// { ID } and { Payload } would gain a key of no columns - a table of one row - beside its { ID }. Dropping keeps
+		/// { ID } and loses only the key the device could never have held.
+		/// </para>
+		/// <para>
+		/// The key InferKey supplies when nothing survives is still narrower than the source's, so a source whose rows it
+		/// does not separate now fails where the statement used to be refused outright. That strengthening is inherent to
+		/// inferring a key for a keyless expression at all - the engine's own inference is a guess as well - and the
+		/// failure is the engine's own key violation naming the key, because the caller compiles a constraint for the key
+		/// inferred here (CompileTableVarKeyConstraints). The copied keys that do survive are left as they are, enforced
+		/// by the storage alone, which bug-a-copied-key-is-enforced-only-by-the-storage owns.
+		/// </para>
+		/// <para>
+		/// Nothing is narrowed while a catalog is loading, for InferKey's reason: a stored table definition carries its
+		/// keys explicitly and they are replayed as they were written rather than re-derived from a device.
+		/// </para>
+		/// </remarks>
+		private static void NarrowCopiedKeysToWhatTheDeviceCanHold(Plan plan, Schema.BaseTableVar tableVar)
+		{
+			Schema.Device device = plan.InLoadingContext() ? null : tableVar.Device;
+			if (device == null)
+				return;
+			plan.EnsureDeviceStarted(device);
+		
+			for (int index = tableVar.Keys.Count - 1; index >= 0; index--)
+				foreach (Schema.TableVarColumn column in tableVar.Keys[index].Columns)
+					if (!device.SupportsComparison(plan, column.DataType))
+					{
+						tableVar.Keys.RemoveAt(index);
+						break;
+					}
+		
+			if (tableVar.Keys.Count == 0)
+				tableVar.Keys.Add(InferKey(plan, tableVar));
 		}
 		
 		public static void CompileTableVarKeys(Plan plan, Schema.TableVar tableVar, KeyDefinitions keys, bool ensureKey)
@@ -4388,6 +4439,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 										
 									node.Table.CopyTableVar(plan, (TableNode)fromNode);
 									
+									// Narrowed before the insert node is built, so that nothing downstream - the node bound to this table
+									// variable, CheckSupported, the device's own create - ever sees a key the device could not hold.
+									NarrowCopiedKeysToWhatTheDeviceCanHold(plan, node.Table);
+									
 									InsertNode insertNode = new InsertNode();
 									insertNode.SetLineInfo(plan, localStatement.FromExpression.LineInfo);
 										
@@ -4420,6 +4475,25 @@ namespace Alphora.Dataphor.DAE.Compiling
 							plan.EnsureDeviceStarted(node.Table.Device);
 							node.Table.Device.CheckSupported(plan, node.Table);
 		
+							// A key narrowed above is the engine's own rather than the source's, so it is enforced the way a declared
+							// key is. CompileTableVarKeyConstraints skips an IsInherited key and every copied key is one, so this
+							// compiles a constraint for that inferred key alone and is a no-op for every other create table ... from.
+							// Without it the narrowing would leave a stored table whose own definition is false of its data.
+							// NOTE: this costs nothing per row today, because the one key it compiles a constraint for is the one key the
+							// statement's own source could not supply. If CopyTableVar ever stops marking a copied key inherited - which is
+							// what bug-a-copied-key-is-enforced-only-by-the-storage would have it do - this call starts compiling a
+							// constraint per copied key, which is an extra read per row of the bulk copy people use this statement for.
+							plan.PushGlobalContext();
+							try
+							{
+								if (!plan.IsEngine)
+									CompileTableVarKeyConstraints(plan, node.Table);
+							}
+							finally
+							{
+								plan.PopGlobalContext();
+							}
+
 							foreach (Schema.TableVarColumn column in node.Table.Columns)
 								if (column.DataType is Schema.ScalarType)
 									plan.AttachDependency((Schema.ScalarType)column.DataType);

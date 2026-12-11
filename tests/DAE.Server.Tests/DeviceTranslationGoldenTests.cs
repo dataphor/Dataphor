@@ -195,6 +195,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				@"create table RefusedKeyOverBinary in " + DeviceName + @" { ID : Integer, Payload : Binary, key { Payload } };",
 				113221
 			),
+			// Alphora.Dataphor.DAE.Runtime.RuntimeException.Codes.InsertConstraintViolation: the key a
+			// create table ... from gets by narrowing what it copied is checked by the engine, not left to the storage.
+			// The source has one Binary column, so the narrowed key has no columns and the table holds one row; the
+			// recorder is armed to answer the engine's key check with 0 - "a row is already there" - so inserting the
+			// source's single row has to be refused. Compile no constraint for the narrowed key and nothing asks the
+			// question at all: the insert succeeds and this case fails, which is what it is here to catch. A key of no
+			// columns is used deliberately - it is the shape a SQL device builds no unique index for, so the engine's own
+			// check is the only thing standing between it and a stored table whose definition is false of its data.
+			new UnsupportedCase
+			(
+				"DuplicateRowAgainstNarrowedKey",
+				TranslationCaseKind.Statement,
+				@"SQLRecorderArmCursor('case when not(exists(', 'dummy1', 0);
+create table RefusedDuplicateAgainstNarrowedKey in " + DeviceName + @" from (table { row { Binary('AAEC') PPayload } });",
+				104151
+			),
 		];
 
 		/// <summary>
@@ -342,6 +358,39 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"Table.KeylessBinaryOnly",
 				TranslationCaseKind.Statement,
 				@"create table KeylessBinaryOnly in " + DeviceName + @" { Payload : Binary };"
+			),
+			// The three tables copied from an expression. That form infers no key: it copies the source expression's, which
+			// are the engine's own inference and so can name the picture column a SQL device cannot compare - so the copy is
+			// narrowed to the keys the device can hold, and the device-aware inference takes over when that leaves none. All
+			// three failed to compile before bug-a-table-copied-from-a-query-cannot-be-created-in-a-device, with the device
+			// refusing the copied key, which is what they are here for. The first two have a source of no rows, so nothing
+			// asks the recorder to answer a read; what key each one ended up with is asserted by
+			// TheKeyCopiedFromAnExpressionIsNarrowedToWhatTheDeviceCanHold, since SQL that omits a column cannot say whether
+			// the key or the index lost it.
+			new TranslationCase
+			(
+				"Table.CreateFromKeyless",
+				TranslationCaseKind.Statement,
+				@"create table CreateFromKeyless in " + DeviceName + @" from (table of { PID : Integer, PPayload : Binary } { });"
+			),
+			new TranslationCase
+			(
+				"Table.CreateFromBinaryOnly",
+				TranslationCaseKind.Statement,
+				@"create table CreateFromBinaryOnly in " + DeviceName + @" from (table of { PPayload : Binary } { });"
+			),
+			// The third has a row in it, which is what makes the narrowed key's *enforcement* visible rather than only its
+			// shape: the engine checks the key it inferred before inserting that row, with the same generated select the
+			// DML.Insert case arms the recorder for - so this golden carries that select, and a narrowing that compiled no
+			// constraint would show the insert alone. Compiling the constraint is what makes substituting a narrower key
+			// honest: a source whose rows the new key does not separate then fails on the key rather than landing rows the
+			// stored definition says are one row.
+			new TranslationCase
+			(
+				"Table.CreateFromKeylessWithRow",
+				TranslationCaseKind.Statement,
+				@"SQLRecorderArmCursor('case when not(exists(', 'dummy1', 1);
+create table CreateFromKeylessWithRow in " + DeviceName + @" from (table { row { 1 PID, Binary('AAEC') PPayload } });"
 			),
 			// Inserting a row into a device table makes the engine check the key first, with a select the recorder has
 			// to answer before the insert is issued - so the case arms it: the fragment is the shape of that generated
@@ -804,6 +853,44 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 				EvaluateString("Script(ObjectName('KeylessBinaryOnly'))"),
 				Does.Contain("key {  }"),
 				"A keyless table of nothing but a Binary column in a SQL device must infer a key of no columns, which is a table of one row - what the engine did before Binary became an orderable type, and what feat-let-a-sql-device-key-a-binary-column owns."
+			);
+		}
+		
+		/// <summary>
+		/// The key a table copied from an expression ends up with. That form copies the expression's keys rather than
+		/// inferring any, and the engine's inference over a keyless expression includes a picture column, so the copy is
+		/// narrowed to the keys the device can hold - and when that leaves none, the same device-aware inference the
+		/// column-naming form uses supplies one. The generated SQL cannot show this either: a key of no columns gets no
+		/// index, and an index over one column says nothing about which key lost the other.
+		/// </summary>
+		/// <remarks>
+		/// A whole key is dropped rather than trimmed, because trimming would be a stronger constraint than the source's
+		/// and could displace a sibling key the device can hold; Compiler.NarrowCopiedKeysToWhatTheDeviceCanHold's remark
+		/// is where that reasoning is. The three tables are the corpus's own, created by the statement cases in the
+		/// fixture's set-up, and the key of the third one is also the key whose enforcement its golden shows.
+		/// </remarks>
+		[Test]
+		public void TheKeyCopiedFromAnExpressionIsNarrowedToWhatTheDeviceCanHold()
+		{
+			Assert.That
+			(
+				EvaluateString("Script(ObjectName('CreateFromKeyless'))"),
+				Does.Contain("key { .PID }"),
+				"A table copied from a keyless expression of an Integer and a Binary column must be keyed over the Integer column alone: the key the expression carried names the Binary column, which the device cannot compare and so would refuse."
+			);
+
+			Assert.That
+			(
+				EvaluateString("Script(ObjectName('CreateFromBinaryOnly'))"),
+				Does.Contain("key {  }"),
+				"A table copied from an expression of nothing but a Binary column must be keyed over no columns, which is the table of one row the column-naming form gets for the same columns - not the copied key over the Binary column, which the device would refuse."
+			);
+
+			Assert.That
+			(
+				EvaluateString("Script(ObjectName('CreateFromKeylessWithRow'))"),
+				Does.Contain("key { .PID }"),
+				"The table whose golden shows the key being checked before its row was inserted must be the one keyed over the Integer column, or that golden pins the enforcement of some other key."
 			);
 		}
 
