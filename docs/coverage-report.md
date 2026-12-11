@@ -77,6 +77,8 @@ Six, all filed into `tickets/backlog/`, so the report and the board could be rea
 | `debt-debugger-coverage` | Debugger | 35.7 % of 894 lines |
 | `debt-tableindexer-coverage` | the D4 table indexer expression, in the Compiler area | five error codes, none of them reached |
 
+`debt-realsql-coverage` was withdrawn by the project owner on 2026-12-11 before any of its work was done, and the ticket deleted. RealSQL gets no test or repair effort: no user of it is known, and it is a candidate for deprecation rather than for coverage. Its 0 % stays in the tables below as a measurement, not as an open gap.
+
 Three areas the tables mark `thin` deliberately have no ticket, and the reasons belong with the numbers:
 
 - **Base utilities**, 42.3 %, the largest uncovered block left. Most of its holes are not engine behaviour: `BOP/Inheritance.cs` and `BOP/Dilx.cs` (423 lines, both at 0 %) are the form-document customization machinery, reached only through the Frontend library's customization operators, and `CRC32.cs` (69 lines, 0 %) only through the Frontend client's document cache. The Frontend server assembly itself sits at 14.2 % and is outside the engine area map, so that part belongs to a Frontend coverage pass rather than to an engine ticket. One hole here *is* engine behaviour and is not covered by that argument: `MemoryUtility.cs`, 161 lines at 0 %, which the D4 operators `Diagnostics.GetInstanceSize` and `Diagnostics.GetInstanceSizes` call to measure the size of a live object graph. Nothing in the suite calls either operator. It is left unticketed as a diagnostic rather than a data path, not because it is somebody else's code.
