@@ -21,7 +21,7 @@ The two checkers take `--root DIR` to read a record somewhere other than the rep
 
 **The word limit is not here.** [`tools/docs-size-check`](../docs-size-check/README.md) gates every page at 4,000 words as its second checked set, run by `.github/workflows/docs.yml`; nothing in this folder counts words.
 
-NOTE: `docs/migration-notes/devices-and-connections.md` measured exactly 4,000 of those 4,000 words on 11 December 2026, after `bug-mssql-device-time-renders-as-wrong-text` spent the 130 words of headroom it had. It has none left: the next device or connection change that owes an entry has to split the page first - by the same method as its three existing child pages under `devices-and-connections/`, which is to move a subject's entries onto a child page, link it from the parent, and move their `pages.tsv` lines with them - rather than cutting an entry down to fit. Re-measure before planning against this, per the rule above about quoting word counts.
+NOTE: `docs/migration-notes/devices-and-connections.md` measured exactly 4,000 of those 4,000 words on 10 December 2026, after `bug-mssql-device-time-renders-as-wrong-text` spent the 130 words of headroom it had. It has none left: the next device or connection change that owes an entry has to split the page first - by the same method as its three existing child pages under `devices-and-connections/`, which is to move a subject's entries onto a child page, link it from the parent, and move their `pages.tsv` lines with them - rather than cutting an entry down to fit. Re-measure before planning against this, per the rule above about quoting word counts.
 
 ## The `Look for` cell
 

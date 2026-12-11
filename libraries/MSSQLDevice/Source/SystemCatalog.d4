@@ -635,11 +635,12 @@ begin
 			
 			// The six maps that render a date or a time of day as text - these three and the three ReadAsString maps
 			// further up - each give what the engine gives for the same expression: DateTime.ToString("G") for a
-			// DateTime, ("d") for a Date and ("T") for a Time, in the process culture. Each of the three texts is
+			// DateTime, ("d") for a Date and ("T") for a Time. Each of the three texts is
 			// written twice, here and at its ReadAsString sibling, byte for byte: a translation string is catalog data
-			// and cannot be factored out of this script. Keep the pairs identical. Like the PostgreSQL device's
-			// equivalent maps they spell AM and PM in English and assume the en-US ordering and separators, so an
-			// engine that has to agree with a non-English culture needs the culture in all six.
+			// and cannot be factored out of this script. Keep the pairs identical.
+			// NOTE: like the PostgreSQL device's equivalent maps, all six spell AM and PM in English and assume the en-US
+			// ordering and separators, while the engine renders in the process culture; if an engine ever has to agree with
+			// a non-English culture, the culture has to reach all six.
 			// NOTE: FORMAT({{0}}, 'T', 'en-US') would name the engine's own format string and was measured to agree on
 			// every value tried, but FORMAT arrived in SQL Server 2012 and these maps are registered outside this
 			// script's version branches, so a server older than that would fail at run time rather than at

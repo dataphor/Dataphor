@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -86,12 +87,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// Measured 2026-12-10 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 708 pass and 254 fail (5
-		/// Type, 249 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 709 pass and 253 fail (5
+		/// Type, 248 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched
 		/// no operator case on either SQL device until that ticket corrected it.
 		/// </para>
 		/// <para>
-		/// <b>172 of the 254 failures are one cascade, and it has to be resolved before the rest can be read.</b> Twenty
+		/// <b>172 of the 253 failures are one cascade, and it has to be resolved before the rest can be read.</b> Twenty
 		/// of the corpus's own test tables are left behind on the server: the first case to use such a table fails with
 		/// SQL Server's own "There is already an object named 'X' in the database" - the server has the table and the D4
 		/// catalog does not - and every later case that creates the same table then fails with the engine's "An object
@@ -103,12 +104,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// transaction failure, so the create is rolled back with the case), which is a lead on where to look.
 		/// </para>
 		/// <para>
-		/// Of the remaining 53, about half mirror families the PostgreSQL device has - a value outside a D4 type's range
-		/// that the server accepts, a date or amount rendered as the wrong text, bit shifts, outer joins, Guid - and the
-		/// rest are this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length, a datediff overflow, and two
-		/// cases that record "Object reference not set to an instance of an object". Four of them are already owned by
-		/// bug-mssql-device-time-renders-as-wrong-text, which found the same three operator maps by reading them: these are
-		/// the measurements its arms predicted. The sibling grouping for PostgreSQL is in
+		/// Of the remaining 52, about half mirror families the PostgreSQL device has - a value outside a D4 type's range
+		/// that the server accepts, an amount rendered as the wrong text, bit shifts, outer joins, Guid - and the rest are
+		/// this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length, a datediff overflow, and two cases that
+		/// record "Object reference not set to an instance of an object". Three of them read a date or a time of day as
+		/// text, and what disagrees with the engine there is now the corpus's own recorded expectation rather than the
+		/// device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the family below
+		/// says what each of the three expectations claims. The sibling grouping for PostgreSQL is in
 		/// bug-pgsql-device-operator-coverage-failures, and <see cref="LivePGSQLDeviceTest"/> carries its families.
 		/// </para>
 		/// <para>
@@ -452,6 +454,140 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(CurrentTimeTableDrop);
+			}
+		}
+
+		/// <summary>The table the rendering case below writes, on the device under test.</summary>
+		private const string RenderingTableName = "RenderingColumnTest";
+
+		/// <summary>
+		/// The three rows the rendering case writes, each value as the D4 selector that makes it. The first row carries the
+		/// midnight hour in both its Time and its DateTime, which is the arm of
+		/// bug-mssql-device-time-renders-as-wrong-text that nothing automated reached: the device's twelve-hour arms asked
+		/// only whether the hour was past noon, so an hour of 0 fell through to the else and rendered as 0. The second row
+		/// is noon, the other boundary of the same arm, and the third an afternoon with a two-digit month and day.
+		/// </summary>
+		private static readonly (int Id, string Calendar, string Clock, string Stamp)[] RenderingRows =
+		[
+			(1, "Date(2004, 2, 4)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)"),
+			(2, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)"),
+			(3, "Date(2004, 12, 25)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)")
+		];
+
+		/// <summary>The two operators that render a value as text, as D4 names them; each of the three types has one map for each.</summary>
+		private static readonly string[] RenderingOperators = [ "ReadAsString", "ToString" ];
+
+		/// <summary>Creates the rendering table, one column of each type that renders as text, and writes the three rows.</summary>
+		private static string RenderingTableCreation()
+		{
+			var rows = new string[RenderingRows.Length];
+			for (int index = 0; index < RenderingRows.Length; index++)
+			{
+				var row = RenderingRows[index];
+				rows[index] =
+					String.Format
+					(
+						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp }}",
+						row.Id,
+						row.Calendar,
+						row.Clock,
+						row.Stamp
+					);
+			}
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					RenderingTableName,
+					DeviceUnderTestName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map that renders a date or a time of day as text returns, from the server, the text the engine returns for
+		/// the same value. Six maps over three column types: the AsString representation's read accessor and the String
+		/// conversion, for each of Date, Time and DateTime.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This asserts nothing of its own about what the text should be, so it is not a second oracle beside the corpus:
+		/// each expectation is read from the engine at run time, by applying the same operator to the same value written as
+		/// a literal. A literal holds no device table, so that side is the engine's own accessor - which is where the
+		/// specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format strings, in
+		/// NativeAccessorNodes and DateTimeNodes) - while the extend over the device table is translated and answered by the
+		/// server.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make that sound, and the pair is the guard rather than either half: the
+		/// Query.Extend.Time case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device does push all six
+		/// of these maps into the server for these three column types, and this case pins that what it pushes says what the
+		/// engine says. Without the golden, a device that quietly left a rendering to the engine would pass here against
+		/// itself.
+		/// </para>
+		/// <para>
+		/// Why in C# when the corpus has cases over these operators: the corpus's three ReadAsString expectations over Date,
+		/// Time and DateTime disagree with the engine and with each other (the family above says how), and a recorded
+		/// expectation may not be edited to settle that - bug-mssql-device-operator-coverage-failures owns it. Asking the
+		/// engine for the expectation needs no ruling. Like every rendering check in this suite it reads the engine in the
+		/// culture the process runs in, and the device's SQL spells the en-US ordering and the English AM and PM, so the two
+		/// agree only while that is the culture; the maps carry a note saying so.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("read a Date, a Time and a DateTime back as text through a SQL Server device"));
+
+			_instance.ExecuteScript(RenderingTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in RenderingRows)
+					foreach (var column in new[] { ("Calendar", row.Calendar), ("Clock", row.Clock), ("Stamp", row.Stamp) })
+						foreach (var rendering in RenderingOperators)
+						{
+							var fromDevice =
+								_instance.Evaluate
+								(
+									String.Format
+									(
+										"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
+										DeviceLibraryName,
+										RenderingTableName,
+										rendering,
+										column.Item1,
+										row.Id
+									)
+								);
+							var fromEngine = _instance.Evaluate(String.Format("{0}({1})", rendering, column.Item2));
+							if (!Equals(fromDevice, fromEngine))
+								disagreements.Add
+								(
+									String.Format
+									(
+										"{0}({1}): the device returned \"{2}\" where the engine returns \"{3}\".",
+										rendering,
+										column.Item2,
+										fromDevice,
+										fromEngine
+									)
+								);
+						}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a rendering map returned text the engine does not return for the same value"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
 			}
 		}
 
