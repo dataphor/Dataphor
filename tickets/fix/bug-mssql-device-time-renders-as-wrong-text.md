@@ -4,6 +4,13 @@ files: libraries/MSSQLDevice/Source/SystemCatalog.d4, tests/goldens/devices/MSSQ
 repro: verified
 difficulty: medium
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-10T07:49:53.332Z (agent: claude)
+  Log file: C:\Projects\DataphorModernized\modernization\tickets\.logs\bug-mssql-device-time-renders-as-wrong-text.fix.2026-12-10T07-49-53-332Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 Three operator maps in `libraries/MSSQLDevice/Source/SystemCatalog.d4` render a date or a time as text, and all three disagree with what the Dataphor engine gives for the same expression. They were found while reviewing `bug-pgsql-device-time-is-timestamp`, which corrected the PostgreSQL device's half of the same subject; the SQL Server device's half was recorded there as something to expect and never filed. All three are at one site - the device's operator map - and share one root cause shape, which is why this is one ticket with three arms.
 
 The engine is the specification here: a D4 `Time` is a .NET `DateTime` whose date part is ignored, the `AsString` read accessor renders it with `DateTime.ToString("T")` (`src/engine/DAE/Runtime.Instructions/NativeAccessorNodes.cs`, `TimeAsStringReadAccessorNode`), and `System.ToString` for a `DateTime` renders `ToString("G")` (`DateTimeAsStringReadAccessorNode`). In the process culture the suite runs in, `"T"` is `h:mm:ss tt` and `"G"` is `M/d/yyyy h:mm:ss tt`. So an application gets one answer when an expression is evaluated in the engine and a different one when the same expression is pushed into a SQL Server device - and which happens depends only on whether the expression sat over a device table.
