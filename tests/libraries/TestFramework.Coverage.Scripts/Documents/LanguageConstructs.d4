@@ -433,3 +433,97 @@ if Diagnostics.StreamCount() <> LLoopScopeStreams then
 
 drop operator LoopScopeResult();
 drop operator LoopScopeBump(var Integer);
+
+//* Verify a branch body that is a single variable declaration is its own scope
+// Test case for bug-a-case-branch-that-declares-a-variable-unbalances-the-stack. A branch body is a scope, so a bare
+// variable declaration as the body must give its stack slot back. Every branching and error-handling statement is
+// covered, so that a statement form whose body is compiled without a scope around it fails here. Each arm declares a
+// distinctly named variable on purpose: with one shared name the first leaked slot would turn the next arm's
+// declaration into a duplicate-identifier compile error, failing the test for the wrong reason and hiding the
+// behaviour under test.
+begin
+	var LGuard : Integer := 99;
+
+	case
+		when true then var LB1 : Integer := 1;
+		when false then var LB2 : Integer := 2;
+	end;
+	if LGuard <> 99 then
+		raise Error('a case whose taken branch declares a variable unbalanced the stack');
+
+	case
+		when false then var LB3 : Integer := 3;
+		when true then var LB4 : Integer := 4;
+	end;
+	if LGuard <> 99 then
+		raise Error('a case whose untaken branch declares a variable unbalanced the stack');
+
+	case
+		when false then var LB5 : Integer := 5;
+	end;
+	if LGuard <> 99 then
+		raise Error('a case no branch of which is taken unbalanced the stack');
+
+	case
+		when false then var LB6 : Integer := 6;
+		else var LB7 : Integer := 7;
+	end;
+	if LGuard <> 99 then
+		raise Error('a case whose else declares a variable unbalanced the stack');
+
+	case 1
+		when 1 then var LB8 : Integer := 8;
+		when 2 then var LB9 : Integer := 9;
+	end;
+	if LGuard <> 99 then
+		raise Error('a selected case whose taken branch declares a variable unbalanced the stack');
+
+	case 1
+		when 2 then var LB10 : Integer := 10;
+		when 3 then var LB11 : Integer := 11;
+		else var LB12 : Integer := 12;
+	end;
+	if LGuard <> 99 then
+		raise Error('a selected case whose else declares a variable unbalanced the stack');
+
+	if true then var LB13 : Integer := 13 else var LB14 : Integer := 14;
+	if LGuard <> 99 then
+		raise Error('an if whose taken branch declares a variable unbalanced the stack');
+
+	if false then var LB15 : Integer := 15 else var LB16 : Integer := 16;
+	if LGuard <> 99 then
+		raise Error('an if whose else declares a variable unbalanced the stack');
+
+	try
+		var LB17 : Integer := 17;
+	except
+		var LB18 : Integer := 18;
+	end;
+	if LGuard <> 99 then
+		raise Error('a try whose protected statement declares a variable unbalanced the stack');
+
+	try
+		raise Error('reaching the handler');
+	except
+		var LB19 : Integer := 19;
+	end;
+	if LGuard <> 99 then
+		raise Error('a try whose handler body declares a variable unbalanced the stack');
+
+	try
+		raise Error('reaching the parameterized handler');
+	except
+		on E : Error do
+			var LB20 : Integer := 20;
+	end;
+	if LGuard <> 99 then
+		raise Error('a try whose parameterized handler body declares a variable unbalanced the stack');
+
+	try
+		var LB21 : Integer := 21;
+	finally
+		var LB22 : Integer := 22;
+	end;
+	if LGuard <> 99 then
+		raise Error('a try..finally whose arms declare variables unbalanced the stack');
+end;

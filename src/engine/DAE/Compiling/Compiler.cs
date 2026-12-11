@@ -1153,7 +1153,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			if (statement.CaseItems[index].ThenStatement.GetType().Name == "Block")
 				thenNode = CompileStatement(plan, new DelimitedBlock());	 // An empty statement is not a valid true or false statement
 			else
-				thenNode = CompileStatement(plan, statement.CaseItems[index].ThenStatement);
+				thenNode = CompileFrameNode(plan, statement.CaseItems[index].ThenStatement);
 			PlanNode elseNode;
 			if (index >= statement.CaseItems.Count - 1)
 			{
@@ -1161,7 +1161,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					if (statement.ElseStatement.GetType().Name == "Block")
 						elseNode = CompileStatement(plan, new DelimitedBlock());
 					else
-						elseNode = CompileStatement(plan, statement.ElseStatement);
+						elseNode = CompileFrameNode(plan, statement.ElseStatement);
 				else
 					elseNode = null;
 			}
@@ -1211,7 +1211,12 @@ namespace Alphora.Dataphor.DAE.Compiling
 							plan.Symbols.Pop();
 						}
 
-						caseItemNode.Nodes.Add(CompileStatement(plan, caseItemStatement.ThenStatement));
+						// A branch body is a scope: framed so that a bare variable declaration as the body releases its
+						// slot instead of leaving the compiler counting a declaration the run never entered. The compiler
+						// counts one for every branch while at most one branch runs, so without this every variable after
+						// the case is read at the wrong offset. if, the four looping statements and both arms of
+						// try..finally already compile their bodies this way.
+						caseItemNode.Nodes.Add(CompileFrameNode(plan, caseItemStatement.ThenStatement));
 						caseItemNode.DetermineCharacteristics(plan);
 						node.Nodes.Add(caseItemNode);
 					}
@@ -1225,7 +1230,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				{	
 					CaseItemNode caseItemNode = new CaseItemNode();
 					caseItemNode.SetLineInfo(plan, localStatement.ElseStatement.LineInfo);
-					caseItemNode.Nodes.Add(CompileStatement(plan, localStatement.ElseStatement));
+					caseItemNode.Nodes.Add(CompileFrameNode(plan, localStatement.ElseStatement));
 					caseItemNode.DetermineCharacteristics(plan);
 					node.Nodes.Add(caseItemNode);
 				}
@@ -1243,7 +1248,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					CaseItemNode caseItemNode = new CaseItemNode();
 					caseItemNode.SetLineInfo(plan, caseItemStatement.LineInfo);
 					caseItemNode.Nodes.Add(CompileBooleanExpression(plan, caseItemStatement.WhenExpression));
-					caseItemNode.Nodes.Add(CompileStatement(plan, caseItemStatement.ThenStatement));
+					caseItemNode.Nodes.Add(CompileFrameNode(plan, caseItemStatement.ThenStatement));
 					caseItemNode.DetermineCharacteristics(plan);
 					node.Nodes.Add(caseItemNode);
 				}
@@ -1252,7 +1257,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				{
 					CaseItemNode caseItemNode = new CaseItemNode();
 					caseItemNode.SetLineInfo(plan, localStatement.ElseStatement.LineInfo);
-					caseItemNode.Nodes.Add(CompileStatement(plan, localStatement.ElseStatement));
+					caseItemNode.Nodes.Add(CompileFrameNode(plan, localStatement.ElseStatement));
 					caseItemNode.DetermineCharacteristics(plan);
 					node.Nodes.Add(caseItemNode);
 				}
