@@ -3,6 +3,13 @@ architecture: docs/modernization-plan.md#ws7-devices-and-libraries
 files: src/engine/DAE/Compiling/Compiler.cs, tests/DAE.Server.Tests/DeviceTranslationGoldenTests.cs, tests/goldens/devices/MSSQL/, tests/goldens/devices/PGSQL/, docs/migration-notes/d4-language.md, tools/docs-migration-notes/pages.tsv, docs/architecture/devices.md
 difficulty: medium
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-11T07:42:51.993Z (agent: claude)
+  Log file: C:\Projects\DataphorModernized\modernization\tickets\.logs\bug-a-table-copied-from-a-query-cannot-be-created-in-a-device.review.2026-12-11T07-42-51-992Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 ## What changed, in one paragraph
 
 D4 has two ways to put a table into a device. One names the columns (`create table T in MSSQLDevice { ID : Integer, Payload : Binary };`); the other takes its columns and its rows from an expression (`create table T in MSSQLDevice from (SomeQuery);`). Neither says which columns identify a row, so the engine works that out. The first form asks the device - it identifies the table by the columns the device itself can compare, which leaves a picture column out. The second form never asked: it copied the expression's own keys, which are the *engine's* inference and have included picture columns since the engine learned to order `Binary` and `Graphic`, and the device then refused to store such a key. Now the second form drops each copied key the device could not hold and falls back to the same device-aware inference when that leaves none, and the key it infers that way is compiled into a key constraint so the engine enforces it.
