@@ -4,6 +4,13 @@ files: libraries/SQLDevice/Source/SQLDevice.cs, libraries/SQLDevice/Source/SQLOp
 repro: verified
 difficulty: hard
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-11T16:25:52.279Z (agent: claude)
+  Log file: C:\Projects\DataphorModernized\modernization\tickets\.logs\bug-an-excluded-column-costs-a-reconciled-table-its-key.fix.2026-12-11T16-25-52-279Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 ## What is wrong
 
 Pointing a device at a database it did not create - reconciliation whose master is the device - builds a D4 table variable per SQL table. Two parts of that act on their own and contradict each other when they meet.
