@@ -39,6 +39,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			using (TestServerInstance instance = new TestServerInstance(nameof(ConcurrentDDLWithQueriesAndDrops)))
 			{
+				// All 120 cycles here create and drop catalog objects at the same time, and SQLite's busy wait is a sleep-and-retry
+				// loop rather than a queue, so one session can be passed over repeatedly and time out with no transaction held long: see the
+				// NOTE: at SQLiteStore.DefaultBusyTimeout and the 130103 bullet of docs/architecture/catalog-and-store.md. In CI run
+				// 48952838685 (Debug) this test took 1 m 16 s against 9 s on the development machine, and one of the 120 cycles crossed the
+				// store's 30 s default waiting its turn. The longer wait is the starvation tail's headroom; it is not consumed normally.
+				instance.Server.CatalogStoreConnectionString = TestServerInstance.CatalogStoreConnectionString + ";BusyTimeout=120000";
 				instance.Server.Start();
 
 				ConcurrentBag<string> failures = new ConcurrentBag<string>();
