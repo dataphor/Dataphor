@@ -83,3 +83,30 @@ The PostgreSQL sibling (`bug-pgsql-device-operator-coverage-failures`) finished 
 **`System.CompareText(System.String, System.String)` is mapped to `SQLDevice.SQLCompare` in this device's script too** - `libraries/MSSQLDevice/Source/SystemCatalog.d4` line 608, and again for `IString` at line 720. D4's `CompareText` is ordinal *ignoring case* (`tests/libraries/TestFramework.Coverage.Scripts/Documents/Globalization.d4` states the rule and pins it on the engine), and `SQLCompare` is the plain comparison the database answers with its collation. On PostgreSQL that was measured as a defect - the device answered that `"Alphora"` and `"ALPHORA"` differ, where the engine answers they are the same text - and `bug-pgsql-device-operator-coverage-failures` corrects that device's map only. Nothing is measured here: this server's default collation is case-insensitive, so the same wrong map may well answer check 101 correctly on a casual test and still be wrong for a case-sensitive deployment, which is exactly the shape the blocked pushdown ticket warns about. Measure it against a real SQL Server as part of this ticket's split, in both collations if that is cheap, before deciding whether the map changes here.
 
 **One fact about the harness that changes how a "failed to throw" result reads.** The corpus's `NegativeTest` runs `Execute('<statement>')`, and a bare table expression statement is compiled and never iterated - measured on the PostgreSQL side: `Execute('T add { ToByte(I) B };')` raises nothing where `Execute('var LX := T add { ToByte(I) B };')` raises. So a check of that shape can only ever see an error raised at compile time or by the server when the statement is opened, never one the engine raises as a row is read. Any "failed to throw" family in the SQL Server roll-up has to be read with that in mind before it is called a device defect.
+
+## Appended 11 December 2026: `ToString(Money)` is a SQL Server device defect, not a corpus-side one
+
+The paragraph above predicts that the 34 corpus-side findings of the PostgreSQL triage will repeat here, because the corpus rows are shared, and lists `ToString(Money)` among them. Measured on this machine while `bug-pgsql-device-renders-dates-and-amounts-as-wrong-text` landed, that one does **not** repeat: on SQL Server the device and the engine disagree, so check 996 is a device defect here where it is a corpus-expectation question on PostgreSQL.
+
+What was measured, 2026-12-11. Both of this device's Money rendering maps emit the same SQL - `Convert(varchar, <column>)` - as `tests/goldens/devices/MSSQL/Query.Extend.Time.sql` now records in its `RM` and `TM` columns (the two Money columns were added to that case by the PostgreSQL ticket). Against SQL Server LocalDB:
+
+```
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -Q "select convert(varchar, cast(98.60 as money)), convert(varchar, cast(-1.00 as money)), convert(varchar, cast(1000.50 as money)), convert(varchar, cast(0.128 as money));"
+98.60    -1.00    1000.50    0.13
+```
+
+The engine's two rules are at the accessor and the conversion node: `Money.ReadAsString` is `decimal.ToString("F")` (`MoneyAsStringReadAccessorNode` in `src/engine/DAE/Runtime.Instructions/NativeAccessorNodes.cs`) and `ToString(Money)` is `decimal.ToString("C")`. So:
+
+| map | the device returns | the engine returns |
+|---|---|---|
+| `System.Money.ReadAsString(Money)` | `98.60`, `-1.00`, `1000.50`, `0.13` | the same - **correct, do not change it** |
+| `System.ToString(System.Money)` | `98.60`, `-1.00`, `1000.50`, `0.13` | `$98.60`, `($1.00)`, `$1,000.50`, `$0.13` |
+
+Both go through one site each in `libraries/MSSQLDevice/Source/SystemCatalog.d4`: `ReadAsString` is a `Storage.TranslationString` of `"Convert(varchar, {{0}})"` and `ToString` is `class "MSSQLDevice.MSSQLToString"`. So the arm is the `ToString` one alone, and splitting the pair is the whole of it - the PostgreSQL device now renders `F` at the accessor and `C` at the conversion, and its `SystemCatalog.d4` carries the note saying why the two differ on purpose.
+
+Two things the arm owes beyond the map:
+
+- **A currency rendering in T-SQL has to be decided rather than assumed.** `C` in the process culture is `$`, a thousands separator and a parenthesised negative. `Convert(varchar, money, 1)` gives `98.60` with grouping but no symbol and a plain minus; `FORMAT(<value>, 'C', 'en-US')` gives the engine's text exactly but arrived in SQL Server 2012, and these maps are registered outside this script's version branches - the same constraint the comment above `System.ToString(System.DateTime)` already records for the date maps. So this is either a hand-built expression, as the date maps are, or a decision that the floor has risen. Whichever: say which in the entry, and do not change `ReadAsString`.
+- **`LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns` has no Money half,** which is why nothing caught this. The PostgreSQL sibling of that case now covers all eight maps - four column types by two operators, reading each expectation from the engine at run time - and the SQL Server one covers six. Adding the `Money` column and the `Amount` row values to the SQL Server case is the reproduction for this arm, at the lowest layer that shows it.
+
+Check 996's own recorded expectation (`0.01`, `-1.00`) happens to match what this device returns, so the check may well *pass* against a SQL Server while the device is wrong - the corpus is not the oracle for this one. Read the engine, not the check.

@@ -479,14 +479,18 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// that renders a date or a time of day as text - because what each one emits is the whole of what is
 			// wrong or right about it, and no fixture without a database server could see it before. The SQL Server
 			// side is pinned by the same two cases for the first time as well.
-			// The six rendering columns - S, TC, RS, TS, RD and TD, the ReadAsString and ToString maps over each of
-			// Time, DateTime and Date - are together the whole of what bug-mssql-device-time-renders-as-wrong-text
-			// was: five of the SQL Server device's six disagreed with the text the engine renders for the same
-			// expression, so holding all six in one case is what keeps a rendering map and the engine from drifting
-			// apart again. The PostgreSQL device's Date and DateTime halves still render ISO text rather than the
-			// engine's, which is a family of bug-pgsql-device-operator-coverage-failures; its golden records that.
+			// The eight rendering columns - S, TC, RS, TS, RD, TD, RM and TM, the ReadAsString and ToString maps over
+			// each of Time, DateTime, Date and Money - are together the whole of what
+			// bug-mssql-device-time-renders-as-wrong-text and bug-pgsql-device-renders-dates-and-amounts-as-wrong-text
+			// were: five of the SQL Server device's six date-and-time maps and five of the PostgreSQL device's eight
+			// disagreed with the text the engine renders for the same expression, so holding all eight in one case is
+			// what keeps a rendering map and the engine from drifting apart again. The two Money columns ride in this
+			// case rather than in one of their own because what guards a rendering map is the pair of this golden and
+			// the live fixture's EveryRenderingMapReturnsTheTextTheEngineReturns, and that case covers all eight: a
+			// Money map left out here could be quietly dropped to the engine and the live case would then pass against
+			// itself. Money is why the case covers more than its name says.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
-			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD }"),
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM }"),
 			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
 			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's

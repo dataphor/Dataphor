@@ -265,16 +265,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-10 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252, and this is the first measurement that is of the whole corpus: <b>936 cases apply -
-		/// 210 of kind Type and 726 of kind Operator - 763 pass and 173 fail (3 Type, 170 Operator)</b>. Until
+		/// Measured 2026-12-11 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
+		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 767 pass and 169
+		/// fail (3 Type, 166 Operator)</b>. The measurement before it, on 2026-12-10, was the first of the whole corpus and
+		/// had 763 passing and 173 failing; bug-pgsql-device-renders-dates-and-amounts-as-wrong-text corrected five
+		/// rendering maps and four checks - 120, 709, 990 and 991 - flipped to passing. Until
 		/// debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query matched no operator
 		/// case at all, so what this fixture reported was 210 type cases and nothing whatever about how the device
 		/// translates an operator; the 726 operator cases are new coverage, and most of the failures below are theirs.
 		/// </para>
 		/// <para>
 		/// The failures are not one per defect, and two of the families below are not verdicts on this device at all.
-		/// <b>104 of the 170 operator failures record "No transaction in progress for this process."</b> - each is a case
+		/// <b>104 of the 166 operator failures record "No transaction in progress for this process."</b> - each is a case
 		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
 		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
 		/// and the corpus's own enclosing commit raises. So the case's real outcome is unknown, and the cause is the
@@ -285,11 +287,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns.
 		/// </para>
 		/// <para>
-		/// <b>66 of the operator failures are real</b>, and they are the first operator coverage this device has ever had.
-		/// bug-pgsql-device-operator-coverage-failures carries them grouped by family with every case id and message, and
-		/// owns splitting them into one fix per family; the two patterns below are its two largest families - 29 cases
-		/// where the device pushes a cast or an arithmetic operation into PostgreSQL, which does not apply D4's range, and
-		/// 5 where a date, time or amount renders as the wrong text.
+		/// <b>The remaining 60 operator failures each say what the case actually found</b>, and they are the first operator
+		/// coverage this device has ever had. bug-pgsql-device-operator-coverage-failures carries them grouped by family
+		/// with every case id and message, and owns splitting them into one fix per family; its own triage found that many
+		/// are the corpus's side rather than the device's. The largest family is the 29 cases below, where the device
+		/// pushes a cast or an arithmetic operation into PostgreSQL, which does not apply D4's range.
+		/// </para>
+		/// <para>
+		/// The rendering family that stood here was 5 cases and is now 4, and none of the 4 is this device's translation
+		/// any more: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five maps that rendered a date,
+		/// a timestamp or an amount as text the engine does not render, and what is left are four checks whose own
+		/// recorded expectations contradict the engine - 146 and 148, two sequences of the same
+		/// System.DateTime.ReadAsString operator with two different expectations, so no device can pass both; 798, which
+		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); and 996, which expects ToString(Money) to render "98.60"
+		/// where the engine's own conversion is decimal.ToString("C") and gives "$98.60". All four were measured on
+		/// 2026-12-11 with the device returning exactly what the engine returns, and
+		/// device-corpus-expectations-the-engine-contradicts owns the ruling on the expectations. The two patterns below
+		/// are pointed there rather than at a device ticket for that reason.
 		/// </para>
 		/// <para>
 		/// Of the 3 type failures, neither family is this device's translation: case 70 is a keyless table of Binary,
@@ -353,9 +367,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			),
 			(
-				// 5 operator cases: System.Date, System.DateTime (twice), System.Money and System.Time rendering as text.
-				"bug-pgsql-device-operator-coverage-failures",
+				// 3 operator cases - 146, 148 and 798 - whose recorded expectation is not what the engine renders; the
+				// remarks above say what each expects and why the device may not be changed to match it.
+				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 996, the fourth of the same family and the one the pattern above cannot match - the corpus names a
+				// conversion failure after the conversion rather than after an accessor.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
 			),
 			(
 				// 2 operator cases whose own text names System.GroupName(String), an operator the engine does not have.
@@ -633,6 +654,147 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table MoneyColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>The table the rendering case below writes, on the device under test.</summary>
+		private const string RenderingTableName = "RenderingColumnTest";
+
+		/// <summary>
+		/// The rows the rendering case writes, each value as the D4 selector that makes it. Between them they carry every
+		/// boundary the eight maps have: the midnight and the noon hour in both a Time and a DateTime, where a twelve-hour
+		/// clock has no hour 0 and where the SQL Server device's hand-built arms were wrong
+		/// (bug-mssql-device-time-renders-as-wrong-text); a year below 1000, which .NET's "yyyy" pads to four digits; a
+		/// two-digit month and day; an amount with three decimal places, which has to round to two; a negative amount; and
+		/// an amount over a thousand, where the display conversion groups the digits and the canonical one does not.
+		/// </summary>
+		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount)[] RenderingRows =
+		[
+			(1, "Date(2004, 2, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$98.60"),
+			(2, "Date(2004, 12, 25)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$0.01"),
+			(3, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00"),
+			(4, "Date(999, 1, 1)", "Time(23, 59, 59)", "DateTime(999, 1, 1, 0, 0, 0)", "$0.128"),
+			(5, "Date(2026, 3, 4)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50")
+		];
+
+		/// <summary>The two operators that render a value as text, as D4 names them; each of the four types has one map for each.</summary>
+		private static readonly string[] RenderingOperators = [ "ReadAsString", "ToString" ];
+
+		/// <summary>Creates the rendering table, one column of each type that renders as text, and writes the rows.</summary>
+		private static string RenderingTableCreation()
+		{
+			var rows = new string[RenderingRows.Length];
+			for (int index = 0; index < RenderingRows.Length; index++)
+			{
+				var row = RenderingRows[index];
+				rows[index] =
+					String.Format
+					(
+						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount }}",
+						row.Id,
+						row.Calendar,
+						row.Clock,
+						row.Stamp,
+						row.Amount
+					);
+			}
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					RenderingTableName,
+					DeviceUnderTestName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map that renders a date, a time of day or an amount as text returns, from the server, the text the engine
+		/// returns for the same value. Eight maps over four column types: the AsString representation's read accessor and
+		/// the String conversion, for each of Date, Time, DateTime and Money.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This asserts nothing of its own about what the text should be, so it is not a second oracle beside the corpus:
+		/// each expectation is read from the engine at run time, by applying the same operator to the same value written as
+		/// a literal. A literal holds no device table, so that side is the engine's own accessor or conversion node - which
+		/// is where the specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format
+		/// strings in NativeAccessorNodes and DateTimeNodes, and Money with "F" for the accessor and "C" for the
+		/// conversion) - while the extend over the device table is translated and answered by the server.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make that sound, and the pair is the guard rather than either half: the
+		/// Query.Extend.Time case of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins that this device does push all
+		/// eight of these maps into the server for these four column types, and this case pins that what it pushes says
+		/// what the engine says. Without the golden, a device that quietly left a rendering to the engine would pass here
+		/// against itself.
+		/// </para>
+		/// <para>
+		/// Why in C# when the corpus has cases over these operators: several of the corpus's own recorded expectations over
+		/// them disagree with the engine, and two disagree with each other - checks 146 and 148 are the same
+		/// System.DateTime.ReadAsString sequence with two different expectations, so no device can pass both - and a
+		/// recorded expectation may not be edited to settle that; device-corpus-expectations-the-engine-contradicts owns
+		/// the ruling. Asking the engine for the expectation needs no ruling. Like every rendering check in this suite it
+		/// reads the engine in the culture the process runs in, and the device's SQL spells the en-US ordering and the
+		/// English AM and PM, so the two agree only while that is the culture; the maps carry a note saying so. The sibling
+		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which has no Money half - that
+		/// device renders both Money maps through a C# operator class rather than through a translation string.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Date, a Time, a DateTime and a Money back as text through a PostgreSQL device"));
+
+			_instance.ExecuteScript(RenderingTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in RenderingRows)
+					foreach (var column in new[] { ("Calendar", row.Calendar), ("Clock", row.Clock), ("Stamp", row.Stamp), ("Amount", row.Amount) })
+						foreach (var rendering in RenderingOperators)
+						{
+							var fromDevice =
+								_instance.Evaluate
+								(
+									String.Format
+									(
+										"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
+										DeviceLibraryName,
+										RenderingTableName,
+										rendering,
+										column.Item1,
+										row.Id
+									)
+								);
+							var fromEngine = _instance.Evaluate(String.Format("{0}({1})", rendering, column.Item2));
+							if (!Equals(fromDevice, fromEngine))
+								disagreements.Add
+								(
+									String.Format
+									(
+										"{0}({1}): the device returned \"{2}\" where the engine returns \"{3}\".",
+										rendering,
+										column.Item2,
+										fromDevice,
+										fromEngine
+									)
+								);
+						}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a rendering map returned text the engine does not return for the same value"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
 			}
 		}
 

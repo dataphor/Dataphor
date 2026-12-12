@@ -75,24 +75,26 @@ begin
 		// (PostgreSQLMoney), and a cast through money would round the value to two decimal places. This is the one place
 		// where bug-pgsql-device-money-loses-precision narrows what the device accepts: ::money parsed a
 		// currency-formatted string such as "$1,234.57" and ::decimal(28, 8) rejects it. The string these operators are
-		// given is normally the engine's own AsString output, which is plain digits. The two Money-to-string maps cast
-		// through money on purpose, for the opposite reason: that cast is the rendering, and it is what makes the text
-		// lc_monetary's - "$0.13", "$1,000.50", "($1,234.57)" - which is exactly what the engine's own conversion
-		// produces, so a pushed-down ToString goes on agreeing with it.
-		// NOTE: ReadAsString is the one that does not agree. For $0.128 the engine's Amount.AsString is "0.13" and the
-		// pushed-down form is "$0.13", D4's AsString accessor being the canonical-text one where ToString is the display
-		// one. That divergence is older than this change and the same before it (measured on 16.2 either way); it is an arm
-		// of the blocked ticket device-pushdown-comparison-and-order-semantics, which is where whether a device owes the
-		// engine's answer gets decided. Do not "fix" it by dropping the ::money here - that loses the value as well as the
-		// format, giving "0.12800000".
-		// NOTE: rendering through money has a ceiling the column does not. money is a 64-bit count of hundredths, so it
-		// reaches $92,233,720,368,547,758.07 where decimal(28, 8) reaches just under 10^20: an amount between the two is
-		// stored, compared and arithmetic'd without complaint and then fails "bigint out of range" the moment one of these
-		// two maps renders it (both measured on 16.2). Such an amount could not be stored at all before this change, so
-		// nothing that worked stopped working; if a deployment ever holds one, the answer is a cast that does not go
-		// through money and a reader who accepts plain digits rather than lc_monetary's formatting.
+		// given is normally the engine's own AsString output, which is plain digits.
+		// NOTE: the two Money-to-string maps render differently on purpose, because the engine does. ReadAsString is the
+		// canonical-text accessor, which the engine renders with decimal.ToString("F") - two decimal places, plain digits,
+		// a leading minus, no currency symbol and no thousands separator - so this map rounds to two places and casts the
+		// rounded numeric to text: "98.60", "0.13" for $0.128, "1000.50", "-1.00". ToString(Money), further down, is the
+		// display conversion, which the engine renders with decimal.ToString("C") - so that one casts through money, and
+		// the cast is what makes its text lc_monetary's: "$98.60", "($1.00)". Each was measured against what the engine
+		// returns for the same value, on PostgreSQL 16.2 on 2026-12-11, at both rounding midpoints ($0.125 and $0.135,
+		// which .NET and PostgreSQL round away from zero alike) and for a negative amount. Do not collapse the two onto
+		// one rendering, and do not "fix" ReadAsString by casting the column straight to varchar - that gives
+		// "0.12800000", losing the engine's two decimal places and its rounding with them.
+		// NOTE: rendering through money has a ceiling the column does not, so ToString(Money) has it and ReadAsString no
+		// longer does. money is a 64-bit count of hundredths, so it reaches $92,233,720,368,547,758.07 where
+		// decimal(28, 8) reaches just under 10^20: an amount between the two is stored, compared and arithmetic'd without
+		// complaint and then fails "bigint out of range" the moment ToString renders it (measured on 16.2). Such an amount
+		// could not be stored at all before bug-pgsql-device-money-loses-precision, so nothing that worked stopped
+		// working; if a deployment ever holds one, the answer for ToString is the one ReadAsString now takes - a rendering
+		// that does not go through money - at the cost of the currency formatting the engine's own "C" produces.
         create operator System.Money.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::decimal(28, 8)" }},
-	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
+	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(round(({{0}})::decimal(28, 8), 2))::varchar" }},
 	    create operator System.Money.WriteAsString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::decimal(28, 8)" }},
 	    //create operator System.Money.AsDisplayString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Money, {{0}})" }},
 	    //create operator System.Money.ReadAsDisplayString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "'$' + Convert(Varchar, {{1}}, 1 )" }},			
@@ -132,7 +134,9 @@ begin
 		create operator System.DateTime.Ticks(System.Long) static tags {{ Storage.TranslationString = "DAE_TSDateTime({{0}})", DAE.IsSystem = "true" }},
 		create operator System.DateTime.WriteTicks(System.DateTime, System.Long) static tags {{ Storage.TranslationString = "DAE_TSDateTime({{1}})", DAE.IsSystem = "true" }},
 		create operator System.DateTime.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::timestamp" }},
-		create operator System.DateTime.ReadAsString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
+		// Renders what the engine renders, DateTime.ToString("G"); byte-identical to System.ToString(System.DateTime), and
+		// the comment above that one is where the rule is. Keep the pair in step.
+		create operator System.DateTime.ReadAsString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::timestamp, 'FMMM/FMDD/YYYY FMHH12:MI:SS AM')" }},
 		create operator System.DateTime.WriteAsString(System.DateTime, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::timestamp" }},
 
 		// A D4 Time column on this device is a PostgreSQL time: PostgreSQLTime.GetSQLType returns SQLTimeType and
@@ -171,7 +175,9 @@ begin
 		create operator System.Date.ReadTicks(System.Date) static tags {{ Storage.TranslationString = "DAE_DTTimeSpan({{0}})", DAE.IsSystem = "true" }},
 		create operator System.Date.WriteTicks(System.Date, System.Long) static tags {{ Storage.TranslationString = "('1900-1-1'::date + (({{1}} / 864000000000 - 693595) || ' d')::interval)::date", DAE.IsSystem = "true" }},
 		create operator System.Date.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::date" }},
-	    create operator System.Date.ReadAsString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "substr(({{0}})::varchar, 1, 10)" }},
+	    // Renders what the engine renders, DateTime.ToString("d"); byte-identical to System.ToString(System.Date), and
+	    // the comment above that one is where the rule is. Keep the pair in step.
+	    create operator System.Date.ReadAsString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::date, 'FMMM/FMDD/YYYY')" }},
 	    create operator System.Date.WriteAsString(System.Date, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::date" }},
 
 		create operator System.iSubtraction(System.Date,System.Date) static tags {{ Storage.TranslationString = "((({{0}})::date - ({{1}})::date) * 864000000000)", DAE.IsSystem = "true" }},
@@ -644,13 +650,27 @@ begin
 			create operator System.ToShort(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::smallint" }},
 			create operator System.ToGuid(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::uuid" }},
 
-			create operator System.ToString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
-			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::date::varchar" }},
+			// The six maps that render a date or a time of day as text - these three and the three ReadAsString maps
+			// further up - each give what the engine gives for the same expression: DateTime.ToString("G") for a DateTime,
+			// ("d") for a Date and ("T") for a Time, which are the rules the engine's accessor and conversion nodes carry
+			// (NativeAccessorNodes and DateTimeNodes). Each of the three texts is written twice, here and at its
+			// ReadAsString sibling, byte for byte: a translation string is catalog data and cannot be factored out of this
+			// script. Keep the pairs identical.
+			// The twelve-hour hour is HH12 rather than arithmetic over HH24 because PostgreSQL's HH12 already renders hour
+			// 0 as 12, which is the boundary the SQL Server device's hand-built arms got wrong
+			// (bug-mssql-device-time-renders-as-wrong-text); midnight and noon were both measured here on 16.2 on
+			// 2026-12-11. The year is YYYY without FM on purpose: .NET's "yyyy" pads a year below 1000 to four digits and
+			// so does YYYY, where FMYYYY would not (1/1/0999, measured on both sides).
+			// NOTE: like the SQL Server device's equivalent maps, all six spell AM and PM in English and assume the en-US
+			// ordering and separators, while the engine renders in the process culture; if an engine ever has to agree with
+			// a non-English culture, the culture has to reach all six.
+			create operator System.ToString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::timestamp, 'FMMM/FMDD/YYYY FMHH12:MI:SS AM')" }},
+			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::date, 'FMMM/FMDD/YYYY')" }},
 			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char({{0}}, 'FMHH12:MI:SS AM')" }},
 			create operator System.ToString(System.Integer) static tags {{ DAE.IsSystem= "true", Storage.TranslationString = "({{0}})::varchar" }},
-			// The cast through money renders the amount the way the engine does, parenthesised negatives and thousands
-			// separators included; the Money.AsString maps above say why. A plain ::varchar over the decimal(28, 8)
-			// column this device now declares would give "0.12800000" where the engine gives "0.13".
+			// The cast through money renders the amount the way the engine's own decimal.ToString("C") does, parenthesised
+			// negatives and thousands separators included - "$98.60", "($1.00)". Its ReadAsString sibling above renders
+			// "F" instead and so is deliberately different; the NOTE at that map is where the pair is explained.
 			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
 			create operator System.ToString(System.Short) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},

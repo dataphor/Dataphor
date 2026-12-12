@@ -79,8 +79,8 @@ docs/migration-notes/devices-and-connections.md	a48757e80bc0	The D4 class `Conne
 docs/migration-notes/devices-and-connections.md	c9b83acef4ed	The MySQL, DB2, DB2/400, InterSystems Caché, Linter and
 docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connections for Oracle (through the Microsoft
 docs/migration-notes/devices-and-connections.md	db3657ef17b6	The `ODBCConnection` library ships again, so the D4
-docs/migration-notes/devices-and-connections.md	08865fc5f2d5	The `PGSQLDevice` library is built and shipped again,
-docs/migration-notes/devices-and-connections.md	a9d2319cf01c	What an application can see in the PostgreSQL
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	d732557a9152	The `PGSQLDevice` library is built and shipped again,
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	1ff3c143d368	What an application can see in the PostgreSQL
 docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
 docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
 docs/migration-notes/devices-and-connections.md	7a7bf9a47cbd	Text written to SQL Server through the SQL
@@ -281,7 +281,7 @@ docs/migration-notes/extensions-user-interface.md	0dc18d11f7a1	`Deserializer` an
 docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer` (namespace `Alphora.Dataphor.BOP`, assembly `Alphora.Dataphor`) reports a qualified
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
-docs/migration-notes/devices-and-connections.md	b1ae776d2511	A column of the shared `SQLDevice.MSSQLBinary` type on
+docs/migration-notes/devices-and-connections.md	9a54ce16402e	A column of the shared `SQLDevice.MSSQLBinary` type on
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	da4ab07a8afa	The SQL Server and PostgreSQL devices now say which
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	1126cbca7b4f	**An element whose width a form document declares
@@ -298,7 +298,8 @@ docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date
 docs/migration-notes/devices-and-connections.md	22ab5e733b51	A money amount of a million or more,
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	473c465afe0e	The SQL Server device now declares a Unicode
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	4ee56fc0980d	The PostgreSQL device now declares a `Money` column
-docs/migration-notes/devices-and-connections.md	3441c601345c	A D4 `Time` column on a PostgreSQL device
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	3441c601345c	A D4 `Time` column on a PostgreSQL device
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	6d9b0fa6bf53	A D4 `Date`, `DateTime` or `Money` read as
 docs/migration-notes/devices-and-connections.md	0bcdafb7ac3d	**A device class derived from `MSSQLDevice` or `PostgreSQLDevice`
 docs/migration-notes/devices-and-connections.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	d7789a905a62	**The scheduling calendar asks for a size of
