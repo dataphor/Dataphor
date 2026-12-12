@@ -620,19 +620,21 @@ end;
 		/// amounts are what tells the two Money maps apart: a negative one, which the currency rendering parenthesises; one
 		/// over a thousand, which it groups and the canonical rendering does not; one with three decimal places, which both
 		/// have to round to two; and an ordinary one. Both truth values appear, which is all a Boolean has. The four
-		/// quantities are the five cases the Decimal maps have, one row carrying two of them for want of a fifth row: a
-		/// whole number (1), a negative value with fewer decimal places than the column holds (-0.5, which is both of those
-		/// cases), zero, and a value at the column's full scale (0.00000001). Each quantity is written as a literal carrying
-		/// the column's own eight decimal places on purpose: ReadAsString renders the scale of the value it is handed, so a
-		/// literal written 1.0 would make the engine answer "1.0" where the column answers "1.00000000", and the case would
-		/// report a disagreement that is not one.
+		/// quantities are the cases the Decimal maps have, one row carrying three of them for want of more rows: a whole
+		/// number (1); a negative value over a thousand with fewer decimal places than the column holds (-1000.5, which is
+		/// all three of those cases, and the thousands are what would catch a format string that grouped the digits, this
+		/// device's rendering going through a culture-aware FORMAT); zero; and a value at the column's full scale
+		/// (0.00000001), which is also the value under one that would catch a format string without the leading zero.
+		/// Each quantity is written as a literal carrying the column's own eight decimal places on purpose: ReadAsString
+		/// renders the scale of the value it is handed, so a literal written 1.0 would make the engine answer "1.0" where
+		/// the column answers "1.00000000", and the case would report a disagreement that is not one.
 		/// No year below 1000 and no date before 1753, unlike the PostgreSQL sibling's rows: this device declares a D4 Date
 		/// and DateTime as T-SQL datetime, whose range begins at 1753-01-01.
 		/// </summary>
 		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount, string Quantity, string Flag)[] RenderingRows =
 		[
 			(1, "Date(2004, 2, 4)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$98.60", "1.00000000", "true"),
-			(2, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "-0.50000000", "false"),
+			(2, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "-1000.50000000", "false"),
 			(3, "Date(2004, 12, 25)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50", "0.00000000", "true"),
 			(4, "Date(2026, 3, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$0.128", "0.00000001", "false")
 		];

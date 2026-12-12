@@ -73,7 +73,7 @@ begin
 		// the scale of the value it is handed, where the conversion node is decimal.ToString("0.#############################")
 		// and drops the trailing zeros. Measured in the engine on 2026-12-12: Decimal.ReadAsString(Decimal(1.0)) is "1.0"
 		// and Decimal.ReadAsString(Decimal(1.00000000)) is "1.00000000", so a value read out of a decimal(28, 8) column
-		// really is "1.00000000" on the engine side too. The same deliberate split as the Money pair above, and the
+		// really is "1.00000000" on the engine side too. The same deliberate split as the Money pair below, and the
 		// PostgreSQL device's SystemCatalog.d4 carries this note at the same pair.
         create operator System.Decimal.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Decimal(28,8), {{0}})" }},			
 	    create operator System.Decimal.ReadAsString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(varchar, {{0}})" }},			
