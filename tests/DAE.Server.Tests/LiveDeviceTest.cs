@@ -87,11 +87,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 901 pass and 61 fail (5 Type,
-		/// 56 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 899 pass and 63 fail (5 Type,
+		/// 58 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
 		/// operator case on either SQL device until that ticket corrected it. The six that moved from failing to passing
-		/// since the first measurement of the same day are bug-mssql-device-counts-bytes-where-d4-counts-characters': 614
+		/// earlier the same day are bug-mssql-device-counts-bytes-where-d4-counts-characters': 614
 		/// (Length), 718 to 721 (PadLeft and PadRight) and 198 (EndsWith).
+		/// </para>
+		/// <para>
+		/// Four more cases moved later the same day, with bug-mssql-device-renders-values-as-text-the-engine-does-not, and
+		/// they are why the total went up rather than down. 227 - Guid.ReadValue, which used to fail with <em>Unable to
+		/// cast object of type 'System.Guid' to type 'System.String'</em> - passes. And 717 (NameFromGuid), 988
+		/// (ToString(Boolean)) and 996 (ToString(Money)) started failing, each on its own recorded expectation rather than
+		/// on the device: each of those three expectations is the text this device gave <em>before</em> that ticket, and
+		/// each contradicts what the engine answers for the same call. They have families of their own below, owned by
+		/// device-corpus-expectations-the-engine-contradicts; that one check 996 passes against a wrong device and fails
+		/// against a right one is the clearest statement of why that ruling is wanted.
 		/// </para>
 		/// <para>
 		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
@@ -109,14 +119,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// (tickets/backlog/bug-a-doomed-sql-server-transaction-goes-unnoticed).
 		/// </para>
 		/// <para>
-		/// Of the 61, the families below match 40, and bug-mssql-device-operator-coverage-failures attributes the other 21
+		/// Of the 63, the families below match 43, and bug-mssql-device-operator-coverage-failures attributes the other 20
 		/// check by check and owns the final tidy-up of this list. Most of those mirror families the PostgreSQL device
 		/// has - a value outside a D4 type's range that the server accepts, bit shifts, outer joins, Guid - and what is left
 		/// of this device's own is a datediff overflow and the case-sensitivity halves of StartsWith (751, 752) and EndsWith
 		/// (199), which are the blocked pushdown question rather than work. Three read a
 		/// date or a time of day as text, and what disagrees with the engine there is the corpus's own recorded expectation
 		/// rather than the device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the
-		/// family below says what each of the three expectations claims. The sibling grouping for PostgreSQL was triaged by
+		/// family below says what each of the three expectations claims; the Guid 227 among them is gone, the map it
+		/// recorded having been corrected. The sibling grouping for PostgreSQL was triaged by
 		/// bug-pgsql-device-operator-coverage-failures, whose conclusions now sit in the two blocked tickets
 		/// device-corpus-expectations-the-engine-contradicts and device-pushdown-comparison-and-order-semantics;
 		/// <see cref="LivePGSQLDeviceTest"/> carries the families that run asserts.
@@ -188,6 +199,30 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// "live intent, broken text" category as the script this fixture no longer runs.
 				"test-pre-3-1-scripts-policy",
 				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 996. The corpus records "0.01" and "-1.00" for ToString(Money), which is a rendering with no
+				// currency symbol, no grouping and a plain minus - the engine's node is decimal.ToString("C") and answers
+				// "$0.01" and "($1.00)". So this check passed while the device was wrong and fails now that it agrees with
+				// the engine; the three Money cases of the ReadAsString family are the same situation from the other side,
+				// that accessor being the "F" rendering the corpus writes here. The sibling fixture carries the same three
+				// patterns, 996 and 717 having reached that device first.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 988, of the same family: the corpus records "True" and "False" where the engine's
+				// BooleanToStringNode answers the lower-case D4 keywords. The shared SQLDevice.SQLBooleanToString class now
+				// renders them in lower case, so this check fails on both SQL devices rather than on neither.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 717, of the same family: the corpus expects the underscored Guid without the Object_ prefix
+				// Schema.Object.NameFromGuid puts on every name it makes, so correcting the map to the engine's answer left
+				// this check failing on its own expectation. The other Guid check that used to fail, 227, passes.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
 			)
 		];
 
@@ -463,23 +498,29 @@ end;
 		private const string RenderingTableName = "RenderingColumnTest";
 
 		/// <summary>
-		/// The three rows the rendering case writes, each value as the D4 selector that makes it. The first row carries the
+		/// The rows the rendering case writes, each value as the D4 selector that makes it. The first row carries the
 		/// midnight hour in both its Time and its DateTime, which is the arm of
 		/// bug-mssql-device-time-renders-as-wrong-text that nothing automated reached: the device's twelve-hour arms asked
 		/// only whether the hour was past noon, so an hour of 0 fell through to the else and rendered as 0. The second row
-		/// is noon, the other boundary of the same arm, and the third an afternoon with a two-digit month and day.
+		/// is noon, the other boundary of the same arm, and the third an afternoon with a two-digit month and day. The four
+		/// amounts are what tells the two Money maps apart: a negative one, which the currency rendering parenthesises; one
+		/// over a thousand, which it groups and the canonical rendering does not; one with three decimal places, which both
+		/// have to round to two; and an ordinary one. Both truth values appear, which is all a Boolean has.
+		/// No year below 1000 and no date before 1753, unlike the PostgreSQL sibling's rows: this device declares a D4 Date
+		/// and DateTime as T-SQL datetime, whose range begins at 1753-01-01.
 		/// </summary>
-		private static readonly (int Id, string Calendar, string Clock, string Stamp)[] RenderingRows =
+		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount, string Flag)[] RenderingRows =
 		[
-			(1, "Date(2004, 2, 4)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)"),
-			(2, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)"),
-			(3, "Date(2004, 12, 25)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)")
+			(1, "Date(2004, 2, 4)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$98.60", "true"),
+			(2, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "false"),
+			(3, "Date(2004, 12, 25)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50", "true"),
+			(4, "Date(2026, 3, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$0.128", "false")
 		];
 
-		/// <summary>The two operators that render a value as text, as D4 names them; each of the three types has one map for each.</summary>
+		/// <summary>The two operators that render a value as text, as D4 names them: the AsString representation's read accessor and the String conversion.</summary>
 		private static readonly string[] RenderingOperators = [ "ReadAsString", "ToString" ];
 
-		/// <summary>Creates the rendering table, one column of each type that renders as text, and writes the three rows.</summary>
+		/// <summary>Creates the rendering table, one column of each type that renders as text, and writes the rows.</summary>
 		private static string RenderingTableCreation()
 		{
 			var rows = new string[RenderingRows.Length];
@@ -489,18 +530,21 @@ end;
 				rows[index] =
 					String.Format
 					(
-						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp }}",
+						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount, {5} Flag }}",
 						row.Id,
 						row.Calendar,
 						row.Clock,
-						row.Stamp
+						row.Stamp,
+						row.Amount,
+						row.Flag
 					);
 			}
 			return
 				String.Format
 				(
 					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, key {{ ID }} }};\r\n" +
+						"create table {1} in {2} " +
+						"{{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, Flag : Boolean, key {{ ID }} }};\r\n" +
 						"insert table {{ {3} }} into {1};\r\n",
 					DeviceLibraryName,
 					RenderingTableName,
@@ -510,76 +554,79 @@ end;
 		}
 
 		/// <summary>
-		/// Every map that renders a date or a time of day as text returns, from the server, the text the engine returns for
-		/// the same value. Six maps over three column types: the AsString representation's read accessor and the String
-		/// conversion, for each of Date, Time and DateTime.
+		/// Every map that renders a date, a time of day, an amount or a truth value as text returns, from the server, the
+		/// text the engine returns for the same value. Nine maps over five column types: the AsString representation's read
+		/// accessor and the String conversion for each of Date, Time, DateTime and Money, and the String conversion alone
+		/// for Boolean.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// This asserts nothing of its own about what the text should be, so it is not a second oracle beside the corpus:
 		/// each expectation is read from the engine at run time, by applying the same operator to the same value written as
-		/// a literal. A literal holds no device table, so that side is the engine's own accessor - which is where the
-		/// specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format strings, in
-		/// NativeAccessorNodes and DateTimeNodes) - while the extend over the device table is translated and answered by the
-		/// server.
+		/// a literal. A literal holds no device table, so that side is the engine's own accessor or conversion node - which
+		/// is where the specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format
+		/// strings in NativeAccessorNodes and DateTimeNodes, Money with "F" for the accessor and "C" for the conversion, and
+		/// a Boolean as the lower-case D4 keyword either way) - while the extend over the device table is translated and
+		/// answered by the server.
 		/// </para>
 		/// <para>
 		/// It takes the golden corpus to make that sound, and the pair is the guard rather than either half: the
-		/// Query.Extend.Time case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device does push all six
-		/// of these maps into the server for these three column types, and this case pins that what it pushes says what the
-		/// engine says. Without the golden, a device that quietly left a rendering to the engine would pass here against
+		/// Query.Extend.Time case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device does push all
+		/// nine of these maps into the server for these five column types, and this case pins that what it pushes says what
+		/// the engine says. Without the golden, a device that quietly left a rendering to the engine would pass here against
 		/// itself.
 		/// </para>
 		/// <para>
-		/// Why in C# when the corpus has cases over these operators: the corpus's three ReadAsString expectations over Date,
-		/// Time and DateTime disagree with the engine and with each other (the family above says how), and a recorded
-		/// expectation may not be edited to settle that - bug-mssql-device-operator-coverage-failures owns it. Asking the
-		/// engine for the expectation needs no ruling. Like every rendering check in this suite it reads the engine in the
-		/// culture the process runs in, and the device's SQL spells the en-US ordering and the English AM and PM, so the two
-		/// agree only while that is the culture; the maps carry a note saying so.
+		/// Why in C# when the corpus has cases over these operators: several of the corpus's own recorded expectations over
+		/// them disagree with the engine - the three ReadAsString checks over Date, Time and DateTime, which disagree with
+		/// each other as well, and the ToString checks over Money and Boolean, which record the text this device gave
+		/// before bug-mssql-device-renders-values-as-text-the-engine-does-not - and a recorded expectation may not be edited
+		/// to settle that; device-corpus-expectations-the-engine-contradicts owns the ruling. Asking the engine for the
+		/// expectation needs no ruling. Like every rendering check in this suite it reads the engine in the culture the
+		/// process runs in, and the device's SQL spells the en-US ordering, the English AM and PM and the en-US currency
+		/// format, so the two agree only while that is the culture; the maps carry a note saying so.
 		/// </para>
 		/// </remarks>
 		[Test]
 		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
 		{
 			if (!TestEnvironment.MSSQLConfigured)
-				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("read a Date, a Time and a DateTime back as text through a SQL Server device"));
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("read a Date, a Time, a DateTime, a Money and a Boolean back as text through a SQL Server device"));
 
 			_instance.ExecuteScript(RenderingTableCreation());
 			try
 			{
 				var disagreements = new List<string>();
 				foreach (var row in RenderingRows)
-					foreach (var column in new[] { ("Calendar", row.Calendar), ("Clock", row.Clock), ("Stamp", row.Stamp) })
-						foreach (var rendering in RenderingOperators)
+					// ReadAsString is asked of every column but Flag, and that omission is deliberate: this device has no
+					// map for System.Boolean.ReadAsString - the line is commented out in its own SystemCatalog.d4 - so with
+					// it here the device would refuse the whole extend, the engine would answer both sides of the
+					// comparison, and the case would record a pass that says nothing about the device.
+					foreach (var column in new[]
 						{
-							var fromDevice =
-								_instance.Evaluate
+							("Calendar", row.Calendar, RenderingOperators),
+							("Clock", row.Clock, RenderingOperators),
+							("Stamp", row.Stamp, RenderingOperators),
+							("Amount", row.Amount, RenderingOperators),
+							("Flag", row.Flag, new[] { "ToString" })
+						})
+						foreach (var rendering in column.Item3)
+							DeviceMapComparison.CompareWithTheEngine
+							(
+								_instance,
+								disagreements,
+								String.Format("{0}({1})", rendering, column.Item2),
+								String.Format
 								(
-									String.Format
-									(
-										"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
-										DeviceLibraryName,
-										RenderingTableName,
-										rendering,
-										column.Item1,
-										row.Id
-									)
-								);
-							var fromEngine = _instance.Evaluate(String.Format("{0}({1})", rendering, column.Item2));
-							if (!Equals(fromDevice, fromEngine))
-								disagreements.Add
-								(
-									String.Format
-									(
-										"{0}({1}): the device returned \"{2}\" where the engine returns \"{3}\".",
-										rendering,
-										column.Item2,
-										fromDevice,
-										fromEngine
-									)
-								);
-						}
+									"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
+									DeviceLibraryName,
+									RenderingTableName,
+									rendering,
+									column.Item1,
+									row.Id
+								),
+								String.Format("{0}({1})", rendering, column.Item2)
+							);
 				Assert.That
 				(
 					disagreements,
@@ -590,6 +637,128 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
+			}
+		}
+
+		/// <summary>The table the Guid case below writes, on the device under test.</summary>
+		private const string GuidTableName = "GuidColumnTest";
+
+		/// <summary>
+		/// The values the Guid case writes, each as the text its selector takes; the case's text column carries the same
+		/// text beside the Guid. Row 2 is written in upper case, which both sides must render in lower case - and which is
+		/// the half of the defect no other row reaches, T-SQL rendering a uniqueidentifier in upper case whatever case it
+		/// was written in. The rest are an all-zero value, a value with the high bit of the first group set, and two
+		/// ordinary ones.
+		/// </summary>
+		private static readonly (int Id, string Written)[] GuidRows =
+		[
+			(1, "1d00f663-1111-2222-3333-444455556666"),
+			(2, "1D00F663-AAAA-BBBB-CCCC-DDDDEEEEFFFF"),
+			(3, "00000000-0000-0000-0000-000000000000"),
+			(4, "80000000-0000-0000-0000-000000000001"),
+			(5, "12345678-91ab-cdef-abcd-0123456789ab")
+		];
+
+		/// <summary>The three maps that render a Guid as text, as D4 names them; each is applied to the Guid column.</summary>
+		private static readonly string[] GuidRenderings = [ "ReadValue", "ToString", "NameFromGuid" ];
+
+		/// <summary>
+		/// The three maps that make a Guid out of text, as D4 writes them over this case's own columns: the Value
+		/// representation's selector and write accessor, and the AsString representation's selector.
+		/// </summary>
+		private static readonly string[] GuidSelectors = [ "Guid(S)", "Guid.AsString(S)", "Guid.WriteValue(G, S)" ];
+
+		/// <summary>Creates the Guid table - a Guid column and the text of the same value beside it - and writes the rows.</summary>
+		private static string GuidTableCreation()
+		{
+			var rows = new string[GuidRows.Length];
+			for (int index = 0; index < GuidRows.Length; index++)
+				rows[index] = String.Format("row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }}", GuidRows[index].Id, GuidRows[index].Written);
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, G : Guid, S : String static tags {{ Storage.Length = \"50\" }}, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					GuidTableName,
+					DeviceUnderTestName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map this device registers over a D4 <c>Guid</c> answers what the engine answers. Six maps: the three that
+		/// render a Guid as text, compared with the text the engine renders for the same value, and the three that make a
+		/// Guid out of text, each used where the value's own type has to be right - a restriction against the Guid column -
+		/// and compared with what the engine answers for the same restriction over a table literal.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of the two Guid arms of bug-mssql-device-renders-values-as-text-the-engine-does-not. A Guid is
+		/// a T-SQL <c>uniqueidentifier</c> on this device, and two of the three rendering maps were wrong:
+		/// <c>ReadValue</c> was the shared uncast read accessor, so the driver handed the engine a <c>System.Guid</c> where
+		/// the plan's column is a String and the read failed outright with <em>Unable to cast object of type 'System.Guid'
+		/// to type 'System.String'</em>; and <c>NameFromGuid</c> omitted the <c>Object_</c> prefix that the engine's own
+		/// Schema.Object.NameFromGuid puts on every name it makes. Both cast and lower the value now, which also settles
+		/// the case T-SQL's upper-case rendering of a uniqueidentifier would otherwise have left wrong.
+		/// </para>
+		/// <para>
+		/// The three maps that go the other way were not defects here and are asked anyway, because what makes them right
+		/// on this device is a fact about T-SQL rather than about the maps: a character string converts to a
+		/// uniqueidentifier implicitly, so the uncast shapes work. On the PostgreSQL device the same three were defects
+		/// (bug-pgsql-device-guid-maps-treat-a-uuid-as-text), PostgreSQL casting neither way, and
+		/// <see cref="LivePGSQLDeviceTest.EveryGuidMapAnswersWhatTheEngineAnswers"/> is this case's sibling there. So this
+		/// case is also what would notice if a later change took the implicit conversion away.
+		/// </para>
+		/// <para>
+		/// Expectations are read from the engine rather than written here, for the reason the rendering case above gives at
+		/// length: a value in C# would be a second oracle beside the corpus, and this family is one where the corpus's own
+		/// expectation contradicts the engine - its NameFromGuid check wants the underscored form without the
+		/// <c>Object_</c> prefix, and device-corpus-expectations-the-engine-contradicts owns that ruling.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, and the pair is the guard rather than either half: the
+		/// Query.Extend.Guid case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device really does push
+		/// all six of these into the server, and this case pins that what it pushes answers what the engine answers.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryGuidMapAnswersWhatTheEngineAnswers()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("read a Guid back as text, and make one from text, through a SQL Server device"));
+
+			_instance.ExecuteScript(GuidTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in GuidRows)
+				{
+					foreach (var rendering in GuidRenderings)
+						DeviceMapComparison.CompareWithTheEngine
+						(
+							_instance,
+							disagreements,
+							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written),
+							String.Format("({0}.{1} add {{ {2}(G) Rendered }})[{3} by {{ ID }}].Rendered", DeviceLibraryName, GuidTableName, rendering, row.Id),
+							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written)
+						);
+					foreach (var selector in GuidSelectors)
+						DeviceMapComparison.CompareWithTheEngine
+						(
+							_instance,
+							disagreements,
+							String.Format("G = {0} over \"{1}\"", selector, row.Written),
+							String.Format("Count({0}.{1} where ID = {2} and G = {3})", DeviceLibraryName, GuidTableName, row.Id, selector),
+							String.Format("Count(table {{ row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }} }} where ID = {0} and G = {2})", row.Id, row.Written, selector)
+						);
+				}
+				Assert.That(disagreements, Is.Empty, "a Guid map did not answer what the engine answers for the same value");
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, GuidTableName));
 			}
 		}
 

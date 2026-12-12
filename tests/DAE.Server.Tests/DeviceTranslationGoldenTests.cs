@@ -504,18 +504,21 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// that renders a date or a time of day as text - because what each one emits is the whole of what is
 			// wrong or right about it, and no fixture without a database server could see it before. The SQL Server
 			// side is pinned by the same two cases for the first time as well.
-			// The eight rendering columns - S, TC, RS, TS, RD, TD, RM and TM, the ReadAsString and ToString maps over
-			// each of Time, DateTime, Date and Money - are together the whole of what
-			// bug-mssql-device-time-renders-as-wrong-text and bug-pgsql-device-renders-dates-and-amounts-as-wrong-text
-			// were: five of the SQL Server device's six date-and-time maps and five of the PostgreSQL device's eight
-			// disagreed with the text the engine renders for the same expression, so holding all eight in one case is
-			// what keeps a rendering map and the engine from drifting apart again. The two Money columns ride in this
-			// case rather than in one of their own because what guards a rendering map is the pair of this golden and
-			// the live fixture's EveryRenderingMapReturnsTheTextTheEngineReturns, and that case covers all eight: a
-			// Money map left out here could be quietly dropped to the engine and the live case would then pass against
-			// itself. Money is why the case covers more than its name says.
+			// The nine rendering columns - S, TC, RS, TS, RD, TD, RM, TM and TB, the ReadAsString and ToString maps over
+			// each of Time, DateTime, Date and Money and the ToString map over Boolean - are together the whole of what
+			// bug-mssql-device-time-renders-as-wrong-text, bug-pgsql-device-renders-dates-and-amounts-as-wrong-text and
+			// bug-mssql-device-renders-values-as-text-the-engine-does-not were: five of the SQL Server device's six
+			// date-and-time maps, five of the PostgreSQL device's eight, the SQL Server device's ToString over a Money and
+			// both devices' ToString over a Boolean disagreed with the text the engine renders for the same expression, so
+			// holding all nine in one case is what keeps a rendering map and the engine from drifting apart again. The
+			// Money and Boolean columns ride in this case rather than in one of their own because what guards a rendering
+			// map is the pair of this golden and the live fixture's EveryRenderingMapReturnsTheTextTheEngineReturns, and
+			// that case covers all nine: a map left out here could be quietly dropped to the engine and the live case
+			// would then pass against itself. Money and Boolean are why the case covers more than its name says. There is
+			// no ReadAsString column for Boolean because neither device maps System.Boolean.ReadAsString - the line is
+			// commented out in both scripts - so the engine answers it and there is nothing pushed down to pin.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
-			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM }"),
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM, ToString(Flag) TB }"),
 			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
 			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's
@@ -536,10 +539,13 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// the shared SQLDevice ones, written for a char(36), so each crossed between a uuid and a character string
 			// with no cast. The SQL Server device holds a Guid as a uniqueidentifier, which T-SQL does convert from a
 			// character string implicitly, so the three maps that make a Guid out of text work there uncast: its GS, GA
-			// and GW columns are the character column itself. Two of its three rendering maps are wrong, both arms of
-			// bug-mssql-device-operator-coverage-failures that this golden is where to see - RV hands the engine the
-			// uniqueidentifier where a String is expected, which is the same defect this ticket fixed here, and NG omits
-			// the Object_ prefix the engine's own Schema.Object.NameFromGuid puts on every name it makes.
+			// and GW columns are the character column itself. Two of its three rendering maps were wrong the same way, and
+			// bug-mssql-device-renders-values-as-text-the-engine-does-not corrected them: RV handed the engine the
+			// uniqueidentifier where a String is expected, and NG omitted the Object_ prefix the engine's own
+			// Schema.Object.NameFromGuid puts on every name it makes. Its RV and NG columns carry a cast and a Lower() now,
+			// where the PostgreSQL device's carry a cast and no Lower() - T-SQL renders a uniqueidentifier in upper case
+			// and PostgreSQL renders a uuid in lower, and the engine renders lower, so the two devices need different SQL
+			// to give the one answer. Holding both devices' SQL for one case is what shows that.
 			new TranslationCase("Query.Extend.Guid", TranslationCaseKind.Query, "AllTypes add { ReadValue(Identifier) RV, ToString(Identifier) TS, NameFromGuid(Identifier) NG, Guid(Note) GS, Guid.AsString(Note) GA, Guid.WriteValue(Identifier, Note) GW }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
 			// Reading the table whose inferred key has no columns, which is what makes narrowing a key to nothing safe

@@ -1529,7 +1529,18 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 	
 	// Conversions
 	
-	// ToString(AValue) ::= case when AValue = 0 then 'False' else 'True' end
+	// ToString(AValue) ::= case when AValue = 0 then 'false' else 'true' end
+	// Lower case, because that is what the engine answers: BooleanToStringNode returns Keywords.False and
+	// Keywords.True, which are the D4 keywords "false" and "true", and the AsString representation's read accessor
+	// (BooleanAsStringReadAccessorNode) lowers Boolean.ToString() for the same reason. This class wrote "False" and
+	// "True" until 2026-12-12, so a Boolean column held on a SQL device rendered with a capital letter where the engine
+	// renders without one - measured on SQL Server 2016 LocalDB, where ToString over a device-held Boolean column gave
+	// "True" and the same operator over the literal true gave "true"
+	// (bug-mssql-device-renders-values-as-text-the-engine-does-not).
+	// NOTE: both SQL devices register this class for System.ToString(System.Boolean), so the correction is here rather
+	// than in one device's script - the PostgreSQL device answered the same capitalised text. The SQL Server device also
+	// registers it for System.ToIString(System.Boolean), where the case cannot change the answer to an IString
+	// comparison - IString comparison folds case - but does change the text an application reads back.
 	public class SQLBooleanToString : SQLDeviceOperator
 	{
 		public SQLBooleanToString(int iD, string name) : base(iD, name) {}
@@ -1550,10 +1561,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 								"iEqual",
 								new ValueExpression(0, TokenType.Integer)
 							),
-							new ValueExpression("False", TokenType.String)
+							new ValueExpression("false", TokenType.String)
 						)
 					},
-					new CaseElseExpression(new ValueExpression("True", TokenType.String))
+					new CaseElseExpression(new ValueExpression("true", TokenType.String))
 				);
 		}	
 	}

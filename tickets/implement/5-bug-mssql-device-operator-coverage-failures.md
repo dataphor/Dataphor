@@ -48,6 +48,8 @@ The fix stage re-measured all 253 failures of the 2026-12-11 run and placed each
 
 Three checks **pass** on this device and should start failing once ticket 3 lands, which is correct rather than a regression: 717 (`NameFromGuid`) and 996 (`ToString(Money)`), whose recorded expectations agree with the wrong map rather than with the engine, and nothing else. Record them against `device-corpus-expectations-the-engine-contradicts`, which carries the ruling on both.
 
+**Ticket 3 has landed, and it was three checks rather than two.** Measured 2026-12-12 against SQL Server 2016 LocalDB after it: 717, 996 and also **988** (`ToString(Boolean)`, whose expectation records `True` and `False` where the engine answers the lower-case D4 keywords) fail, and 227 (`Guid.ReadValue`) passes. All four moves are already applied to `LiveDeviceTest.KnownFailureFamilies`, with the three failures pointed at that blocked ticket, so this ticket's arm two inherits a list that is current: **63 failures, the families naming 43 and the 20 of the table above left**. A fourth check of the same kind is coming and is not done: 994 (`ToString(Decimal)`) passes today against an answer the engine contradicts, and `tickets/fix/bug-sql-devices-render-a-decimal-with-trailing-zeros` owns correcting the map that makes it so - if that lands before this ticket, expect 994 in the list too.
+
 And one check's verdict is a reminder not to generalise between the two devices: `Avg(Integer)` (57, 58, 250) is an arm-one entry of that blocked ticket because it fails on PostgreSQL, and it **passes** on SQL Server. The expectation question is the same; the symptom is not.
 
 ## TODO

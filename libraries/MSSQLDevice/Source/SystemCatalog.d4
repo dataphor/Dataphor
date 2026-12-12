@@ -105,6 +105,13 @@ begin
 		create operator System.Money(System.Decimal) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Money.ReadValue(System.Money) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Money.WriteValue(System.Money, System.Decimal) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
+		// The read accessor below is deliberately NOT the currency rendering System.ToString(System.Money) further down
+		// gives, and the two maps must not be collapsed onto one shape. The engine's accessor is decimal.ToString("F")
+		// (MoneyAsStringReadAccessorNode in src/engine/DAE/Runtime.Instructions/NativeAccessorNodes.cs), which is "98.60"
+		// with no symbol, no grouping and a plain minus - exactly what Convert(varchar, money) gives, measured on SQL Server
+		// 2016 LocalDB on 2026-12-12 for $98.60, -$1.00, $1000.50 and $0.128. The conversion operator's engine node is
+		// decimal.ToString("C") instead, so the two answers differ because the two engine nodes differ. The PostgreSQL
+		// device's SystemCatalog.d4 carries the same note at the same pair.
         create operator System.Money.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Money, {{0}})" }},			
 	    create operator System.Money.ReadAsString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(varchar, {{0}})" }},			
 	    create operator System.Money.WriteAsString(System.Money, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Money, {{1}})" }},			
@@ -214,12 +221,31 @@ begin
 		create operator SQLDevice.MSSQLBinary.ReadAsBinary(SQLDevice.MSSQLBinary) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator SQLDevice.MSSQLBinary.WriteAsBinary(SQLDevice.MSSQLBinary, System.Binary) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 
+		// A D4 Guid is a T-SQL uniqueidentifier on this device - MSSQLGuid declares that native domain - which is a type of
+		// its own rather than a character string. T-SQL converts a character string to one implicitly, so the two maps that
+		// make a Guid out of text through the shared uncast classes work as they are and are left alone -
+		// System.Guid(System.String) and System.Guid.WriteValue here; System.Guid.AsString below casts explicitly and is
+		// also right. That is the difference from the PostgreSQL device, where PostgreSQL converts in neither direction
+		// and every map that crosses the boundary had to be given a cast (bug-pgsql-device-guid-maps-treat-a-uuid-as-text).
+		// Reading one as text does need a cast here, for two reasons measured on SQL Server 2016 LocalDB on 2026-12-12. The
+		// uncast column reached the engine as a System.Guid where the plan's column is a String, and the read failed outright
+		// with "Unable to cast object of type 'System.Guid' to type 'System.String'" - which is what the corpus's check 227
+		// records. And T-SQL renders a uniqueidentifier in upper case where every one of the engine's three Guid-to-text
+		// nodes is Guid.ToString() and so lower case (SystemGuidReadAccessorNode and GuidAsStringReadAccessorNode in
+		// NativeAccessorNodes.cs, GuidToStringNode in ConversionNodes.cs): '1D00F663-1111-2222-3333-444455556666' came back
+		// bare as itself and as '1d00f663-1111-2222-3333-444455556666' through Lower(). So the Lower() is needed on this
+		// device and is deliberately absent on the PostgreSQL one, whose uuid output renders lower case whatever case the
+		// value was written in. The shape below is the one System.ToString(System.Guid) further down already emits.
 		create type System.Guid class "MSSQLDevice.MSSQLGuid" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Guid(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator System.Guid.ReadValue(System.Guid) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
+		create operator System.Guid.ReadValue(System.Guid) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(varchar(36), Lower({{0}}))" }}, 
 		create operator System.Guid.WriteValue(System.Guid, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
         create operator System.Guid.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(UniqueIdentifier, {{0}})" }},			
-	    create operator System.NameFromGuid(System.Guid) static tags {{ Storage.TranslationString = "Replace(Lower({{0}}), '-', '_')", DAE.IsSystem = "true" }},
+	    // Object_ because Schema.Object.NameFromGuid prefixes every name it makes with it, in a method with no branch;
+	    // without the prefix this device answered a different name from the engine for the same call. The corpus's check
+	    // 717 records the unprefixed form and so starts failing on this device - the engine is the oracle for what an
+	    // operator means, and whether that expectation should change is tickets/blocked/device-corpus-expectations-the-engine-contradicts'.
+	    create operator System.NameFromGuid(System.Guid) static tags {{ Storage.TranslationString = "('Object_' + Replace(Lower({{0}}), '-', '_'))", DAE.IsSystem = "true" }},
 	  
 		create type System.VersionNumber class "SQLDevice.SQLVersionNumber" static tags {{ DAE.IsSystem = "true" }},
 		create operator System.IsUndefined(System.VersionNumber) class "SQLDevice.SQLVersionNumberIsUndefinedOperator" static tags {{ DAE.IsSystem = "true" }},
@@ -667,9 +693,26 @@ begin
 			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(ltrim(str(DatePart(mm,{{0}}))) + '/' + ltrim(str(DatePart(dd,{{0}}))) + '/' + ltrim(str(DatePart(yyyy,{{0}}))))" }},
 			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when DatePart(hh,{{0}}) = 0 then '12' when DatePart(hh,{{0}}) > 12 then ltrim(str(DatePart(hh,{{0}}) - 12)) else ltrim(str(DatePart(hh,{{0}}))) end + ':' + case when DatePart(mi,{{0}}) < 10 then '0' + ltrim(str(DatePart(mi,{{0}}))) else ltrim(str(DatePart(mi,{{0}}))) end + ':' + case when DatePart(ss,{{0}}) < 10 then '0' + ltrim(str(DatePart(ss,{{0}}))) else ltrim(str(DatePart(ss,{{0}}))) end + ' ' + case when DatePart(hh,{{0}}) < 12 then 'AM' else 'PM' end)" }},
 			create operator System.ToString(System.Integer) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem= "true" }}, 
-			create operator System.ToString(System.Money) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
+			// FORMAT names the engine's own format string, and rendering an amount the way decimal.ToString("C") does needs
+			// all three of what it gives: the currency symbol, the thousands separator and the parenthesised negative.
+			// MSSQLToString - Convert(varchar, {{0}}) - gave none of them, and Convert(varchar, money, 1) gives only the
+			// grouping. Measured on SQL Server 2016 LocalDB on 2026-12-12: FORMAT answers $98.60, ($1.00), $1,000.50 and
+			// $0.13 for the four amounts the engine answers the same four for.
+			// Unlike the twelve hand-built DatePart arms above, the version caution does not bite here: FORMAT arrived in SQL
+			// Server 2012, well below this release's supported minimum of SQL Server 2022 (plan decisions D15 and Q12), so
+			// there is no supported server on which this map registers and then fails at run time.
+			// NOTE: like the date and time maps above, this spells en-US while the engine renders in the process culture, so
+			// the two agree only while that is the culture; if an engine ever has to agree with a non-English culture, the
+			// culture has to reach this map as well as those. Its ReadAsString sibling further up renders "F" instead and is
+			// deliberately different; the note at that map is where the pair is explained.
+			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "FORMAT({{0}}, 'C', 'en-US')" }}, 
 			create operator System.ToString(System.Short) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToString(System.Decimal) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
+			// SQLBooleanToString renders the two D4 keywords in lower case, which is what the engine's BooleanToStringNode
+			// answers; it wrote "True" and "False" until 2026-12-12. The class is in the shared SQLDevice library and both SQL
+			// devices register it for this operator, so the reasoning and the measurement are at the class in
+			// libraries/SQLDevice/Source/SQLOperators.cs rather than here. System.Boolean.ReadAsString is commented out near
+			// the top of this script, so the engine answers that one, and the two now agree.
 			create operator System.ToString(System.Boolean) class "SQLDevice.SQLBooleanToString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToString(System.Byte) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToString(System.Long) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 

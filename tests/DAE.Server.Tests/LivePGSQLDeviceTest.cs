@@ -310,12 +310,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// collation). The remaining 3 of the 59 - 146, 148 and 717 - were device defects whose expectations are on the
 		/// corpus's own side as well, so the two tickets that corrected the device left the checks failing. That triage
 		/// and this fixture's families are not the same partition and do not add to the same totals: a family here is one
-		/// the run asserts a pattern for, which is a smaller set - 143 of the 166 failures, the 23 without a pattern
+		/// the run asserts a pattern for, which is a smaller set - 144 of the 166 failures, the 22 without a pattern
 		/// reaching the reader through the roll-up instead.
 		/// </para>
 		/// <para>
-		/// Seventeen of the checks that fail on the corpus's own side have a pattern below - fourteen of the 34, and the
-		/// three whose device defect has been fixed and whose expectation is the corpus's as well - every one of them
+		/// Re-measured 2026-12-12 against PostgreSQL 16.2, after bug-mssql-device-renders-values-as-text-the-engine-does-not
+		/// corrected the shared SQLDevice.SQLBooleanToString class that both SQL devices register for
+		/// System.ToString(System.Boolean): <b>166 failures, 144 of them with a pattern here and 22 without</b>. One check
+		/// changed side - 988, which passed against the capitalised "True" the class used to render, that being what the
+		/// corpus records, and fails against the lower-case keyword the engine answers. The run before it recorded 166 as
+		/// well, with 143 patterned and 23 not, so by these two measurements one other case moved the other way in between;
+		/// that ticket changed nothing else this device reaches and did not chase it. Which is the standing reason the
+		/// numbers here are not asserted - see the last paragraph.
+		/// </para>
+		/// <para>
+		/// Eighteen of the checks that fail on the corpus's own side have a pattern below - fourteen of the 34, the
+		/// three whose device defect has been fixed and whose expectation is the corpus's as well, and 988, which joined
+		/// them when the shared Boolean rendering was corrected - every one of them
 		/// pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a
 		/// device ticket. Each was measured on 2026-12-11 with the device returning exactly what the engine returns for
 		/// the same value, or with the check's own text failing to compile. Ten expect a refusal that neither the engine
@@ -325,7 +336,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// no device can pass both; 798, which expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects
 		/// ToString(Money) to render -$1.00 as "-1.00" where the engine's own conversion is decimal.ToString("C") and
 		/// gives "($1.00)"; 717, which expects NameFromGuid to give the underscored form of the Guid alone where the
-		/// engine's own Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes; and 366 and 371, whose
+		/// engine's own Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes; 988, which expects
+		/// ToString(Boolean) to render "True" and "False" where the engine's own BooleanToStringNode answers the
+		/// lower-case D4 keywords; and 366 and 371, whose
 		/// own insert statements call System.GroupName(String), an operator the engine does not have. Two device defects
 		/// were in this group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five
 		/// maps that rendered a date, a timestamp or an amount as text the engine does not render, and
@@ -416,6 +429,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// failure after the conversion rather than after an accessor.
 				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 988, of the same family and newly failing here: the corpus records "True" and "False" for
+				// ToString(Boolean) where the engine's BooleanToStringNode answers the lower-case D4 keywords. The shared
+				// SQLDevice.SQLBooleanToString class rendered the capitalised form on both SQL devices until
+				// bug-mssql-device-renders-values-as-text-the-engine-does-not, so this check used to pass against a device
+				// that did not agree with the engine. The sibling fixture carries the same pattern.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
 			),
 			(
 				// Case 717, of the same family: the corpus expects the underscored Guid without the Object_ prefix
@@ -718,16 +740,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// two-digit month and day; an amount with three decimal places, which has to round to two; a negative amount; and
 		/// an amount over a thousand, where the display conversion groups the digits and the canonical one does not.
 		/// </summary>
-		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount)[] RenderingRows =
+		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount, string Flag)[] RenderingRows =
 		[
-			(1, "Date(2004, 2, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$98.60"),
-			(2, "Date(2004, 12, 25)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$0.01"),
-			(3, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00"),
-			(4, "Date(999, 1, 1)", "Time(23, 59, 59)", "DateTime(999, 1, 1, 0, 0, 0)", "$0.128"),
-			(5, "Date(2026, 3, 4)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50")
+			(1, "Date(2004, 2, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$98.60", "true"),
+			(2, "Date(2004, 12, 25)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$0.01", "false"),
+			(3, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "true"),
+			(4, "Date(999, 1, 1)", "Time(23, 59, 59)", "DateTime(999, 1, 1, 0, 0, 0)", "$0.128", "false"),
+			(5, "Date(2026, 3, 4)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50", "true")
 		];
 
-		/// <summary>The two operators that render a value as text, as D4 names them; each of the four types has one map for each.</summary>
+		/// <summary>The two operators that render a value as text, as D4 names them: the AsString representation's read accessor and the String conversion.</summary>
 		private static readonly string[] RenderingOperators = [ "ReadAsString", "ToString" ];
 
 		/// <summary>Creates the rendering table, one column of each type that renders as text, and writes the rows.</summary>
@@ -740,19 +762,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				rows[index] =
 					String.Format
 					(
-						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount }}",
+						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount, {5} Flag }}",
 						row.Id,
 						row.Calendar,
 						row.Clock,
 						row.Stamp,
-						row.Amount
+						row.Amount,
+						row.Flag
 					);
 			}
 			return
 				String.Format
 				(
 					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, key {{ ID }} }};\r\n" +
+						"create table {1} in {2} " +
+						"{{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, Flag : Boolean, key {{ ID }} }};\r\n" +
 						"insert table {{ {3} }} into {1};\r\n",
 					DeviceLibraryName,
 					RenderingTableName,
@@ -762,9 +786,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// Every map that renders a date, a time of day or an amount as text returns, from the server, the text the engine
-		/// returns for the same value. Eight maps over four column types: the AsString representation's read accessor and
-		/// the String conversion, for each of Date, Time, DateTime and Money.
+		/// Every map that renders a date, a time of day, an amount or a truth value as text returns, from the server, the
+		/// text the engine returns for the same value. Nine maps over five column types: the AsString representation's read
+		/// accessor and the String conversion for each of Date, Time, DateTime and Money, and the String conversion alone
+		/// for Boolean.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -772,13 +797,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// each expectation is read from the engine at run time, by applying the same operator to the same value written as
 		/// a literal. A literal holds no device table, so that side is the engine's own accessor or conversion node - which
 		/// is where the specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format
-		/// strings in NativeAccessorNodes and DateTimeNodes, and Money with "F" for the accessor and "C" for the
-		/// conversion) - while the extend over the device table is translated and answered by the server.
+		/// strings in NativeAccessorNodes and DateTimeNodes, Money with "F" for the accessor and "C" for the conversion, and
+		/// a Boolean as the lower-case D4 keyword either way) - while the extend over the device table is translated and
+		/// answered by the server.
 		/// </para>
 		/// <para>
 		/// It takes the golden corpus to make that sound, and the pair is the guard rather than either half: the
 		/// Query.Extend.Time case of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins that this device does push all
-		/// eight of these maps into the server for these four column types, and this case pins that what it pushes says
+		/// nine of these maps into the server for these five column types, and this case pins that what it pushes says
 		/// what the engine says. Without the golden, a device that quietly left a rendering to the engine would pass here
 		/// against itself.
 		/// </para>
@@ -790,56 +816,56 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the ruling. Asking the engine for the expectation needs no ruling. Like every rendering check in this suite it
 		/// reads the engine in the culture the process runs in, and the device's SQL spells the en-US ordering and the
 		/// English AM and PM, so the two agree only while that is the culture; the maps carry a note saying so. The sibling
-		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which has no Money half - that
-		/// device renders both Money maps through a C# operator class rather than through a translation string.
+		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which covers the same nine maps
+		/// over its own rows - that device holds a Date and a DateTime in a column whose range begins at 1753, so it has no
+		/// row for a year below 1000.
 		/// </para>
 		/// </remarks>
-		// NOTE: this case and its sibling in LiveDeviceTest are the same loop over different column lists, written out
-		// twice. Factoring them into one helper was weighed and left here: the row values differ, the sibling has no
-		// Money column to cover yet, and this is the only one of the two a live run is available for on this machine.
-		// The moment to do it is the ToString(Money) arm of bug-mssql-device-operator-coverage-failures, which adds a
-		// Money column to the sibling and so pays for the duplication a second time.
+		// NOTE: this case and its sibling in LiveDeviceTest are the same loop over different rows and column lists. The
+		// probe itself is shared (DeviceMapComparison.CompareWithTheEngine); the loop around it is not, because the two
+		// fixtures' rows and column lists differ in what each server accepts and each device maps, and a shared loop would
+		// have to be handed both anyway. This was the duplication the Money arm of
+		// bug-mssql-device-renders-values-as-text-the-engine-does-not was told to pay for, and that is what it paid.
 		[Test]
 		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
 		{
 			if (!TestEnvironment.PGSQLConfigured)
-				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Date, a Time, a DateTime and a Money back as text through a PostgreSQL device"));
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Date, a Time, a DateTime, a Money and a Boolean back as text through a PostgreSQL device"));
 
 			_instance.ExecuteScript(RenderingTableCreation());
 			try
 			{
 				var disagreements = new List<string>();
 				foreach (var row in RenderingRows)
-					foreach (var column in new[] { ("Calendar", row.Calendar), ("Clock", row.Clock), ("Stamp", row.Stamp), ("Amount", row.Amount) })
-						foreach (var rendering in RenderingOperators)
+					// ReadAsString is asked of every column but Flag, and that omission is deliberate: this device has no
+					// map for System.Boolean.ReadAsString - the line is commented out in its own SystemCatalog.d4 - so with
+					// it here the device would refuse the whole extend, the engine would answer both sides of the
+					// comparison, and the case would record a pass that says nothing about the device.
+					foreach (var column in new[]
 						{
-							var fromDevice =
-								_instance.Evaluate
+							("Calendar", row.Calendar, RenderingOperators),
+							("Clock", row.Clock, RenderingOperators),
+							("Stamp", row.Stamp, RenderingOperators),
+							("Amount", row.Amount, RenderingOperators),
+							("Flag", row.Flag, new[] { "ToString" })
+						})
+						foreach (var rendering in column.Item3)
+							DeviceMapComparison.CompareWithTheEngine
+							(
+								_instance,
+								disagreements,
+								String.Format("{0}({1})", rendering, column.Item2),
+								String.Format
 								(
-									String.Format
-									(
-										"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
-										DeviceLibraryName,
-										RenderingTableName,
-										rendering,
-										column.Item1,
-										row.Id
-									)
-								);
-							var fromEngine = _instance.Evaluate(String.Format("{0}({1})", rendering, column.Item2));
-							if (!Equals(fromDevice, fromEngine))
-								disagreements.Add
-								(
-									String.Format
-									(
-										"{0}({1}): the device returned \"{2}\" where the engine returns \"{3}\".",
-										rendering,
-										column.Item2,
-										fromDevice,
-										fromEngine
-									)
-								);
-						}
+									"({0}.{1} add {{ {2}({3}) Rendered }})[{4} by {{ ID }}].Rendered",
+									DeviceLibraryName,
+									RenderingTableName,
+									rendering,
+									column.Item1,
+									row.Id
+								),
+								String.Format("{0}({1})", rendering, column.Item2)
+							);
 				Assert.That
 				(
 					disagreements,
@@ -942,16 +968,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				foreach (var row in GuidRows)
 				{
 					foreach (var rendering in GuidRenderings)
-						CompareWithTheEngine
+						DeviceMapComparison.CompareWithTheEngine
 						(
+							_instance,
 							disagreements,
 							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written),
 							String.Format("({0}.{1} add {{ {2}(G) Rendered }})[{3} by {{ ID }}].Rendered", DeviceLibraryName, GuidTableName, rendering, row.Id),
 							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written)
 						);
 					foreach (var selector in GuidSelectors)
-						CompareWithTheEngine
+						DeviceMapComparison.CompareWithTheEngine
 						(
+							_instance,
 							disagreements,
 							String.Format("G = {0} over \"{1}\"", selector, row.Written),
 							String.Format("Count({0}.{1} where ID = {2} and G = {3})", DeviceLibraryName, GuidTableName, row.Id, selector),
@@ -964,28 +992,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, GuidTableName));
 			}
-		}
-
-		/// <summary>
-		/// Evaluates both expressions and adds a line to <paramref name="disagreements"/> unless they answer the same
-		/// thing. An expression the device refuses is recorded rather than allowed to end the case, so that one map the
-		/// server will not run does not hide what the others did.
-		/// </summary>
-		private void CompareWithTheEngine(List<string> disagreements, string what, string throughTheDevice, string throughTheEngine)
-		{
-			object fromDevice;
-			try
-			{
-				fromDevice = _instance.Evaluate(throughTheDevice);
-			}
-			catch (Exception exception)
-			{
-				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, exception.Message));
-				return;
-			}
-			object fromEngine = _instance.Evaluate(throughTheEngine);
-			if (!Equals(fromDevice, fromEngine))
-				disagreements.Add(String.Format("{0}: the device answered \"{1}\" where the engine answers \"{2}\".", what, fromDevice, fromEngine));
 		}
 
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
@@ -1036,8 +1042,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			try
 			{
 				var disagreements = new List<string>();
-				CompareWithTheEngine
+				DeviceMapComparison.CompareWithTheEngine
 				(
+					_instance,
 					disagreements,
 					"CompareText(\"Alphora\", \"ALPHORA\")",
 					String.Format("({0}.{1} add {{ CompareText(S1, S2) R }})[1 by {{ ID }}].R", DeviceLibraryName, CompareTextTableName),

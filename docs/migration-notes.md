@@ -23,6 +23,7 @@ A running list of every change that an existing application, a deployment or a c
 - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
 - [Catalog and libraries](migration-notes/catalog-and-libraries.md): the catalog store, `.d4l` descriptors, library registration and upgrade, library assemblies.
 - [Devices and connections](migration-notes/devices-and-connections.md): the SQL Server, PostgreSQL and ODBC devices, the parked ones, what reaches a back end differently.
+  - [Operators pushed into a device](migration-notes/devices-and-connections/operators-pushed-into-a-device.md): what a D4 operator answers when the expression holding it is pushed into a SQL device rather than evaluated by the engine.
   - [The PostgreSQL device](migration-notes/devices-and-connections/the-postgresql-device.md): the device shipping again, the current driver, the `Time` column, what a value reads back as when it is read as text, and the `Guid` conversions.
   - [Adopting an existing schema](migration-notes/devices-and-connections/adopting-an-existing-schema.md): what a device makes of tables it did not create.
   - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
