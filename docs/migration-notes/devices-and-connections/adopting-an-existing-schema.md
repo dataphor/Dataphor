@@ -1,6 +1,6 @@
 # Migration notes: Adopting an existing schema
 
-What a SQL Server or PostgreSQL device makes of tables it did not create - which columns reach the table variable, as what D4 type, and with what declared length.
+What a SQL Server or PostgreSQL device makes of tables it did not create - which tables it finds, which of them it adopts and with what key, and with what declared length a column arrives. Which column types reach the table variable at all, and as what D4 type, is the column types a device adopts, beside this page.
 
 Part of the [migration notes](../../migration-notes.md); that page is the index and says how to use these.
 

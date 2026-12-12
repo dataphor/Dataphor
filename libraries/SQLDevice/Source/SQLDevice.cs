@@ -42,7 +42,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			Storage.IsClustered -> Indicates that the key on which it appears should be defined as a clustered index // Deprecated, replaced by DAE.IsClustered, same semantics
 			Storage.ShouldReconcile -> Indicates that the object on which it appears should be reconciled with the target system.
 			Storage.ExcludedColumns -> written by catalog reconciliation onto a table variable it created, naming each column of the target system's table that the device would not map
-			Storage.ExcludedKeys -> written by catalog reconciliation onto a table variable it created, naming each unique index of the target system's table that was dropped because an excluded column names it. Such a table variable gets no imposed key and is not adopted
+			Storage.ExcludedKeys -> written by catalog reconciliation onto a table variable it created, naming each unique index of the target system's table that was dropped because the table variable has no column of that name. Where that is an excluded column, such a table variable gets no imposed key and is not adopted
 			Storage.ExcludedOrders -> as Storage.ExcludedKeys, for a non-unique index. The table variable loses an access path and nothing else
 
 		Basic Data type mapping ->
@@ -2615,17 +2615,20 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// <summary>Records an index the device would not reconcile, in the server log and on the table variable itself.</summary>
 		/// <remarks>
 		/// <para>
-		/// GetDeviceIndexes drops an index that names a column the table variable does not have - which is a column
-		/// ShouldIncludeColumn rejected, ReportExcludedColumn having said so - because there is nothing on the table variable
-		/// for the key or the order to name. Which of the two it was decides what the loss costs, so the two are reported
-		/// under a tag each rather than together. A dropped order costs the table variable an access path and nothing else. A
-		/// dropped unique index is the table's own statement of what identifies a row: GetDeviceCatalog imposes no key in its
-		/// place and CreateDeviceTableInServer refuses the table, so Storage.ExcludedKeys is also what those two read.
+		/// GetDeviceIndexes drops an index naming something the table variable has no column for, because there is nothing on
+		/// the table variable for the key or the order to name. Usually that is a column ShouldIncludeColumn rejected,
+		/// ReportExcludedColumn having said so; it is not always, and the name is reported as read rather than called an
+		/// excluded column - PostgreSQL reports an index over an expression as naming a column called after the expression's
+		/// function, which is no column of the table at all. Which kind of index it was decides what the loss costs, so the two
+		/// are reported under a tag each rather than together. A dropped order costs the table variable an access path and
+		/// nothing else. A dropped unique index is the table's own statement of what identifies a row: where an excluded column
+		/// is what cost the table that statement, GetDeviceCatalog imposes no key in its place and CreateDeviceTableInServer
+		/// refuses the table, and Storage.ExcludedKeys is what the first of those reads.
 		/// </para>
 		/// <para>
-		/// Each entry is "&lt;index name&gt; (&lt;column name&gt;)", accumulated as Storage.ExcludedColumns accumulates, and
-		/// names the first column of the index the table variable turned out not to have - the index is lost whole however
-		/// many of its columns are missing, and the excluded columns are each in the log already.
+		/// Each entry is "&lt;index name&gt; (&lt;name&gt;)", accumulated as Storage.ExcludedColumns accumulates, and names the
+		/// first name in the index the table variable turned out to have no column for - the index is lost whole however many of
+		/// its names are missing, and the excluded columns are each in the log already.
 		/// </para>
 		/// <para>
 		/// Nothing is raised from here, for the reason ReportExcludedColumn gives: GetDeviceCatalog runs outside the
@@ -2644,7 +2647,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				LogEntryType.Warning,
 				String.Format
 				(
-					"Device \"{0}\" excluded {1} index \"{2}\" from the reconciliation of table \"{3}.{4}\" because table variable \"{5}\" does not have its column \"{6}\".",
+					"Device \"{0}\" excluded {1} index \"{2}\" from the reconciliation of table \"{3}.{4}\" because table variable \"{5}\" has no column \"{6}\".",
 					Name,
 					isKey ? "unique" : "non-unique",
 					indexName,
@@ -2896,6 +2899,36 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			}
 		}
 
+		/// <summary>Whether a column the device left out of this reconciled table variable is what cost it its only key.</summary>
+		/// <remarks>
+		/// <para>
+		/// Such a table variable is given no imposed key, and CreateDeviceTableInServer refuses it rather than adopting it with
+		/// no key at all: a keyless base table variable is of no use to an application, and today it crashes the engine
+		/// (debt-a-keyless-table-variable-crashes-the-engine). The imposed key is sound only because it covers every column and
+		/// SQLRetrieve adds a distinct clause to make it true - a relation has no duplicate rows, and SQL's do not belong to it.
+		/// Over a table a column was excluded from, it is a key over a projection instead, and de-duplicating a projection hides
+		/// rows that are genuinely different.
+		/// </para>
+		/// <para>
+		/// Both tags, because a dropped unique index on its own does not mean the table variable is a projection of the table:
+		/// PostgreSQL reports an index over an expression as naming a column called after the expression's function, so such an
+		/// index is dropped on a table that lost nothing, and over that table the imposed key does cover every column. Measured
+		/// against PostgreSQL 16.2 - TheDeviceAdoptsATableWhoseOnlyUniqueIndexIsOverAnExpression is that table.
+		/// </para>
+		/// <para>
+		/// What the imposed key's soundness turns on is the excluded column alone, so this is the narrower of the two
+		/// conditions it could test: a table with an excluded column and no unique index of its own is given the same key that
+		/// is false of the data, with no dropped index to notice it by, and is adopted. That arm is a wider refusal than this
+		/// one and a compatibility decision of its own, carried as device-adopted-key-leaves-out-deferred-columns in
+		/// tickets/blocked/.
+		/// </para>
+		/// </remarks>
+		private static bool ExcludedColumnCostTheTableItsKey(TableVar localTableVar)
+		{
+			return (D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedColumns", String.Empty) != String.Empty)
+				&& (D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedKeys", String.Empty) != String.Empty);
+		}
+
 		public override Catalog GetDeviceCatalog(ServerProcess process, Catalog serverCatalog, TableVar tableVar)
 		{
 			Catalog catalog = base.GetDeviceCatalog(process, serverCatalog, tableVar);
@@ -2912,14 +2945,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					{
 						TableVar localTableVar = (TableVar)objectValue;
 
-						// Not where the table had a unique index of its own and an excluded column cost it that index. The imposed key
-						// is sound only because it covers every column and SQLRetrieve adds a distinct clause to make it true - a
-						// relation has no duplicate rows, and SQL's do not belong to it. Over what is left of such a table it is a key
-						// over a projection instead, and de-duplicating a projection hides rows that are genuinely different.
-						// CreateDeviceTableInServer refuses the table rather than adopting it with no key at all: a keyless base table
-						// variable is of no use to an application, and today it crashes the engine
-						// (debt-a-keyless-table-variable-crashes-the-engine).
-						if (D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedKeys", String.Empty) != String.Empty)
+						if (ExcludedColumnCostTheTableItsKey(localTableVar))
 							continue;
 
 						// NOTE: the key built here leaves out every Storage.Deferred column while the distinct clause that makes it true

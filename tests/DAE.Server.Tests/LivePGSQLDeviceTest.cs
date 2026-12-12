@@ -1171,6 +1171,100 @@ end;
 		}
 
 		/// <summary>
+		/// The table the expression-index case below adopts, in lower case because the create statement does not quote the
+		/// name and PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string ExpressionIndexTableName = "exprkeytest";
+
+		/// <summary>That table's unique index, which is over an expression rather than over any column of the table.</summary>
+		private const string ExpressionIndexName = ExpressionIndexTableName + "_lower";
+
+		/// <summary>
+		/// That table, its unique index and its two rows, created on the server rather than through the device: a table whose
+		/// only unique index is over an expression rather than over columns, and every column of which the device maps.
+		/// PostgreSQL reports such an index to the device's catalog query as naming a column called after the expression's
+		/// function - <c>lower</c> here, measured against PostgreSQL 16.2 - so the device cannot carry the index and drops it,
+		/// exactly as it drops one naming a column it left out.
+		/// </summary>
+		private static readonly string CreateTheExpressionIndexTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null, note varchar(10) not null)');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create unique index {3} on {2} (lower(note))');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, ''a''), (2, ''b'')');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				ExpressionIndexTableName,
+				ExpressionIndexName
+			);
+
+		/// <summary>
+		/// A table that lost a unique index the device could not carry, but lost no column, still adopts - with the key the
+		/// reconciliation imposes over every column, which is true of the data because it covers the whole table. The case
+		/// above refuses such a table where an excluded column cost it the index; the refusal has to turn on the column
+		/// having been left out and not merely on the index having been dropped, because an index can be undroppable for a
+		/// reason that costs the table variable nothing it holds.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Measured against PostgreSQL 16.2: gated on the dropped index alone, the device refused this table outright and an
+		/// application naming it got <c>Unknown identifier</c>, where before that gate existed the table adopted and read
+		/// both of its rows.
+		/// </para>
+		/// <para>
+		/// <c>Storage.ExcludedKeys</c> is asserted as well as the key, because the report and the consequence are separate
+		/// here and that is the point: the index is gone whatever cost it, so it is named, and the imposed key stands because
+		/// no column is missing from the table variable for it to be a key over a projection of.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture
+		/// shares one database with the device-coverage corpus.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceAdoptsATableWhoseOnlyUniqueIndexIsOverAnExpression()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table whose only unique index is over an expression"));
+
+			_instance.ExecuteScript(CreateTheExpressionIndexTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(ExpressionIndexTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors, so the device refused a table that lost no column.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(ExpressionIndexTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", ExpressionIndexTableName));
+
+				Assert.That(tableVar.Keys.Count, Is.EqualTo(1), String.Format("{0} did not adopt with exactly the one imposed key.", tableVar.Name));
+				Assert.That
+				(
+					D4.MetaData.GetTag(tableVar.Keys[0].MetaData, "Storage.IsImposedKey", null),
+					Is.EqualTo("true"),
+					String.Format("the one key {0} adopted with is not the key the reconciliation imposes.", tableVar.Name)
+				);
+				Assert.That
+				(
+					D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedKeys", null),
+					Does.Contain(ExpressionIndexName),
+					"nothing on the table variable says which unique index the device could not carry."
+				);
+
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("Count({0})", tableVar.Name)),
+					Is.EqualTo(2),
+					String.Format("{0} did not read both of the table's rows.", tableVar.Name)
+				);
+			}
+			finally
+			{
+				DropTheTable(ExpressionIndexTableName);
+			}
+		}
+
+		/// <summary>
 		/// The table the text-column case below adopts, in lower case because the create statement does not quote the name
 		/// and PostgreSQL folds an unquoted identifier to lower case.
 		/// </summary>
