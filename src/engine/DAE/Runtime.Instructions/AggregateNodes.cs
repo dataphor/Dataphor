@@ -845,6 +845,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
     }
     
+	// NOTE: Min and Max over a String compare with OrdinalIgnoreCase, so they ignore case where every other D4 String
+	// comparison in this engine does not - iCompare and iLess are ordinal and case-sensitive, and
+	// TestFramework.Coverage.Scripts' Globalization script pins that rule. Measured 2026-12-11: Min and Max over just
+	// 'Dataphor' and 'dataphor' both return 'Dataphor', the first value seen, while 'dataphor' > 'Dataphor' is true.
+	// This is deliberate rather than a port defect: it dates to the 2009 upstream commit b6d4917c, and check 659 of the
+	// device-coverage corpus records the case-insensitive answer, so the behaviour is the specification by this
+	// repository's rule. Do not "correct" it to a case-sensitive comparison - that would break a recorded expectation.
+	// It is also why no collation a device could name lets a SQL device reproduce Max(String): see the blocked ticket
+	// device-pushdown-comparison-and-order-semantics, which carries this as an arm.
     public class StringMinAggregationNode : PlanNode
     {
 		public override object InternalExecute(Program program)
