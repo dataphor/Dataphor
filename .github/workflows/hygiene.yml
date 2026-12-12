@@ -1,0 +1,52 @@
+# Gates the privacy rule this public repository has: no tracked file names a network share or a path on
+# somebody's own machine. tools/path-hygiene-check/check_paths.py looks for the shape of such a path
+# rather than for any particular organization - writing the names to search for into a tracked file is
+# the very thing the rule forbids. The incident it guards against was a publishing wizard writing a
+# deployment address and a developer-local path into a project file as a side effect of one publish.
+#
+# NOTE: there is deliberately no `paths` or `paths-ignore` filter. The filter is the point: build.yml
+# ignores docs/** and tickets/**, and docs.yml triggers only on an inclusion list of documentation
+# paths, so neither can host a check whose share-path arm covers the whole tracked tree - a leak in a
+# document or in a ticket has to be caught too. Having no filter also means every push and every pull
+# request gets a run, so unlike those two this check is safe to require in branch protection. Do not add
+# a filter here to save twenty seconds.
+name: Hygiene
+
+on:
+  push:
+    branches: [master, modernization]
+  pull_request:
+    branches: [master, modernization]
+  workflow_dispatch:
+
+# The repository is public: pull requests from forks run with this read-only token and no secrets.
+# Never switch to pull_request_target.
+permissions:
+  contents: read
+
+# The run is seconds rather than build.yml's eighteen minutes, and the latest run over the latest tree is
+# what this gate is for, so a superseded run is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Repository hygiene checks
+    # The check is standard-library Python 3, so the runner's own python3 serves and no setup step is
+    # needed. `python3` is what the Ubuntu image guarantees; the READMEs say `python`, which is what a
+    # Windows developer runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tracked-file path hygiene
+        run: python3 tools/path-hygiene-check/check_paths.py
+
+      # NOTE: this step can go when the step that discovers and runs every tools/*/test_*.py arrives
+      # (tickets/plan/debt-tool-tests-not-run-by-ci.md). The two are independent and land in either
+      # order; this is here now rather than waiting, because a tool whose tests nothing runs is the gap
+      # that ticket exists to close.
+      - name: Path hygiene checker tests
+        run: python3 -m unittest discover -s tools/path-hygiene-check
