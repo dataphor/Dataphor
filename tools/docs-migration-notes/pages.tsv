@@ -259,7 +259,7 @@ docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	140de0
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	864c81bd9b78	The configuration utility registers, starts, stops and unregisters
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	c065143886e1	The installer registers the Windows service for the
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	44aaf2534076	The installer adds one inbound Windows Firewall rule,
-docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	ef2ce969d12d	The installation carries the licences of the third-party
+docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	314e8b9db09f	The installation carries the licences of the third-party
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	072b15b9b620	The installer creates the Windows event-log source `Dataphor
 docs/migration-notes/command-line-tools.md	62f8e7c0d032	A new command-line program ships beside the existing
 docs/migration-notes/command-line-tools.md	fdb14d1d6bba	The `dataphor` command-line program gained a second group

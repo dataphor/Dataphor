@@ -76,6 +76,11 @@ $ErrorActionPreference = 'Stop'
 $InstallFolder = Join-Path $env:ProgramFiles 'Alphora\Dataphor 4'
 $InstalledFolders = @('bin', 'Libraries', 'docs')
 
+# installer/msi/Files.wxs: the product's licence and the third-party licence notices, at the root of the install
+# folder. They are the Server feature's, which cannot be deselected, so an install of any shape has all four: most
+# of the licences involved require their notice to accompany the binaries.
+$InstalledRootFiles = @('LICENSE', 'THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES-dotnet-runtime.txt', 'THIRD-PARTY-NOTICES-aspnetcore-runtime.txt')
+
 # installer/msi/Files.wxs: the one machine-wide value a deployment script can read.
 $InstallFolderKey = 'HKLM:\Software\Alphora\Dataphor\4'
 $InstallFolderValueName = 'InstallFolder'
@@ -664,7 +669,10 @@ function Test-InstalledFiles
 		$path = Join-Path $InstallFolder $folder
 		Test-Check "the install folder holds $folder\" (Test-Path -LiteralPath $path -PathType Container)
 	}
-	Test-Check 'the install folder holds LICENSE' (Test-Path -LiteralPath (Join-Path $InstallFolder 'LICENSE') -PathType Leaf)
+	foreach ($file in $InstalledRootFiles)
+	{
+		Test-Check "the install folder holds $file" (Test-Path -LiteralPath (Join-Path $InstallFolder $file) -PathType Leaf)
+	}
 
 	# The seven shipped programs. The self-contained runtime (plan decision D10) is the whole point of the sandbox
 	# run: a machine with no .NET installed has to be able to run these. createdump.exe comes with that runtime and

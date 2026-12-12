@@ -78,6 +78,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>msidbServiceInstallErrorControlVital: a failed registration fails the install.</summary>
 		private const int ServiceErrorControlVital = 0x8000;
 
+		/// <summary>msidbFeatureAttributesUIDisallowAbsent: the feature tree offers a user no way to leave the feature out.</summary>
+		private const int FeatureUIDisallowAbsent = 0x010;
+
+		/// <summary>
+		/// The root feature, from <c>installer\msi\Package.wxs</c>: the one every other feature hangs off and the one a
+		/// user cannot deselect, which is why the licence notices belong to it.
+		/// </summary>
+		private const string RootFeature = "Server";
+
 		/// <summary>The feature carrying the service registration and the service program, from <c>installer\msi\Service.wxs</c>.</summary>
 		private const string ServiceFeature = "ServerService";
 
@@ -407,30 +416,81 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// The third-party licence notices are in the package. Most of the licences the product's components come
-		/// under require their notice to accompany the binaries, so this is an obligation rather than a convenience,
-		/// and it is one a glob can silently drop: <c>installer\msi\Files.wxs</c> harvests these three by pattern and
-		/// refers the group to one feature.
+		/// The third-party licence notices are in the package, in a feature no install can leave out. Most of the
+		/// licences the product's components come under require their notice to accompany the binaries, so this is an
+		/// obligation rather than a convenience - and an obligation two separate edits can silently drop:
+		/// <c>installer\msi\Files.wxs</c> harvests the three files by pattern, and refers the group it harvests them
+		/// into to one feature in <c>installer\msi\Package.wxs</c>.
 		/// </summary>
 		/// <remarks>
-		/// <see cref="ThePackageInstallsTheInstallImage"/> would catch a missing one too, as a path missing from the
-		/// extracted tree. This case is here because it reads the File table instead - no administrative install, and
-		/// no dependency on an install image being on the machine - and because an obligation this specific is worth
-		/// a case named after it rather than a line in a file-count comparison.
+		/// <see cref="ThePackageInstallsTheInstallImage"/> would catch a file missing from the package too, as a path
+		/// missing from the extracted tree - but it says nothing about which feature installs it, and a notice an
+		/// install can leave out is not a notice. So the feature is the half this case is really for; it also needs no
+		/// administrative install and no image on the machine, where that one reports Inconclusive without one.
 		/// </remarks>
 		[Test]
-		public void TheThirdPartyNoticesAreInThePackage()
+		public void TheThirdPartyNoticesAreInThePackageAndCannotBeDeselected()
 		{
 			using (Database database = OpenPackage())
 			{
-				List<string> fileNames = Rows(database, "SELECT `FileName` FROM `File`").Select(row => LongName(row[0])).ToList();
+				Dictionary<string, List<string>> componentsOfFile = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+				foreach (string[] row in Rows(database, "SELECT `FileName`,`Component_` FROM `File`"))
+				{
+					List<string> components;
+					if (!componentsOfFile.TryGetValue(LongName(row[0]), out components))
+						componentsOfFile.Add(LongName(row[0]), components = new List<string>());
+					components.Add(row[1]);
+				}
+
+				// Many-to-many: one component may be installed by several features, so the question is whether the root
+				// feature is among a notice's, not which single feature owns it.
+				Dictionary<string, List<string>> featuresOfComponent = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+				foreach (string[] row in Rows(database, "SELECT `Feature_`,`Component_` FROM `FeatureComponents`"))
+				{
+					List<string> features;
+					if (!featuresOfComponent.TryGetValue(row[1], out features))
+						featuresOfComponent.Add(row[1], features = new List<string>());
+					features.Add(row[0]);
+				}
+
+				string[] rootFeature =
+					TheOneRow
+					(
+						database,
+						String.Format("SELECT `Attributes` FROM `Feature` WHERE `Feature`='{0}'", RootFeature),
+						String.Format("feature \"{0}\", which is where the licence notices are installed from", RootFeature)
+					);
 
 				Assert.Multiple
 				(
 					delegate
 					{
+						// Without this bit the feature tree lets a user clear the feature, and the notices go with it.
+						Assert.That
+						(
+							Integer(rootFeature[0]) & FeatureUIDisallowAbsent,
+							Is.Not.Zero,
+							String.Format("the {0} feature must not be deselectable: the third-party licence notices are installed from it, and a notice an install can leave out is not a notice (AllowAbsent=\"no\" in installer\\msi\\Package.wxs)", RootFeature)
+						);
+
 						foreach (string notice in NoticeFileNames)
-							Assert.That(fileNames, Has.One.EqualTo(notice).IgnoreCase, String.Format("{0} is not in the package. The product installs code this project did not write, and most of its licences require this notice to be installed with it: see the NoticeFiles component group in installer\\msi\\Files.wxs and the feature it is referenced from in installer\\msi\\Package.wxs", notice));
+						{
+							List<string> components;
+							if (!componentsOfFile.TryGetValue(notice, out components) || components.Count != 1)
+							{
+								Assert.Fail(String.Format("{0} is not in the package exactly once ({1} rows in the File table). The product installs code this project did not write, and most of its licences require this notice to be installed with it: see the NoticeFiles component group in installer\\msi\\Files.wxs", notice, components == null ? 0 : components.Count));
+								continue;
+							}
+
+							List<string> features;
+							featuresOfComponent.TryGetValue(components[0], out features);
+							Assert.That
+							(
+								features,
+								Contains.Item(RootFeature),
+								String.Format("{0} is in the package but is not installed by the {1} feature, so an install could leave it out: see the feature the NoticeFiles component group is referenced from in installer\\msi\\Package.wxs", notice, RootFeature)
+							);
+						}
 					}
 				);
 			}

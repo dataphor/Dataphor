@@ -50,7 +50,7 @@
 		    WindowsClient_4_0_0_1\                  one folder per published version
 		      WindowsClient.exe.manifest            the application manifest: every file in this folder, with its hash
 		      Launcher.exe                          ClickOnce's entry point for a .NET program (see Add-Launcher below)
-		      LICENSE                               the product's licence
+		      LICENSE.txt                           the product's licence
 		      THIRD-PARTY-NOTICES*.txt              the third-party notices (see Copy-LicenceFilesToPayload below)
 		      WindowsClient.exe, *.dll, ...         the client and everything it needs
 
@@ -346,13 +346,18 @@ function Copy-LicenceFilesToPayload
 	#>
 	param ([string] $PayloadPath)
 
-	foreach ($file in @($LicenseFile, $ThirdPartyNoticesFile))
+	# The repository's licence file has no extension and the payload's copy is given one. Every other file in the
+	# payload has an extension a web server has a MIME type for, and an extensionless file is the one case an
+	# operator cannot answer that way - a static file server with no mapping for it refuses the request, and the
+	# install then fails naming a file it could not read. -MapFileExtensions covers it, but needing that switch to
+	# serve a licence file is a trap, and nothing reads this name: the install image's LICENSE is untouched.
+	foreach ($file in @(@{ Source = $LicenseFile; Name = 'LICENSE.txt' }, @{ Source = $ThirdPartyNoticesFile; Name = 'THIRD-PARTY-NOTICES.txt' }))
 	{
-		if (-not (Test-Path -LiteralPath $file))
+		if (-not (Test-Path -LiteralPath $file.Source))
 		{
-			throw "'$file' is not there, and a deployment that installs third-party code without its licence notice must not be published. Check out the whole repository."
+			throw "'$($file.Source)' is not there, and a deployment that installs third-party code without its licence notice must not be published. Check out the whole repository."
 		}
-		Copy-Item -LiteralPath $file -Destination $PayloadPath
+		Copy-Item -LiteralPath $file.Source -Destination (Join-Path $PayloadPath $file.Name)
 	}
 
 	$packs = Get-PayloadRuntimePack $PayloadPath
@@ -372,9 +377,12 @@ function Copy-LicenceFilesToPayload
 		}
 	}
 
+	# Asked once, not once per pack: reading it starts a dotnet msbuild evaluation of the client project.
+	$packagesFolder = Get-NuGetPackagesFolder
+
 	foreach ($id in $RuntimePackNotices.Keys)
 	{
-		if ($RuntimePackNotices[$id] -eq $null)
+		if ($null -eq $RuntimePackNotices[$id])
 		{
 			continue
 		}
@@ -383,7 +391,7 @@ function Copy-LicenceFilesToPayload
 			throw "The payload carries no file from the .NET runtime pack $id, which this script expects it to. If the client no longer needs that shared framework, remove the pack from `$RuntimePackNotices in this script; if it does, the payload is incomplete."
 		}
 
-		$source = Join-Path (Join-Path (Join-Path (Get-NuGetPackagesFolder) $id) $packs[$id]) 'THIRD-PARTY-NOTICES.TXT'
+		$source = Join-Path (Join-Path (Join-Path $packagesFolder $id) $packs[$id]) 'THIRD-PARTY-NOTICES.TXT'
 		if (-not (Test-Path -LiteralPath $source))
 		{
 			throw "The .NET runtime pack $id carries no notice file at '$source'. The deployment installs that runtime, so its notice is published with it: find the file in the pack this publish used and correct the path in this script."
