@@ -572,6 +572,13 @@ namespace Alphora.Dataphor.DAE.Language.SQL
 					AppendFormat(" {0} {1}", Keywords.Not, Keywords.Null);
 		}
 		
+		// NOTE: one action keyword per item - add a, add b - and the three arms mixed in one statement, which is the
+		// spelling PostgreSQL takes. SQL Server refuses both; measured against SQL Server LocalDB on 2026-12-12, an
+		// alter table whose body is [add a int null, add b int null] and one whose body is [add c int null, alter column
+		// a bigint null, drop column b] each fail with Msg 156, where its own list form [add a int null, b int null] is
+		// accepted. Neither dialect emitter overrides this method. Fine now: SQLDevice.TranslateAlterTableNode builds one
+		// AlterTableStatement per column change and batches them, so no statement with two items reaches a server. If a
+		// change ever puts two column changes in one statement, the SQL Server dialect needs an override here.
 		protected virtual void EmitAlterTableStatement(AlterTableStatement statement)
 		{
 			Indent();
