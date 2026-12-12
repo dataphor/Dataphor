@@ -108,7 +108,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					foreach (string programName in _hostProgramNames)
 					{
 						string program = Path.Combine(TestEnvironment.BinDirectory, programName);
-						Assert.That(File.Exists(program), Is.True, String.Format("The runtime layout has no {0}, so the product ships no server under that name.", programName));
+						if (!File.Exists(program))
+						{
+							// Recorded and the next name tried, rather than started: a multiple-assert block goes on after a
+							// failure, and starting a program that is not there would bury this message under the exception that
+							// Process.Start then throws.
+							Assert.Fail(String.Format("The runtime layout has no {0}, so the product ships no server under that name.", programName));
+							continue;
+						}
 
 						string output, error;
 						int? exitCode = Run(program, out output, out error);
@@ -135,12 +142,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			using (Process process = Process.Start(startInfo))
 			{
-				// Read to the end before the wait, and one stream at a time, which is safe only because this program
-				// writes one short line and nothing more: a program that could fill either pipe has to be drained
-				// asynchronously, as the server child of ShippedHostInstance is.
+				// The bounded wait first and the output read after it, which is what makes the bound mean anything: a read
+				// to end returns at end of file, so a program that neither wrote nor exited would hang the run here rather
+				// than fail this case. Safe in the other direction only because this program writes one short line and
+				// nothing more - a program that could fill either pipe would block until the wait above gave up on it and
+				// has to be drained asynchronously from the start, as the server child of ShippedHostInstance is.
+				bool exited = process.WaitForExit(LaunchTimeoutMilliseconds);
+				if (!exited)
+				{
+					try
+					{
+						process.Kill(entireProcessTree: true);
+					}
+					// It exited between the wait and here, so there is nothing left to kill.
+					catch (InvalidOperationException) { }
+				}
+
 				error = process.StandardError.ReadToEnd();
 				output = process.StandardOutput.ReadToEnd();
-				return process.WaitForExit(LaunchTimeoutMilliseconds) ? process.ExitCode : (int?)null;
+				return exited ? process.ExitCode : (int?)null;
 			}
 		}
 

@@ -124,7 +124,10 @@ namespace DAE.Test.Harness
 			// literal instead, so no port this suite opens is reachable from another machine - except for a child that
 			// serves a listener, which passes this default deliberately (see OutOfProcessInstance.HostName).
 			string hostName = Environment.MachineName;
-			// Off, which is the opposite of the shipped host's default and the whole reason this program exists.
+			// Off, which is the opposite of the shipped host's default: a test creates no machine state, and a logging
+			// server in an elevated process creates the Windows event-log source. The shipped host can be told the same
+			// thing since host-logging-variable, through DATAPHOR_SERVER_LOGGING, so this is no longer a reason for this
+			// program to exist - the four in the remarks above are.
 			bool loggingEnabled = false;
 			// The product's five minutes, so a run that does not ask reclaims connections exactly as a deployment does.
 			int connectionIdleTimeInSeconds = ConnectionManager.IdleTimeInSeconds;

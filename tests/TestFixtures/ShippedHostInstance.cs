@@ -55,11 +55,16 @@ namespace Alphora.Dataphor.TestFixtures
 	/// literal, which is what <see cref="HostName"/> gives.
 	/// </para>
 	/// <para>
-	/// A test run killed outright leaves this child running, as it leaves <see cref="OutOfProcessInstance"/>'s: the
-	/// child is a separate process with no parent watching it, and the shipped host has no end-of-input stop path to
-	/// give it. Its port is ephemeral and its folder is swept by the next run.
+	/// A test run killed outright leaves this child running, where it does not leave
+	/// <see cref="OutOfProcessInstance"/>'s: that child stops when its standard input reaches end of file, and the
+	/// shipped host has no such path to be given, so this one is a separate process with nothing watching it. Its port
+	/// is ephemeral and its folder is swept by the next run.
 	/// </para>
 	/// </remarks>
+	// NOTE: the start, the bounded wait, the captured output, the stop and the diagnostic of this class and of
+	// OutOfProcessInstance are one shape over two different signals - two copies, which is bearable and was the shape
+	// this class was asked for. A fourth child-process fixture is the point to extract that scaffolding rather than
+	// copy it again.
 	public sealed class ShippedHostInstance : IDisposable
 	{
 		/// <summary>The shipped host program this class starts, by its name in the runtime layout's bin folder.</summary>
@@ -223,7 +228,8 @@ namespace Alphora.Dataphor.TestFixtures
 			startInfo.Environment[InstanceManager.InstanceDirectoryVariableName] = _instanceDirectory;
 			// Logging off, as everywhere in this suite: a logging server in an elevated process - continuous-integration
 			// runners are elevated - creates and writes the Windows event-log source. A case asserts that the instance
-			// was left with no Log folder, which is what shows this reached the host.
+			// was left with no Log folder, which is what shows this reached the host - so this child, unlike
+			// OutOfProcessInstance's, is kept quiet even when DATAPHOR_TEST_LOGGING asks the suite's servers to log.
 			startInfo.Environment[LoggingVariableName] = LoggingOff;
 
 			// So that anything the child resolves relative to its working directory lands under this temporary root.
@@ -355,7 +361,12 @@ namespace Alphora.Dataphor.TestFixtures
 
 			using (process)
 			{
-				AskToStop(process);
+				// Only while it is still running: a process id is free to be reused the moment its process goes, and
+				// the break is generated on whatever console that id names by then - another program's, which would
+				// be stopped instead of this one.
+				if (!process.HasExited)
+					AskToStop(process);
+
 				if (!process.WaitForExit(StopTimeoutMilliseconds))
 				{
 					_wasKilled = true;
@@ -403,12 +414,11 @@ namespace Alphora.Dataphor.TestFixtures
 			{
 				using (Process stopper = Process.Start(startInfo))
 				{
-					// Read to the end before the wait, and one stream at a time, which is safe only because this program
-					// writes at most one short line and only to standard error - a child that could fill either pipe has
-					// to be drained asynchronously, as the server child above is.
-					string error = stopper.StandardError.ReadToEnd();
-					stopper.StandardOutput.ReadToEnd();
-
+					// The bounded wait first and the output read after it, which is what makes that bound mean anything: a
+					// read to end returns at end of file, so a stopper that wedged with its pipes still open would hang this
+					// wait for ever rather than fail it. Safe in the other direction only because this program writes at most
+					// one short line - a child that could fill a pipe nobody is reading has to be drained asynchronously from
+					// the start, as the server child above is.
 					if (!stopper.WaitForExit(KillTimeoutMilliseconds))
 					{
 						_stopProblem = String.Format("The console-break program ({0}) did not exit within {1} seconds.", TestFixtureEnvironment.TestHarnessPath, KillTimeoutMilliseconds / 1000);
@@ -421,7 +431,7 @@ namespace Alphora.Dataphor.TestFixtures
 					}
 
 					if (stopper.ExitCode != 0)
-						_stopProblem = String.Format("The console-break program ({0}) exited with code {1} and said: {2}", TestFixtureEnvironment.TestHarnessPath, stopper.ExitCode, error);
+						_stopProblem = String.Format("The console-break program ({0}) exited with code {1} and said: {2}", TestFixtureEnvironment.TestHarnessPath, stopper.ExitCode, stopper.StandardError.ReadToEnd());
 				}
 			}
 			catch (Exception exception) when (exception is Win32Exception || exception is InvalidOperationException || exception is IOException)
