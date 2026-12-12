@@ -630,6 +630,14 @@ begin
 			create operator System.TrimLeft(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "LTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.TrimRight(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "RTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.Trim(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "LTrim(RTrim({{0}} ))" }} ,
+			// NOTE: the padded value is the column concatenated with the padding, and T-SQL caps the result of concatenating
+			// two bounded nvarchar values at 4,000 characters, silently. So padding a value held in a String column whose
+			// Storage.Length is near 4,000 to a width above 4,000 returns 4,000 characters where the engine returns the width
+			// asked for - measured 2026-12-12 on SQL Server 2016 LocalDB: a 4,000-character value padded to 4,005 comes back
+			// 4,000 long from a bounded column and 4,005 long from an nvarchar(max) one, which is what an unbounded String
+			// column is. The maps answered 4,000 for that case before they counted characters too, by the other route, so this
+			// is not new. If a deployment ever pads device-held values to a width above 4,000, cast {{0}} to nvarchar(max) in
+			// the result as well as in the count - which gives up being able to use the result as an index key.
 			create operator System.PadLeft(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else space({{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) + {{0}} end)", DAE.IsSystem = "true" }},
 			create operator System.PadLeft(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else replicate(substring({{2}},1,1),{{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) + {{0}} end)", DAE.IsSystem = "true" }},
 			create operator System.PadRight(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else {{0}} + space({{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) end)", DAE.IsSystem = "true" }},

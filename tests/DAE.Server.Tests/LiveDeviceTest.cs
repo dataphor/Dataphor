@@ -659,8 +659,10 @@ end;
 			yield return String.Format("LastPos(\"{0}\", {{0}})", needle);
 
 			// IndexOf and Pos are left out where the pattern is empty, and only there: those two answer 0 on this device
-			// where the engine answers -1, which is an open question recorded at the site - the NOTE on MSSQLPos in
-			// libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLOperators.cs - and not one this case may decide.
+			// and -1 in the engine, and which of the two is the specification is the ruling
+			// tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for - the engine's -1 is deliberate and
+			// the corpus's check 722 records 0, so a case that asserted either one would decide it. The NOTE on MSSQLPos in
+			// libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLOperators.cs carries the evidence.
 			if (needle.Length > 0)
 			{
 				yield return String.Format("IndexOf({{0}}, \"{0}\")", needle);

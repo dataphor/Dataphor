@@ -144,10 +144,14 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	// nothing but blanks compared equal to '' and every Pos searching for a space answered 0 - measured 2026-12-12 on SQL
 	// Server 2016 LocalDB: Pos(' ', 'a b') was 0 where the engine answers 1.
 	//
-	// NOTE: an empty pattern still answers 0 where the engine answers -1, whatever the string it is looked for in
-	// (measured the same day: IndexOf('xyz', ''), IndexOf('', ''), Pos('', 'xyz') and Pos('', '') are all 0 on the device
-	// and all -1 in the engine). Which of the two is right is not obvious - .NET's own "xyz".IndexOf("") is 0 - and no
-	// device-coverage check covers it, so it is left as it is rather than changed on a guess.
+	// NOTE: an empty pattern answers 0 here and -1 in the engine, and that is a contradiction in the record rather than a
+	// defect to fix. The engine's -1 is deliberate - StringUtility.IndexOf in
+	// src/engine/DAE/Runtime.Instructions/StringNodes.cs reads "searchFor == String.Empty ? -1 : ...", and its
+	// LastIndexOf and both start-index overloads say the same - but the device-coverage corpus records 0: check 722
+	// (System.Pos_System_String_System_String_/1) carries the row { "", "", 0 } and passes on this device today.
+	// Measured 2026-12-12: changing this arm to 0, which makes the operator answer -1, makes that check fail. Which record
+	// wins is the ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for, where this is an
+	// arm-one entry; until it is made, the corpus's answer stands and this stays as it is.
 	public class MSSQLPos : SQLDeviceOperator
 	{
 		public MSSQLPos(int iD, string name)
@@ -200,7 +204,7 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	}
 
 	// IndexOf(AString, ASubString) ::= case when DataLength(ASubString) = 0 then 1 else CharIndex(ASubString, AString) end - 1
-	// The emptiness test and what is still open about it are described on MSSQLPos above.
+	// The emptiness test and the empty pattern's unsettled answer are described on MSSQLPos above.
 	public class MSSQLIndexOf : SQLDeviceOperator
 	{
 		public MSSQLIndexOf(int iD, string name)
