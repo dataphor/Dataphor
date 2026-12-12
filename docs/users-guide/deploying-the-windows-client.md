@@ -10,6 +10,7 @@ ClickOnce deploys the **client only**. It does not install a server, and it carr
 - An entry in Add/Remove Programs with the published version, from which the user can remove the client or roll it back to the previous version.
 - The client's files in the per-user ClickOnce store under `%LocalAppData%\Apps\2.0\`. Nothing is written to `%ProgramFiles%`, and nothing in the installation needs administrative rights — not the install, not the first run, not an update.
 - The client's own settings — the connection aliases it remembers — in `%AppData%\Alphora\Dataphor\4\Aliases.config`, outside the store, so they survive updates and a rollback. The client also writes the machine-wide half of that list, `%ProgramData%\Alphora\Dataphor\4\Aliases.config`, which it has always done and which needs no administrative rights; on a machine with no Dataphor installed it will usually be an empty list.
+- The product's licence, as `LICENSE`, and the third-party licence notices — `THIRD-PARTY-NOTICES.txt`, and the .NET runtime's own two where the payload carries a runtime — among the client's files in the store. The client installs code written by other authors, and most of those licences ask for their notice to accompany the binaries, so the notice goes where the binaries go. One thing to know if a user asks: `THIRD-PARTY-NOTICES.txt` is the whole product's, so it names components this deployment does not carry — a catalog store, the server-side libraries. That is deliberate, and the safer way round: naming a component too many misleads nobody, where leaving out one that is really installed would.
 
 ## Publishing a release
 
@@ -33,6 +34,8 @@ Three arguments carry all the decisions:
 **`-DeploymentUrl`** is the address you are going to copy the deployment to — an `https://` URL, a UNC path such as `\\fileserver\apps\dataphor-client`, or a local folder for a trial. There is no default, deliberately. **An installed client remembers this address and no other**: if you later move the deployment, every installation made from the old address stops finding updates and has to be removed and installed again. Decide the address before the first release and keep it.
 
 **`-Version`** is the four-part version of this release, and it is the *only* thing ClickOnce compares when deciding whether an update exists. It has no default, because the client's assembly version is `4.0.0.0` in every build and publishing every release under that would produce a deployment that never updates. Give each release a higher version than the last; the script refuses to replace a version already published with a different payload rather than let you make a deployment that cannot update.
+
+That guard has one consequence worth knowing about if you are already publishing. The payload gained four files when the licence and the third-party notices were added to it — two with `-FrameworkDependent`, which carries no .NET runtime and so needs none of its notices — so re-running the script for a version you published before that **is** a changed payload and it will be refused, naming the new files. Publish the next version instead, which is what an installed client is looking for anyway; `-Force` is there for a version you have not handed out.
 
 **The certificate** is yours. Dataphor ships none. Pass either `-CertificateThumbprint` for a certificate in the machine's or your own certificate store, or `-CertificateFile` (with `-CertificatePassword` if it needs one) for a `.pfx`. `-TimestampUrl` is worth adding so that the signature stays verifiable after the certificate expires. See [Signing](#signing) below, which is the part of this page most worth reading twice.
 
@@ -69,12 +72,12 @@ which is the link to put in an email, on an intranet page or in a shortcut. A UN
 
 **Nothing, by default.** The payload is published self-contained: it carries its own copy of .NET, so a machine with no .NET installed at all can run the client. This is deliberate, and it is worth knowing why. The client needs **three** shared .NET frameworks, not one — the base runtime, the Windows Desktop runtime and the **ASP.NET Core** runtime, the last because the client can host a Dataphor server inside its own process (see [Hosting a server inside the client](#hosting-a-server-inside-the-client)). A machine with only the .NET Desktop Runtime installed cannot start it. Rather than ask you to install the ASP.NET Core runtime on every end-user desktop, the deployment carries what it needs.
 
-The cost is size. Measured in Release on 2026-12-01:
+The cost is size. Measured in Release on 2026-12-01, plus the licence files the script has copied into the payload since (four of them self-contained, two framework-dependent, 186 KB and 54 KB — counted, not re-published):
 
 | Payload | Files | Size |
 |---|---|---|
-| Self-contained (the default) | 447 | 214.4 MiB |
-| Framework-dependent (`-FrameworkDependent`) | 61 | 34.5 MiB |
+| Self-contained (the default) | 451 | 214.6 MiB |
+| Framework-dependent (`-FrameworkDependent`) | 63 | 34.5 MiB |
 
 Two things take the sting out of the larger figure. **Only the first install downloads all of it**: ClickOnce updates are differential, so a later release costs a user only the files that changed. And the size is on the wire and on disk, not in memory or in start-up time.
 

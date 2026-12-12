@@ -97,6 +97,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			new string[] { "DAEService.InstallLog", "DAEService.InstallState", "InstallUtil.InstallLog" };
 
 		/// <summary>
+		/// The third-party licence notices the install image carries at its root, which the package installs beside
+		/// the product's own <c>LICENSE</c>: the product's own notice, copied from the repository, and the two the
+		/// .NET runtime packs carry, which the image renames on the way in because both are called
+		/// <c>THIRD-PARTY-NOTICES.TXT</c> in their own pack.
+		/// </summary>
+		private static readonly string[] NoticeFileNames =
+			new string[] { "THIRD-PARTY-NOTICES.txt", "THIRD-PARTY-NOTICES-dotnet-runtime.txt", "THIRD-PARTY-NOTICES-aspnetcore-runtime.txt" };
+
+		/// <summary>
 		/// The standard directory for <c>%ProgramData%</c>. The package's promise is that it never writes or removes
 		/// instance data, and the way that promise is kept is by having no directory there at all rather than by a careful
 		/// uninstall sequence - so its absence from the Directory table is the thing to check.
@@ -392,6 +401,36 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							Is.Empty,
 							"the install image is published without symbols, so a .pdb in the package means it was built from something else"
 						);
+					}
+				);
+			}
+		}
+
+		/// <summary>
+		/// The third-party licence notices are in the package. Most of the licences the product's components come
+		/// under require their notice to accompany the binaries, so this is an obligation rather than a convenience,
+		/// and it is one a glob can silently drop: <c>installer\msi\Files.wxs</c> harvests these three by pattern and
+		/// refers the group to one feature.
+		/// </summary>
+		/// <remarks>
+		/// <see cref="ThePackageInstallsTheInstallImage"/> would catch a missing one too, as a path missing from the
+		/// extracted tree. This case is here because it reads the File table instead - no administrative install, and
+		/// no dependency on an install image being on the machine - and because an obligation this specific is worth
+		/// a case named after it rather than a line in a file-count comparison.
+		/// </remarks>
+		[Test]
+		public void TheThirdPartyNoticesAreInThePackage()
+		{
+			using (Database database = OpenPackage())
+			{
+				List<string> fileNames = Rows(database, "SELECT `FileName` FROM `File`").Select(row => LongName(row[0])).ToList();
+
+				Assert.Multiple
+				(
+					delegate
+					{
+						foreach (string notice in NoticeFileNames)
+							Assert.That(fileNames, Has.One.EqualTo(notice).IgnoreCase, String.Format("{0} is not in the package. The product installs code this project did not write, and most of its licences require this notice to be installed with it: see the NoticeFiles component group in installer\\msi\\Files.wxs and the feature it is referenced from in installer\\msi\\Package.wxs", notice));
 					}
 				);
 			}

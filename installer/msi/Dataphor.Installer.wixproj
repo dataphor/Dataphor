@@ -202,8 +202,9 @@
   </Target>
 
   <Target Name="DataphorCheckInstallImage" AfterTargets="DataphorBuildInstallImage">
-    <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)bin\System.Diagnostics.EventLog.Messages.dll') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE')"
-           Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, bin\System.Diagnostics.EventLog.Messages.dll, Libraries\Frontend\Frontend.d4l, docs\README.md and LICENSE). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
+    <!-- The three notice files are named here for the same reason as the rest: Files.wxs harvests them by pattern, so an image without one would simply produce a package without one, and a licence notice that can go missing is not a notice. -->
+    <Error Condition="!Exists('$(DataphorImageDir)bin\DAEServer.exe') or !Exists('$(DataphorImageDir)bin\System.Diagnostics.EventLog.Messages.dll') or !Exists('$(DataphorImageDir)Libraries\Frontend\Frontend.d4l') or !Exists('$(DataphorImageDir)docs\README.md') or !Exists('$(DataphorImageDir)LICENSE') or !Exists('$(DataphorImageDir)THIRD-PARTY-NOTICES.txt') or !Exists('$(DataphorImageDir)THIRD-PARTY-NOTICES-dotnet-runtime.txt') or !Exists('$(DataphorImageDir)THIRD-PARTY-NOTICES-aspnetcore-runtime.txt')"
+           Text="The install image at '$(DataphorImageDir)' is missing or incomplete (expected bin\DAEServer.exe, bin\System.Diagnostics.EventLog.Messages.dll, Libraries\Frontend\Frontend.d4l, docs\README.md, LICENSE, THIRD-PARTY-NOTICES.txt, THIRD-PARTY-NOTICES-dotnet-runtime.txt and THIRD-PARTY-NOTICES-aspnetcore-runtime.txt). Build it with: dotnet build installer/image/InstallImage.csproj -c $(Configuration)" />
 
     <!--
       The one failure mode of the service component's arrangement that nothing else catches. Files.wxs excludes

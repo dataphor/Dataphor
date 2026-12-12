@@ -21,6 +21,7 @@ Three steps need a person and cannot be automated, and they are marked **by hand
   ```
   The first and third also run in [`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) on every push that touches `docs/`; the notes check does not, so run it here.
 - [ ] The installer workflow is green: it builds the MSI, runs `InstallerPackageTest` against the real package, and checks that every link in the installed documentation resolves inside what is installed ([`.github/workflows/installer.yml`](../../.github/workflows/installer.yml)).
+- [ ] That workflow's *Third-party notices* step passed for this build. It is the check that [`THIRD-PARTY-NOTICES.txt`](../../THIRD-PARTY-NOTICES.txt) still describes what is actually shipped, and the product installs that file — so a release whose notice has gone stale is a release that misstates other people's licence terms. A local run against a built image is `python tools/notices-check/check_notices.py artifacts/image/release`.
 - [ ] [The coverage report](../coverage-report.md) is current, and nothing in it has gone backwards without a reason recorded in the report itself.
 
 ## 3. The checks that need a person

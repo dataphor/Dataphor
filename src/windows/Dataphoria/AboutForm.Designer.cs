@@ -96,12 +96,19 @@ namespace Alphora.Dataphor.Dataphoria
             // 
             // FLabel3
             // 
+            // The caption and the link below it used to name the SharpDevelop text editor and point at
+            // www.icsharpcode.net.  That stopped being true when the editor became the ICSharpCode.TextEditorEx
+            // package, and it was never the whole truth: the product installs components from several dozen other
+            // authors, and most of their licences ask for their notice to accompany the binaries.  So the pair now
+            // points at the file that carries all of them, which the installer puts at the root of the installation
+            // folder.  AboutForm's constructor repoints the link and drops it where there is no such file.
+            // NOTE: this text has to wrap into the two lines this caption's height leaves it - 81 characters against
+            // the 95 that were here - or DataphoriaFormConstructionTest's empty narrower-than-their-text list fails.
             this.FLabel3.Location = new System.Drawing.Point(8, 246);
             this.FLabel3.Name = "FLabel3";
             this.FLabel3.Size = new System.Drawing.Size(304, 32);
             this.FLabel3.TabIndex = 4;
-            this.FLabel3.Text = "The text editor control is from the SharpDevelop IDE. Used under license. For mor" +
-                "e information:";
+            this.FLabel3.Text = "Dataphor includes components from other authors. Their licences are in this file:";
             // 
             // FLabel4
             // 
@@ -116,12 +123,15 @@ namespace Alphora.Dataphor.Dataphoria
             // 
             // FLinkLabel2
             // 
+            // AutoSize for the reason FLinkLabel1 above carries it: the file name here is 23 characters against the
+            // 19 of the vendor address it replaced, and the 136 design dots were measured for that one.
+            this.FLinkLabel2.AutoSize = true;
             this.FLinkLabel2.Location = new System.Drawing.Point(9, 272);
             this.FLinkLabel2.Name = "FLinkLabel2";
             this.FLinkLabel2.Size = new System.Drawing.Size(136, 23);
             this.FLinkLabel2.TabIndex = 6;
             this.FLinkLabel2.TabStop = true;
-            this.FLinkLabel2.Text = "www.icsharpcode.net";
+            this.FLinkLabel2.Text = "THIRD-PARTY-NOTICES.txt";
             this.FLinkLabel2.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.linkLabel2_LinkClicked);
             // 
             // FGroupBox1

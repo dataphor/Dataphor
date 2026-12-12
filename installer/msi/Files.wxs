@@ -68,6 +68,20 @@
     </Component>
 
     <!--
+      The third-party licence notices, beside the product's own licence: THIRD-PARTY-NOTICES.txt for every component
+      the product installs that Dataphor did not write, and the .NET runtime's own two, which the install image takes
+      from the runtime packs it published from. Harvested by pattern rather than named one by one, so that a fourth
+      notice file reaches the package with no edit here - the image's build is what decides the set, and the wixproj's
+      DataphorCheckInstallImage target refuses an image missing one of the three.
+
+      Referenced from the **Server** feature, which cannot be deselected (see Package.wxs): most of the licences
+      involved require their notice to accompany the binaries, and a notice an install can leave out is not a notice.
+    -->
+    <ComponentGroup Id="NoticeFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(ImageDir)THIRD-PARTY-NOTICES*.txt" />
+    </ComponentGroup>
+
+    <!--
       Where the product is installed, in one machine-wide value a deployment script or a later installer step can
       read: HKLM\Software\Alphora\Dataphor\4, InstallFolder. 3.1's only registry value was a placeholder copied from
       a tutorial (HKCU\Software\Microsoft\MyApplicationName, name "installed", value 1 - plan K16); this is the same

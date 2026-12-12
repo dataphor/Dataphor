@@ -20,7 +20,7 @@ The install folder is
 %ProgramFiles%\Alphora\Dataphor 4\
 ```
 
-with three folders under it, and the licence beside them:
+with three folders under it, and the licence and the third-party notices beside them:
 
 | Path | What is in it |
 |---|---|
@@ -28,6 +28,13 @@ with three folders under it, and the licence beside them:
 | `Libraries\<Name>\` | The shipped D4 libraries, one folder each. A **sibling** of `bin\`, not a child — a server registering an instance the machine does not yet know gives it `<install>\Libraries` as its library directory, which only resolves if the binaries are one level down |
 | `docs\` | This documentation, as Markdown, with `README.md` as its index |
 | `LICENSE` | The product licence, the same text the installer's licence page shows |
+| `THIRD-PARTY-NOTICES.txt` | The licences of every component Dataphor installs that Alphora did not write — see below. Two more files beside it, `THIRD-PARTY-NOTICES-dotnet-runtime.txt` and `THIRD-PARTY-NOTICES-aspnetcore-runtime.txt`, are Microsoft's own notices for the .NET runtime the product installs |
+
+**What the notices are for.** Dataphor installs code written by other people — a text editor control, database drivers, a docking window library, the .NET runtime itself — and each of those comes under its own licence. `THIRD-PARTY-NOTICES.txt` says which components those are, what version of each is installed, and what the terms are, with every licence's text in full. Using Dataphor asks nothing of you; the file is there to be read.
+
+**If you redistribute Dataphor** — put it on a machine you do not own, build it into a product of your own, copy the install folder onto an image — then it matters: most of those licences require the notice to accompany the binaries, so the three files travel with whatever you hand on. Keeping them where the installer put them, at the root of the install folder, is enough. One of the components is under a copyleft licence (the text editor control, LGPL), which asks more of a redistributor than a notice; the file says which component and under which terms, and it is the place to start if you are deciding what you may do.
+
+The development environment's about box, on its **Help** menu, names the file and opens it, so a user who needs it does not have to be told where it is.
 
 The folder name carries the major version, which is what lets a 3.x installation stay exactly where it is. The install folder is choosable in the installer's own dialog, so **do not assume the path**: the installer records the folder it used in the registry, at
 
@@ -45,7 +52,7 @@ Five features, in a tree the installer shows. **Server** is the root and cannot 
 
 | Feature | What it adds |
 |---|---|
-| **Server** (required) | `bin\`, `Libraries\`, the licence, the registry value above, the Start-menu shortcut for the Service Configuration Utility, and the Windows event-log source |
+| **Server** (required) | `bin\`, `Libraries\`, the licence, the three third-party notices, the registry value above, the Start-menu shortcut for the Service Configuration Utility, and the Windows event-log source |
 | **Windows Service** | Registers the default instance as a Windows service, opens the firewall for it, and installs the service program `bin\DAEService.exe` |
 | **Dataphoria** | A Start-menu shortcut for the development environment |
 | **Windows Client** | A Start-menu shortcut for the Windows Frontend client, which renders an application's forms |

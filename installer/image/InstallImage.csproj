@@ -10,7 +10,13 @@
       Libraries\<Name>\   each library folder, copied from the runtime layout, so that one file says what a library folder
                           holds - the .d4l file-list check in tools\layout\Layout.csproj included.
       docs\               the product's user-facing documentation set, as Markdown (the MSI's Documentation feature).
-      LICENSE
+      LICENSE             this product's own licence.
+      THIRD-PARTY-NOTICES*.txt
+                          three files: the notice for every component the product installs that this project did not
+                          write, copied from the repository root as LICENSE is, and the .NET runtime's own two,
+                          copied from the runtime packs this publish used. Most of those components' licences require
+                          their notice to accompany a binary distribution, so they are installed rather than only
+                          held in the repository; tools\notices-check holds the first of the three to what is built.
 
     bin\ and Libraries\ are siblings because the server requires it, not as a free choice.
     ServerConfiguration.DefaultInstance (src\engine\Server\Server\ServerConfiguration.cs) gives a new instance a library
@@ -66,6 +72,23 @@
     <DataphorImageProgram Include="..\..\src\windows\WindowsClient\Frontend.Client.Windows.Executable.csproj" />
     <DataphorImageProgram Include="..\..\src\windows\ConfigurationUtility\DAE.Service.ConfigurationUtility.csproj" />
     <DataphorImageProgram Include="..\..\src\windows\Dataphoria\Dataphoria.csproj" />
+  </ItemGroup>
+
+  <!--
+    The .NET runtime packs a self-contained publish of those seven programs takes its copy of the runtime from - the
+    three shared frameworks _DataphorComputeImage describes. They are listed here to be *checked* rather than read:
+    the runtime the product installs is third-party code under other people's licences, two of these packs carry a
+    THIRD-PARTY-NOTICES.TXT of their own saying whose, and a fourth pack - or one of these three gone - would change
+    that set with nothing anywhere saying so. _DataphorComputeImage compares the packs that actually contributed
+    files with this list and fails the build on a difference.
+
+    Microsoft.WindowsDesktop.App.Runtime.win-x64 is the one of the three that carries no notice file, only a LICENSE
+    (checked 2026-12-12 on the 10.0.8 packs); its own third-party content is covered by the base runtime's file.
+  -->
+  <ItemGroup>
+    <DataphorImageRuntimePack Include="Microsoft.NETCore.App.Runtime.win-x64" />
+    <DataphorImageRuntimePack Include="Microsoft.AspNetCore.App.Runtime.win-x64" />
+    <DataphorImageRuntimePack Include="Microsoft.WindowsDesktop.App.Runtime.win-x64" />
   </ItemGroup>
 
   <!--
@@ -265,6 +288,70 @@
 
       <_DataphorImageFile Include="$(_DataphorRepositoryRoot)LICENSE">
         <DataphorImageDestination>$(_DataphorImageDirFull)LICENSE</DataphorImageDestination>
+      </_DataphorImageFile>
+
+      <!-- The product's own third-party notice, copied exactly as LICENSE is; tools\notices-check holds it to what this image carries. -->
+      <_DataphorImageFile Include="$(_DataphorRepositoryRoot)THIRD-PARTY-NOTICES.txt">
+        <DataphorImageDestination>$(_DataphorImageDirFull)THIRD-PARTY-NOTICES.txt</DataphorImageDestination>
+      </_DataphorImageFile>
+
+      <!--
+        The runtime packs that contributed a file, as <id>\<version>. Three pieces of the SDK's publish metadata say
+        which files those are. NuGetPackageId is on everything that came out of a package - and on a referenced
+        project's own assembly as well, where it is that project's package id. PathInPackage is on what came out of
+        an *ordinary* package only: a runtime pack's assets are resolved by a different target, which does not set
+        it. ReferenceSourceTarget is ProjectReference on a referenced project's files. So a published file with an
+        id, no PathInPackage and no ReferenceSourceTarget is a runtime-pack asset, and nothing else is. Measured
+        2026-12-12 over Dataphoria's publish, 471 files: the rule matches 386 and only the three packs' files - 184,
+        139 and 63 - leaving 39 files from 35 ordinary packages (every one with PathInPackage), 36 from referenced
+        projects and 10 of Dataphoria's own.
+
+        NOTE: were a future SDK to set PathInPackage on runtime-pack assets as well, this rule would match nothing
+        and the first check below would fail, naming all three packs as missing. The reverse change would make every
+        package look like a pack and the same pair of checks would name them. Both are loud, which is the property to
+        keep: a rule that quietly matched nothing would install a .NET runtime with no notice for it.
+      -->
+      <_DataphorImageRuntimePackFile Include="@(_DataphorImageProgramFile)"
+                                     Condition="'%(_DataphorImageProgramFile.NuGetPackageId)' != '' and '%(_DataphorImageProgramFile.PathInPackage)' == '' and '%(_DataphorImageProgramFile.ReferenceSourceTarget)' == ''" />
+      <_DataphorImageRuntimePackId Include="@(_DataphorImageRuntimePackFile->'%(NuGetPackageId)'->Distinct())" />
+      <_DataphorImageRuntimePackFolder Include="@(_DataphorImageRuntimePackFile->'%(NuGetPackageId)\%(NuGetPackageVersion)'->Distinct())" />
+      <_DataphorImageRuntimePackUnexpected Include="@(_DataphorImageRuntimePackId)" Exclude="@(DataphorImageRuntimePack)" />
+      <_DataphorImageRuntimePackMissing Include="@(DataphorImageRuntimePack)" Exclude="@(_DataphorImageRuntimePackId)" />
+      <_DataphorImageDotnetRuntimePackFolder Include="@(_DataphorImageRuntimePackFolder)"
+                                             Condition="$([System.String]::Copy('%(_DataphorImageRuntimePackFolder.Identity)').ToLowerInvariant().StartsWith('microsoft.netcore.app.runtime.win-x64\'))" />
+      <_DataphorImageAspNetRuntimePackFolder Include="@(_DataphorImageRuntimePackFolder)"
+                                             Condition="$([System.String]::Copy('%(_DataphorImageRuntimePackFolder.Identity)').ToLowerInvariant().StartsWith('microsoft.aspnetcore.app.runtime.win-x64\'))" />
+    </ItemGroup>
+
+    <Error Condition="'@(_DataphorImageRuntimePackUnexpected)' != ''"
+           Text="The install image's bin\ would carry files from .NET runtime pack(s) this project does not know about: @(_DataphorImageRuntimePackUnexpected, '; '). The product installs that runtime, so the pack's own third-party notice has to be installed with it: add the pack to the DataphorImageRuntimePack list in this file, and - where it carries a THIRD-PARTY-NOTICES.TXT of its own - a copy of that file to _DataphorComputeImage beside the two already there." />
+    <Error Condition="'@(_DataphorImageRuntimePackMissing)' != ''"
+           Text="The install image's bin\ carries no file from the .NET runtime pack(s) @(_DataphorImageRuntimePackMissing, '; '), which this project expects it to. Either no shipped program needs that shared framework any more - remove the pack from the DataphorImageRuntimePack list in this file, and its notice from _DataphorComputeImage - or the rule that recognises a runtime-pack asset no longer holds, which the NOTE beside it describes." />
+
+    <PropertyGroup>
+      <!-- Two versions of one pack contributing at once would make either of these a semicolon-joined pair of paths, which Exists() refuses: the error below then names both. -->
+      <_DataphorImageDotnetRuntimeNoticesSource>@(_DataphorImageDotnetRuntimePackFolder->'$(NuGetPackageRoot)%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageDotnetRuntimeNoticesSource>
+      <_DataphorImageAspNetRuntimeNoticesSource>@(_DataphorImageAspNetRuntimePackFolder->'$(NuGetPackageRoot)%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageAspNetRuntimeNoticesSource>
+    </PropertyGroup>
+
+    <!--
+      $(NuGetPackageRoot) is where these packs are today - all three restore into the NuGet packages folder and none
+      is under dotnet\packs (checked 2026-12-12) - but it is a derived path, and a future SDK resolving a pack
+      somewhere else would leave the product installing a runtime with no notice for it. So the path is checked
+      rather than assumed, and the message names the path it looked at.
+    -->
+    <Error Condition="!Exists('$(_DataphorImageDotnetRuntimeNoticesSource)')"
+           Text="The .NET runtime's own third-party notice is not at '$(_DataphorImageDotnetRuntimeNoticesSource)'. The product installs that runtime, so its notice is installed beside the product's: find the file in the runtime pack this publish used and correct the path in installer\image\InstallImage.csproj." />
+    <Error Condition="!Exists('$(_DataphorImageAspNetRuntimeNoticesSource)')"
+           Text="The ASP.NET Core runtime's own third-party notice is not at '$(_DataphorImageAspNetRuntimeNoticesSource)'. The product installs that runtime, so its notice is installed beside the product's: find the file in the runtime pack this publish used and correct the path in installer\image\InstallImage.csproj." />
+
+    <ItemGroup>
+      <!-- Renamed on the way in: both files are called THIRD-PARTY-NOTICES.TXT in their own pack and both land in one folder. THIRD-PARTY-NOTICES.txt names these two in its opening, so the names are a surface of a sort - a reader is sent to them by name. -->
+      <_DataphorImageFile Include="$(_DataphorImageDotnetRuntimeNoticesSource)">
+        <DataphorImageDestination>$(_DataphorImageDirFull)THIRD-PARTY-NOTICES-dotnet-runtime.txt</DataphorImageDestination>
+      </_DataphorImageFile>
+      <_DataphorImageFile Include="$(_DataphorImageAspNetRuntimeNoticesSource)">
+        <DataphorImageDestination>$(_DataphorImageDirFull)THIRD-PARTY-NOTICES-aspnetcore-runtime.txt</DataphorImageDestination>
       </_DataphorImageFile>
 
       <_DataphorImageFile>

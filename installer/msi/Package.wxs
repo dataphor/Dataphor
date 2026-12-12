@@ -121,6 +121,8 @@
       <ComponentGroupRef Id="BinFiles" />
       <ComponentGroupRef Id="LibraryFiles" />
       <ComponentRef Id="LicenseFile" />
+      <!-- The third-party licence notices are the Server feature's for the reason Files.wxs gives: this is the feature a user cannot deselect. -->
+      <ComponentGroupRef Id="NoticeFiles" />
       <ComponentRef Id="InstallFolderRegistration" />
       <ComponentRef Id="ShortcutServiceConfigurationUtility" />
       <!-- The Windows event-log source every host writes to, which is why it is here and not in the service feature below; installer\msi\Service.wxs says what it carries and why. -->

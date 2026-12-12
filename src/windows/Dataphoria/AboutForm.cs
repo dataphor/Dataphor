@@ -12,12 +12,22 @@ using System.IO;
 using System.Windows.Forms;
 using System.Reflection;
 
+using Alphora.Dataphor.Windows;
+
 namespace Alphora.Dataphor.Dataphoria
 {
 	/// <summary> Dataphoria "about" form. </summary>
 	public partial class AboutForm : System.Windows.Forms.Form
 	{
+		/// <summary>
+		/// The file the installer puts at the root of the installation folder, listing every component the product
+		/// installs that this project did not write. It is also what the link label below the third caption shows, so
+		/// that a reader who has to find the file by hand knows its name.
+		/// </summary>
+		private const string ThirdPartyNoticesFileName = "THIRD-PARTY-NOTICES.txt";
 
+		/// <summary> Where that file is, or null where it is not installed beside this program. </summary>
+		private readonly string _thirdPartyNoticesPath;
 
 		public AboutForm()
 		{
@@ -43,6 +53,23 @@ namespace Alphora.Dataphor.Dataphoria
 			// typeof(AboutForm).Assembly, not GetType().Assembly: the version wanted here is this program's, so a
 			// subclass of this form declared in another assembly must not report that assembly's version instead.
 			FTxtVersion.Text = typeof(AboutForm).Assembly.GetName(false).Version.ToString();
+
+			// The third-party notice sits one level above the program folder - what GetInstallationDirectory returns,
+			// and where the install image puts it beside LICENSE.  Setting the text here rather than trusting the
+			// designer's keeps one spelling of the file name for the label and the path; it also puts the label's single
+			// default link back, which is what Links.Clear below then takes away.
+			//
+			// A Dataphoria run from the build's runtime layout has no such file, and that is the ordinary case for a
+			// developer rather than an error: the caption and the file name still say what to look for, and only the
+			// link goes.  A LinkLabel with no links draws its text plainly and raises no LinkClicked, so nothing can be
+			// clicked into a file that is not there.
+			FLinkLabel2.Text = ThirdPartyNoticesFileName;
+			_thirdPartyNoticesPath = Path.Combine(PathUtility.GetInstallationDirectory(), ThirdPartyNoticesFileName);
+			if (!File.Exists(_thirdPartyNoticesPath))
+			{
+				_thirdPartyNoticesPath = null;
+				FLinkLabel2.Links.Clear();
+			}
 
             
             string path = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);            
@@ -81,11 +108,12 @@ namespace Alphora.Dataphor.Dataphoria
 		}
 		
 
-		/// <summary> Opens a link with whatever application the machine associates with it. </summary>
+		/// <summary> Opens a link, or a file, with whatever application the machine associates with it. </summary>
 		/// <remarks> UseShellExecute defaulted to true on .NET Framework and is false on .NET, where starting a URL
 		/// without it throws Win32Exception ("not a valid application for this OS platform"). Shell execution is what
-		/// opening a link means: the browser the machine is configured with. Same fix as ShowLinkAction's in
-		/// Frontend.Client.Windows; the two link labels below share it rather than repeat it. </remarks>
+		/// opening a link means: the browser the machine is configured with, or - for the notice file below - whatever
+		/// opens a .txt. Same fix as ShowLinkAction's in Frontend.Client.Windows; the two link labels below share it
+		/// rather than repeat it. </remarks>
 		private static void OpenLink(string url)
 		{
 			var info = new System.Diagnostics.ProcessStartInfo(url);
@@ -100,7 +128,10 @@ namespace Alphora.Dataphor.Dataphoria
 
 		private void linkLabel2_LinkClicked(object sender, System.Windows.Forms.LinkLabelLinkClickedEventArgs e)
 		{
-			OpenLink("http://www.icsharpcode.net");
+			// Null only if a link survived a notice file that is not there, which the constructor's Links.Clear rules
+			// out; checked anyway rather than letting the About box throw at a click.
+			if (_thirdPartyNoticesPath != null)
+				OpenLink(_thirdPartyNoticesPath);
 		}
 		
 		protected override bool ProcessDialogKey(Keys keyData)

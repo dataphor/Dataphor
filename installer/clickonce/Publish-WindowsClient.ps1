@@ -28,12 +28,13 @@
 	own process for an in-process alias that is not embedded - so a machine with only the .NET Desktop Runtime cannot
 	start it. Requiring the ASP.NET Core runtime on every end-user desktop is the problem decision D10 took
 	self-contained publishing to avoid for the server. Measured 2026-12-01 in Release with SatelliteResourceLanguages=en
-	and no .pdb files: self-contained 447 files and 214.4 MiB, framework-dependent 61 files and 34.5 MiB. Those count
-	the finished version folder - the published files plus Launcher.exe, the icon and the application manifest - which
-	is what this script prints when it ends and what AGENTS.md and the user's guide quote. ClickOnce
-	updates are differential after the first install, so the difference is a first-install cost and a per-changed-file
-	cost thereafter. -FrameworkDependent publishes the smaller payload for a site that would rather manage the two
-	runtimes itself.
+	and no .pdb files: self-contained 447 files and 214.4 MiB, framework-dependent 61 files and 34.5 MiB - or 451 and
+	63 with the licence files Copy-LicenceFilesToPayload has added since (four of them and two, 186 KB and 54 KB,
+	counted rather than re-published). Those count the finished version folder - the published files plus
+	Launcher.exe, the icon, the licence files and the application manifest - which is what this script prints when it
+	ends and what AGENTS.md and the user's guide quote. ClickOnce updates are differential after the first install, so
+	the difference is a first-install cost and a per-changed-file cost thereafter. -FrameworkDependent publishes the
+	smaller payload for a site that would rather manage the two runtimes itself.
 
 	SIGNING. This repository ships no certificate and must not: it is public. Without -CertificateFile or
 	-CertificateThumbprint the manifests are unsigned, which ClickOnce will still install - with a blunter prompt and
@@ -49,6 +50,8 @@
 		    WindowsClient_4_0_0_1\                  one folder per published version
 		      WindowsClient.exe.manifest            the application manifest: every file in this folder, with its hash
 		      Launcher.exe                          ClickOnce's entry point for a .NET program (see Add-Launcher below)
+		      LICENSE                               the product's licence
+		      THIRD-PARTY-NOTICES*.txt              the third-party notices (see Copy-LicenceFilesToPayload below)
 		      WindowsClient.exe, *.dll, ...         the client and everything it needs
 
 	Copy the whole folder to the address given as -DeploymentUrl. Publishing a later version adds a folder beside the
@@ -174,6 +177,19 @@ $ErrorActionPreference = 'Stop'
 $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ClientProject = Join-Path $RepositoryRoot 'src\windows\WindowsClient\Frontend.Client.Windows.Executable.csproj'
 $ClientIcon = Join-Path $RepositoryRoot 'src\windows\WindowsClient\WinClient2.ico'
+$LicenseFile = Join-Path $RepositoryRoot 'LICENSE'
+$ThirdPartyNoticesFile = Join-Path $RepositoryRoot 'THIRD-PARTY-NOTICES.txt'
+
+# The .NET runtime packs a self-contained payload carries its copy of the runtime from, and the name each one's own
+# third-party notice is published under. $null is a pack that carries no notice file of its own:
+# Microsoft.WindowsDesktop.App.Runtime.win-x64 ships only a LICENSE (checked 2026-12-12 on the 10.0.8 packs), its
+# third-party content being covered by the base runtime's file. The install image installs the same two files under
+# these same two names, and THIRD-PARTY-NOTICES.txt names them in its opening.
+$RuntimePackNotices = @{
+	'Microsoft.NETCore.App.Runtime.win-x64' = 'THIRD-PARTY-NOTICES-dotnet-runtime.txt'
+	'Microsoft.AspNetCore.App.Runtime.win-x64' = 'THIRD-PARTY-NOTICES-aspnetcore-runtime.txt'
+	'Microsoft.WindowsDesktop.App.Runtime.win-x64' = $null
+}
 
 $DeploymentManifestName = 'WindowsClient.application'
 $ApplicationManifestName = 'WindowsClient.exe.manifest'
@@ -252,6 +268,127 @@ function ConvertFrom-SecureStringToPlainText
 	finally
 	{
 		[System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+	}
+}
+
+function Get-PayloadRuntimePack
+{
+	<#
+		The .NET runtime packs a published payload carries, read off its own .deps.json, as a hashtable of package id
+		to version. A framework-dependent payload carries no runtime and this is empty.
+
+		A .deps.json names a runtime pack "runtimepack.<package id>/<version>" among its libraries, which is the same
+		entry tools/notices-check reads to decide what the install image ships.
+	#>
+	param ([string] $PayloadPath)
+
+	$depsFileName = $EntryPointFileName -replace '\.exe$', '.deps.json'
+	$depsPath = Join-Path $PayloadPath $depsFileName
+	if (-not (Test-Path -LiteralPath $depsPath))
+	{
+		throw "The published payload has no $depsFileName, so there is no way to tell which .NET runtime it carries - and that runtime's own licence notices have to be published with it. Looked in '$PayloadPath'."
+	}
+
+	$deps = Get-Content -LiteralPath $depsPath -Raw | ConvertFrom-Json
+	$packs = @{}
+	$libraries = $deps.PSObject.Properties['libraries']
+	if ($libraries -ne $null)
+	{
+		foreach ($library in $libraries.Value.PSObject.Properties)
+		{
+			if ($library.Name.StartsWith('runtimepack.', [System.StringComparison]::Ordinal))
+			{
+				$identity = $library.Name.Substring('runtimepack.'.Length)
+				$separator = $identity.LastIndexOf('/')
+				$packs[$identity.Substring(0, $separator)] = $identity.Substring($separator + 1)
+			}
+		}
+	}
+	return $packs
+}
+
+function Get-NuGetPackagesFolder
+{
+	<#
+		Where NuGet puts a restored package, as MSBuild resolves it - never a spelled path, because NUGET_PACKAGES or
+		a nuget.config can put it anywhere. Not through Invoke-Tool, which shows a command and checks its exit code
+		but does not hand back its output.
+	#>
+	$lines = @(& dotnet msbuild $ClientProject '-getProperty:NuGetPackageRoot')
+	if ($LASTEXITCODE -ne 0)
+	{
+		throw "Could not read the NuGetPackageRoot property from $ClientProject (dotnet msbuild exited with $LASTEXITCODE)."
+	}
+	$folder = ($lines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Last 1)
+	if ([string]::IsNullOrWhiteSpace($folder))
+	{
+		throw "dotnet msbuild reported no NuGetPackageRoot for $ClientProject, so the .NET runtime's own licence notices cannot be found."
+	}
+	return $folder.Trim()
+}
+
+function Copy-LicenceFilesToPayload
+{
+	<#
+		Puts the product's licence and the third-party licence notices in the payload: a ClickOnce deployment installs
+		other people's code too, and most of the licences involved require their notice to accompany the binaries. The
+		payload is what a user's machine ends up with, and mage builds the application manifest by reading this folder,
+		so a file put here is in the deployment with no list to edit.
+
+		The product's notice covers every component the *installer* ships, which is a superset of what this payload
+		carries - the client needs no catalog store and no server-side library. That is deliberate and harmless: it
+		tells a reader about components this deployment does not carry, which is better than leaving out one it does.
+
+		NOTE: the install image derives the two runtime-pack notices the same way, in MSBuild, in
+		installer\image\InstallImage.csproj - the same rule in two languages, because the two deployments are built by
+		different machinery and neither can call the other. If a third consumer ever needs it, move the rule somewhere
+		all of them can read rather than writing it a third time.
+	#>
+	param ([string] $PayloadPath)
+
+	foreach ($file in @($LicenseFile, $ThirdPartyNoticesFile))
+	{
+		if (-not (Test-Path -LiteralPath $file))
+		{
+			throw "'$file' is not there, and a deployment that installs third-party code without its licence notice must not be published. Check out the whole repository."
+		}
+		Copy-Item -LiteralPath $file -Destination $PayloadPath
+	}
+
+	$packs = Get-PayloadRuntimePack $PayloadPath
+	if ($packs.Count -eq 0)
+	{
+		# -FrameworkDependent: the payload carries no .NET runtime, so there is no runtime of ours for a reader of
+		# these notices to be told about. THIRD-PARTY-NOTICES.txt still names the two files, which is the one cost.
+		Write-Host '   framework-dependent payload: no .NET runtime in it, so no runtime notices to publish' -ForegroundColor DarkGray
+		return
+	}
+
+	foreach ($id in $packs.Keys)
+	{
+		if (-not $RuntimePackNotices.ContainsKey($id))
+		{
+			throw "The payload carries the .NET runtime pack $id, which this script does not know about. The deployment installs that runtime, so the pack's own third-party notice has to be published with it: add the pack to `$RuntimePackNotices in this script with the name its notice file is published under, or `$null where it carries none."
+		}
+	}
+
+	foreach ($id in $RuntimePackNotices.Keys)
+	{
+		if ($RuntimePackNotices[$id] -eq $null)
+		{
+			continue
+		}
+		if (-not $packs.ContainsKey($id))
+		{
+			throw "The payload carries no file from the .NET runtime pack $id, which this script expects it to. If the client no longer needs that shared framework, remove the pack from `$RuntimePackNotices in this script; if it does, the payload is incomplete."
+		}
+
+		$source = Join-Path (Join-Path (Join-Path (Get-NuGetPackagesFolder) $id) $packs[$id]) 'THIRD-PARTY-NOTICES.TXT'
+		if (-not (Test-Path -LiteralPath $source))
+		{
+			throw "The .NET runtime pack $id carries no notice file at '$source'. The deployment installs that runtime, so its notice is published with it: find the file in the pack this publish used and correct the path in this script."
+		}
+		Copy-Item -LiteralPath $source -Destination (Join-Path $PayloadPath $RuntimePackNotices[$id])
 	}
 }
 
@@ -428,6 +565,14 @@ Get-ChildItem -LiteralPath $stagingPayloadPath -File -Recurse -Filter '*.pdb' | 
 # The application icon is a payload file in a ClickOnce deployment - it is what the Start-menu entry and the install
 # prompt show - where in an ordinary build it is only compiled into the executable's resources.
 Copy-Item -LiteralPath $ClientIcon -Destination $stagingPayloadPath
+
+# The licence and the third-party licence notices, for the same reason: they are files on the user's machine or they
+# are nowhere. See Copy-LicenceFilesToPayload.
+#
+# This changes what a payload contains, so the first publish after it needs a version number that has not been
+# published before - or -Force. The version guard below compares payloads and refuses a changed one under a published
+# version, which is correct and is what it is for.
+Copy-LicenceFilesToPayload $stagingPayloadPath
 
 # ---------------------------------------------------------------------------------------------------------------------
 # 3. The two manifests.
