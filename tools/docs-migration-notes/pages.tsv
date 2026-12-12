@@ -314,4 +314,4 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	560df437eeb5	**The SQL Server device's operator maps that count
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	f8662ac1a4eb	**Text a SQL Server device reads back for
-docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	18f2cb2efbfb	**A `CompareText` over two `String` values on a
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d95831608b3d	**A `CompareText` over two `String` values on a

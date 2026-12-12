@@ -655,7 +655,7 @@ begin
 			// Nothing known indexes on CompareText, so the simple form is kept; a deployment that needs the index can add a
 			// computed column over Upper of the column and index that.
 			// What folding does not fix, and what was equally true of SQLCompare before it: this answers the sign where the engine
-			// answers the difference between the first differing characters (CompareText("Alphora", "Alp") is 4 there, 1 here), and
+			// answers the difference between the first differing characters (CompareText("Alphora", "ora") is -14 there, -1 here), and
 			// the folded values are ordered by the database's collation rather than by character code, so even the sign can differ -
 			// CompareText("A_B", "ab") is 29 in the engine and -1 here. Both belong to
 			// device-pushdown-comparison-and-order-semantics, which carries the measurement that

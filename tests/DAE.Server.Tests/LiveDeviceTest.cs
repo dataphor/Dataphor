@@ -950,7 +950,7 @@ end;
 		/// <para>
 		/// One pair, because one behaviour is at stake: whether the comparison the device pushes folds case. What is
 		/// deliberately not pinned here is the magnitude - the engine answers the difference between the first differing
-		/// characters, so CompareText("Alphora", "Alp") is 4 on the engine and 1 through a device that answers the sign - and
+		/// characters, so CompareText("Alphora", "ora") is -14 on the engine and -1 through a device that answers the sign - and
 		/// the ordering, the folded values being ordered by the database's collation rather than by character code, which is
 		/// why CompareText("A_B", "ab") is 29 on the engine and -1 here. Both measured the same day, both unchanged by this
 		/// fix, and both belong to device-pushdown-comparison-and-order-semantics - which carries the measurement that the
