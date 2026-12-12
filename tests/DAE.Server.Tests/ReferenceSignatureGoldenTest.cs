@@ -58,8 +58,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// The page's static-tag list is older than the product's. Measured: System.Date carries all three of its tags in
 		/// the 2008 open-source import (361ebd83) where the page shows one, and System.ToByte(String) gained
 		/// DAE.IsUniquePreserving during 3.x (absent at 361ebd83, present at 418a5d45, the commit this branch starts
-		/// from). The engine also writes the tag name it reads, so the source's DAE.IsRemotabe typo on System.Evaluate
-		/// is emitted DAE.IsRemotable.
+		/// from). One entry of this family runs the other way, the page being the text that is behind: System.Evaluate's
+		/// page spells DAE.IsRemotable "DAE.IsRemotabe" on two of its six overloads, where the catalog spells all six
+		/// correctly. The engine round-trips a tag name verbatim rather than correcting it, which is why the catalog's own
+		/// copy of that same typo stood in this golden tree until debt-misspelled-metadata-tags-are-silently-ignored
+		/// corrected the source.
 		/// </summary>
 		TagsOlderThanTheProduct,
 
@@ -488,15 +491,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			new ReferenceDifference("operators/System.iIn.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling),
 			new ReferenceDifference("operators/System.iIndexer.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling),
 
-			// The same, where the catalog script also renamed the operator's own tag after the help file was published:
-			// DAE.IsFunctional on the page, DAE.IsLocallyFunctional at 361ebd83, DAE.Functional at 418a5d45 and today.
-			// Nothing in the tree reads either of the later two names, so the characteristic those three operators declare
-			// has not been applied since at least 2008 - a defect of its own, owned by the backlog ticket
-			// debt-misspelled-metadata-tags-are-silently-ignored, which also covers the DAE.IsRemotabe typo on
-			// System.Evaluate below and the check that would have caught both.
-			new ReferenceDifference("operators/System.Insert.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
-			new ReferenceDifference("operators/System.Remove.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
-			new ReferenceDifference("operators/System.RemoveAt.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
+			// The same, on the three pages whose tag the catalog disagreed with as well until recently: DAE.IsFunctional on
+			// the page, DAE.IsLocallyFunctional at 361ebd83, then the misspelling DAE.Functional at 418a5d45, which nothing
+			// in the engine reads - so the characteristic these three operators declare went unapplied from before the 2008
+			// open-source import until debt-misspelled-metadata-tags-are-silently-ignored corrected the name to the one the
+			// page had all along. The tag agrees now, which is why these entries carry only the list specifier; they are kept
+			// apart from the group above as the record of that correction.
+			new ReferenceDifference("operators/System.Insert.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling),
+			new ReferenceDifference("operators/System.Remove.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling),
+			new ReferenceDifference("operators/System.RemoveAt.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.ListSpecifierSpelling),
 
 			// Static tags the product has and the 2007 help file did not show.
 			new ReferenceDifference("operators/System.Date.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
@@ -504,6 +507,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			new ReferenceDifference("operators/System.DependentLibraries.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
 			new ReferenceDifference("operators/System.DependentObjects.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
 			new ReferenceDifference("operators/System.DeviceUserExists.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
+			// The one entry of this group whose difference runs the other way: the page spells DAE.IsRemotable "DAE.IsRemotabe"
+			// on its first and fourth overloads, where the catalog now spells all six correctly. The typo was in the 2007
+			// source for both - but the first overload is already correct at 361ebd83, so that one was corrected between the
+			// help file and the 2008 open-source import, while the fourth carried it until
+			// debt-misspelled-metadata-tags-are-silently-ignored. Either way the page is the older text.
 			new ReferenceDifference("operators/System.Evaluate.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
 			new ReferenceDifference("operators/System.GetDefaultDeviceName.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),
 			new ReferenceDifference("operators/System.GetLibraryDescriptor.md#Declarations", ReferenceVerdict.PreThreeOne, ReferenceDifferenceFamily.TagsOlderThanTheProduct),

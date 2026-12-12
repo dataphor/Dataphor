@@ -44,6 +44,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <see cref="FormDocumentCorpusTest"/> and <see cref="SamplesCorpusTest"/> it reads repository source through
 	/// <see cref="TestEnvironment.RepositoryDirectory"/> and parses it with the shipped <see cref="Parser"/>.
 	/// </para>
+	/// <para>
+	/// <see cref="OperatorCharacteristicTagTest"/> is the other half of this guard and asks a running engine instead: that
+	/// every characteristic an operator declares is the one the catalog carries. Neither subsumes the other - a name this
+	/// check accepts could still have a reader that does nothing, and a tag deleted rather than misspelled is invisible to
+	/// both.
+	/// </para>
 	/// </remarks>
 	[TestFixture]
 	public class MetadataTagNameTest
@@ -187,23 +193,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"DAE.IsBuiltin",
 		};
 
-		private const string MisspellingOwner = "debt-misspelled-metadata-tags-are-silently-ignored";
-
 		/// <summary>
 		/// The "DAE."-named tags already in this project's D4 that the engine does not read, recorded per file and not by name
 		/// alone so that an entry cannot outlive the text it excuses: <see cref="NoTagNamesAnUnknownEngineSwitch"/> fails on an
-		/// entry whose file no longer carries that name. Three are misspellings, the oldest since at least 2008; correcting
-		/// them is <see cref="MisspellingOwner"/>'s job and not this fixture's, and that ticket cannot land without draining
-		/// its entries. The fourth is nobody's mistake and has no owner.
+		/// entry whose file no longer carries that name. One entry today, and it is nobody's mistake, so it has no owner.
 		/// </summary>
+		/// <remarks>
+		/// The three misspellings this list was written for are gone: DAE.Functional and DAE.IsRemotabe in
+		/// src/engine/DAE/Schema/SystemCatalog.d4 and DAE.IsFuntional in libraries/SimpleDevice/Documents/Register.d4 were
+		/// corrected by debt-misspelled-metadata-tags-are-silently-ignored and their entries drained in the same commit -
+		/// which the second arm of this check is what forced. Not one of the six declarations they sat on had ever been
+		/// applied; two of the three names were already in the tree at the 2008 open-source import. The Owner field is
+		/// kept for the next one: a misspelling whose correction belongs to another ticket is recorded here with that ticket's
+		/// slug, and that ticket then cannot land without draining its entry.
+		/// </remarks>
 		private static readonly (string RelativePath, string TagName, string Owner)[] RecordedTagsTheEngineDoesNotRead =
 		{
-			// "DAE.IsFunctional" misspelled, on three list operators.
-			("src/engine/DAE/Schema/SystemCatalog.d4", "DAE.Functional", MisspellingOwner),
-			// "DAE.IsRemotable" misspelled, on System.Evaluate and System.EvaluateOn.
-			("src/engine/DAE/Schema/SystemCatalog.d4", "DAE.IsRemotabe", MisspellingOwner),
-			// "DAE.IsFunctional" misspelled, on SimpleDevice's LoadTableNode.
-			("libraries/SimpleDevice/Documents/Register.d4", "DAE.IsFuntional", MisspellingOwner),
 			// Not a misspelling: a placeholder on the representation, the default and the special of one type, in a coverage
 			// script whose subject is where metadata can hang rather than what any switch does. No DAE. switch has a name close
 			// to it, so it misleads nobody, and renaming it would edit a pre-3.1 coverage document - test-pre-3-1-scripts-policy

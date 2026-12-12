@@ -376,7 +376,7 @@ create reference ContactAddress_ZipCode ContactAddress { ZipCode } references Zi
 
 //* Operator: ContactAddressChange(var typeof(ContactAddress[]))
 // Sets the address number based on the highest address number for the selected contact
-// Note that this will be invoked within the A/T, and the DAE.Translate is used to force the
+// Note that this will be invoked within the A/T, and the DAE.ShouldTranslate is used to force the
 // operator to be translated into the A/T space. By default it would not be translated because
 // it does not update any tables.
 SafeDrop('ContactAddressChange(var typeof(ContactAddress[]))');

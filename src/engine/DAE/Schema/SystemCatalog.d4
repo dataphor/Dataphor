@@ -347,9 +347,9 @@ begin
 	create operator Clear(var AList : list) class "System.ListClearNode" static tags { DAE.IsFunctional = "False" };
 	create operator Add(var AList : list, AValue : generic) : Integer class "System.ListAddNode" static tags { DAE.IsFunctional = "False" };
 	create operator Distinct(const AList : list) : list class "System.DistinctListNode";
-	create operator Insert(var AList : list, AValue : generic, const AIndex : Integer) class "System.ListInsertNode" static tags { DAE.Functional = "False" };
-	create operator Remove(var AList : list, const AValue : generic) class "System.ListRemoveNode" static tags { DAE.Functional = "False" };
-	create operator RemoveAt(var AList : list, const AInteger : Integer) class "System.ListRemoveAtNode" static tags { DAE.Functional = "False" };
+	create operator Insert(var AList : list, AValue : generic, const AIndex : Integer) class "System.ListInsertNode" static tags { DAE.IsFunctional = "False" };
+	create operator Remove(var AList : list, const AValue : generic) class "System.ListRemoveNode" static tags { DAE.IsFunctional = "False" };
+	create operator RemoveAt(var AList : list, const AInteger : Integer) class "System.ListRemoveAtNode" static tags { DAE.IsFunctional = "False" };
 	create operator IndexOf(const AList : list, const AValue : generic) : Integer class "System.ListIndexOfNode";
 	create operator IndexOf(const AList : list, const AValue : generic, const AStartIndex : Integer) : Integer class "System.ListIndexOfStartNode";
 	create operator IndexOf(const AList : list, const AValue : generic, const AStartIndex : Integer, const ALength : Integer) : Integer class "System.ListIndexOfStartLengthNode";
@@ -496,7 +496,7 @@ begin
 	create operator Evaluate(const AExpression : String) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator Evaluate(const AExpression : String, const AInParams : row) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator Evaluate(const AExpression : String, const AInParams : row, var AOutParams : row) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
-	create operator Evaluate(const AProcessID : Integer, const AExpression : String) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotabe = "False", DAE.IsNilable = "True" };
+	create operator Evaluate(const AProcessID : Integer, const AExpression : String) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator Evaluate(const AProcessID : Integer, const AExpression : String, const AInParams : row) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator Evaluate(const AProcessID : Integer, const AExpression : String, const AInParams : row, var AOutParams : row) : generic class "System.SystemEvaluateNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator ExecuteMultiple(const AStatement : String, const ANumber : Integer, const AUserID : String, const APassword : String) class "System.SystemExecuteMultipleNode" static tags { DAE.IsRemotable = "False", DAE.IsFunctional = "False", DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
@@ -517,7 +517,7 @@ begin
 	create operator ExecuteOn(const AServerLinkName : Name, const AStatement : String) class "System.SystemExecuteOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsFunctional = "False", DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
 	create operator ExecuteOn(const AServerLinkName : Name, const AStatement : String, const AInParams : row) class "System.SystemExecuteOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsFunctional = "False", DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
 	create operator ExecuteOn(const AServerLinkName : Name, const AStatement : String, const AInParams : row, var AOutParams : row) class "System.SystemExecuteOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsFunctional = "False", DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
-	create operator EvaluateOn(const AServerLinkName : Name, const AExpression : String) : generic class "System.SystemEvaluateOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotabe = "False", DAE.IsNilable = "True" };
+	create operator EvaluateOn(const AServerLinkName : Name, const AExpression : String) : generic class "System.SystemEvaluateOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator EvaluateOn(const AServerLinkName : Name, const AExpression : String, const AInParams : row) : generic class "System.SystemEvaluateOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator EvaluateOn(const AServerLinkName : Name, const AExpression : String, const AInParams : row, var AOutParams : row) : generic class "System.SystemEvaluateOnNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsNilable = "True" };
 	create operator Reconcile() : table { Sequence : Integer, Error : Error } class "System.SystemReconcileNode" static tags { DAE.IsLiteral = "False", DAE.IsRemotable = "False", DAE.IsFunctional = "False" };

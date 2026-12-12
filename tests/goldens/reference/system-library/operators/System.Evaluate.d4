@@ -31,7 +31,7 @@ create operator .System.Evaluate(const AProcessID : System.Integer, const AExpre
 	{ 
 		
 		DAE.IsLiteral = "False", 
-		DAE.IsRemotabe = "False", 
+		DAE.IsRemotable = "False", 
 		DAE.IsNilable = "True"
 	};
 create operator .System.Evaluate(const AProcessID : System.Integer, const AExpression : System.String, const AInParams : generic row) : generic

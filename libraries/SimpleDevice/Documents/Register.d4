@@ -8,7 +8,7 @@ create operator SaveTable(const ADeviceName : System.Name, const ATableName : Sy
 grant usage on SaveTable(Name, Name) to role User;
 	
 create operator LoadTable(const ADeviceName : System.Name, const ATableName : System.Name)
-	class "SimpleDevice.LoadTableNode" static tags { DAE.IsRemotable = "false", DAE.IsFuntional = "False" };
+	class "SimpleDevice.LoadTableNode" static tags { DAE.IsRemotable = "false", DAE.IsFunctional = "False" };
 grant usage on LoadTable(Name, Name) to role User;
 
 create operator TruncateTable(const ADeviceName : System.Name, const ATableName : System.Name)
