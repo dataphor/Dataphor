@@ -432,6 +432,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
 			),
 			(
+				// Case 992, of the same family and newly failing here, as it is on the sibling fixture. The corpus records
+				// "0.00000000", "1.00000000" and "128.00000000" for ToString(Decimal) - a decimal(28, 8) column's full stored
+				// scale - where the engine's DecimalToStringNode answers "0", "1" and "128", that node being
+				// decimal.ToString("0.#############################"). Both SQL devices rendered the column's scale until
+				// bug-sql-devices-render-a-decimal-with-trailing-zeros, so this check used to pass against a device that did not
+				// agree with the engine. That is what 717, 988, 996 and this one have in common: the corpus was recorded against a
+				// device, so wherever a device disagreed with the engine about an operator, the corpus agrees with the device.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Decimal\) failed", RegexOptions.CultureInvariant)
+			),
+			(
 				// Case 988, of the same family and newly failing here: the corpus records "True" and "False" for
 				// ToString(Boolean) where the engine's BooleanToStringNode answers the lower-case D4 keywords. The shared
 				// SQLDevice.SQLBooleanToString class rendered the capitalised form on both SQL devices until
@@ -739,15 +750,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// clock has no hour 0 and where the SQL Server device's hand-built arms were wrong
 		/// (bug-mssql-device-time-renders-as-wrong-text); a year below 1000, which .NET's "yyyy" pads to four digits; a
 		/// two-digit month and day; an amount with three decimal places, which has to round to two; a negative amount; and
-		/// an amount over a thousand, where the display conversion groups the digits and the canonical one does not.
+		/// an amount over a thousand, where the display conversion groups the digits and the canonical one does not. The
+		/// five quantities are the five cases the Decimal maps have, one to a row: a whole number (1), a value with fewer
+		/// decimal places than the column holds (1000.5), a negative value (-0.5), zero, and a value at the column's full
+		/// scale (0.00000001). Each quantity is written as a literal carrying the column's own eight decimal places on
+		/// purpose: ReadAsString renders the scale of the value it is handed, so a literal written 1.0 would make the engine
+		/// answer "1.0" where the column answers "1.00000000", and the case would report a disagreement that is not one.
 		/// </summary>
-		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount, string Flag)[] RenderingRows =
+		private static readonly (int Id, string Calendar, string Clock, string Stamp, string Amount, string Quantity, string Flag)[] RenderingRows =
 		[
-			(1, "Date(2004, 2, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$98.60", "true"),
-			(2, "Date(2004, 12, 25)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$0.01", "false"),
-			(3, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "true"),
-			(4, "Date(999, 1, 1)", "Time(23, 59, 59)", "DateTime(999, 1, 1, 0, 0, 0)", "$0.128", "false"),
-			(5, "Date(2026, 3, 4)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50", "true")
+			(1, "Date(2004, 2, 4)", "Time(11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)", "$98.60", "1.00000000", "true"),
+			(2, "Date(2004, 12, 25)", "Time(0, 0, 45)", "DateTime(2026, 3, 4, 0, 0, 45)", "$0.01", "1000.50000000", "false"),
+			(3, "Date(1978, 9, 15)", "Time(12, 0, 45)", "DateTime(1978, 9, 15, 12, 0, 45)", "-$1.00", "-0.50000000", "true"),
+			(4, "Date(999, 1, 1)", "Time(23, 59, 59)", "DateTime(999, 1, 1, 0, 0, 0)", "$0.128", "0.00000000", "false"),
+			(5, "Date(2026, 3, 4)", "Time(14, 30, 45)", "DateTime(2004, 2, 4, 23, 59, 59)", "$1000.50", "0.00000001", "true")
 		];
 
 		/// <summary>The two operators that render a value as text, as D4 names them: the AsString representation's read accessor and the String conversion.</summary>
@@ -763,12 +779,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				rows[index] =
 					String.Format
 					(
-						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount, {5} Flag }}",
+						"row {{ {0} ID, {1} Calendar, {2} Clock, {3} Stamp, {4} Amount, {5} Quantity, {6} Flag }}",
 						row.Id,
 						row.Calendar,
 						row.Clock,
 						row.Stamp,
 						row.Amount,
+						row.Quantity,
 						row.Flag
 					);
 			}
@@ -777,7 +794,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				(
 					"SetLibrary('{0}');\r\n" +
 						"create table {1} in {2} " +
-						"{{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, Flag : Boolean, key {{ ID }} }};\r\n" +
+						"{{ ID : Integer, Calendar : Date, Clock : Time, Stamp : DateTime, Amount : Money, Quantity : Decimal, Flag : Boolean, key {{ ID }} }};\r\n" +
 						"insert table {{ {3} }} into {1};\r\n",
 					DeviceLibraryName,
 					RenderingTableName,
@@ -787,10 +804,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// Every map that renders a date, a time of day, an amount or a truth value as text returns, from the server, the
-		/// text the engine returns for the same value. Nine maps over five column types: the AsString representation's read
-		/// accessor and the String conversion for each of Date, Time, DateTime and Money, and the String conversion alone
-		/// for Boolean.
+		/// Every map that renders a date, a time of day, an amount, a decimal number or a truth value as text returns, from
+		/// the server, the text the engine returns for the same value. Eleven maps over six column types: the AsString
+		/// representation's read accessor and the String conversion for each of Date, Time, DateTime, Money and Decimal, and
+		/// the String conversion alone for Boolean.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -798,14 +815,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// each expectation is read from the engine at run time, by applying the same operator to the same value written as
 		/// a literal. A literal holds no device table, so that side is the engine's own accessor or conversion node - which
 		/// is where the specification for this lives (Date, Time and DateTime render with .NET's "d", "T" and "G" format
-		/// strings in NativeAccessorNodes and DateTimeNodes, Money with "F" for the accessor and "C" for the conversion, and
-		/// a Boolean as the lower-case D4 keyword either way) - while the extend over the device table is translated and
-		/// answered by the server.
+		/// strings in NativeAccessorNodes and DateTimeNodes, Money with "F" for the accessor and "C" for the conversion, a
+		/// Boolean as the lower-case D4 keyword either way, and a Decimal with decimal.ToString() for the accessor and
+		/// decimal.ToString("0.#############################") for the conversion, which is why the two renderings of one
+		/// Decimal differ) - while the extend over the device table is translated and answered by the server.
 		/// </para>
 		/// <para>
 		/// It takes the golden corpus to make that sound, and the pair is the guard rather than either half: the
 		/// Query.Extend.Time case of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins that this device does push all
-		/// nine of these maps into the server for these five column types, and this case pins that what it pushes says
+		/// eleven of these maps into the server for these six column types, and this case pins that what it pushes says
 		/// what the engine says. Without the golden, a device that quietly left a rendering to the engine would pass here
 		/// against itself.
 		/// </para>
@@ -817,8 +835,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the ruling. Asking the engine for the expectation needs no ruling. Like every rendering check in this suite it
 		/// reads the engine in the culture the process runs in, and the device's SQL spells the en-US ordering and the
 		/// English AM and PM, so the two agree only while that is the culture; the maps carry a note saying so. The sibling
-		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which covers the same nine maps
-		/// over its own rows - that device holds a Date and a DateTime in a column whose range begins at 1753, so it has no
+		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which covers the same eleven
+		/// maps over its own rows - that device holds a Date and a DateTime in a column whose range begins at 1753, so it has no
 		/// row for a year below 1000.
 		/// </para>
 		/// </remarks>
@@ -831,7 +849,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
 		{
 			if (!TestEnvironment.PGSQLConfigured)
-				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Date, a Time, a DateTime, a Money and a Boolean back as text through a PostgreSQL device"));
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Date, a Time, a DateTime, a Money, a Decimal and a Boolean back as text through a PostgreSQL device"));
 
 			_instance.ExecuteScript(RenderingTableCreation());
 			try
@@ -848,6 +866,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							("Clock", row.Clock, RenderingOperators),
 							("Stamp", row.Stamp, RenderingOperators),
 							("Amount", row.Amount, RenderingOperators),
+							("Quantity", row.Quantity, RenderingOperators),
 							("Flag", row.Flag, new[] { "ToString" })
 						})
 						foreach (var rendering in column.Item3)

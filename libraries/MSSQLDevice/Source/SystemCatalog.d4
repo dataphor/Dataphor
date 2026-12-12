@@ -65,6 +65,16 @@ begin
 		create operator System.Decimal(System.Decimal) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Decimal.ReadValue(System.Decimal) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Decimal.WriteValue(System.Decimal, System.Decimal) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
+		// NOTE: the read accessor below renders the column's full stored scale - a decimal(28, 8) holding 1 reads back as
+		// "1.00000000" - and that is right rather than the trailing-zero defect
+		// bug-sql-devices-render-a-decimal-with-trailing-zeros corrected at System.ToString(System.Decimal) further down.
+		// The two differ because the two engine nodes differ: this accessor is plain decimal.ToString()
+		// (DecimalAsStringReadAccessorNode in src/engine/DAE/Runtime.Instructions/NativeAccessorNodes.cs), which renders
+		// the scale of the value it is handed, where the conversion node is decimal.ToString("0.#############################")
+		// and drops the trailing zeros. Measured in the engine on 2026-12-12: Decimal.ReadAsString(Decimal(1.0)) is "1.0"
+		// and Decimal.ReadAsString(Decimal(1.00000000)) is "1.00000000", so a value read out of a decimal(28, 8) column
+		// really is "1.00000000" on the engine side too. The same deliberate split as the Money pair above, and the
+		// PostgreSQL device's SystemCatalog.d4 carries this note at the same pair.
         create operator System.Decimal.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Decimal(28,8), {{0}})" }},			
 	    create operator System.Decimal.ReadAsString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(varchar, {{0}})" }},			
 	    create operator System.Decimal.WriteAsString(System.Decimal, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(Decimal(28,8), {{1}})" }},			
@@ -771,7 +781,20 @@ begin
 			// deliberately different; the note at that map is where the pair is explained.
 			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "FORMAT({{0}}, 'C', 'en-US')" }}, 
 			create operator System.ToString(System.Short) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.ToString(System.Decimal) class "MSSQLDevice.MSSQLToString" static tags {{ DAE.IsSystem = "true" }}, 
+			// FORMAT with the engine's own format string, not Convert(varchar, ...): this device declares a D4 Decimal column as
+			// a decimal(28, 8) unless a Storage.Scale tag says otherwise, and Convert renders every one of those places - so a
+			// stored 1 read back as "1.00000000" where the engine's DecimalToStringNode answers "1"
+			// (bug-sql-devices-render-a-decimal-with-trailing-zeros). The format string here is that node's own, character for
+			// character, so there is nothing to keep in step by hand beyond the one string: as many decimal places as the value
+			// has and no more. Thirteen values were measured against the engine's answer on SQL Server 2016 LocalDB on
+			// 2026-12-12, at column scales 0, 2, 8 and 10, and every one agreed; a nil column still reads back as a nil String.
+			// FORMAT arrived in SQL Server 2012, well below this release's supported minimum, and System.ToString(System.Money)
+			// above is built on the same primitive - the NOTE there carries what FORMAT costs and is not repeated here.
+			// NOTE: like the Money and date maps above, this spells en-US while the engine renders in the process culture, so the
+			// two agree only while that is the culture - measured on the same server, the same FORMAT with 'de-DE' answers "1,5"
+			// for 1.5. Its ReadAsString sibling further up renders the column's full stored scale instead and is deliberately
+			// different; the note at that map is where the pair is explained.
+			create operator System.ToString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "FORMAT({{0}}, '0.#############################', 'en-US')" }}, 
 			// SQLBooleanToString renders the two D4 keywords in lower case, which is what the engine's BooleanToStringNode
 			// answers; it wrote "True" and "False" until 2026-12-12. The class is in the shared SQLDevice library and both SQL
 			// devices register it for this operator, so the reasoning and the measurement are at the class in

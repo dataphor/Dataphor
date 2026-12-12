@@ -31,6 +31,16 @@ begin
 		create operator System.Decimal(System.Decimal) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Decimal.ReadValue(System.Decimal) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.Decimal.WriteValue(System.Decimal, System.Decimal) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
+		// NOTE: the read accessor below renders the column's full stored scale - a decimal(28, 8) holding 1 reads back as
+		// "1.00000000" - and that is right rather than the trailing-zero defect
+		// bug-sql-devices-render-a-decimal-with-trailing-zeros corrected at System.ToString(System.Decimal) further down.
+		// The two differ because the two engine nodes differ: this accessor is plain decimal.ToString()
+		// (DecimalAsStringReadAccessorNode in src/engine/DAE/Runtime.Instructions/NativeAccessorNodes.cs), which renders
+		// the scale of the value it is handed, where the conversion node is decimal.ToString("0.#############################")
+		// and drops the trailing zeros. Measured in the engine on 2026-12-12: Decimal.ReadAsString(Decimal(1.0)) is "1.0"
+		// and Decimal.ReadAsString(Decimal(1.00000000)) is "1.00000000", so a value read out of a decimal(28, 8) column
+		// really is "1.00000000" on the engine side too. The same deliberate split as the Money pair below, and the SQL
+		// Server device's SystemCatalog.d4 carries this note at the same pair.
         create operator System.Decimal.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Replace({{0}}, ',', '.')::numeric" }},
 	    create operator System.Decimal.ReadAsString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 	    create operator System.Decimal.WriteAsString(System.Decimal, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Replace({{1}}, ',', '.')::numeric" }},
@@ -714,7 +724,23 @@ begin
 			// "F" instead and so is deliberately different; the NOTE at that map is where the pair is explained.
 			create operator System.ToString(System.Money) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::money::varchar" }},
 			create operator System.ToString(System.Short) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
-			create operator System.ToString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
+			// trim_scale in front of the cast, not the bare cast: this device declares a D4 Decimal column as a decimal(28, 8)
+			// unless a Storage.Scale tag says otherwise, and casting it to varchar renders every one of those places - so a
+			// stored 1 read back as "1.00000000" where the engine's DecimalToStringNode answers "1"
+			// (bug-sql-devices-render-a-decimal-with-trailing-zeros). trim_scale takes the trailing fractional zeros off the
+			// numeric itself without changing its value, so the cast then renders exactly the digits the value has, which is what
+			// decimal.ToString("0.#############################") gives. Thirteen values were measured against the
+			// engine's answer on PostgreSQL 16.2 on 2026-12-12, at column scales 0, 2, 8 and 10, and every one agreed; a nil
+			// column still reads back as a nil String. trim_scale arrived in PostgreSQL 13 and was measured working on a 13.0
+			// cluster as well, against a supported minimum of 14, so there is no supported server on which this map registers and
+			// then fails at run time.
+			// NOTE: trimming the rendered *text* instead - trim(trailing '.' from trim(trailing '0' from (...)::varchar)) - is
+			// wrong, and was measured wrong on 16.2: over a decimal(28, 0) column, which renders with no decimal point for the
+			// trim to stop at, it turns 100 into "1" and 0 into the empty string. trim_scale has no such case, working on the
+			// numeric rather than on its text.
+			// Its ReadAsString sibling above renders the column's full stored scale instead and is deliberately different; the
+			// NOTE at that map is where the pair is explained.
+			create operator System.ToString(System.Decimal) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "trim_scale({{0}})::varchar" }},
 			create operator System.ToString(System.Boolean) class "SQLDevice.SQLBooleanToString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToString(System.Byte) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Long) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},

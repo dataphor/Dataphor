@@ -527,17 +527,23 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			// that renders a date or a time of day as text - because what each one emits is the whole of what is
 			// wrong or right about it, and no fixture without a database server could see it before. The SQL Server
 			// side is pinned by the same two cases for the first time as well.
-			// The nine rendering columns - S, TC, RS, TS, RD, TD, RM, TM and TB, the ReadAsString and ToString maps over
-			// each of Time, DateTime, Date and Money and the ToString map over Boolean - are together the whole of what
-			// bug-mssql-device-time-renders-as-wrong-text, bug-pgsql-device-renders-dates-and-amounts-as-wrong-text and
-			// bug-mssql-device-renders-values-as-text-the-engine-does-not were: five of the SQL Server device's six
-			// date-and-time maps, five of the PostgreSQL device's eight, the SQL Server device's ToString over a Money and
-			// both devices' ToString over a Boolean disagreed with the text the engine renders for the same expression, so
-			// holding all nine in one case is what keeps a rendering map and the engine from drifting apart again. The
-			// Money and Boolean columns ride in this case rather than in one of their own because what guards a rendering
-			// map is the pair of this golden and the live fixture's EveryRenderingMapReturnsTheTextTheEngineReturns, and
-			// that case covers all nine: a map left out here could be quietly dropped to the engine and the live case
-			// would then pass against itself. Money and Boolean are why the case covers more than its name says. There is
+			// The eleven rendering columns - S, TC, RS, TS, RD, TD, RM, TM, RA, TA and TB, the ReadAsString and ToString
+			// maps over each of Time, DateTime, Date, Money and Decimal and the ToString map over Boolean - are together
+			// the whole of what bug-mssql-device-time-renders-as-wrong-text,
+			// bug-pgsql-device-renders-dates-and-amounts-as-wrong-text,
+			// bug-mssql-device-renders-values-as-text-the-engine-does-not and
+			// bug-sql-devices-render-a-decimal-with-trailing-zeros were: five of the SQL Server device's six date-and-time
+			// maps, five of the PostgreSQL device's eight, the SQL Server device's ToString over a Money, both devices'
+			// ToString over a Boolean and both devices' ToString over a Decimal disagreed with the text the engine renders
+			// for the same expression, so holding all eleven in one case is what keeps a rendering map and the engine from
+			// drifting apart again. The Money, Decimal and Boolean columns ride in this case rather than in one of their own
+			// because what guards a rendering map is the pair of this golden and the live fixture's
+			// EveryRenderingMapReturnsTheTextTheEngineReturns, and that case covers all eleven: a map left out here could be
+			// quietly dropped to the engine and the live case would then pass against itself. Money, Decimal and Boolean are
+			// why the case covers more than its name says. The Decimal pair carries one thing the others do not: its two
+			// halves are deliberately unlike each other - RA renders the column's full stored scale, which is what the
+			// engine's accessor node does, and TA drops the trailing zeros, which is what its conversion node does - so a
+			// change that collapsed the pair onto one rendering would move this file rather than passing unnoticed. There is
 			// no ReadAsString column for Boolean because neither device maps System.Boolean.ReadAsString - the line is
 			// commented out in both scripts - so the engine answers it and there is nothing pushed down to pin.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
@@ -550,7 +556,7 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			// whole days and the seconds inside the last day instead. The right operand is a literal rather than a second
 			// column because AllTypes has only one DateTime column, which also puts the DateTime selector's own map in the
 			// recorded SQL.
-			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM, ToString(Flag) TB, (Stamp - DateTime(1901, 10, 3)) DS }"),
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM, ReadAsString(Amount) RA, ToString(Amount) TA, ToString(Flag) TB, (Stamp - DateTime(1901, 10, 3)) DS }"),
 			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
 			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's

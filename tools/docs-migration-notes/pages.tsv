@@ -316,4 +316,5 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	5
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	f8662ac1a4eb	**Text a SQL Server device reads back for
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d95831608b3d	**A `CompareText` over two `String` values on a
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	ae226baded3c	**Subtracting one `DateTime` from another on a SQL
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	4a0702e64f41	**Text both SQL devices read back for a
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	2628c547042d	Writing to a table a PostgreSQL device adopted from
