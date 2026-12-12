@@ -14,7 +14,7 @@ Two places, and nearly every answer starts in one of them.
 
 **The Windows event log named `Dataphor`, source `Dataphor Server`.** The server's lifecycle messages and the failures that stop it starting go here as well as to its own log — which matters when the server never got far enough to open a log file of its own.
 
-A server run with `dataphor server run --logging off` writes neither, and creates neither the `Log` folder nor the event-log source. That is a deliberate option, not a fault, but it is worth remembering before concluding that a server is logging nothing.
+A server told not to log writes neither, and creates neither the `Log` folder nor the event-log source. Two things tell it that: `dataphor server run --logging off`, and the environment variable `DATAPHOR_SERVER_LOGGING` set to `off` in the process that starts `DAEServer.exe` or `DAEService.exe`, which a machine or a parent process can be carrying without the instance's owner knowing (see [Dataphor Service](dataphor-service.md#installing-multiple-instances)). Either is a deliberate option, not a fault, but it is worth ruling out before concluding that a server is logging nothing — and an instance the variable silenced says so, in a line it logs as it starts, where one told by the switch says nothing, the caller having typed it. The host's own lifecycle lines are a separate matter and the variable does not reach them: an instance running as a Windows service still writes its starting and stopping lines to the `Dataphor` event log where that source already exists, so the event log can show a server starting while the instance's own log is absent.
 
 ## A statement that changes the catalog fails with error 130103
 

@@ -721,6 +721,12 @@ namespace Alphora.Dataphor.DAE.Server
 			return String.Format("{0}{1}", ServerLogName, logIndex == 0 ? " (current)" : logIndex.ToString());
 		}
 
+		// NOTE: this creates the folder whatever LoggingEnabled says, and ListLogs and ShowLog reach it, so a server
+		// started with logging off still acquires an empty Log folder once a client asks for its log list (the D4
+		// operator Diagnostics.ListLogs, which Dataphoria's log view derives over). Harmless as it stands - the folder is
+		// empty and the start itself writes nothing into it - but a check that a logging-off instance left no Log folder
+		// behind must make no such call, and a second caller that creates it on a logging-off server would be a fault;
+		// create it in StartLog alone if that happens.
 		private string GetLogDirectory()
 		{
 			string result = Path.Combine(InstanceDirectory, DefaultLogDirectory);

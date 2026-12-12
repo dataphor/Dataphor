@@ -253,7 +253,7 @@ docs/migration-notes/deployment-and-hosting.md	2842787a37d4	The tray configurati
 docs/migration-notes/deployment-and-hosting.md	add3b8f75f5e	The configuration utility's `app.config` is gone - it
 docs/migration-notes/deployment-and-hosting.md	c4f788b3c799	The instance editor's **catalog store class name** box
 docs/migration-notes/deployment-and-hosting.md	2f5603a11e03	An instance whose built-in `Admin` account has no
-docs/migration-notes/deployment-and-hosting.md	d94f20252a90	A hosted server can be run without writing
+docs/migration-notes/deployment-and-hosting.md	c3f3e39cc4c9	A hosted server can be run without writing
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	52d410816c07	The Windows service is registered by the service
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	324616eba447	Installing and uninstalling the Windows service no longer
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	140de03dfc1c	The installer puts the product in `%ProgramFiles%\Alphora\Dataphor 4\`,
