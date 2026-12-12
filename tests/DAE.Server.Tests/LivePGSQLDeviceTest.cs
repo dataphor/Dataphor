@@ -1912,5 +1912,139 @@ end;
 			Assert.That(property, Is.Not.Null, String.Format("{0} has no property {1}; it has been renamed, and this fixture has to follow it.", device.GetType().Name, name));
 			return property.GetValue(device);
 		}
+		/// <summary>The unqualified name of the table the refused-query case creates, and the name the device gives it on the server.</summary>
+		private const string RefusedQueryTableShortName = "refusedquerytest";
+
+		/// <summary>The same table qualified: a script run here is run on a session with no default library.</summary>
+		private const string RefusedQueryTableName = DeviceLibraryName + "." + RefusedQueryTableShortName;
+
+		/// <summary>Creates that table on the device under test and writes the one row the statements below read.</summary>
+		private static readonly string RefusedQueryTableCreation =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n" +
+					"create table {1} in {2} {{ ID : Integer, N : Integer, key {{ ID }} }};\r\n" +
+					"insert table {{ row {{ 1 ID, 0 N }} }} into {1};\r\n",
+				DeviceLibraryName,
+				RefusedQueryTableShortName,
+				DeviceUnderTestName
+			);
+
+		/// <summary>
+		/// A query this server refuses: the row carries a zero and the device pushes the division into the server, so what
+		/// comes back is PostgreSQL's own "division by zero".
+		/// </summary>
+		private static readonly string RefusedQuery =
+			String.Format("ScriptData('{0} add {{ 1 div N Q }}');\r\n", RefusedQueryTableName);
+
+		/// <summary>The statement after it, with nothing wrong with it: the row that was written, read back through the device.</summary>
+		private static readonly string BlamelessRead =
+			String.Format
+			(
+				"if Count({0}) <> 1 then raise Error('the read after the refused query did not find the row that was written.');\r\n",
+				RefusedQueryTableName
+			);
+
+		/// <summary>The drop the corpus runs in a finally, and on the SQL Server device the statement a refused query destroyed.</summary>
+		private static readonly string RefusedQueryTableDrop =
+			String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RefusedQueryTableShortName);
+
+		/// <summary>
+		/// A query the server refuses leaves the session able to run the statements after it. The sibling of
+		/// <see cref="LiveDeviceTest.ARefusedQueryDoesNotBreakTheNextStatement"/>, and it passes with or without the fix that
+		/// case is the reproduction of: the change is in the shared SQLDevice, so this device has to be held to the same
+		/// behaviour rather than assumed safe.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The shape differs from the sibling's in one way it has to, and the difference is this server's: PostgreSQL throws
+		/// the whole transaction away on any failed statement, so the engine rolls back with it (see
+		/// <see cref="ADeviceErrorInsideATransactionRollsItBack"/>) and the statement after a refused query necessarily runs
+		/// outside the transaction the refused one ran in. On SQL Server the transaction survives and the statement after it
+		/// runs inside the same one, which is where the device session reuses the connection the failed cursor was bound to -
+		/// the state the defect lived in. What is asserted here is what both devices owe: that the refused query reports the
+		/// server's own error, and that the session and its connection pool still work afterwards.
+		/// </para>
+		/// <para>
+		/// This device also never left a table behind, which is why the sibling's own assertion about the database holding one
+		/// has no counterpart here: the create is rolled back with the transaction the refusal destroyed, so by the time the
+		/// drop runs there is nothing on the server to drop - and the drop therefore runs against the catalog alone.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ARefusedQueryLeavesTheSessionUsable()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("refuse a query on a PostgreSQL device and run the statement after it"));
+
+			_instance.ExecuteScript(RefusedQueryTableCreation);
+			try
+			{
+				IServerSession session = _instance.Connect();
+				try
+				{
+					IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+					try
+					{
+						process.BeginTransaction(IsolationLevel.CursorStability);
+						try
+						{
+							string refused = FrontendFixture.FlattenMessages(Assert.Catch(() => process.ExecuteScript(RefusedQuery)));
+							Assert.That
+							(
+								refused,
+								Does.Contain("division by zero"),
+								"the refused query did not report the server's own error. It raised: " + refused
+							);
+						}
+						finally
+						{
+							if (process.InTransaction)
+								process.RollbackTransaction();
+						}
+
+						Exception poisoned = null;
+						try
+						{
+							process.ExecuteScript(BlamelessRead);
+							process.ExecuteScript(RefusedQueryTableDrop);
+						}
+						catch (Exception exception)
+						{
+							poisoned = exception;
+						}
+						Assert.That
+						(
+							poisoned,
+							Is.Null,
+							poisoned == null
+								? String.Empty
+								: "a statement after the refused query failed, carrying: " + FrontendFixture.FlattenMessages(poisoned)
+						);
+					}
+					finally
+					{
+						session.StopProcess(process);
+					}
+				}
+				finally
+				{
+					_instance.Server.Disconnect(session);
+				}
+			}
+			finally
+			{
+				// Only for a run that failed before the drop above; this fixture's database keeps what a run leaves in it.
+				try
+				{
+					_instance.ExecuteScript(RefusedQueryTableDrop);
+				}
+				catch
+				{
+					// The table is already gone, which is the ordinary case.
+				}
+			}
+		}
+
 	}
 }

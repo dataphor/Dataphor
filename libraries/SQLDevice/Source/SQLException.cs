@@ -85,7 +85,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			QueryUnsupported = 126125,
 
 			/// <summary>Error code 126126: "Device "{0}" cannot adopt table "{1}" because it has no key the device can hold: {2}"</summary>
-			CannotAdoptKeylessTable = 126126
+			CannotAdoptKeylessTable = 126126,
+
+			/// <summary>Error code 126127: "This cursor can no longer be read because the target system refused a fetch on it."</summary>
+			CursorFailed = 126127
 		}
 
 		// Resource manager for this exception class.

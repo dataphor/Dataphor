@@ -159,16 +159,52 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			ReleaseConnection(connectionHeader, false);
 		}
 		
+		/// <summary>Takes this cursor off the connection it was running on, whatever its own teardown makes of that.</summary>
+		/// <remarks>
+		/// Every step runs and every piece of state is cleared even when a step raises, which is what makes a second failure
+		/// impossible: until this was so, a throw from the cursor's own Dispose - which is what a server-side cursor whose
+		/// fetch the target system refused does - left _cursor, _command and the header's own reference to this cursor all
+		/// set, so the next statement that needed this connection tried to release the same cursor again and died the same
+		/// way, and a release after that dereferenced a cursor that was already gone
+		/// (bug-a-failed-device-query-breaks-the-next-statement). Releasing a cursor twice is therefore a no-op rather than a
+		/// NullReferenceException.
+		/// </remarks>
 		public void ReleaseConnection(SQLConnectionHeader connectionHeader, bool disposing)		
 		{
-			if (!disposing)
-				EnsureStatic();
-			_cursor.Dispose();
-			_cursor = null;
-			_command.Dispose();
-			_command = null;
-			_connection = null;
-			connectionHeader.DeviceCursor = null;
+			try
+			{
+				try
+				{
+					if (!disposing)
+						EnsureStatic();
+				}
+				finally
+				{
+					DisposeCursor();
+				}
+			}
+			finally
+			{
+				_cursor = null;
+				_command = null;
+				_connection = null;
+				connectionHeader.DeviceCursor = null;
+			}
+		}
+
+		/// <summary>Disposes the cursor and the command behind it, giving the command its chance to go even if the cursor raises.</summary>
+		private void DisposeCursor()
+		{
+			try
+			{
+				if (_cursor != null)
+					_cursor.Dispose();
+			}
+			finally
+			{
+				if (_command != null)
+					_command.Dispose();
+			}
 		}
 		
 		// AcquireConnection(SQLConnectionHeader) // sets the SQLDeviceCursor reference for the SQLConnectionHeader record in the SQLDeviceSession
@@ -578,6 +614,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		private void FetchNext(bool clear)
 		{
+			if (_failed)
+				throw new SQLException(SQLException.Codes.CursorFailed);
+
 			if (!_eOF)
 			{
 				EnsureConnection();
@@ -610,6 +649,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				{
 					if (_connection != null)
 						_deviceSession.TransactionFailure = _connection.TransactionFailure;
+					ReleaseFailedCursor();
 					throw _deviceSession.WrapException(exception);
 				}
 				finally
@@ -617,6 +657,35 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					if (clear)
 						_bufferIndex = 0;
 				}
+			}
+		}
+
+		// Set once the target system has refused a fetch on this cursor: it has been taken off its connection and nothing can
+		// be read from it again.
+		private bool _failed;
+
+		/// <summary>Takes a cursor whose fetch failed off its connection, so that nothing is left bound to that connection.</summary>
+		/// <remarks>
+		/// A cursor the target system refused a fetch on can never be read again, and until this was done it stayed bound to
+		/// the connection it ran on. The next statement on the session then found no free connection in the execute pool,
+		/// performed a cursor switch to free this one, and failed releasing this cursor - before its own statement reached the
+		/// target system at all. Exactly one statement was destroyed per refused query, and where that statement was the drop
+		/// of a finally, the table was left in the database with the catalog no longer holding it
+		/// (bug-a-failed-device-query-breaks-the-next-statement).
+		/// Anything the release itself raises is discarded here: the fetch's own error is the one being reported, and this
+		/// cursor is being abandoned either way.
+		/// </remarks>
+		private void ReleaseFailedCursor()
+		{
+			_failed = true;
+			try
+			{
+				if (_connection != null)
+					_deviceSession.ReleaseConnection(_connection, true);
+			}
+			catch
+			{
+				// Discarded deliberately; see the remarks.
 			}
 		}
 		

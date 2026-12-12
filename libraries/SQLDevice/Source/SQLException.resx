@@ -90,4 +90,5 @@
 	<data name="126124"><value>The query is supported by device "{0}", not the given device "{1}".</value></data>
 	<data name="126125"><value>The query is not supported by any device.</value></data>
 	<data name="126126"><value>Device "{0}" cannot adopt table "{1}" because it has no key the device can hold: {2}</value></data>
+	<data name="126127"><value>This cursor can no longer be read because the target system refused a fetch on it.</value></data>
 </root>

@@ -55,7 +55,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			/// <summary>Error code 127121: "Connection is closed."</summary>
 			ConnectionClosed = 127121,
 
-			/// <summary>Error code 127122: "Unable to open cursor."</summary>
+			/// <summary>Error code 127122: "Unable to open cursor: the server's cursor procedure returned {0}."</summary>
 			UnableToOpenCursor = 127122,
 			
 			/// <summary>Error code 127123: "Provider invariant name cannot be set for this connection because the provider factory has already been constructed."</summary>

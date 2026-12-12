@@ -16,28 +16,36 @@ namespace Alphora.Dataphor.DAE.Connection
 	{
 		public MSSQLServerCursor(MSSQLCommand command, IDataReader cursor) : base(command, cursor) { }
 
+		// In a finally, so that a teardown that raises still disposes the command behind this cursor: it used to be
+		// skipped, which left an MSSQLCommand undisposed every time a fetch had been refused
+		// (bug-a-failed-device-query-breaks-the-next-statement).
 		protected override void Dispose(bool disposing)
 		{
-			if (_cursor != null)
+			try
 			{
-				// If most recent open or fetch indicates EOF, then the server cursor is already closed.  In order to determine this, 
-				//  however, we must get the result param which can only be obtained after closing the current reader.  Additionally,
-				//  if the current reader is from the open, we must fetch the server cursor handle so that we have a handle to close.
-				CloseAndProcessFetchResult();
-
-				if (!_eOF)
+				if (_cursor != null)
 				{
-					// The most recent open or fetch did not indicate EOF, so the server cursor remains open.  Use "our" connection 
-					//  to close the server cursor now that the latest reader is closed.
-					if (_cursorHandle != 0)
+					// If most recent open or fetch indicates EOF, then the server cursor is already closed.  In order to determine this, 
+					//  however, we must get the result param which can only be obtained after closing the current reader.  Additionally,
+					//  if the current reader is from the open, we must fetch the server cursor handle so that we have a handle to close.
+					CloseAndProcessFetchResult(false);
+
+					if (!_eOF)
 					{
-						((MSSQLCommand)_command).CloseServerCursor(_cursorHandle);
-						_cursorHandle = 0;
+						// The most recent open or fetch did not indicate EOF, so the server cursor remains open.  Use "our" connection 
+						//  to close the server cursor now that the latest reader is closed.
+						if (_cursorHandle != 0)
+						{
+							((MSSQLCommand)_command).CloseServerCursor(_cursorHandle);
+							_cursorHandle = 0;
+						}
 					}
 				}
 			}
-
-			base.Dispose(disposing);
+			finally
+			{
+				base.Dispose(disposing);
+			}
 		}
 
 		private int _cursorHandle;
@@ -50,7 +58,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			{
 				// Either we are at the end of the data set or we are just at the end of the current fetch buffer.  We must close the
 				//  current reader so that we can get the output params and determine the server cursor handle and the EOF flag.
-				CloseAndProcessFetchResult();
+				CloseAndProcessFetchResult(true);
 
 				// The EOF flag has been updated, so we can tell whether or not to proceed with a fetch
 				if (!_eOF)
@@ -66,7 +74,14 @@ namespace Alphora.Dataphor.DAE.Connection
 		}
 
 		/// <summary> Closes the current reader and examines the EOF and server cursor handle output parameters. </summary>
-		private void CloseAndProcessFetchResult()
+		/// <param name="reportARefusedFetch">
+		/// Whether a return code that is neither "there is more" nor "that was the end" is raised. True while reading, where
+		/// such a code is the only sign that the fetch did not work. False while tearing the cursor down, where the fetch that
+		/// was refused has already raised the server's own error: a second error raised from here belongs to no statement in
+		/// particular - the teardown runs under whatever statement needed this connection next - and destroying that statement
+		/// is what it did (bug-a-failed-device-query-breaks-the-next-statement).
+		/// </param>
+		private void CloseAndProcessFetchResult(bool reportARefusedFetch)
 		{
 			if (_cursor != null)
 			{
@@ -80,12 +95,20 @@ namespace Alphora.Dataphor.DAE.Connection
 
 			// Determine if there are additional fetches to do, or if this is it
 			if (command.ContainsParameter("@retval"))
-				switch ((int)command.GetParameterValue("@retval"))
+			{
+				int returnCode = (int)command.GetParameterValue("@retval");
+				switch (returnCode)
 				{
 					case 16: _eOF = true; break;
 					case 0: _eOF = false; break;
-					default: throw new ConnectionException(ConnectionException.Codes.UnableToOpenCursor);
+					// The return code is in the message because an error that says only "Unable to open cursor." names nothing a
+					// reader can act on: it cost the device-coverage corpus 125 verdicts of its own.
+					default:
+						if (reportARefusedFetch)
+							throw new ConnectionException(ConnectionException.Codes.UnableToOpenCursor, returnCode);
+						break;
 				}
+			}
 			
 			// If we have not yet obtained the cursor, retrieve it (should only happen after reading the row of the open cursor call).
 			if ((_cursorHandle == 0) && command.ContainsParameter("@cursor"))

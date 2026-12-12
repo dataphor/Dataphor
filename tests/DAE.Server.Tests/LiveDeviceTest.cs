@@ -86,31 +86,34 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// that question lives.
 		/// </para>
 		/// <para>
-		/// Measured 2026-12-10 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 709 pass and 253 fail (5
-		/// Type, 248 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched
-		/// no operator case on either SQL device until that ticket corrected it.
+		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 895 pass and 67 fail (5 Type,
+		/// 62 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
+		/// operator case on either SQL device until that ticket corrected it.
 		/// </para>
 		/// <para>
-		/// <b>172 of the 253 failures are one cascade, and it has to be resolved before the rest can be read.</b> Twenty
-		/// of the corpus's own test tables are left behind on the server: the first case to use such a table fails with
-		/// SQL Server's own "There is already an object named 'X' in the database" - the server has the table and the D4
-		/// catalog does not - and every later case that creates the same table then fails with the engine's "An object
-		/// named ... is already defined". A further 29 cases record only "Unable to open cursor.", which may be more of
-		/// the same. None of those 201 cases reports a verdict on anything. It shows up now and not before because each
-		/// case is its own statement and so commits: under one statement for the whole corpus the final rollback took
-		/// every leftover with it. bug-mssql-device-operator-coverage-failures owns the cascade and the triage of
-		/// everything below it, and the PostgreSQL device shows no cascade at all (every server error there is a
-		/// transaction failure, so the create is rolled back with the case), which is a lead on where to look.
+		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
+		/// table that used to be left in the database. Until 1-bug-a-failed-device-query-breaks-the-next-statement, a query
+		/// the server refused left its cursor bound to the device session's connection and the statement after it died
+		/// releasing that cursor: 113 checks recorded only "Unable to open cursor.", 12 recorded only "Object reference not
+		/// set to an instance of an object.", and the 73 the leftover tables collided with recorded the engine's or the
+		/// server's "already defined". That measurement was 709 passes and 253 failures on 2026-12-10; 186 of the 253 now
+		/// pass.
 		/// </para>
 		/// <para>
-		/// Of the remaining 52, about half mirror families the PostgreSQL device has - a value outside a D4 type's range
-		/// that the server accepts, an amount rendered as the wrong text, bit shifts, outer joins, Guid - and the rest are
-		/// this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length, a datediff overflow, and two cases that
-		/// record "Object reference not set to an instance of an object". Three of them read a date or a time of day as
-		/// text, and what disagrees with the engine there is now the corpus's own recorded expectation rather than the
-		/// device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the family below
-		/// says what each of the three expectations claims. The sibling grouping for PostgreSQL was triaged by
+		/// The 12 that did not are the last family below, and they are a defect of their own rather than this one coming
+		/// back: SQL Server dooms a transaction on a conversion error and the device does not notice, so the corpus's own
+		/// finally-drop finds the table it created already rolled back
+		/// (tickets/backlog/bug-a-doomed-sql-server-transaction-goes-unnoticed).
+		/// </para>
+		/// <para>
+		/// Of the 67, the families below match 40, and bug-mssql-device-operator-coverage-failures attributes the other 27
+		/// check by check and owns the final tidy-up of this list. About half of those mirror families the PostgreSQL device
+		/// has - a value outside a D4 type's range that the server accepts, bit shifts, outer joins, Guid - and the rest are
+		/// this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length and a datediff overflow. Three read a
+		/// date or a time of day as text, and what disagrees with the engine there is the corpus's own recorded expectation
+		/// rather than the device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the
+		/// family below says what each of the three expectations claims. The sibling grouping for PostgreSQL was triaged by
 		/// bug-pgsql-device-operator-coverage-failures, whose conclusions now sit in the two blocked tickets
 		/// device-corpus-expectations-the-engine-contradicts and device-pushdown-comparison-and-order-semantics;
 		/// <see cref="LivePGSQLDeviceTest"/> carries the families that run asserts.
@@ -131,23 +134,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				// 20 cases: the server has the corpus's test table and the catalog does not, so the case's own create fails
-				// in SQL Server. The first failure for each of the twenty tables left behind.
-				"bug-mssql-device-operator-coverage-failures",
-				new Regex(@"There is already an object named '[^']*TestTable' in the database", RegexOptions.CultureInvariant)
+				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert: SQL Server dooms the
+				// transaction on the conversion error without saying so, the device reports no transaction failure, and the
+				// corpus's own finally-drop then finds that the table it created has been rolled back under it. These are the
+				// 12 that used to record "Object reference not set to an instance of an object." - the cursor defect's other
+				// face - so this is what they say now that the cursor defect is fixed.
+				"bug-a-doomed-sql-server-transaction-goes-unnoticed",
+				new Regex(@"Cannot drop the table '[^']*TestTable', because it does not exist", RegexOptions.CultureInvariant)
 			),
 			(
-				// 152 cases: every later case that creates one of those twenty tables, refused by the engine's own catalog.
-				"bug-mssql-device-operator-coverage-failures",
-				new Regex(@"An object named ""[^""]*TestTable"" is already defined", RegexOptions.CultureInvariant)
-			),
-			(
-				// 29 cases whose whole recorded error is this, with no cause under it.
-				"bug-mssql-device-operator-coverage-failures",
-				new Regex(@"Unable to open cursor\.", RegexOptions.CultureInvariant)
-			),
-			(
-				// 10 cases: a value outside a D4 type's range that SQL Server accepts where the engine refuses it. Matched
+				// 14 cases: a value outside a D4 type's range that SQL Server accepts where the engine refuses it. Matched
 				// without regard to case because the corpus writes both "out of range" and "Negative Overflow".
 				"bug-mssql-device-operator-coverage-failures",
 				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
@@ -165,8 +161,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
 			),
 			(
-				// 5 cases where the column's collation answers a comparison the device pushed down, and D4's own answer
-				// differs: System.String/108 and /109, and the iEqual, iGreater and iGreater(Name,Name) cases.
+				// 6 cases where the column's collation answers a comparison the device pushed down, and D4's own answer
+				// differs: System.String/108 and /109, the iEqual, iGreater and iGreater(Name,Name) cases, and the
+				// case-sensitivity half of StartsWith.
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"compared insensitively|Did not compare case sensitively", RegexOptions.CultureInvariant)
 			),
@@ -590,6 +587,169 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
+			}
+		}
+
+		/// <summary>The unqualified name of the table the refused-query case creates, which is also the name the device gives it on the server.</summary>
+		private const string RefusedQueryTableShortName = "RefusedQueryTest";
+
+		/// <summary>The same table qualified: a script run here is run on a session with no default library.</summary>
+		private const string RefusedQueryTableName = DeviceLibraryName + "." + RefusedQueryTableShortName;
+
+		/// <summary>Creates that table on the device under test and writes the one row the statements below read.</summary>
+		private static readonly string RefusedQueryTableCreation =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n" +
+					"create table {1} in {2} {{ ID : Integer, N : Integer, key {{ ID }} }};\r\n" +
+					"insert table {{ row {{ 1 ID, 0 N }} }} into {1};\r\n",
+				DeviceLibraryName,
+				RefusedQueryTableShortName,
+				DeviceUnderTestName
+			);
+
+		/// <summary>
+		/// A query this server refuses: the row carries a zero and the device pushes the division into the server, so what
+		/// comes back is SQL Server's own "Divide by zero error encountered." rather than the engine's own arithmetic error.
+		/// </summary>
+		private static readonly string RefusedQuery =
+			String.Format("ScriptData('{0} add {{ 1 div N Q }}');\r\n", RefusedQueryTableName);
+
+		/// <summary>The statement after it, with nothing wrong with it: the row that was written, read back through the device.</summary>
+		private static readonly string BlamelessRead =
+			String.Format
+			(
+				"if Count({0}) <> 1 then raise Error('the read after the refused query did not find the row that was written.');\r\n",
+				RefusedQueryTableName
+			);
+
+		/// <summary>The drop the corpus runs in a finally, and the statement whose failure is what leaves a table on the server.</summary>
+		private static readonly string RefusedQueryTableDrop =
+			String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RefusedQueryTableShortName);
+
+		/// <summary>How many tables the database holds under the case's own name: "0" once the drop has reached the server.</summary>
+		private static string TablesNamedAfterTheCase()
+		{
+			return
+				TestEnvironment.QueryMSSQL
+				(
+					TestEnvironment.MSSQLConnectionStringFor(DatabaseName),
+					String.Format("select count(*) from sys.tables where name = '{0}'", RefusedQueryTableShortName)
+				);
+		}
+
+		/// <summary>
+		/// A query the server refuses does not break the statement after it, and the drop that follows still reaches the
+		/// server. The reproduction of bug-a-failed-device-query-breaks-the-next-statement: a refused fetch used to leave its
+		/// cursor bound to the only connection in the device session's execute pool, and the next statement's cursor switch
+		/// then failed trying to close it - with "Unable to open cursor." and nothing under it - before reaching the server at
+		/// all. Exactly one statement was destroyed per refused query, and where that statement was the <c>drop table</c> of a
+		/// finally, the table was left in the database while the D4 catalog forgot it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Three things about the shape, each of which the defect needs. <b>One session</b>, because the connection pool that
+		/// holds the failed cursor is the device session's, which is the engine session's. <b>One process.</b> And <b>one
+		/// transaction</b> around all three statements: with none, each statement is its own, and the device session disposes
+		/// its execute-pool connection at the end of each one - so the statement after a refused query opens a connection with
+		/// nothing wrong with it and the defect cannot show (measured 2026-12-12: the same three statements with no
+		/// transaction pass on the shipped code). The corpus meets it in exactly this shape, its CheckDeviceItemFromTable
+		/// running a whole check and the drop of its finally in one statement.
+		/// </para>
+		/// <para>
+		/// The first assertion is that the refused query reports the server's error rather than the opaque one: 125 of the
+		/// corpus's recorded failures were the poisoned statement's "Unable to open cursor." or "Object reference not set to an
+		/// instance of an object.", so an error naming no cause is the defect's other face and not merely unhelpful text. The
+		/// sibling is <see cref="LivePGSQLDeviceTest.ARefusedQueryLeavesTheSessionUsable"/>, which passes with or without the
+		/// fix: the change is in the shared SQLDevice, so the PostgreSQL device has to be held to it rather than assumed safe.
+		/// </para>
+		/// <para>
+		/// This is a live case rather than a coverage script because no script the coverage runner finds may need a database
+		/// server, and the defect needs one: it is a server-side cursor's own teardown that fails.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ARefusedQueryDoesNotBreakTheNextStatement()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("refuse a query on a SQL Server device and run the statement after it"));
+
+			_instance.ExecuteScript(RefusedQueryTableCreation);
+			try
+			{
+				IServerSession session = _instance.Connect();
+				try
+				{
+					IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+					try
+					{
+						process.BeginTransaction(IsolationLevel.CursorStability);
+						try
+						{
+							string refused = FrontendFixture.FlattenMessages(Assert.Catch(() => process.ExecuteScript(RefusedQuery)));
+							Assert.That
+							(
+								refused,
+								Does.Contain("Divide by zero"),
+								"the refused query did not report the server's own error. It raised: " + refused
+							);
+
+							Exception poisoned = null;
+							try
+							{
+								process.ExecuteScript(BlamelessRead);
+							}
+							catch (Exception exception)
+							{
+								poisoned = exception;
+							}
+							Assert.That
+							(
+								poisoned,
+								Is.Null,
+								poisoned == null
+									? String.Empty
+									: "the statement after the refused query failed, carrying: " + FrontendFixture.FlattenMessages(poisoned)
+							);
+
+							process.ExecuteScript(RefusedQueryTableDrop);
+							process.CommitTransaction();
+						}
+						finally
+						{
+							if (process.InTransaction)
+								process.RollbackTransaction();
+						}
+
+						Assert.That
+						(
+							TablesNamedAfterTheCase(),
+							Is.EqualTo("0"),
+							"the table is still in the database although the drop after the refused query reported success."
+						);
+					}
+					finally
+					{
+						session.StopProcess(process);
+					}
+				}
+				finally
+				{
+					_instance.Server.Disconnect(session);
+				}
+			}
+			finally
+			{
+				// Only for a run that failed before the drop above, which is itself part of what this case asserts; the
+				// fixture empties its database at the start of a run rather than at the end.
+				try
+				{
+					_instance.ExecuteScript(RefusedQueryTableDrop);
+				}
+				catch
+				{
+					// The table is already gone, which is the ordinary case.
+				}
 			}
 		}
 

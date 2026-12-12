@@ -79,7 +79,7 @@
 		<value>Connection is closed.</value>
 	</data>
   <data name="127122">
-    <value>Unable to open cursor.</value>
+    <value>Unable to open cursor: the server's cursor procedure returned {0}.</value>
   </data>
 	<data name="127123">
 		<value>Provider invariant name cannot be set for this connection because the provider factory has already been constructed.</value>
