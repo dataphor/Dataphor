@@ -1,10 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The test fixtures two test projects share: a server hosted in the test process (HostedInstance) and one running as a
-    separate program (OutOfProcessInstance), with the temporary directories, runtime-layout lookups and free loopback
-    ports both need. Extracted by test-ui-smoke, which needs a real server from tests/UI.Tests and could reach neither
-    the originals (internal to tests/DAE.Server.Tests) nor the copy test-ui-attached-data-view had made of one.
+    The test fixtures two test projects share: a server hosted in the test process (HostedInstance), one running as the
+    suite's own program in a child process (OutOfProcessInstance) and one running as the program the product ships
+    (ShippedHostInstance), with the temporary directories, runtime-layout lookups and free loopback ports they need.
+    Extracted by test-ui-smoke, which needs a real server from tests/UI.Tests and could reach neither the originals
+    (internal to tests/DAE.Server.Tests) nor the copy test-ui-attached-data-view had made of one.
 
     A library, not a test project: it declares no test framework, so dotnet test passes it by. It is a test tool - not in
     tools/layout/Layout.csproj and nothing ships it - and plain net10.0, so that a net10.0-windows test project can
@@ -49,7 +50,7 @@
     <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
     <!-- Builds the runtime layout before this project, so that a test run never reads a stale or missing layout. Nothing is compiled against it or copied from it. -->
     <ProjectReference Include="..\..\tools\layout\Layout.csproj" ReferenceOutputAssembly="false" Private="false" />
-    <!-- The test server program OutOfProcessInstance starts as a child process; built before this project, not compiled against and not copied here (the target below records its path instead). -->
+    <!-- The test server program OutOfProcessInstance starts as a child process, and whose break mode ShippedHostInstance stops its child with; built before this project, not compiled against and not copied here (the target below records its path instead). -->
     <ProjectReference Include="..\TestHarness\DAE.Test.Harness.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 

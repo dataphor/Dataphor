@@ -2,8 +2,10 @@
 
   <!--
     The test suite's own server program. tests/DAE.Server.Tests starts it as a child process so that a client and a
-    server can be in different programs; AGENTS.md "Build and test" records why the suite does not start the shipped
-    DAEServer.exe instead. It is a test tool: it is not in tools/layout/Layout.csproj and nothing ships it.
+    server can be in different programs; AGENTS.md "Build and test" records why those cases do not start the shipped
+    DAEServer.exe instead, and which fixture covers that executable. A third mode of this program sends the console
+    break that stops a shipped host process, for the fixture that does. It is a test tool: it is not in
+    tools/layout/Layout.csproj and nothing ships it.
   -->
   <PropertyGroup>
     <AssemblyName>DAE.Test.Harness</AssemblyName>

@@ -29,7 +29,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// <para>
 	/// What a shipped host then does with the decision - that it really writes no log and creates no Windows event-log
-	/// source - is <c>debt-test-shipped-host-executable</c>'s subject, which starts the executable itself. Reading the
+	/// source - is <see cref="ShippedHostExecutableTest"/>'s, which starts the executable itself with the variable set
+	/// to off and asserts that the instance was left with no Log folder. Reading the
 	/// variable from the environment, carrying the reported line to the host's logger, and the
 	/// <c>dataphor server run --logging</c> switch winning over the variable are wiring over this and have no case here.
 	/// </para>

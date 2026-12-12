@@ -4,6 +4,9 @@
 */
 
 using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace DAE.Test.Harness
@@ -15,23 +18,26 @@ namespace DAE.Test.Harness
 	using Alphora.Dataphor.DAE.Service;
 
 	/// <summary>
-	/// The test suite's own program for either side of a client/server case. In <see cref="ServeMode"/> it hosts one
-	/// Dataphor instance in a process of its own, so that a fixture in tests/DAE.Server.Tests can reach a server the way
-	/// the product does - from another program, over the network. In <see cref="ClientMode"/> it is a shipped client
-	/// stack holding a transaction open until it is killed, which is what a fixture needs to show what the server does
-	/// about a client process that dies.
+	/// The test suite's own program for either side of a client/server case, and for the console break that stops a
+	/// server running at a console. In <see cref="ServeMode"/> it hosts one Dataphor instance in a process of its own,
+	/// so that a fixture in tests/DAE.Server.Tests can reach a server the way the product does - from another program,
+	/// over the network. In <see cref="ClientMode"/> it is a shipped client stack holding a transaction open until it is
+	/// killed, which is what a fixture needs to show what the server does about a client process that dies. In
+	/// <see cref="BreakMode"/> it sends one console break to one process, which is the only way a fixture can give a
+	/// console server the stop a person gives it.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Not the shipped executable (artifacts/layout/&lt;config&gt;/bin/DAEServer.exe), for one reason that cannot be
-	/// worked around from outside it: a hosted server logs unless its host turns logging off, and a logging server in an
-	/// elevated process - continuous-integration runners are elevated - creates the Windows event-log source "Dataphor
-	/// Server" and writes to the Windows event log (Server.StartLog and Server.LogMessage, both gated on
-	/// IsAdministrator). A test must create no machine state, and the shipped host has no way to be told to be quiet:
-	/// neither its command line nor ServerConfiguration carries LoggingEnabled. This program sets the two host-object
-	/// properties that are not instance settings - LoggingEnabled and HostName - and then starts the production host
-	/// through the production entry point. debt-test-shipped-host-executable owns covering the shipped executable, and
-	/// names the knob it needs.
+	/// The serve mode is deliberately not the shipped executable (artifacts/layout/&lt;config&gt;/bin/DAEServer.exe);
+	/// tests/DAE.Server.Tests/ShippedHostExecutableTest.cs covers that file instead, through
+	/// Alphora.Dataphor.TestFixtures.ShippedHostInstance, which starts it and stops it with this program's break mode.
+	/// Four things this mode has that the shipped host does not have and should not grow: the <see cref="ReadyPrefix"/>
+	/// line, which says which instance, port and listener setting the child is actually serving; a stop that also
+	/// happens when standard input reaches end of file, so the child goes when the test run does, however that run
+	/// ends; a listen address on the command line, so that an ordinary case opens no port another machine can reach;
+	/// and <see cref="IdleSecondsOption"/>, for the case that watches a connection be reclaimed. It sets the two
+	/// host-object properties that are not instance settings - LoggingEnabled and HostName - and then starts the
+	/// production host through the production entry point.
 	/// </para>
 	/// <para>
 	/// Everything else about the instance comes from an instance list the caller writes and points this process at with
@@ -49,6 +55,7 @@ namespace DAE.Test.Harness
 	{
 		public const string ServeMode = "serve";
 		public const string ClientMode = "client";
+		public const string BreakMode = "break";
 		public const string InstanceOption = "--instance";
 		public const string HostNameOption = "--host-name";
 		public const string LoggingOption = "--logging";
@@ -72,8 +79,9 @@ namespace DAE.Test.Harness
 
 		private const string ServeUsage = "DAE.Test.Harness " + ServeMode + " " + InstanceOption + " <name> [" + HostNameOption + " <name-or-address>] [" + IdleSecondsOption + " <n>] [" + LoggingOption + "]";
 		private const string ClientUsage = "DAE.Test.Harness " + ClientMode + " " + HostOption + " <name-or-address> " + PortOption + " <n> " + InstanceOption + " <name> [" + KeepAliveSecondsOption + " <n>] " + HoldTransactionOption + " <table-name>";
+		private const string BreakUsage = "DAE.Test.Harness " + BreakMode + " <process-id>";
 
-		private static string Usage => ServeUsage + Environment.NewLine + "       " + ClientUsage;
+		private static string Usage => ServeUsage + Environment.NewLine + "       " + ClientUsage + Environment.NewLine + "       " + BreakUsage;
 
 		public static int Main(string[] args)
 		{
@@ -84,6 +92,7 @@ namespace DAE.Test.Harness
 					{
 						case ServeMode: return Serve(args);
 						case ClientMode: return HoldATransactionUntilKilled(args);
+						case BreakMode: return SendAConsoleBreak(args);
 					}
 
 				throw new ArgumentException("Usage: " + Usage);
@@ -203,6 +212,89 @@ namespace DAE.Test.Harness
 				throw new ArgumentException(String.Format("{0} needs a whole number, not \"{1}\". Usage: {2}", option, value, usage));
 			return result;
 		}
+
+		#region Stopping a console server
+
+		/// <summary>The console control event a console break delivers; CTRL_BREAK_EVENT of the Windows console API.</summary>
+		private const uint CtrlBreakEvent = 1;
+
+		/// <summary>The process group a control event is generated in; zero means every process sharing this process's console.</summary>
+		private const uint EveryProcessSharingTheConsole = 0;
+
+		/// <summary>A console control handler, which answers whether it handled the event.</summary>
+		private delegate bool ConsoleCtrlHandler(uint controlEvent);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool FreeConsole();
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool AttachConsole(uint processId);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool SetConsoleCtrlHandler(ConsoleCtrlHandler handler, bool add);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool GenerateConsoleCtrlEvent(uint controlEvent, uint processGroupId);
+
+		/// <summary>
+		/// Sends one console break to the process named on the command line - the stop a person gives a server running
+		/// at a console - and reports through this program's exit code whether the operating system delivered it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A mode of its own because none of it can be done from inside a test process: a control event is generated on
+		/// a console, so the sender has to be attached to the target's console, and freeing and reattaching a console
+		/// changes it for the whole process - which the test runner needs to keep its own.
+		/// </para>
+		/// <para>
+		/// The handler is not optional. The event reaches every process attached to the console, this one included, and
+		/// the default handling of a break ends the process: measured, with only SetConsoleCtrlHandler(NULL, TRUE) -
+		/// which ignores Ctrl+C and not Ctrl+Break - this program ended with 0xC000013A (STATUS_CONTROL_C_EXIT), so its
+		/// caller could not tell a delivered break from a failed one. A handler that returns true says the event is
+		/// handled, which leaves this program free to exit 0 and report that.
+		/// </para>
+		/// </remarks>
+		private static int SendAConsoleBreak(string[] args)
+		{
+			if (args.Length != 2)
+				throw new ArgumentException("Usage: " + BreakUsage);
+
+			uint processId;
+			if (!UInt32.TryParse(args[1], out processId))
+				throw new ArgumentException(String.Format("\"{0}\" is not a process id. Usage: {1}", args[1], BreakUsage));
+
+			// Taken before the console is freed: attaching to another console resets this process's standard handles, so
+			// a writer taken afterwards could write into the target's console rather than into the caller's pipe.
+			TextWriter report = Console.Error;
+
+			// A failure here is not one: a process started with no console of its own has nothing to free, and the
+			// attach below then succeeds anyway. A free that failed while a console was attached fails that attach.
+			FreeConsole();
+
+			if (!AttachConsole(processId))
+				return Failed(report, String.Format("AttachConsole({0})", processId));
+
+			ConsoleCtrlHandler handler = controlEvent => true;
+			if (!SetConsoleCtrlHandler(handler, true))
+				return Failed(report, "SetConsoleCtrlHandler");
+
+			int result = GenerateConsoleCtrlEvent(CtrlBreakEvent, EveryProcessSharingTheConsole) ? 0 : Failed(report, "GenerateConsoleCtrlEvent");
+
+			// Holds the delegate until the event has been handled: the only other reference to it is a function pointer
+			// the kernel holds, which the garbage collector does not see.
+			GC.KeepAlive(handler);
+			return result;
+		}
+
+		/// <summary>Reports a Windows call that failed, with the error the operating system gave, and the code to exit with.</summary>
+		private static int Failed(TextWriter report, string what)
+		{
+			report.WriteLine("{0} failed. {1}", what, new Win32Exception(Marshal.GetLastWin32Error()).Message);
+			report.Flush();
+			return 1;
+		}
+
+		#endregion
 
 		/// <summary>The client's own host name, which the server records against the connection; not a connection target.</summary>
 		/// <remarks>The literal the rest of this suite's clients use, so that nothing in a server's log names this machine.</remarks>

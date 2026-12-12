@@ -63,8 +63,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	// LibraryLoadingTest's own cases depend on test order. So the gap stays open deliberately: closing it costs a test
 	// library assembly of this fixture's own (a new project, in the layout's library list and on the coverage report's
 	// areas) plus a harness that restarts a host process and reloads its libraries, which nothing in the suite does. Take
-	// it when the suite grows that restart - OutOfProcessInstance is the vehicle, and debt-test-shipped-host-executable is
-	// the work item that would reach it first - and not before, because in-process cases over it cover nothing.
+	// it when the suite grows that restart - a child-process server fixture is the vehicle - and not before, because
+	// in-process cases over it cover nothing. debt-test-shipped-host-executable was expected to reach it first and did
+	// not: ShippedHostInstance starts a shipped host process and stops it, which is one start and one stop.
 	[TestFixture]
 	public class LibraryUpgradeRestartTest
 	{
