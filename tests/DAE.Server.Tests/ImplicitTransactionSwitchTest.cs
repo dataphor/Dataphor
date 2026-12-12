@@ -68,5 +68,34 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"The committed insert was discarded when the process that made it was disposed."
 			);
 		}
+
+		/// <summary>
+		/// A single statement that both switches implicit transactions off and opens a transaction of its own has that transaction
+		/// committed along with the implicit one it was stacked on, rather than left open for the statements after it.
+		/// </summary>
+		/// <remarks>
+		/// The deliberate consequence of the guard, recorded at the site and in the transactions migration notes: the call commits
+		/// every level above the depth it started at, and level 0 - the implicit transaction it began for itself, which it must end -
+		/// cannot be ended without ending what stands on top of it. A program that wants a transaction to span its later statements
+		/// opens it in a statement of its own, as the case above does. Pinned because it is the only shape whose observable result
+		/// the guard changed in a direction an application could mind, and nothing else reaches the loop with two levels to commit.
+		/// </remarks>
+		[Test]
+		public void ATransactionOpenedInTheStatementThatSwitchedImplicitTransactionsOffIsCommittedWithIt()
+		{
+			ExecuteScript("create table ImplicitSwitchCompoundTarget { ID : Integer, key { ID } };");
+
+			ExecuteScript("begin SetUseImplicitTransactions(false); BeginTransaction(); insert row { 1 ID } into ImplicitSwitchCompoundTarget; end;");
+
+			Assert.That(Process.TransactionCount, Is.EqualTo(0), "The statement's own BeginTransaction() outlived it.");
+
+			// On a process of its own, so that this says committed and not merely visible to the session that wrote it
+			Assert.That
+			(
+				(bool)Instance.Evaluate("exists (ImplicitSwitchCompoundTarget where ID = 1)"),
+				Is.True,
+				"Ending both levels rolled the insert back instead of committing it."
+			);
+		}
 	}
 }

@@ -2410,6 +2410,19 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 		
+		/// <summary>Whether the transaction at the bottom of the stack is the implicit transaction the transactional call now ending began for itself.</summary>
+		/// <remarks>
+		/// <see cref="BeginTransactionalCall"/> stamps a transaction it begins implicitly with <c>_transactionalCallDepth + 1</c> and
+		/// then increments the depth, and <see cref="EndTransactionalCall"/> decrements it only in its finally, so throughout that
+		/// method the stamp of a transaction its own call began equals the current depth. The depth is never 0 there - a call that
+		/// failed to begin never reaches the end - so a transaction begun explicitly, whose stamp is 0, can never answer this. And an
+		/// implicit transaction is begun only when no transaction is open, so it is level 0 and its own call saw a nestingLevel of 0.
+		/// </remarks>
+		private bool EndingOwnImplicitTransaction(int nestingLevel)
+		{
+			return (nestingLevel == 0) && (_transactions.Count > 0) && (_transactions[0].ImplicitCallDepth == _transactionalCallDepth);
+		}
+
 		internal void EndTransactionalCall(int nestingLevel, Exception exception)
 		{
 			try
@@ -2428,21 +2441,13 @@ namespace Alphora.Dataphor.DAE.Server
 				// The flag is read at the end of the call, so the statement that switches implicit transactions off used to abandon
 				// the transaction it had itself begun: it stayed open with nobody to commit it, and every later write on the
 				// process was rolled back when the process was disposed. A call ends the transaction it began, whatever the flag
-				// now says. The three conditions are the stamp test the finally block below already makes: BeginTransactionalCall
-				// stamps a transaction it begins implicitly with _transactionalCallDepth + 1 and then increments the depth, which
-				// this method decrements only after this block, so inside it the stamp of a transaction this call began equals the
-				// current depth; and an implicit transaction is only ever begun when no transaction is open, so it is level 0 and
-				// nestingLevel is 0 for the call that began it.
+				// now says.
 				// NOTE: the loop commits every level above nestingLevel, so a compound statement that both switches the flag off
 				// and opens a transaction of its own - begin SetUseImplicitTransactions(false); BeginTransaction(); end; - has both
 				// levels committed rather than only the one it began implicitly. Level 0 cannot be ended without ending what is
 				// stacked on it, and committing is what the flag-on path does with the same shape; leaving level 0 open instead is
 				// the defect this guard fixes.
-				bool endsOwnImplicitTransaction =
-					(nestingLevel == 0) && (_transactions.Count > 0)
-						&& (_transactions[0].ImplicitCallDepth == _transactionalCallDepth);
-
-				if (UseImplicitTransactions || endsOwnImplicitTransaction)
+				if (UseImplicitTransactions || EndingOwnImplicitTransaction(nestingLevel))
 				{
 					Exception commitException = null;
 					while (_transactions.Count > nestingLevel)
@@ -2476,10 +2481,12 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 			finally
 			{
-				// Residual path: a call now always ends the transaction it began, so an implicit transaction is still open here only
-				// if the commit-or-roll-back block above threw and left it in place. Nobody will end it on its own call's behalf
-				// again, so it becomes an ordinary open transaction, the session's to commit or roll back.
-				if ((nestingLevel == 0) && (_transactions.Count > 0) && (_transactions[0].ImplicitCallDepth == _transactionalCallDepth))
+				// Residual path: a call now always ends the transaction it began, so one is still standing here only if the block
+				// above threw before reaching it. That takes a level stacked on top of it whose rollback itself failed, which is the
+				// only way out of that loop that leaves a level behind - InternalRollbackTransaction pops the level it ends in a
+				// finally, whether or not it throws, so the single-level shapes always come out empty. Nobody will end what is left
+				// on its own call's behalf again, so it becomes an ordinary open transaction, the session's to commit or roll back.
+				if (EndingOwnImplicitTransaction(nestingLevel))
 					_transactions[0].ImplicitCallDepth = 0;
 				_transactionalCallDepth--;
 				EndCall();
