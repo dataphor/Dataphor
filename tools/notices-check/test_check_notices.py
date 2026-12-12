@@ -191,6 +191,37 @@ class NoticeCheckTest(unittest.TestCase):
         self.assertEqual(len(report.findings), 1)
         self.assertIn("Libraries/Sample/Stranger.dll: not accounted for", self.lines(report)[0])
 
+    def test_a_shipped_file_the_image_no_longer_carries_fails(self):
+        """The other direction of the shipped file list: a file that stopped shipping."""
+        notice = notice_text(shipped_files=SHIPPED_FILES + [("bin/Gone.xshd", "MIT", "Nobody")])
+        report = self.check(notice=notice)
+        self.assertEqual(self.lines(report), [
+            "image-notice.txt:%d: remove this shipped file list entry: "
+            "the image has no bin/Gone.xshd"
+            % self.line_of(notice, "bin/Gone.xshd  MIT  Nobody")])
+
+    def test_a_repeated_shipped_file_list_entry_fails(self):
+        repeated = "bin/%s  MIT  Somebody else" % LOOSE_FILE
+        notice = notice_text(shipped_files=SHIPPED_FILES + [("bin/" + LOOSE_FILE, "MIT",
+                                                             "Somebody else")])
+        report = self.check(notice=notice)
+        self.assertEqual(self.lines(report), [
+            "image-notice.txt:%d: bin/%s is already listed under MIT on line %d"
+            % (self.line_of(notice, repeated) + 1, LOOSE_FILE, self.line_of(notice, repeated))])
+
+    def test_a_folder_the_image_grows_later_is_walked_too(self):
+        """Coverage is every folder but the named exclusions, not a named pair.
+
+        A folder added to the image after this tool was written must have its files
+        accounted for, or an undisclosed component could arrive in one and pass.
+        """
+        image, notice, manifest = self.build()
+        self.write("image/plugins/Vendor.dll", "")
+        report = check_notices.check(image, notice_path=notice, packages_path=manifest,
+                                     excluded_files={})
+        self.assertEqual(len(report.findings), 1)
+        self.assertIn("plugins/Vendor.dll: not accounted for", self.lines(report)[0])
+
     def test_one_file_name_in_bin_and_in_a_library_folder_needs_one_entry(self):
         """Ownership is per component and accounting is per path.
 
@@ -264,11 +295,19 @@ class NoticeCheckTest(unittest.TestCase):
         report = self.check(notice=notice_text().replace(GADGET_ENTRY, "Gadget/1.2.3  GADGET-TERMS"))
         self.assertIn("component list entry needs three columns", self.lines(report)[0])
 
-    def test_an_unclosed_block_is_one_finding_and_not_a_hundred(self):
+    def test_an_unclosed_block_is_dropped_and_not_half_believed(self):
+        """A half-read list would read as "remove every entry in it"; it must not.
+
+        The cascade that follows - every shipped package now undeclared - is the
+        honest consequence of an unreadable list, and the first finding is the one
+        that says what to repair.
+        """
         notice = notice_text().replace(
             check_notices.END_MARKER % check_notices.COMPONENT_LIST + "\r\n", "")
         report = self.check(notice=notice)
         self.assertIn("is not closed before this marker", self.lines(report)[0])
+        self.assertIn("no 'COMPONENT LIST' block", "\n".join(self.lines(report)))
+        self.assertEqual([line for line in self.lines(report) if "remove this" in line], [])
 
     def test_the_default_manifest_path_is_derived_from_the_image(self):
         derived = str(check_notices.default_packages_path(

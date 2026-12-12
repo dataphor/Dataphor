@@ -59,7 +59,9 @@ file <id>/<version>|- <path>            one per file placed in a library folder,
 
 The owner comes before the path so that a file name containing a space still parses; a file the build produced or copied out of the source tree has `-` for its owner.
 
-**File accounting.** Every file under the image's `bin/` and `Libraries/` must be owned by something: a `.deps.json` asset (matched by file name, because the image is a flattened self-contained publish), a `file` line of the layout manifest, a line of either of the notice's two lists, or a named exclusion. The image's other two entries are not walked: `docs/` is this project's own documentation and `LICENSE` is its own licence.
+**File accounting.** Every file in every folder of the image must be owned by something: a `.deps.json` asset (matched by file name, because the image is a flattened self-contained publish), a `file` line of the layout manifest, a line of either of the notice's two lists, or a named exclusion. `docs/` is the one folder not walked — this project's own documentation — and it is a named exclusion (`UNCHECKED_FOLDERS`) rather than `bin/` and `Libraries/` being a named pair, so that a folder the image grows later is covered without this tool being widened by hand. The files at the image's root are not walked and need none of this: `LICENSE` is this project's own licence, and the notices beside it are this file and Microsoft's two for the .NET runtime. `bin/` and `Libraries/` must both exist (`REQUIRED_FOLDERS`): a half-built image is a finding, not a short check that passes.
+
+The shipped file list is checked the other way as well, as the package set is: an entry for a file the image does not carry says to remove it. So is a line repeated in either list.
 
 This is the axis that earns its keep. Measured 2026-12-12, the `.deps.json` files give complete provenance for 454 of the 480 files in `bin/`, and the 26 they do not cover are exactly the seven programs' application hosts, their seven `.deps.json` and seven `.runtimeconfig.json` files — accounted for by rule, from the set of `<program>.deps.json` files found — and the five syntax-highlighting definitions, of which two are in the notice's shipped file list and three are excluded by name. Those two are what this axis would have caught, and the next loose third-party data file somebody adds is what it will catch.
 
@@ -67,15 +69,16 @@ This is the axis that earns its keep. Measured 2026-12-12, the `.deps.json` file
 
 ## When it fails
 
-Every finding says what to add or remove. The four shapes, and the answer to each:
+Every finding says what to add or remove. The five shapes, and the answer to each:
 
 | Finding | What to do |
 |---|---|
 | `add a component list entry for <id>/<version>` | A package was added, removed or bumped. Read its `.nuspec` in the NuGet packages folder for the licence declaration and the copyright line, add the entry, and add a licence text block if the licence is new to the file. **Fetch a new licence text from the SPDX licence list** (`https://raw.githubusercontent.com/spdx/license-list-data/main/text/<identifier>.txt`) or from the component's own repository, and check its opening and closing lines before pasting it in: a truncated or summarised licence text is worse than none |
 | `remove this component list entry` | The component no longer ships. Remove the entry, and its licence text block if nothing else uses that licence |
+| `remove this shipped file list entry` | The file no longer ships, or it moved. Remove the entry, or correct its path, and its licence text block if nothing else uses that licence |
 | `not accounted for` | A file arrived that nothing declares. If it is third-party code, add a shipped file list entry for it. If it is ours, add it to `EXCLUDED_FILES` in `check_notices.py` **with the reason**. Nothing goes in that list to make a real third-party file pass |
 | `cannot read the layout's shipped-package manifest` | Build the runtime layout (`dotnet build Dataphor.slnx -c <configuration>`), or point `--packages` at the right one |
 
 Where a shipped file's terms are not certain, the notice takes the more demanding reading and says in its own notes what was uncertain: disclosing a component that turns out not to have needed it costs nothing, and leaving one out is the mistake that matters.
 
-`docs/architecture/third-party-code.md` is the architecture page for the third-party code itself, and `installer/image/InstallImage.csproj` is what puts the notice into the install image.
+`docs/architecture/third-party-code.md` is the architecture page for the third-party code itself. Putting the notice *into* the install image, the MSI, the ClickOnce deployment and Dataphoria's About box is `debt-ship-third-party-licence-notices` and has not landed yet: nothing under `installer/` names this file today, so the check reads the notice from the checkout and not from an image.

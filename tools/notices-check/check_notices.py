@@ -9,10 +9,11 @@ This is what stops that. It compares the notice with the image on three axes:
 
   the package set       every package and .NET runtime pack the image ships has a
                         component list entry, and every entry ships
-  file accounting       every file in the image's bin\\ and Libraries\\ is owned by
-                        something - a .deps.json entry, the layout's shipped-package
-                        manifest, a line of one of the notice's two lists, or a
-                        named exclusion
+  file accounting       every file in every folder of the image but docs\\ is owned
+                        by something - a .deps.json entry, the layout's
+                        shipped-package manifest, a line of one of the notice's two
+                        lists, or a named exclusion - and every file either list
+                        names is there
   the licence sections  every licence identifier the two lists use has a licence
                         text block, and every block is used
 
@@ -40,12 +41,21 @@ LICENCE_TEXT = "LICENCE TEXT: "
 MARKER = "----- %s -----"
 END_MARKER = "----- END %s -----"
 
-# The image folders whose files must be accounted for. The image's other two
-# entries are not third-party code and are deliberately not walked: docs\ is this
-# project's own documentation and LICENSE is its own licence (the notice files
-# debt-ship-third-party-licence-notices puts beside it are not third-party code
-# either - they are this notice and Microsoft's own two for the .NET runtime).
-CHECKED_FOLDERS = ("bin", "Libraries")
+# The image folders that must be there at all: an image without one of them is a
+# broken or half-built image, and saying so is better than checking what is there
+# and passing.
+REQUIRED_FOLDERS = ("bin", "Libraries")
+
+# The image folders deliberately not walked - this project's own documentation.
+# Every *other* folder of the image is walked, named here or not, so that a folder
+# added to the image later has its files accounted for rather than silently
+# skipped: a disclosure check whose coverage has to be widened by hand each time
+# the product grows is the kind that falls behind.
+#
+# The files at the image's root are not walked and need no exclusion: LICENSE is
+# this project's own licence, and the notice files debt-ship-third-party-licence-notices
+# puts beside it are this notice and Microsoft's own two for the .NET runtime.
+UNCHECKED_FOLDERS = ("docs",)
 
 # The library folders have this name in both the image and the runtime layout,
 # which is what makes the layout manifest's paths usable against the image.
@@ -293,8 +303,11 @@ def read_notice(path, report):
         else:
             notice.sections[licence] = number
 
+    # Both lists, not just the components: a line repeated in either one is an
+    # editing slip, and the same (name, licence) key is what lets one package or
+    # one file appear twice under two different licences on purpose.
     seen = {}
-    for name, licence, _, number in notice.components:
+    for name, licence, _, number in notice.components + notice.files:
         if (name, licence) in seen:
             report.add("%s:%d" % (shown, number), "%s is already listed under %s on line %d"
                        % (name, licence, seen[(name, licence)]))
@@ -351,12 +364,13 @@ def read_image(root, report):
                     for asset in info.get(section, {}):
                         image.assets.add(os.path.basename(asset.replace("\\", "/")).lower())
 
-    for folder in CHECKED_FOLDERS:
-        start = image.root / folder
-        if not start.is_dir():
-            report.add(str(start),
+    for folder in REQUIRED_FOLDERS:
+        if not (image.root / folder).is_dir():
+            report.add(str(image.root / folder),
                        "the image has no %s folder; build it with `%s`" % (folder, BUILD_IMAGE))
-            continue
+    unchecked = {name.lower() for name in UNCHECKED_FOLDERS}
+    for start in sorted(entry for entry in image.root.iterdir()
+                        if entry.is_dir() and entry.name.lower() not in unchecked):
         for walked, _, names in os.walk(start):
             for name in names:
                 image.files.append(Path(walked, name).relative_to(image.root).as_posix())
@@ -450,6 +464,14 @@ def check_file_accounting(notice, image, manifest, report, excluded_files):
                    "not accounted for; add it to the %r block of %s if it is third-party code, or to "
                    "EXCLUDED_FILES in tools/notices-check/check_notices.py with its reason if it is ours"
                    % (SHIPPED_FILE_LIST, notice.shown))
+    # The other direction, which the package set has and this list needs just as
+    # much: a file that stops shipping leaves an entry claiming it still does.
+    # Asked of the image rather than of the files walked above, so that a disclosure
+    # for a file outside the walked folders is not read as a stale one.
+    for path, _, _, number in notice.files:
+        if not (image.root / path.replace("\\", "/")).is_file():
+            report.add("%s:%d" % (notice.shown, number),
+                       "remove this shipped file list entry: the image has no %s" % path)
 
 
 def check_licence_sections(notice, report):
