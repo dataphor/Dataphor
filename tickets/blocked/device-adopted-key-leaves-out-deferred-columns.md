@@ -19,7 +19,7 @@ insert into deftest values (1, 'a'), (1, 'b');
 
 It adopts as `key { id }`, generated, `Storage.IsImposedKey`, with `note` carrying `Storage.Deferred`. The device then reads **both rows**, so `Count(deftest where id = 1)` is 2 for a table variable whose declared key says it can be at most 1. The engine acts on a declared key: it uses it to say which row a cursor is on and to build the `where` clause of an update or a delete. With `key { id }` over two rows that share `id`, writing one of them writes both.
 
-Today on PostgreSQL that is masked, because every write to a table with an invented key fails first (*FOR UPDATE is not allowed with DISTINCT clause* - `bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written`). On the SQL Server device the same intent is written as an `(updlock)` table hint rather than a clause of the select, which T-SQL accepts beside `distinct`, so there the writes are expected to go through - not measured.
+On PostgreSQL that was masked until 12 December 2026: every write to a table with an invented key failed first (*FOR UPDATE is not allowed with DISTINCT clause*). `bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written` landed that day (`ticket(implement): bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written`), so the device no longer prints the locking clause on a de-duplicating select and writes to such a table now reach the server - including writes to a table of either arm below, where the invented key is false of the rows the table variable reads. The review of that ticket recorded this and changed nothing else: which way it should go is this ticket's question, and it is now live on both devices rather than on one. On the SQL Server device the same intent is written as an `(updlock)` table hint rather than a clause of the select, which T-SQL accepts beside `distinct`, so there the writes were expected to go through all along - not measured.
 
 ## Why there is no cost-free answer
 
@@ -60,7 +60,7 @@ The remedies a deployment has are the same as for the deferred arm, and one of t
 
 ## If nothing is decided
 
-Both arms stay as they are: tables with a large text or binary column, or with a column of a type the device cannot map, and no unique index of their own go on adopting with a key that is false, every release - reading short in the second arm and writing wrong in the first. `bug-an-excluded-column-costs-a-reconciled-table-its-key` leaves a `NOTE:` at the site with this measurement in it, so the knowledge is not lost; what is lost is the chance to settle it before the PostgreSQL write failure is fixed and the wrong writes become possible there too.
+Both arms stay as they are: tables with a large text or binary column, or with a column of a type the device cannot map, and no unique index of their own go on adopting with a key that is false, every release - reading short in the second arm and writing wrong in the first. `bug-an-excluded-column-costs-a-reconciled-table-its-key` leaves a `NOTE:` at the site with this measurement in it, so the knowledge is not lost. The chance to settle it before the PostgreSQL write failure was fixed is gone, as the paragraph above records: the wrong writes are possible on both devices now, so with nothing decided there is nothing left between such a table and a write that acts on more than one row.
 
 ## How reversible
 

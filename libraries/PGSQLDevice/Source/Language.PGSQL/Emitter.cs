@@ -54,9 +54,18 @@ namespace Alphora.Dataphor.DAE.Language.PGSQL
 		// beside an aggregate function and beside "union" - and beside "distinct" however the two are nested, an outer
 		// select over a "distinct" sub-query in its from clause being refused as well, the locking clause propagating
 		// inward. It accepts one with none of those present, at the top level and nested inside an "exists" or a "from"
-		// clause. Only the three clauses of this select are gated on: nothing in this device sets a locking clause on an
-		// aggregate select or on a union, so those two are unreachable rather than allowed. A reader widening this gate
-		// needs a server - that list is what 16.2 refuses, not a rule read off the grammar.
+		// clause. Three of those five shapes are gated on, the three this select carries itself. The other two are left out
+		// for a narrower reason than that nothing can produce them: SQLAggregate reuses the retrieve's own select expression -
+		// for a scalar aggregate it puts the aggregate call in the select clause and adds no group clause, so all three
+		// conditions here pass - and SQLUnion makes that same select the first arm of its union, which is the same reaching-in
+		// that makes "distinct" arrive late. What keeps both off a server today is that the clause survives only where the
+		// translation nests the select inside a larger statement (the NOTE at SQLTable's constructor), and the only such place
+		// is the key check in front of a write, whose select is a restricted retrieve over one table: measured 2026-12-12,
+		// "for update" appears in exactly the two insert key-check goldens under tests/goldens/devices/PGSQL and nowhere else
+		// in the corpus. So a locking clause that does reach a server on an aggregate select, inside a union, or over a
+		// "distinct" sub-query in its from clause will not be caught here - this gate sees this select's own three clauses and
+		// nothing below or beside them. Widening it needs a server: the list above is what 16.2 refuses, not a rule read off
+		// the grammar.
 		protected virtual bool CanCarryLockingClause(SQL.SelectExpression expression)
 		{
 			return
