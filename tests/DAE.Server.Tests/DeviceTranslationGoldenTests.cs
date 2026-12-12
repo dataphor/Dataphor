@@ -505,9 +505,11 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// for is bug-pgsql-device-guid-maps-treat-a-uuid-as-text: a Guid is a PostgreSQL uuid and all six maps were
 			// the shared SQLDevice ones, written for a char(36), so each crossed between a uuid and a character string
 			// with no cast. The SQL Server device holds a Guid as a uniqueidentifier, which T-SQL does convert from a
-			// character string implicitly, so its side of this golden was already working - except NameFromGuid, which
-			// omits the Object_ prefix the engine's own Schema.Object.NameFromGuid puts on every name it makes; that is an
-			// arm of bug-mssql-device-operator-coverage-failures and this golden is where it is now visible.
+			// character string implicitly, so the three maps that make a Guid out of text work there uncast: its GS, GA
+			// and GW columns are the character column itself. Two of its three rendering maps are wrong, both arms of
+			// bug-mssql-device-operator-coverage-failures that this golden is where to see - RV hands the engine the
+			// uniqueidentifier where a String is expected, which is the same defect this ticket fixed here, and NG omits
+			// the Object_ prefix the engine's own Schema.Object.NameFromGuid puts on every name it makes.
 			new TranslationCase("Query.Extend.Guid", TranslationCaseKind.Query, "AllTypes add { ReadValue(Identifier) RV, ToString(Identifier) TS, NameFromGuid(Identifier) NG, Guid(Note) GS, Guid.AsString(Note) GA, Guid.WriteValue(Identifier, Note) GW }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
 			// Reading the table whose inferred key has no columns, which is what makes narrowing a key to nothing safe

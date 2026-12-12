@@ -235,11 +235,12 @@ begin
 
 		// A D4 Guid is a PostgreSQL uuid on this device - PostgreSQLGuid declares that native domain - and a uuid is its
 		// own type rather than a character string: PostgreSQL casts neither way implicitly, so a map that hands one where
-		// the other is expected is either answered with the wrong type or refused by the server outright. Six maps cross
-		// that boundary, five of them here and System.ToString(System.Guid) with the other conversions further down, and
-		// every one of them casts. They are the shared SQLDevice script's SQLGuid maps with the casts added, which is
-		// where the uncast shapes came from: SQLGuid declares char(36) and converts through string, so for it there is no
-		// boundary to cross (bug-pgsql-device-guid-maps-treat-a-uuid-as-text).
+		// the other is expected is either answered with the wrong type or refused by the server outright. Seven maps
+		// cross that boundary and every one of them casts: the five here, and System.ToString(System.Guid) with
+		// System.ToGuid(System.String) among the other conversions further down. ToGuid always cast; the other six are
+		// the shared SQLDevice script's SQLGuid maps and did not, which is where the uncast shapes came from - SQLGuid
+		// declares char(36) and converts through string, so for it there is no boundary to cross
+		// (bug-pgsql-device-guid-maps-treat-a-uuid-as-text).
 		// Reading as text, ({0})::varchar gives exactly what the engine gives: thirty-two lower-case hexadecimal digits
 		// grouped 8-4-4-4-12 with hyphens and no braces, which is Guid.ToString() and so is what all three of the
 		// engine's Guid-to-text nodes return (SystemGuidReadAccessorNode, GuidAsStringReadAccessorNode in

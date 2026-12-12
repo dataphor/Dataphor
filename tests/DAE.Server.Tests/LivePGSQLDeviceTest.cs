@@ -278,8 +278,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// translates an operator; the 726 operator cases are new coverage, and most of the failures below are theirs.
 		/// </para>
 		/// <para>
-		/// The failures are not one per defect, and not every family below is a verdict on this device: neither of the
-		/// two in this paragraph is, and nor are the three in the one after it.
+		/// The failures are not one per defect, and not every family below is a verdict on this device - the two families
+		/// in this paragraph are not, and nor are the three the recorded-expectation paragraph further down carries.
 		/// <b>104 of the 164 operator failures record "No transaction in progress for this process."</b> - each is a case
 		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
 		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
@@ -288,21 +288,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// bug-a-nested-transaction-is-not-reflected-at-the-database proposes reflecting a nested D4 transaction at the
 		/// database as a savepoint, which would let these 104 report what they actually found. <b>Two more are cases whose
 		/// own text cannot compile</b> - it names System.GroupName(String), which the engine does not have - which is the
-		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns.
+		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns. Those two are the only cases of that kind
+		/// with a pattern here, not the only ones there are; the paragraph below counts the rest.
 		/// </para>
 		/// <para>
-		/// <b>That leaves 58 operator failures - 164 less those 104 and those 2 - which each say what the case actually
-		/// found</b>, and they are the first operator coverage this device has ever had. The subtraction is spelled out
-		/// because the figure has been written as 60 and as 62 before now, both of them this arithmetic done with one of
-		/// the two families left in. bug-pgsql-device-operator-coverage-failures carries them grouped by family
-		/// with every case id and message, and owns splitting them into one fix per family; its own triage found that many
-		/// are the corpus's side rather than the device's. The largest family is the 29 cases below, where the device
-		/// pushes a cast or an arithmetic operation into PostgreSQL, which does not apply D4's range.
+		/// <b>That leaves 60 operator failures - 164 less those 104 - and they are the first operator coverage this device
+		/// has ever had.</b> The subtraction is written out because the figure has been recorded as 58, as 60 and as 62
+		/// before now, each of them this arithmetic with a different set of families taken out first: 60 is the whole
+		/// remainder and is the figure to carry. Few of the 60 are verdicts on this device.
+		/// bug-pgsql-device-operator-coverage-failures triaged the same list case by case, each against what the engine
+		/// answers for the expression rather than against the recorded expectation, and put <b>34 of them on the corpus's
+		/// own side</b> - 12 whose text cannot compile or names something that is not there, and 22 whose recorded
+		/// expectation contradicts the engine - against <b>one wrong translation</b>, System.CompareText, which that
+		/// ticket fixes; the rest are the blocked question of whether a device owes the engine's answer. It carries every
+		/// case id and message and owns splitting what is left into one fix per family. Its partition and this fixture's
+		/// families are not the same partition and do not add to the same totals: a family here is one the run asserts a
+		/// pattern for, which is a smaller set. The largest of those is the 29 cases below, where the device pushes a
+		/// cast or an arithmetic operation into PostgreSQL, which does not apply D4's range.
 		/// </para>
 		/// <para>
-		/// Five checks fail on their own recorded expectation rather than on anything this device translates, and the
-		/// three patterns below are pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on
-		/// them, rather than at a device ticket. Each was measured on 2026-12-11 with the device returning exactly what
+		/// Five of the checks that fail on their own recorded expectation have a pattern below, pointed at
+		/// device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a device
+		/// ticket. Each was measured on 2026-12-11 with the device returning exactly what
 		/// the engine returns for the same value. They are 146 and 148, two sequences of the same
 		/// System.DateTime.ReadAsString operator with two different expectations, so no device can pass both; 798, which
 		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects ToString(Money) to render -$1.00 as
@@ -341,10 +348,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// What is deliberately <em>not</em> asserted is the number of failures, or that every failure falls in a family
-		/// here: 37 distinct messages were measured, several of them collation- or version-dependent, so a count pinned to
-		/// one cluster would fail on the next server this matrix is measured against. The roll-up carries the counts and
-		/// every failure line and is reported whole as a warning, so what a run found reaches the TRX whether or not a
-		/// pattern here names it.
+		/// here: 45 distinct messages were measured on 2026-12-11, several of them collation- or version-dependent, so a
+		/// count pinned to one cluster would fail on the next server this matrix is measured against. The roll-up carries
+		/// the counts and every failure line and is reported whole as a warning, so what a run found reaches the TRX
+		/// whether or not a pattern here names it.
 		/// </para>
 		/// </remarks>
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
