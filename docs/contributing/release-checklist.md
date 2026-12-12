@@ -29,7 +29,7 @@ Three steps need a person and cannot be automated, and they are marked **by hand
 - [ ] **By hand:** the user-interface elements, per [the node type checklist](node-type-checklist.md). Every shipped node type has a row; nothing may be blank.
 - [ ] **By hand:** the samples, per [running the samples](running-the-samples.md) — a form on screen, an edit saved, the row read back.
 
-## 4. The change log and the migration notes
+## 4. The change log, the migration notes and the front page
 
 - [ ] [`CHANGELOG.md`](../../CHANGELOG.md): move the `Unreleased` section's entries into a version section headed `## [<version>] - <YYYY-MM-DD>`, and leave a fresh empty `Unreleased` above it. The release workflow fails if the tag's version has no section here.
 - [ ] Every entry that affects an application links its migration-notes page rather than explaining the change — the rule is in the change log's own *How to add an entry*.
@@ -38,6 +38,7 @@ Three steps need a person and cannot be automated, and they are marked **by hand
   ```
   grep -rn "| planned" docs/migration-notes.md docs/migration-notes/
   ```
+- [ ] The [repository README](../../README.md)'s *Status* section is still true. It is the first thing a visitor reads, nothing checks it, and each of its claims has gone stale at least once. The script figures are read off the test manifest rather than measured by a run - `python -c "import json,collections;m=json.load(open('tests/DAE.Server.Tests/coverage-manifest.json'));print(len(m),collections.Counter(e['status'] for e in m))"` - and the other bullets against the pages they cite, [the node type checklist](node-type-checklist.md) for the user-interface one. Re-date the figures to this release.
 
 ## 5. Tag and publish
 
