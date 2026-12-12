@@ -16,8 +16,10 @@ namespace Alphora.Dataphor.DAE.Connection
 	{
 		public MSSQLServerCursor(MSSQLCommand command, IDataReader cursor) : base(command, cursor) { }
 
-		// In a finally, so that a teardown that raises still disposes the command behind this cursor: it used to be
-		// skipped, which left an MSSQLCommand undisposed every time a fetch had been refused
+		// base.Dispose runs in a finally because it is what detaches this cursor from its command and from the
+		// connection (SQLCursor.Dispose), and a teardown that raises used to skip it: the connection was then left
+		// believing it was still reading this cursor, which is enough to refuse the next command opened on it with
+		// ConnectionBusy unless the connection string turned on multiple active result sets
 		// (bug-a-failed-device-query-breaks-the-next-statement).
 		protected override void Dispose(bool disposing)
 		{

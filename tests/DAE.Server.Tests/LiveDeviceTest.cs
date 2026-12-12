@@ -93,7 +93,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
-		/// table that used to be left in the database. Until 1-bug-a-failed-device-query-breaks-the-next-statement, a query
+		/// table that used to be left in the database. Until bug-a-failed-device-query-breaks-the-next-statement, a query
 		/// the server refused left its cursor bound to the device session's connection and the statement after it died
 		/// releasing that cursor: 113 checks recorded only "Unable to open cursor.", 12 recorded only "Object reference not
 		/// set to an instance of an object.", and the 73 the leftover tables collided with recorded the engine's or the

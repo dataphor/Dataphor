@@ -168,6 +168,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// way, and a release after that dereferenced a cursor that was already gone
 		/// (bug-a-failed-device-query-breaks-the-next-statement). Releasing a cursor twice is therefore a no-op rather than a
 		/// NullReferenceException.
+		/// What is impossible is a <em>second</em> failure, not a throw: the connection is always given back, because the
+		/// header's reference is cleared whatever happens, but EnsureStatic buffers the rest of a static cursor here and its
+		/// own fetch can fail - and that error reaches whoever called this, which for a cursor switch is a statement that has
+		/// nothing to do with it. bug-freeing-a-connection-destroys-the-statement-that-needed-it owns that.
 		/// </remarks>
 		public void ReleaseConnection(SQLConnectionHeader connectionHeader, bool disposing)		
 		{
