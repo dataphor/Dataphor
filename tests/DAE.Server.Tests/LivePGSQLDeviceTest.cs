@@ -266,17 +266,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// <para>
 		/// Measured 2026-12-11 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 767 pass and 169
-		/// fail (3 Type, 166 Operator)</b>. The measurement before it, on 2026-12-10, was the first of the whole corpus and
-		/// had 763 passing and 173 failing; bug-pgsql-device-renders-dates-and-amounts-as-wrong-text corrected five
-		/// rendering maps and four checks - 120, 709, 990 and 991 - flipped to passing. Until
+		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 769 pass and 167
+		/// fail (3 Type, 164 Operator)</b>. Two measurements came before it, both on the same cluster. The first, on
+		/// 2026-12-10, was the first of the whole corpus and had 763 passing and 173 failing;
+		/// bug-pgsql-device-renders-dates-and-amounts-as-wrong-text corrected five rendering maps and four checks - 120,
+		/// 709, 990 and 991 - flipped to passing, leaving 767 and 169. Then
+		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast all six of the maps over a D4 Guid, and 227
+		/// (System.Guid.ReadValue) and 993 (System.ToString(Guid)) flipped as well. Until
 		/// debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query matched no operator
 		/// case at all, so what this fixture reported was 210 type cases and nothing whatever about how the device
 		/// translates an operator; the 726 operator cases are new coverage, and most of the failures below are theirs.
 		/// </para>
 		/// <para>
-		/// The failures are not one per defect, and two of the families below are not verdicts on this device at all.
-		/// <b>104 of the 166 operator failures record "No transaction in progress for this process."</b> - each is a case
+		/// The failures are not one per defect, and not every family below is a verdict on this device: neither of the
+		/// two in this paragraph is, and nor are the three in the one after it.
+		/// <b>104 of the 164 operator failures record "No transaction in progress for this process."</b> - each is a case
 		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
 		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
 		/// and the corpus's own enclosing commit raises. So the case's real outcome is unknown, and the cause is the
@@ -287,23 +291,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns.
 		/// </para>
 		/// <para>
-		/// <b>The remaining 62 operator failures each say what the case actually found</b>, and they are the first operator
-		/// coverage this device has ever had. bug-pgsql-device-operator-coverage-failures carries them grouped by family
+		/// <b>That leaves 58 operator failures - 164 less those 104 and those 2 - which each say what the case actually
+		/// found</b>, and they are the first operator coverage this device has ever had. The subtraction is spelled out
+		/// because the figure has been written as 60 and as 62 before now, both of them this arithmetic done with one of
+		/// the two families left in. bug-pgsql-device-operator-coverage-failures carries them grouped by family
 		/// with every case id and message, and owns splitting them into one fix per family; its own triage found that many
 		/// are the corpus's side rather than the device's. The largest family is the 29 cases below, where the device
 		/// pushes a cast or an arithmetic operation into PostgreSQL, which does not apply D4's range.
 		/// </para>
 		/// <para>
-		/// The rendering family that stood here was 5 cases and is now 4, and none of the 4 is this device's translation
-		/// any more: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five maps that rendered a date,
-		/// a timestamp or an amount as text the engine does not render, and what is left are four checks whose own
-		/// recorded expectations contradict the engine - 146 and 148, two sequences of the same
+		/// Five checks fail on their own recorded expectation rather than on anything this device translates, and the
+		/// three patterns below are pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on
+		/// them, rather than at a device ticket. Each was measured on 2026-12-11 with the device returning exactly what
+		/// the engine returns for the same value. They are 146 and 148, two sequences of the same
 		/// System.DateTime.ReadAsString operator with two different expectations, so no device can pass both; 798, which
-		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); and 996, which expects ToString(Money) to render -$1.00
-		/// as "-1.00" where the engine's own conversion is decimal.ToString("C") and gives "($1.00)". All four were
-		/// measured on 2026-12-11 with the device returning exactly what the engine returns, and
-		/// device-corpus-expectations-the-engine-contradicts owns the ruling on the expectations. The two patterns below
-		/// are pointed there rather than at a device ticket for that reason.
+		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects ToString(Money) to render -$1.00 as
+		/// "-1.00" where the engine's own conversion is decimal.ToString("C") and gives "($1.00)"; and 717, which expects
+		/// NameFromGuid to give the underscored form of the Guid alone where the engine's own
+		/// Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes. Two device defects were in this
+		/// group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five maps that
+		/// rendered a date, a timestamp or an amount as text the engine does not render, and
+		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast the six maps that crossed between a uuid and a character
+		/// string with no cast at all.
 		/// </para>
 		/// <para>
 		/// Of the 3 type failures, neither family is this device's translation: case 70 is a keyless table of Binary,
@@ -377,6 +386,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// conversion failure after the conversion rather than after an accessor.
 				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 717, the fifth of the same family: the corpus expects the underscored Guid without the Object_
+				// prefix Schema.Object.NameFromGuid puts on it, so correcting the map to the engine's answer
+				// (bug-pgsql-device-guid-maps-treat-a-uuid-as-text) left this check failing on its own expectation. The
+				// other two Guid checks that failed, 227 and 993, pass and have no pattern here.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
 			),
 			(
 				// 2 operator cases whose own text names System.GroupName(String), an operator the engine does not have.
@@ -801,6 +818,141 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
 			}
+		}
+
+		/// <summary>The table the Guid case below writes, on the device under test.</summary>
+		private const string GuidTableName = "GuidColumnTest";
+
+		/// <summary>
+		/// The values the Guid case writes, each as the text its selector takes; the case's text column carries the same
+		/// text beside the Guid. Row 2 is written in upper case, which both sides must render in lower case; the rest are
+		/// an all-zero value, a value with the high bit of the first group set, and two ordinary ones.
+		/// </summary>
+		private static readonly (int Id, string Written)[] GuidRows =
+		[
+			(1, "1d00f663-1111-2222-3333-444455556666"),
+			(2, "1D00F663-AAAA-BBBB-CCCC-DDDDEEEEFFFF"),
+			(3, "00000000-0000-0000-0000-000000000000"),
+			(4, "80000000-0000-0000-0000-000000000001"),
+			(5, "12345678-91ab-cdef-abcd-0123456789ab")
+		];
+
+		/// <summary>The three maps that render a Guid as text, as D4 names them; each is applied to the Guid column.</summary>
+		private static readonly string[] GuidRenderings = [ "ReadValue", "ToString", "NameFromGuid" ];
+
+		/// <summary>
+		/// The three maps that make a Guid out of text, as D4 writes them over this case's own columns: the Value
+		/// representation's selector and write accessor, and the AsString representation's selector.
+		/// </summary>
+		private static readonly string[] GuidSelectors = [ "Guid(S)", "Guid.AsString(S)", "Guid.WriteValue(G, S)" ];
+
+		/// <summary>Creates the Guid table - a Guid column and the text of the same value beside it - and writes the rows.</summary>
+		private static string GuidTableCreation()
+		{
+			var rows = new string[GuidRows.Length];
+			for (int index = 0; index < GuidRows.Length; index++)
+				rows[index] = String.Format("row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }}", GuidRows[index].Id, GuidRows[index].Written);
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, G : Guid, S : String static tags {{ Storage.Length = \"50\" }}, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					GuidTableName,
+					DeviceUnderTestName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map this device registers over a D4 <c>Guid</c> answers what the engine answers. Six maps: the three that
+		/// render a Guid as text, compared with the text the engine renders for the same value, and the three that make a
+		/// Guid out of text, each used where the value's own type has to be right - a restriction against the Guid column -
+		/// and compared with what the engine answers for the same restriction over a table literal.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-pgsql-device-guid-maps-treat-a-uuid-as-text. A Guid is a PostgreSQL <c>uuid</c> on this
+		/// device, PostgreSQL casts neither way between a uuid and a character string, and all six maps were written for
+		/// the shared SQLDevice type, which holds a Guid as <c>char(36)</c> and so has no such boundary. So the rendering
+		/// maps handed the uuid where text was expected - <c>ReadValue</c> gave the engine a Guid for a plan column of
+		/// String, and <c>ToString</c> and <c>NameFromGuid</c> asked the server for <c>lower(uuid)</c>, which is not a
+		/// function - and the three selectors handed text where the uuid was expected, which the server refuses with
+		/// <em>operator does not exist: uuid = character varying</em> the moment the value is compared. Each map casts now.
+		/// </para>
+		/// <para>
+		/// Expectations are read from the engine rather than written here, for the reason the rendering case above gives at
+		/// length: a value in C# would be a second oracle beside the corpus, and this family is one where the corpus's own
+		/// expectation contradicts the engine - its NameFromGuid check wants the underscored form without the
+		/// <c>Object_</c> prefix that Schema.Object.NameFromGuid puts on it, and
+		/// device-corpus-expectations-the-engine-contradicts owns that ruling.
+		/// </para>
+		/// <para>
+		/// The selector half is probed through a restriction rather than a projection on purpose: an uncast character
+		/// column survived being read back as a Guid, because PostgreSQLGuid.ToScalar converts a string, so those three
+		/// maps were only wrong where the uuid type itself had to be used. Each probe is caught rather than left to raise,
+		/// so one statement the server refuses still reports every other map; <see cref="TestServerInstance.Evaluate"/>
+		/// gives each probe its own session and process, so a device transaction rolled back by one does not reach the next.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryGuidMapAnswersWhatTheEngineAnswers()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Guid back as text, and make one from text, through a PostgreSQL device"));
+
+			_instance.ExecuteScript(GuidTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in GuidRows)
+				{
+					foreach (var rendering in GuidRenderings)
+						CompareWithTheEngine
+						(
+							disagreements,
+							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written),
+							String.Format("({0}.{1} add {{ {2}(G) Rendered }})[{3} by {{ ID }}].Rendered", DeviceLibraryName, GuidTableName, rendering, row.Id),
+							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written)
+						);
+					foreach (var selector in GuidSelectors)
+						CompareWithTheEngine
+						(
+							disagreements,
+							String.Format("G = {0} over \"{1}\"", selector, row.Written),
+							String.Format("Count({0}.{1} where ID = {2} and G = {3})", DeviceLibraryName, GuidTableName, row.Id, selector),
+							String.Format("Count(table {{ row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }} }} where ID = {0} and G = {2})", row.Id, row.Written, selector)
+						);
+				}
+				Assert.That(disagreements, Is.Empty, "a Guid map did not answer what the engine answers for the same value");
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, GuidTableName));
+			}
+		}
+
+		/// <summary>
+		/// Evaluates both expressions and adds a line to <paramref name="disagreements"/> unless they answer the same
+		/// thing. An expression the device refuses is recorded rather than allowed to end the case, so that one map the
+		/// server will not run does not hide what the others did.
+		/// </summary>
+		private void CompareWithTheEngine(List<string> disagreements, string what, string throughTheDevice, string throughTheEngine)
+		{
+			object fromDevice;
+			try
+			{
+				fromDevice = _instance.Evaluate(throughTheDevice);
+			}
+			catch (Exception exception)
+			{
+				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, exception.Message));
+				return;
+			}
+			object fromEngine = _instance.Evaluate(throughTheEngine);
+			if (!Equals(fromDevice, fromEngine))
+				disagreements.Add(String.Format("{0}: the device answered \"{1}\" where the engine answers \"{2}\".", what, fromDevice, fromEngine));
 		}
 
 		/// <summary>The table the transaction-failure case below creates, qualified: Evaluate runs on a session with no default library.</summary>

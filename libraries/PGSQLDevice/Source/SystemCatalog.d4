@@ -233,12 +233,29 @@ begin
 		{{
 
 
+		// A D4 Guid is a PostgreSQL uuid on this device - PostgreSQLGuid declares that native domain - and a uuid is its
+		// own type rather than a character string: PostgreSQL casts neither way implicitly, so a map that hands one where
+		// the other is expected is either answered with the wrong type or refused by the server outright. Six maps cross
+		// that boundary, five of them here and System.ToString(System.Guid) with the other conversions further down, and
+		// every one of them casts. They are the shared SQLDevice script's SQLGuid maps with the casts added, which is
+		// where the uncast shapes came from: SQLGuid declares char(36) and converts through string, so for it there is no
+		// boundary to cross (bug-pgsql-device-guid-maps-treat-a-uuid-as-text).
+		// Reading as text, ({0})::varchar gives exactly what the engine gives: thirty-two lower-case hexadecimal digits
+		// grouped 8-4-4-4-12 with hyphens and no braces, which is Guid.ToString() and so is what all three of the
+		// engine's Guid-to-text nodes return (SystemGuidReadAccessorNode, GuidAsStringReadAccessorNode in
+		// NativeAccessorNodes and GuidToStringNode in ConversionNodes). Do not put Lower() back around it. It cannot go
+		// inside the cast - lower(uuid) is not a function and the server answers 42883 - and outside it has nothing to
+		// do: PostgreSQL's uuid output renders lower case whatever case the value was written in, measured on 16.2 on
+		// 2026-12-11, where '1D00F663-1111-2222-3333-444455556666' read back as '1d00f663-1111-2222-3333-444455556666'.
+		// Writing from text, ({0})::uuid, because uuid = character varying is 42883 as well. An uncast column survived a
+		// plain projection - the device read the character string back and PostgreSQLGuid.ToScalar converts one - so that
+		// half of the defect showed only where the uuid type had to be used, as in "G1 where G = Guid(S)".
 		create type System.Guid class "PostgreSQLDevice.PostgreSQLGuid" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator System.Guid(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator System.Guid.ReadValue(System.Guid) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator System.Guid.WriteValue(System.Guid, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator System.Guid.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})" }},
-		create operator System.NameFromGuid(System.Guid) static tags {{ Storage.TranslationString = "('Object_' || Replace(Lower({{0}}), '-', '_'))", DAE.IsSystem = "true" }},
+		create operator System.Guid(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::uuid" }}, 
+		create operator System.Guid.ReadValue(System.Guid) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }}, 
+		create operator System.Guid.WriteValue(System.Guid, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::uuid" }}, 
+		create operator System.Guid.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::uuid" }},
+		create operator System.NameFromGuid(System.Guid) static tags {{ Storage.TranslationString = "('Object_' || Replace(({{0}})::varchar, '-', '_'))", DAE.IsSystem = "true" }},
 
 		create type System.VersionNumber class "SQLDevice.SQLVersionNumber" static tags {{ DAE.IsSystem = "true" }},
 		create operator System.IsUndefined(System.VersionNumber) class "SQLDevice.SQLVersionNumberIsUndefinedOperator" static tags {{ DAE.IsSystem = "true" }},
@@ -684,7 +701,9 @@ begin
 			create operator System.ToString(System.Boolean) class "SQLDevice.SQLBooleanToString" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToString(System.Byte) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 			create operator System.ToString(System.Long) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
-			create operator System.ToString(System.Guid) static tags {{ Storage.TranslationString = "lower({{0}})::varchar", DAE.IsSystem = "true" }},
+			// The sixth crossing of the uuid boundary; the System.Guid block further up carries the rule, the measurement
+			// and why there is no Lower() in front of the cast any more.
+			create operator System.ToString(System.Guid) static tags {{ Storage.TranslationString = "({{0}})::varchar", DAE.IsSystem = "true" }},
 
 			create type SQLDevice.SQLText class "PostgreSQLDevice.PostgreSQLText" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.SQLText(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }},

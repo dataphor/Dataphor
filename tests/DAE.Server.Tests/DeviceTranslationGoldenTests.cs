@@ -497,6 +497,18 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// truncating cast went unnoticed for so long. The same map is what a restriction or a join over such a column
 			// goes through, so this one case pins all of them.
 			new TranslationCase("Query.Extend.TextRead", TranslationCaseKind.Query, "TextColumn add { (Note).ReadValue() S }"),
+			// All six maps a SQL device registers over a D4 Guid, in the one shape that reaches every one of them: the
+			// three that render a Guid as text and the three that make a Guid out of text. The pair this makes with the
+			// live fixture's EveryGuidMapAnswersWhatTheEngineAnswers is the guard rather than either half, for the reason
+			// Query.Extend.Time states - without a golden saying the device really does push these six into the server, a
+			// device that quietly left one to the engine would pass the live case against itself. The defect it was added
+			// for is bug-pgsql-device-guid-maps-treat-a-uuid-as-text: a Guid is a PostgreSQL uuid and all six maps were
+			// the shared SQLDevice ones, written for a char(36), so each crossed between a uuid and a character string
+			// with no cast. The SQL Server device holds a Guid as a uniqueidentifier, which T-SQL does convert from a
+			// character string implicitly, so its side of this golden was already working - except NameFromGuid, which
+			// omits the Object_ prefix the engine's own Schema.Object.NameFromGuid puts on every name it makes; that is an
+			// arm of bug-mssql-device-operator-coverage-failures and this golden is where it is now visible.
+			new TranslationCase("Query.Extend.Guid", TranslationCaseKind.Query, "AllTypes add { ReadValue(Identifier) RV, ToString(Identifier) TS, NameFromGuid(Identifier) NG, Guid(Note) GS, Guid.AsString(Note) GA, Guid.WriteValue(Identifier, Note) GW }"),
 			new TranslationCase("Query.AllTypes", TranslationCaseKind.Query, "AllTypes"),
 			// Reading the table whose inferred key has no columns, which is what makes narrowing a key to nothing safe
 			// rather than a way to create a table that can never be read: the select carries no order by, so nothing asks
