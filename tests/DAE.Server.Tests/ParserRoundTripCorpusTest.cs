@@ -69,7 +69,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// site passes, faithfully, because the count has to cover the template's highest placeholder or String.Format
 		// throws - Oracle's call site passes two where the SQL Server and PostgreSQL ones pass four. The values
 		// themselves change nothing the parser sees beyond the substitution, so a placeholder device name is enough.
-		private static readonly Dictionary<string, object[]> FormatTemplates = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase)
+		// Shared with MetadataTagNameTest, which has to format a template before it can read the tags in it.
+		internal static readonly Dictionary<string, object[]> FormatTemplates = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase)
 		{
 			// libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs RegisterSystemObjectMaps:
 			// String.Format(text, Name, "false", IsMSSQL70, IsAccess)
@@ -107,7 +108,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// parser will not accept in it. The stop line is held against the parser by
 		// EveryExcludedFileIsStillWhatItsReasonSays, so it cannot drift from the file the way a number buried in prose can;
 		// the prose beside it still cannot be checked by anything, so keep it to what the stop line does not already say.
-		private static readonly Dictionary<string, (int StopLine, string Reason)> AllowList = new Dictionary<string, (int StopLine, string Reason)>(StringComparer.OrdinalIgnoreCase)
+		// Shared with MetadataTagNameTest, which passes over the same files for the same reason: a document that is not a
+		// whole script cannot be parsed, so its tags cannot be read.
+		internal static readonly Dictionary<string, (int StopLine, string Reason)> AllowList = new Dictionary<string, (int StopLine, string Reason)>(StringComparer.OrdinalIgnoreCase)
 		{
 			// Owned by test-pre-3-1-scripts-policy: documents in the pre-3.1 coverage script set, whose fate that ticket is
 			// deciding. Changing them, or their coverage-manifest.json entries, is its job and not this list's.
