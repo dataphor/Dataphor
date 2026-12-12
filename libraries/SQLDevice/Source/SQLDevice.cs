@@ -4901,6 +4901,14 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			_statement.Modifiers = statement.Modifiers;
 			_isAggregate = isAggregate;
 			_statement.QueryExpression = new QueryExpression();
+			// NOTE: the select rebuilt here is a plain Language.SQL.SelectExpression, and what is copied into it is the five
+			// clauses below - so a clause a dialect's own select expression carries, which the device set while it translated
+			// the plan, is dropped at this point. The live case is the PostgreSQL device's "for update" locking clause
+			// (PostgreSQLRetrieve.Translate): measured against PostgreSQL 16.2, a top-level cursor over a device table - keyed
+			// or keyless, updateable and isolated - issues no locking clause at all, so the clause reaches a server only where
+			// the translation nests the device's select inside a larger statement, the key check in front of an insert being
+			// the one such place today. Anything a dialect adds to its select and means to survive a cursor has to be copied
+			// here, which means this class knowing the dialect; nothing needs that yet.
 			_statement.QueryExpression.SelectExpression = new SelectExpression();
 			SelectClause selectClause = new SelectClause();
 			SelectClause givenSelectClause = statement.QueryExpression.SelectExpression.SelectClause;

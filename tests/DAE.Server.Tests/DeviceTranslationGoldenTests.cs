@@ -411,6 +411,26 @@ create table CreateFromKeylessWithRow in " + DeviceName + @" from (table { row {
 				@"SQLRecorderArmCursor('case when not(exists(', 'dummy1', 1);
 insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			),
+			// The same insert into a table whose one key is the key a reconciliation imposes - the key a SQL table with no
+			// unique index of its own is given, because D4 has no table without one. The tag is declared by hand here, which
+			// produces the same translation a reconciled table gets and needs no server: it makes the shared SQL layer read
+			// the table with "select distinct", so that the key is true of what the engine sees. This is the only case in the
+			// corpus whose select carries distinct, and the insert is what it used to break on the PostgreSQL device: the key
+			// check nests that distinct select inside an exists, the device asked for "for update" on the same select, and
+			// PostgreSQL refuses a locking clause beside distinct - so every write to an adopted keyless table failed outright
+			// (bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written). The pair of goldens is what says the
+			// correction belongs to the one device: the PostgreSQL one shows distinct with no locking clause, the SQL Server
+			// one distinct beside (updlock), which SQL Server accepts. The create table is in the case rather than in the
+			// set-up so that what a device does with such a key on the way in - the unique index it writes over the whole
+			// table - is pinned beside the write.
+			new TranslationCase
+			(
+				"DML.Insert.ImposedKey",
+				TranslationCaseKind.Statement,
+				@"create table ImposedKey in " + DeviceName + @" { ID : Integer, Note : String tags { Storage.Length = ""10"" }, key { ID, Note } tags { Storage.IsImposedKey = ""true"" } };
+SQLRecorderArmCursor('case when not(exists(', 'dummy1', 1);
+insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
+			),
 			new TranslationCase
 			(
 				"Table.Scratch.Create",

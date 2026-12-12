@@ -81,15 +81,25 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 								== IsolationLevel.Isolated
 						)
 				)
-					// NOTE: this is the device's equivalent of the MSSQL device's (updlock) table hint, and it is the construct of
-					// this device's translation most likely to be rejected by a real server. Where the hint rides on the table
-					// reference, "for update" is a clause of the select, so when SQLDevice puts this select inside an exists in the
-					// select list of another statement - which is exactly the key check in front of every insert into a device table,
-					// see tests/goldens/devices/PGSQL/DML.Insert.sql - the locking clause ends up nested there. PostgreSQL restricts
-					// where a locking clause may appear and locks only the rows the sub-query it sits on returns, so two things need
-					// a server to settle: whether the statement is accepted at all, and whether it takes the lock the key check is
-					// asking for. device-pgsql-port is the pass that can see both; neither was verified here, and a rejection would
-					// affect every insert rather than an edge case.
+					// NOTE: this is the device's equivalent of the MSSQL device's (updlock) table hint, and where the hint rides on
+					// the table reference, "for update" is a clause of the select - so when SQLDevice puts this select inside an
+					// exists in the select list of another statement, which is exactly the key check in front of every insert into a
+					// device table (tests/goldens/devices/PGSQL/DML.Insert.sql), the locking clause ends up nested there. What a
+					// PostgreSQL 16.2 server makes of that was measured by
+					// bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written, and three things came back.
+					// The clause is accepted nested, except beside "distinct" - which the line below sets on this very select for a
+					// table whose key the reconciliation imposed, so every write to such a table failed outright with
+					// "FOR UPDATE is not allowed with DISTINCT clause". TSQLTextEmitter.CanCarryLockingClause drops the clause for a
+					// select that cannot carry one, and carries the measured list of what PostgreSQL refuses it beside; the gate is
+					// there rather than here because "distinct" can also be set on this select after this point, by SQLProject and by
+					// SQLJoin's semi-join arm reaching into it.
+					// It does not take the lock the key check is asking for in the case that matters: where the key is absent - the
+					// case where the insert proceeds - the select returns no rows, and PostgreSQL locks only rows a query returns, so
+					// two sessions were measured landing the same key. Where the key is present it does lock the rows, but the key
+					// check then refuses the write anyway.
+					// And for a top-level cursor the clause never reaches the server at all: SQLTable's constructor rebuilds the
+					// select as a plain Language.SQL.SelectExpression, which has no ForSpecifier to copy. So this clause reaches a
+					// server only where the translation nests the select inside a larger statement.
 					selectExpression.ForSpecifier = ForSpecifier.Update;
 
 				selectExpression.SelectClause.Distinct =

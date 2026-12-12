@@ -1721,6 +1721,152 @@ end;
 		}
 
 		/// <summary>
+		/// The table the keyless case below adopts, in lower case because the create statement does not quote the name and
+		/// PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string KeylessTableName = "nokeytest";
+
+		/// <summary>
+		/// That table and its two rows, created on the server rather than through the device: a table with no unique index of
+		/// any kind, which is the shape a reconciliation gives a key of its own over every column of - D4 having no table
+		/// without a key. Every column here is one the device maps, so nothing is left out and that imposed key is true of
+		/// what the server returns, which is the case the imposed key is sound for; the refusal case above owns the other one.
+		/// The note column is deliberately nullable, as the reproduction's was: the key then covers a nilable column and the
+		/// key check the engine puts in front of a write carries the nil-aware comparison as well.
+		/// </summary>
+		private static readonly string CreateTheKeylessTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null, note varchar(10))');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, ''x''), (3, ''z'')');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				KeylessTableName
+			);
+
+		/// <summary>
+		/// A write to an adopted table that has no unique index of its own reaches the server. Every insert and every update
+		/// into such a table failed outright: the device reads it with <c>select distinct</c> - the imposed key being true of
+		/// what the engine sees rather than of what the table holds - and asked for <c>for update</c> on the same select, and
+		/// PostgreSQL accepts no statement that both de-duplicates and locks, so the key check the engine puts in front of a
+		/// write came back as <c>FOR UPDATE is not allowed with DISTINCT clause</c>
+		/// (bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written). The device no longer prints the locking clause
+		/// on a select that cannot carry one.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This case is the reproduction and it needs a server: the defect was the server's refusal, and no server-free pass
+		/// can see it. What the two devices emit for such a table is pinned without one by the DML.Insert.ImposedKey pair of
+		/// goldens - the PostgreSQL one showing distinct with no locking clause, the SQL Server one distinct beside
+		/// <c>(updlock)</c>, which SQL Server accepts.
+		/// </para>
+		/// <para>
+		/// The key is still enforced, by the engine and with that same distinct select, which is what the duplicate insert
+		/// here asserts. Nothing was given up by dropping the clause: measured against PostgreSQL 16.2, it locked no row in
+		/// the case that decides anything - where the key is absent the select returns no rows and PostgreSQL locks only rows
+		/// a query returns, and two sessions were measured landing the same key through it.
+		/// </para>
+		/// <para>
+		/// All four writes are walked rather than the two that broke. The delete never failed - nothing checks a key in front
+		/// of one - and the read never failed either; both are here so that a later change to this gate cannot quietly cost
+		/// them. The fixture reads the device out of the runtime layout, so re-measuring the old behaviour means building the
+		/// device into that layout rather than into the device project's own output.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture
+		/// shares one database with the device-coverage corpus.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceWritesToATableWithNoUniqueIndexOfItsOwn()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("write to a PostgreSQL table that has no unique index of its own"));
+
+			_instance.ExecuteScript(CreateTheKeylessTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(KeylessTableName);
+				Assert.That(errors, Is.Empty, "Reconcile reported errors, so the device refused a table that lost no column.");
+
+				Schema.BaseTableVar tableVar = FindReconciledTableVar(KeylessTableName);
+				Assert.That(tableVar, Is.Not.Null, String.Format("the device did not reconcile {0} into the catalog at all.", KeylessTableName));
+
+				Assert.That(tableVar.Keys.Count, Is.EqualTo(1), String.Format("{0} did not adopt with exactly the one imposed key.", tableVar.Name));
+				Assert.That
+				(
+					D4.MetaData.GetTag(tableVar.Keys[0].MetaData, "Storage.IsImposedKey", null),
+					Is.EqualTo("true"),
+					String.Format("the one key {0} adopted with is not the key the reconciliation imposes, so this case is no longer the shape it is here for.", tableVar.Name)
+				);
+
+				string id = ColumnByStorageName(tableVar, "id").Name;
+				string note = ColumnByStorageName(tableVar, "note").Name;
+				string rowCount = String.Format("Count({0})", tableVar.Name);
+
+				Assert.That(_instance.Evaluate(rowCount), Is.EqualTo(2), String.Format("{0} did not read both of the table's rows.", tableVar.Name));
+
+				string insert =
+					String.Format
+					(
+						"SetLibrary('{0}');\r\ninsert row {{ 9 {1}, \"n\" {2} }} into {3};\r\n",
+						DeviceLibraryName,
+						id,
+						note,
+						tableVar.Name
+					);
+				_instance.ExecuteScript(insert);
+				Assert.That(_instance.Evaluate(rowCount), Is.EqualTo(3), "the inserted row is not there, although the insert reported nothing.");
+
+				// The key the reconciliation imposed is checked by the engine, with the very select whose distinct the locking
+				// clause could not be printed beside - so the same insert twice has to be refused, and refused by the engine.
+				string duplicate = FrontendFixture.FlattenMessages(Assert.Catch(() => _instance.ExecuteScript(insert)));
+				Assert.That
+				(
+					duplicate,
+					Does.Contain("already has a row"),
+					"inserting the same row twice was not refused by the key the reconciliation imposed. It raised: " + duplicate
+				);
+				Assert.That(_instance.Evaluate(rowCount), Is.EqualTo(3), "the refused duplicate insert landed a row anyway.");
+
+				_instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}');\r\nupdate {1} set {{ {2} := \"q\" }} where {3} = 1;\r\n",
+						DeviceLibraryName,
+						tableVar.Name,
+						note,
+						id
+					)
+				);
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("Count({0} where {1} = \"q\")", tableVar.Name, note)),
+					Is.EqualTo(1),
+					"the update reported nothing and changed no row."
+				);
+
+				_instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}');\r\ndelete {1} where {2} = 9;\r\n",
+						DeviceLibraryName,
+						tableVar.Name,
+						id
+					)
+				);
+				Assert.That(_instance.Evaluate(rowCount), Is.EqualTo(2), "the delete reported nothing and took no row away.");
+			}
+			finally
+			{
+				DropTheTable(KeylessTableName);
+			}
+		}
+
+		/// <summary>
 		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
 		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
 		/// table; see the case above for why the whole device is not reconciled.

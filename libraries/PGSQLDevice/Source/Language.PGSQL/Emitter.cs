@@ -23,9 +23,9 @@ namespace Alphora.Dataphor.DAE.Language.PGSQL
 			EmitGroupClause(expression.GroupClause);
 			EmitHavingClause(expression.HavingClause);
 
-			// Add the "for" clause
+			// Add the "for" clause, where this is a select PostgreSQL will carry a locking clause on
 			var pgSelect = expression as SelectExpression;
-			if (pgSelect != null)
+			if ((pgSelect != null) && CanCarryLockingClause(expression))
 				EmitForClause(pgSelect.ForSpecifier);
 
 			DecreaseIndent();
@@ -41,6 +41,28 @@ namespace Alphora.Dataphor.DAE.Language.PGSQL
 			// today; if the redundancy ever matters, override the calculus clause too and read the golden diff.
 			if (clause.TableSpecifier.TableAlias != "dummy1")
 				base.EmitAlgebraicFromClause(clause);
+		}
+
+		// NOTE: PostgreSQL has no statement shape that both de-duplicates and locks, so a select that de-duplicates has to
+		// go out without the locking clause the translation asked for. The gate is here, in the one place that sees the
+		// finished select rather than one plan's view of it: "distinct" can be set on a retrieve's own select after the
+		// retrieve set the locking clause, by SQLProject and by SQLJoin's semi-join arm reaching into it. The NOTE at
+		// PostgreSQLRetrieve.Translate - the one place that sets the clause - carries the rest of the reasoning.
+		// Measured against PostgreSQL 16.2, by sending each shape to the server
+		// (bug-a-postgresql-table-with-no-key-of-its-own-cannot-be-written): it refuses a locking clause beside
+		// "distinct" (0A000: FOR UPDATE is not allowed with DISTINCT clause), beside "group by", beside "having",
+		// beside an aggregate function and beside "union" - and beside "distinct" however the two are nested, an outer
+		// select over a "distinct" sub-query in its from clause being refused as well, the locking clause propagating
+		// inward. It accepts one with none of those present, at the top level and nested inside an "exists" or a "from"
+		// clause. Only the three clauses of this select are gated on: nothing in this device sets a locking clause on an
+		// aggregate select or on a union, so those two are unreachable rather than allowed. A reader widening this gate
+		// needs a server - that list is what 16.2 refuses, not a rule read off the grammar.
+		protected virtual bool CanCarryLockingClause(SQL.SelectExpression expression)
+		{
+			return
+				!((expression.SelectClause != null) && expression.SelectClause.Distinct)
+					&& (expression.GroupClause == null)
+					&& (expression.HavingClause == null);
 		}
 
 		protected virtual void EmitForClause(ForSpecifier forSpecifier)
