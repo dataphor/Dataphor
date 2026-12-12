@@ -37,7 +37,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ExecuteScript("create table ATLeaveInTransaction { ID : Integer, key { ID } };");
 			ExecuteScript("create table ATLeaveInTransactionID { ID : Guid, key { } };");
 			ExecuteScript("ATLeaveInTransactionID := table { row { BeginApplicationTransaction() ID } };");
-			// This batch runs in the implicit transaction it began, which stays open because implicit transactions are off when the batch ends
+			// A transaction spans the batches after it only once implicit transactions are off: with them on, the engine commits
+			// back down to the depth each batch started at, so a standalone BeginTransaction() would end with its own batch
 			ExecuteScript("SetUseImplicitTransactions(false);");
 			ExecuteScript("BeginTransaction();");
 			ExecuteScript("JoinApplicationTransaction(ATLeaveInTransactionID[].ID, false);");
@@ -48,9 +49,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(Process.ApplicationTransactionID, Is.Not.EqualTo(Guid.Empty));
 			ExecuteScript("if not exists (ATLeaveInTransaction) then raise Error('The refused leave discarded the application transaction''s work.');");
 
-			// The transaction SetUseImplicitTransactions left open now holds the insert
-			ExecuteScript("CommitTransaction();");
-			AssertLeaveRefused(() => ExecuteScript("LeaveApplicationTransaction();"));
+			// The transaction the process opened holds the insert, and it is the only one left to end
 			ExecuteScript("CommitTransaction();");
 
 			ExecuteScript("SetUseImplicitTransactions(true);");
@@ -142,8 +141,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ExecuteScript("JoinApplicationTransaction(ATCommitOutsideTransactionID[].ID, false);");
 			ExecuteScript("insert row { 1 ID } into ATCommitOutsideTransaction;");
 			ExecuteScript("LeaveApplicationTransaction();");
-			// Not SetUseImplicitTransactions(false): its own batch's implicit transaction would stay open
-			Process.ProcessInfo.UseImplicitTransactions = false;
+			ExecuteScript("SetUseImplicitTransactions(false);");
 			ExecuteScript("CommitApplicationTransaction(ATCommitOutsideTransactionID[].ID);");
 			ExecuteScript("if not exists (ATCommitOutsideTransaction) then raise Error('The application transaction commit lost the insert.');");
 		}

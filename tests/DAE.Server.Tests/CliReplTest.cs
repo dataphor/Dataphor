@@ -237,17 +237,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			string directory = NewInProcessDirectory("CliReplTransaction");
 			try
 			{
-				// SetUseImplicitTransactions(false) is what leaves a transaction open across submissions, and
-				// BeginTransaction() alone is not: the engine wraps each statement in an implicit transaction and
-				// EndTransactionalCall commits back down to the depth the statement started at, so a standalone
-				// BeginTransaction() is committed the moment its own statement ends. With the implicit transactions
-				// turned off, the implicit transaction that was begun for that very statement is the one left open.
+				// BeginTransaction() alone does not leave a transaction open across submissions: the engine wraps each
+				// statement in an implicit transaction and EndTransactionalCall commits back down to the depth the
+				// statement started at, so a standalone BeginTransaction() is committed the moment its own statement
+				// ends. SetUseImplicitTransactions(false) is what stops that, each submission then being a statement
+				// the engine opens no transaction of its own for, so the next BeginTransaction() is the prompt's to end.
 				Invocation left =
 					Invoke
 					(
 						directory,
 						"CliReplTransaction",
 						"SetUseImplicitTransactions(false);",
+						"BeginTransaction();",
 						"create table ReplInTransaction { ID : Integer, key { ID } };",
 						"\\q"
 					);

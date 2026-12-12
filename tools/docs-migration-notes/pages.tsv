@@ -35,7 +35,7 @@ docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d4502b494c
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	8bb1ade126ce	A statement plan the caller compiled once with
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d691c4cb8711	A query plan an application prepared once with
 docs/migration-notes/d4-transactions.md	57dcc478884b	Distributed (DTC) transactions are not supported: setting `UseDTC`
-docs/migration-notes/d4-transactions.md	39442bf6c220	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
+docs/migration-notes/d4-transactions.md	640530eee073	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
 docs/migration-notes/d4-transactions.md	1925d78940b4	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with
 docs/migration-notes/d4-transactions.md	8d3c2cf91525	Rolling back a transaction begun at isolation level
 docs/migration-notes/d4-transactions.md	8631b8bdee68	`SetObjectOwner` on a name that resolves to no
@@ -51,6 +51,7 @@ docs/migration-notes/d4-transactions.md	99b8a9714054	A session may do no further
 docs/migration-notes/d4-transactions.md	37b374204d60	A rolled-back change to the settings of a
 docs/migration-notes/d4-transactions.md	f532c40f299a	Rolling back the creation of a session operator
 docs/migration-notes/d4-transactions.md	ef4aa1d75640	`System.CreateServer` and `System.CreateRight` are now created in a
+docs/migration-notes/d4-transactions.md	95e26f6ad9fb	A statement that switches the engine's per-statement transactions off
 docs/migration-notes/d4-values.md	52493536092b	A table assignment (`MyTable := <expression>`) evaluates its
 docs/migration-notes/d4-values.md	7f7e2b1c5d6c	Assigning to a variable of a type the
 docs/migration-notes/d4-values.md	1480d34c7b81	An operator that returns a result and whose
@@ -71,7 +72,7 @@ docs/migration-notes/catalog-and-libraries.md	56d432b6ae6b	No test library creat
 docs/migration-notes/catalog-and-libraries.md	ce5fcb570327	A transaction holds the catalog store's write lock
 docs/migration-notes/catalog-and-libraries.md	da2f659d74f4	The D4 `System` library is version 4.0.0.0 (it
 docs/migration-notes/catalog-and-libraries.md	ad111829829b	A library's assembly gets its private managed and
-docs/migration-notes/catalog-and-libraries.md	12d50afb6428	`DropLibrary` - and a `delete` against the `System.Libraries`
+docs/migration-notes/catalog-and-libraries.md	7ec47f10e21a	`DropLibrary` - and a `delete` against the `System.Libraries`
 docs/migration-notes/catalog-and-libraries.md	6d02d3c525c1	A catalog built from scripts has one client
 docs/migration-notes/catalog-and-libraries.md	982373f1682f	`AttachLibrary(name, directory)` raises error 113252, "Library "{0}" cannot
 docs/migration-notes/catalog-and-libraries.md	b107b6438fdb	The server-state script carries the rights an administrator

@@ -96,7 +96,7 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 		
 		private int _implicitCallDepth;
-		/// <summary>The depth of the transactional call that began this transaction implicitly and will end it, counting the outermost call as 1; 0 for a transaction begun explicitly, or begun implicitly by a call that ended without ending it.</summary>
+		/// <summary>The depth of the transactional call that began this transaction implicitly and will end it, counting the outermost call as 1; 0 for a transaction begun explicitly, or begun implicitly by a call whose commit-or-roll-back block threw and so left it open.</summary>
 		public int ImplicitCallDepth
 		{
 			get { return _implicitCallDepth; }

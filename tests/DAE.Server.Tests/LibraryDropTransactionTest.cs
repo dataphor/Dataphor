@@ -10,28 +10,29 @@ using NUnit.Framework;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// DropLibrary refuses inside a transaction the session opened itself (113251), in the one shape of such a transaction that
-	/// nobody opens on purpose: the implicit transaction the engine leaves open because <c>SetUseImplicitTransactions(false)</c>
-	/// switched implicit transactions off during its own call.
+	/// DropLibrary refuses inside a transaction the session opened itself (113251), in the shape only a client can make: a
+	/// transaction opened by a top-level <c>BeginTransaction()</c> that spans the session's later calls.
 	/// </summary>
 	/// <remarks>
-	/// Why this is C# and not a D4 coverage script: the engine resets that transaction's ImplicitCallDepth - the stamp the
-	/// refusal reads - only for a *top-level* transactional call on the process (EndTransactionalCall), and the coverage harness
-	/// runs every script as a nested ExecuteScript inside one statement of its own, so a script never gets a top-level call. The
-	/// ordinary explicit transaction, opened with BeginTransaction() inside a block, is a script's to cover and lives in
-	/// LibraryAdministration.d4's error section; so does the positive half, every other DropLibrary in the library scripts,
-	/// which runs inside the harness's implicit transaction and must keep working.
+	/// Why this is C# and not a D4 coverage script: a transaction outlives the call that opened it only when implicit transactions
+	/// are off - with them on, the engine commits back down to the depth the statement started at, so a standalone
+	/// <c>BeginTransaction()</c> ends with its own statement - and switching them off takes a *top-level* transactional call on the
+	/// process, which the coverage harness never gives a script: it runs every script as a nested ExecuteScript inside one
+	/// statement of its own. The block-scoped explicit transaction, opened with BeginTransaction() inside a begin...end, is a
+	/// script's to cover and lives in LibraryAdministration.d4's error section, together with the displacement of 113104 and
+	/// 113196 and the drop that runs once the transaction is rolled back; so does the positive half, every other DropLibrary in
+	/// the library scripts, which runs inside the harness's implicit transaction and must keep working.
 	///
 	/// The case gets a session and process of its own rather than this fixture's, because it leaves implicit transactions
-	/// switched off and a transaction open on whatever process it runs on.
+	/// switched off and opens a transaction on whatever process it runs on.
 	/// </remarks>
 	[TestFixture]
 	public class LibraryDropTransactionTest : InProcessTestFixture
 	{
-		private const string LibraryName = "DropInLeftOpenTransaction";
+		private const string LibraryName = "DropInSessionTransaction";
 
 		[Test]
-		public void DropIsRefusedInTheTransactionLeftOpenByTurningImplicitTransactionsOff()
+		public void DropIsRefusedInATransactionThatSpansTheSessionsCalls()
 		{
 			Instance.ExecuteScript
 			(
@@ -48,10 +49,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 				try
 				{
-					// This statement runs in the implicit transaction of its own call; the engine ends implicit transactions only
-					// while they are on, so the transaction outlives the call and its stamp is reset to that of an explicit one.
+					// Each statement is a top-level transactional call of its own. With implicit transactions off, the transaction the
+					// second statement opens is nobody's to end but the session's, so it is still open for the drop to be refused in.
 					process.ExecuteScript("SetUseImplicitTransactions(false);");
-					Assert.That(process.TransactionCount, Is.EqualTo(1), "The premise of this case: turning implicit transactions off leaves its own transaction open.");
+					process.ExecuteScript("BeginTransaction();");
+					Assert.That(process.TransactionCount, Is.EqualTo(1), "The premise of this case: the transaction opened by its own statement spans the calls after it.");
 
 					Exception exception = Assert.Catch(() => process.ExecuteScript(String.Format("DropLibrary('{0}');", LibraryName)));
 					DataphorException error = FindError(exception, (int)Schema.SchemaException.Codes.CannotDropLibraryInExplicitTransaction);

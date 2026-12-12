@@ -470,9 +470,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					process.ExecuteScript(preamble);
 
-					// A preamble of SetUseImplicitTransactions(false) runs inside the implicit transaction of its own call, which the
-					// engine then leaves open (it ends implicit transactions only while they are on), so the script would run inside it
-					// and the objects it creates would be invisible to the other sessions and processes it starts.
+					// A guard, not a workaround: a call now ends the implicit transaction it began whatever the preamble did to the
+					// flag, so there is normally nothing here to commit. A preamble that opens a transaction of its own would leave
+					// the script running inside it, and the objects it creates invisible to the other sessions and processes it starts.
 					while (process.InTransaction)
 						process.CommitTransaction();
 				}

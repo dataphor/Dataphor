@@ -1393,7 +1393,7 @@ namespace Alphora.Dataphor.DAE.Server
 		// InTransaction
 		public bool InTransaction { get { return _transactions.Count > 0; } }
 
-		/// <summary>Whether a transaction open on this process was begun explicitly - by BeginTransaction rather than by the engine for a statement - counting an implicit transaction the engine has left open because implicit transactions were switched off during its call.</summary>
+		/// <summary>Whether a transaction open on this process was begun explicitly - by BeginTransaction rather than by the engine for a statement - counting an implicit transaction left open because the call that began it failed to end it.</summary>
 		/// <remarks>
 		/// Reads <see cref="ServerTransaction.ImplicitCallDepth"/>, which is 0 for exactly those two shapes, and not the nesting
 		/// count: a statement several transactional calls deep still runs in the one implicit transaction the outermost call began,
@@ -2425,7 +2425,24 @@ namespace Alphora.Dataphor.DAE.Server
 							ServerSession.Server.LogError(E);
 						}
 				
-				if (UseImplicitTransactions)
+				// The flag is read at the end of the call, so the statement that switches implicit transactions off used to abandon
+				// the transaction it had itself begun: it stayed open with nobody to commit it, and every later write on the
+				// process was rolled back when the process was disposed. A call ends the transaction it began, whatever the flag
+				// now says. The three conditions are the stamp test the finally block below already makes: BeginTransactionalCall
+				// stamps a transaction it begins implicitly with _transactionalCallDepth + 1 and then increments the depth, which
+				// this method decrements only after this block, so inside it the stamp of a transaction this call began equals the
+				// current depth; and an implicit transaction is only ever begun when no transaction is open, so it is level 0 and
+				// nestingLevel is 0 for the call that began it.
+				// NOTE: the loop commits every level above nestingLevel, so a compound statement that both switches the flag off
+				// and opens a transaction of its own - begin SetUseImplicitTransactions(false); BeginTransaction(); end; - has both
+				// levels committed rather than only the one it began implicitly. Level 0 cannot be ended without ending what is
+				// stacked on it, and committing is what the flag-on path does with the same shape; leaving level 0 open instead is
+				// the defect this guard fixes.
+				bool endsOwnImplicitTransaction =
+					(nestingLevel == 0) && (_transactions.Count > 0)
+						&& (_transactions[0].ImplicitCallDepth == _transactionalCallDepth);
+
+				if (UseImplicitTransactions || endsOwnImplicitTransaction)
 				{
 					Exception commitException = null;
 					while (_transactions.Count > nestingLevel)
@@ -2459,7 +2476,9 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 			finally
 			{
-				// An implicit transaction outlives its call when implicit transactions were switched off during the call; from here on it is an ordinary open transaction
+				// Residual path: a call now always ends the transaction it began, so an implicit transaction is still open here only
+				// if the commit-or-roll-back block above threw and left it in place. Nobody will end it on its own call's behalf
+				// again, so it becomes an ordinary open transaction, the session's to commit or roll back.
 				if ((nestingLevel == 0) && (_transactions.Count > 0) && (_transactions[0].ImplicitCallDepth == _transactionalCallDepth))
 					_transactions[0].ImplicitCallDepth = 0;
 				_transactionalCallDepth--;
