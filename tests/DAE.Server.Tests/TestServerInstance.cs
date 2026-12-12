@@ -35,6 +35,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public const string CatalogStoreClassName = TestInstanceLayout.CatalogStoreClassName;
 		public const string CatalogStoreConnectionString = TestInstanceLayout.CatalogStoreConnectionString;
 
+		/// <summary>The catalog store connection string with a two-minute lock wait, for the fixtures that change the schema from several sessions at once.</summary>
+		// NOTE: this is the starvation tail's headroom, not time the normal case spends: SQLite's busy wait is sleep-and-retry rather
+		// than a queue, so under sustained concurrent DDL a session can be passed over repeatedly and see 130103 with no transaction
+		// held long (the NOTE: at SQLiteStore.DefaultBusyTimeout and the 130103 bullet of docs/architecture/catalog-and-store.md). CI
+		// machines run these fixtures several times slower than a development machine and crossed the store's 30 s default there. What
+		// the longer wait costs: a store-lock deadlock introduced later hangs such a test two minutes per statement instead of failing
+		// in thirty seconds, so the Debug lock-order assertion in ServerCatalogDeviceSession.BeginStoreTransactions is what has to
+		// catch that shape early.
+		public const string ConcurrentCatalogStoreConnectionString = CatalogStoreConnectionString + ";BusyTimeout=120000";
+
 		/// <summary>Copies the named libraries from the runtime layout. None is valid: System is built in, and the server creates General.</summary>
 		public TestServerInstance(string name, params string[] libraryNames)
 			: this(name, librariesDirectory => TestEnvironment.CopyLibraries(librariesDirectory, libraryNames))

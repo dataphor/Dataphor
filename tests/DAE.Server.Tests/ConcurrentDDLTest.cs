@@ -58,13 +58,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			using (TestServerInstance instance = new TestServerInstance(nameof(ConcurrentDDLTest)))
 			{
-				// The one catalog-store write lock is held for about three quarters of this test's concurrent phase, and SQLite's busy wait is a
-				// sleep-and-retry rather than a queue, so a waiting session can be passed over repeatedly: the longest hold measured here is under
-				// half a second while the longest wait is nearly four. On a CI machine six times slower that starvation tail crossed the store's
-				// 30 s default and 16 of the run's 720 statements raised 130103, with no transaction held long. What this longer wait costs: a
-				// store-lock deadlock introduced later hangs here two minutes per statement instead of failing in thirty seconds, so the Debug
-				// lock-order assertion in ServerCatalogDeviceSession.BeginStoreTransactions is what has to catch that shape early.
-				instance.Server.CatalogStoreConnectionString = TestServerInstance.CatalogStoreConnectionString + ";BusyTimeout=120000";
+				// The one catalog-store write lock is held for about three quarters of this test's concurrent phase: the longest hold measured
+				// here is under half a second while the longest wait is nearly four. On a CI machine six times slower that starvation tail
+				// crossed the store's 30 s default and 16 of the run's 720 statements raised 130103, with no transaction held long.
+				instance.Server.CatalogStoreConnectionString = TestServerInstance.ConcurrentCatalogStoreConnectionString;
 				instance.Server.Start();
 
 				ConcurrentBag<string> created = new ConcurrentBag<string>();
