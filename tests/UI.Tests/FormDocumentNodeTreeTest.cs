@@ -42,20 +42,9 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string RootClassName = "FormInterface";
 
 		/// <summary>The counts the corpus has today, asserted so that a document which stops being discovered fails the run rather than shrinking it.</summary>
-		private const int ExpectedFormCount = 54;
+		private const int ExpectedFormCount = 52;
 
-		private const int ExpectedCustomizationCount = 26;
-
-		/// <summary>The three attributes the two excluded documents name on an element that has no property for any of them.</summary>
-		private static readonly string[] _searchMemberErrors =
-		{
-			"Member (title) not found for class (Alphora.Dataphor.Frontend.Client.Windows.Search)",
-			"Member (document) not found for class (Alphora.Dataphor.Frontend.Client.Windows.Search)",
-			"Member (lookupcolumnname) not found for class (Alphora.Dataphor.Frontend.Client.Windows.Search)"
-		};
-
-		private const string SearchMemberReason =
-			"its search element names title, document and lookupcolumnname, which Search has no property for; debt-security-stale-form-documents";
+		private const int ExpectedCustomizationCount = 24;
 
 		/// <summary>
 		/// The documents that do not deserialize cleanly, each with the text its errors must carry and the ticket that
@@ -63,15 +52,16 @@ namespace Alphora.Dataphor.UI.Tests
 		/// cannot outlive its defect.
 		/// </summary>
 		/// <remarks>
-		/// Both are content defects in a shipped library rather than port defects - each has a <c>&lt;search&gt;</c>
-		/// element carrying three attributes the search element has no property for, so the client drops them and opens
-		/// the form with an uncaptioned search box. It behaves the same way on .NET Framework.
+		/// Empty today: every document in the corpus deserializes with no errors at all, the last two that did not having
+		/// been withdrawn and corrected by debt-security-stale-form-documents. An entry belongs here for a document of a
+		/// shipped library that names an element or an attribute the client has nothing behind - a content defect in that
+		/// library rather than a port defect, so the client drops what it cannot read and opens the form without it, on
+		/// .NET Framework exactly as here. It is kept because the next such document will want it, and because
+		/// TheCorpusIsTheSizeItWas holds every entry against the tree.
 		/// </remarks>
 		private static readonly Dictionary<string, (string Reason, string[] Errors)> _exclusions =
 			new Dictionary<string, (string Reason, string[] Errors)>(StringComparer.OrdinalIgnoreCase)
 			{
-				{ "libraries/Security/Documents/GroupRightBrowse.dfd", (SearchMemberReason, _searchMemberErrors) },
-				{ "libraries/Security/Documents/RoleRightBrowse.dfd", (SearchMemberReason, _searchMemberErrors) }
 			};
 
 		private NodeTypeTable _nodeTypes;

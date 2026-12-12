@@ -54,12 +54,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// text the failure must carry. A file listed here must still fail to load, and fail in the recorded way - an entry
 		/// whose file now loads, or now fails differently, fails its case, so the list drains.
 		/// </summary>
-		// NOTE: a new entry carries a one-line reason, same shape as these; see ParserRoundTripCorpusTest.AllowList.
+		// NOTE: empty today - every customization of a carried library loads and merges. A new entry carries a one-line
+		// reason naming the ticket that owns the cause, and the text the failure must carry; see
+		// ParserRoundTripCorpusTest.AllowList for the shape.
 		private static readonly Dictionary<string, (string Reason, string Error)> Exclusions = new Dictionary<string, (string Reason, string Error)>(StringComparer.OrdinalIgnoreCase)
 		{
-			// Name table variables the Security library no longer creates (its Group table is commented out in Security.d4).
-			{ "Security.GroupRoleBrowse", ("names Security.GroupRole, which the library no longer creates; debt-security-stale-form-documents", "Unknown identifier \"Security.GroupRole\"") },
-			{ "Security.GroupDeviceUserBrowse", ("names Security.GroupDeviceUser, which the library no longer creates; debt-security-stale-form-documents", "Unknown identifier \"Security.GroupDeviceUser\"") },
 		};
 
 		/// <summary>Page types the Frontend.PageTypes table offers that the derivation engine does not build.</summary>

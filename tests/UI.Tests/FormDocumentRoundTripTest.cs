@@ -39,7 +39,7 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// The comparison is over the tree, not the text: the writer orders attributes its own way, so two documents that
 	/// differ as text can be the same form. <see cref="FrontendClientSerializationTest"/> records that reasoning at its
-	/// own round trip. No document in the corpus carries element text - measured over all 54 - but the comparer still
+	/// own round trip. No document in the corpus carries element text - measured over all 52 - but the comparer still
 	/// looks for it, because BOP reads none and a document that grew some would lose it with nothing reported.
 	/// </para>
 	/// <para>
@@ -146,17 +146,6 @@ namespace Alphora.Dataphor.UI.Tests
 					(
 						AddedUnmatchedDefaultVerdict,
 						new[] { "interface/column(RootColumn)/row(Row)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added" }
-					)
-				},
-				{
-					// The three attributes of their search element that Search has no property for were lost here until
-					// a save began writing back what the load could not read; see ASaveGivesBackWhatTheLoadCouldNotRead.
-					// FormDocumentNodeTreeTest still records the three load errors, which are unchanged: the load cannot
-					// read them any better than before, it just no longer deletes them.
-					"libraries/Security/Documents/GroupRightBrowse.dfd",
-					(
-						AddedUnmatchedDefaultVerdict,
-						new[] { "interface/column(RootBrowseColumn)/row(GridRow)/grid(Grid): the attribute usenaturalmaxwidth=\"False\" is added" }
 					)
 				},
 				{
@@ -320,8 +309,8 @@ namespace Alphora.Dataphor.UI.Tests
 				XDocument saved = new XDocument();
 				Serializer serializer = new Serializer();
 				// The designer's save hands the serializer what the load could not read, so that a document is not
-				// narrowed by a session that does not understand all of it; without this line the two Security documents
-				// below lose the three attributes their search element names.
+				// narrowed by a session that does not understand all of it. No document in the corpus needs it today, every
+				// one of them loading cleanly; ASaveGivesBackWhatTheLoadCouldNotRead is what holds the save to doing it.
 				serializer.UnreadContent = deserializer.UnreadContent;
 				serializer.Serialize(saved, root);
 
@@ -336,7 +325,7 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 			finally
 			{
-				// A node is a Disposable and this is 54 trees over the run, so each one is released rather than left to
+				// A node is a Disposable and this is 52 trees over the run, so each one is released rather than left to
 				// the collector, as the sibling fixture releases its own.
 				((IDisposable)root)?.Dispose();
 			}
@@ -352,9 +341,12 @@ namespace Alphora.Dataphor.UI.Tests
 		/// loaded in this session: its custom elements are exactly this.
 		/// </summary>
 		/// <remarks>
-		/// Synthetic rather than a document of the corpus, because the corpus has nothing like it: the only two documents
-		/// that load lossily - the two <c>libraries/Security</c> browse forms above - each lose three attributes of one
-		/// element and no elements at all. The three losses are covered in one document rather than three
+		/// Synthetic rather than a document of the corpus, because no document in the corpus loads lossily at all: the two
+		/// <c>libraries/Security</c> browse forms that used to were withdrawn and corrected by
+		/// debt-security-stale-form-documents, so this case is now the only thing holding a save to giving back what the
+		/// load could not read. It covers more than they did in any case - an unknown element, an unknown element nested
+		/// inside one that loads, an unknown attribute and a dangling object reference, where those two only ever lost
+		/// three attributes of one element and no elements at all. The losses are covered in one document rather than four
 		/// because position is half the assertion: the comparison this fixture does walks children in order, so an
 		/// unknown element that came back on the end rather than between the two siblings it sat between fails here.
 		/// </remarks>
@@ -425,7 +417,7 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>
 		/// A saved form's root element is <c>&lt;interface&gt;</c>, in no namespace. Asserted on its own rather than
-		/// left implicit in the 54 cases above: it rests on one attribute - <c>[PublishAs("Interface")]</c> on
+		/// left implicit in the 52 cases above: it rests on one attribute - <c>[PublishAs("Interface")]</c> on
 		/// <c>FormInterface</c>, which <c>Persistence.GetElementName</c> lower-cases - and were that attribute ever
 		/// lost, every form saved afterwards would be a document no reader could open.
 		/// </summary>
@@ -538,7 +530,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// The text an element carries, which a save cannot preserve: BOP reads attributes and child elements only
 		/// (<c>Deserializer.ReadObject</c> looks at nothing else), so an element's text is dropped the moment the
 		/// document is loaded and there is nothing left to write. No document in the corpus carries any - measured over
-		/// all 54 - and this is what notices the first one that does, rather than passing it silently.
+		/// all 52 - and this is what notices the first one that does, rather than passing it silently.
 		/// </summary>
 		private static void CompareText(XElement original, XElement saved, string path, List<string> differences)
 		{

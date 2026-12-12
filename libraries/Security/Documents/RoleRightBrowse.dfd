@@ -16,7 +16,7 @@
     <menu action="Refresh" bop:name="RefreshMenu" />
   </menu>
   <column bop:name="RootBrowseColumn">
-    <search title="Search" document="Derive('Security.RoleRights', 'OrderBrowse', 'Main.Name', 'Main.Role_Name', false)" lookupcolumnname="OrderName" source="RoleRights" hint="Search for a specific row." bop:name="MainSearch">
+    <search source="RoleRights" hint="Search for a specific row." bop:name="MainSearch">
       <searchcolumn title="Role_Name" columnname="Main.Role_Name" width="20" bop:name="MainSearchColumnMain.Role_Name" />
       <searchcolumn title="Right Name" columnname="Main.Right_Name" width="50" bop:name="MainSearchColumnMain.Right_Name" />
     </search>
