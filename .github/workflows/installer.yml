@@ -1,5 +1,6 @@
-# Builds the install image and the MSI in Release and uploads the MSI, and checks that every link in the
-# installed documentation resolves inside what is installed.
+# Builds the install image and the MSI in Release and uploads the MSI, checks that every link in the
+# installed documentation resolves inside what is installed, and checks the third-party licence notice
+# against what the image actually carries.
 #
 # This is the plan's "CI publishes the MSI" bullet of WS9. The tag-driven release workflow, which turns a
 # tag into a published release with the MSI attached to it, is release-checklist-and-changelog's and is a
@@ -105,6 +106,22 @@ jobs:
         run: |
           $image = dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir
           python tools/docs-link-check/check_links.py (Join-Path $image.Trim() 'docs')
+
+      # THIRD-PARTY-NOTICES.txt is written by hand, and this is what stops it falling behind what is
+      # built: a component that ships and is not disclosed, an entry for something that no longer
+      # ships, or a file in the image that nothing accounts for fails the run.
+      # tools/notices-check/README.md says why the notice is not generated instead. The checker needs
+      # the runtime layout's shipped-package manifest as well as the image, for the packages that
+      # reach a library folder and no program's .deps.json - the solution build above writes it.
+      #
+      # NOTE: this runs the checker and deliberately not its own unit tests
+      # (tools/notices-check/test_check_notices.py). debt-tool-tests-not-run-by-ci is adding one
+      # discovery-based step for every tools/*/test_*.py, and a hand-written step naming this one
+      # folder is the shape that ticket exists to replace.
+      - name: Third-party notices
+        run: |
+          $image = dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir
+          python tools/notices-check/check_notices.py $image.Trim()
 
       - name: Upload the MSI
         if: always()

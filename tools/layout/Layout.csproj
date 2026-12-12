@@ -101,6 +101,12 @@
     <PropertyGroup>
       <_DataphorLayoutRoot>$([MSBuild]::NormalizeDirectory('$(ArtifactsPath)', 'layout'))</_DataphorLayoutRoot>
       <_DataphorLayoutDirFull Condition="'$(DataphorLayoutDir)' != ''">$([MSBuild]::NormalizeDirectory('$(DataphorLayoutDir)'))</_DataphorLayoutDirFull>
+      <!--
+        The shipped-package manifest (written at the end of AssembleDataphorLayout below), beside the layout folder and
+        not in it: this project mirrors the layout, so a file inside it that the computed item list does not name is
+        deleted on the next build, and the install image's layout-superset comparison would see it too.
+      -->
+      <_DataphorShippedPackagesFile Condition="'$(DataphorLayoutDir)' != ''">$(_DataphorLayoutRoot)$([System.IO.Path]::GetFileName($(_DataphorLayoutDirFull.TrimEnd('\'))))-shipped-packages.txt</_DataphorShippedPackagesFile>
     </PropertyGroup>
     <Error Condition="'$(ArtifactsPath)' == '' or '$(_DataphorLayoutDirFull)' == '' or '$(_DataphorLayoutDirFull.ToUpperInvariant().StartsWith($(_DataphorLayoutRoot.ToUpperInvariant())))' != 'True' or '$(_DataphorLayoutDirFull.Length)' &lt;= '$(_DataphorLayoutRoot.Length)'"
            Text="DataphorLayoutDir '$(DataphorLayoutDir)' must be a folder inside '$(_DataphorLayoutRoot)'; the layout step deletes files there and refuses to work anywhere else." />
@@ -299,10 +305,47 @@
     <Delete Files="@(_DataphorLayoutStale)" />
     <RemoveDir Directories="@(_DataphorLayoutStaleLibraryFolder)" />
     <Message Importance="normal" Text="Runtime layout: $(_DataphorLayoutDirFull) (@(_DataphorLayoutTarget->Count()) files, @(_DataphorLibrary->Count()) libraries)" />
+
+    <!--
+      The shipped-package manifest: what tools/notices-check/check_notices.py needs and cannot read off a built product.
+      A file in a library folder does not record which package it came from, and the packages that reach *only* a library
+      folder (the ODBC, OLE DB, event-log and performance-counter providers, Newtonsoft.Json.Bson and the copy of
+      Newtonsoft.Json it brings) are named by no program's .deps.json either - so from the install image alone the notices
+      check can see that Libraries\ODBCConnection\System.Data.Odbc.dll is there but not that it is version 10.0.15. This
+      project knows: the SDK's publish metadata carries NuGetPackageId and NuGetPackageVersion on every package file.
+
+      Two kinds of line, and the tool's README states the format:
+
+        package <id>/<version>              one per distinct package version placed in a library folder
+        file <id>/<version>|- <path>        one per file placed in a library folder, <path> relative to Libraries\
+
+      The owner field comes before the path so that a file name containing a space still parses. A file this project
+      builds or copies out of the source tree has "-" for its owner. The three package item lists are the de-duplicated
+      ones the copy above uses, so the manifest names the files that were actually written rather than every candidate.
+    -->
+    <ItemGroup>
+      <_DataphorShippedPackageAll Include="@(_DataphorLibraryPackageWinX64->'%(NuGetPackageId)/%(NuGetPackageVersion)');@(_DataphorLibraryPackageWin->'%(NuGetPackageId)/%(NuGetPackageVersion)');@(_DataphorLibraryPackageGeneric->'%(NuGetPackageId)/%(NuGetPackageVersion)')" />
+    </ItemGroup>
+    <RemoveDuplicates Inputs="@(_DataphorShippedPackageAll)">
+      <Output TaskParameter="Filtered" ItemName="_DataphorShippedPackage" />
+    </RemoveDuplicates>
+    <ItemGroup>
+      <_DataphorShippedPackagesLine Include="# The packages whose files the runtime layout places in a library folder, and every file it places there." />
+      <_DataphorShippedPackagesLine Include="# Written by tools/layout/Layout.csproj and read by tools/notices-check/check_notices.py, whose README has the format." />
+      <_DataphorShippedPackagesLine Include="# Generated - do not edit." />
+      <_DataphorShippedPackagesLine Include="@(_DataphorShippedPackage->'package %(Identity)')" />
+      <_DataphorShippedPackagesLine Include="@(_DataphorLibraryPackageWinX64->'file %(NuGetPackageId)/%(NuGetPackageVersion) %(DataphorLibrary)\%(Filename)%(Extension)')" />
+      <_DataphorShippedPackagesLine Include="@(_DataphorLibraryPackageWin->'file %(NuGetPackageId)/%(NuGetPackageVersion) %(DataphorLibrary)\%(Filename)%(Extension)')" />
+      <_DataphorShippedPackagesLine Include="@(_DataphorLibraryPackageGeneric->'file %(NuGetPackageId)/%(NuGetPackageVersion) %(DataphorLibrary)\%(DataphorLayoutPath)')" />
+      <_DataphorShippedPackagesLine Include="@(_DataphorLibraryOutput->'file - %(DataphorLibrary)\%(DataphorLayoutPath)')" />
+      <_DataphorShippedPackagesLine Include="@(_DataphorLibrarySourceFile->'file - %(DataphorLibrary)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_DataphorShippedPackagesFile)" Lines="@(_DataphorShippedPackagesLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
   <Target Name="CleanDataphorLayout" AfterTargets="Clean" DependsOnTargets="_DataphorCheckLayoutDir">
     <RemoveDir Directories="$(_DataphorLayoutDirFull)" />
+    <Delete Files="$(_DataphorShippedPackagesFile)" />
   </Target>
 
 </Project>
