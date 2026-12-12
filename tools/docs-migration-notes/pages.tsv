@@ -253,6 +253,7 @@ docs/migration-notes/deployment-and-hosting.md	2842787a37d4	The tray configurati
 docs/migration-notes/deployment-and-hosting.md	add3b8f75f5e	The configuration utility's `app.config` is gone - it
 docs/migration-notes/deployment-and-hosting.md	c4f788b3c799	The instance editor's **catalog store class name** box
 docs/migration-notes/deployment-and-hosting.md	2f5603a11e03	An instance whose built-in `Admin` account has no
+docs/migration-notes/deployment-and-hosting.md	d94f20252a90	A hosted server can be run without writing
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	52d410816c07	The Windows service is registered by the service
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	324616eba447	Installing and uninstalling the Windows service no longer
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	140de03dfc1c	The installer puts the product in `%ProgramFiles%\Alphora\Dataphor 4\`,
@@ -262,7 +263,7 @@ docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	44aaf2
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	314e8b9db09f	The installation carries the licences of the third-party
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	072b15b9b620	The installer creates the Windows event-log source `Dataphor
 docs/migration-notes/command-line-tools.md	62f8e7c0d032	A new command-line program ships beside the existing
-docs/migration-notes/command-line-tools.md	fdb14d1d6bba	The `dataphor` command-line program gained a second group
+docs/migration-notes/command-line-tools.md	d3daa0fc5a0b	The `dataphor` command-line program gained a second group
 docs/migration-notes/command-line-tools.md	176b1ac615b9	The `dataphor` command-line program gained a third group
 docs/migration-notes/command-line-tools.md	472be63b9580	The `dataphor` command-line program gained a fourth group
 docs/migration-notes/command-line-tools.md	2a7689d34f1c	The `dataphor` command-line program gained an interactive D4

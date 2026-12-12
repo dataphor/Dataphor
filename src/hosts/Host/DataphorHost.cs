@@ -64,6 +64,68 @@ namespace Alphora.Dataphor.DAE.Service
 		/// <summary>The timestamp shape Server.LogMessage writes, so that the console window and the instance's log file read alike.</summary>
 		private const string LogTimestampFormat = "yyyy/MM/dd HH:mm:ss.ffff ";
 
+		/// <summary>The environment variable that turns a hosted server's logging off; the remarks say what it does not reach.</summary>
+		/// <remarks>
+		/// <para>
+		/// Read here, in the program both host executables are a <c>Main</c> over, and deliberately not in
+		/// <see cref="DataphorServiceHost.LoggingEnabled"/>'s default: a non-embedded in-process alias inside the Windows
+		/// client and the IDE hosts a server through that same property and leaves it at its default, so a default that
+		/// read the environment would turn a user's own in-process server silent as a side effect of a machine's
+		/// setting, and nobody asked for that. What asked for this is a server started from outside - a test run, a
+		/// container, an operator trying a configuration on a machine they do not want to leave marked - and those start
+		/// one of these two executables.
+		/// </para>
+		/// <para>
+		/// It is a variable rather than a switch because the command line these two programs take is the one 3.1 took
+		/// and existing scripts, shortcuts and service registrations depend on it (see <see cref="HostCommandLine"/>).
+		/// Not to be confused with DATAPHOR_TEST_LOGGING, which is the test suite's own diagnosis switch, is no part of
+		/// the product, and has the opposite sense.
+		/// </para>
+		/// </remarks>
+		public const string LoggingVariableName = "DATAPHOR_SERVER_LOGGING";
+
+		/// <summary>The two values that variable and the <c>dataphor server run --logging</c> switch take.</summary>
+		public const string LoggingOn = "on";
+		public const string LoggingOff = "off";
+
+		/// <summary>Whether a server should log, given one value of <see cref="LoggingVariableName"/>.</summary>
+		/// <param name="value">The value, which may be null; letter case and surrounding space do not matter.</param>
+		/// <param name="report">The one line to log about the decision, or null where there is nothing to say.</param>
+		/// <remarks>
+		/// A value that is not understood leaves logging on rather than failing the start: a server that loses its log
+		/// because of a typo in a machine's environment is worse than one that keeps it, and the reported line is what
+		/// keeps the mistake from being silent. Strictness belongs to the <c>dataphor server run --logging</c> switch,
+		/// which refuses a value outside the two.
+		/// <para>
+		/// The value is taken rather than read from the environment so that the cases that pin this behaviour need no
+		/// environment of their own.
+		/// </para>
+		/// </remarks>
+		public static bool LoggingEnabledFromValue(string value, out string report)
+		{
+			report = null;
+
+			string wanted = value == null ? String.Empty : value.Trim();
+			if ((wanted.Length == 0) || String.Equals(wanted, LoggingOn, StringComparison.OrdinalIgnoreCase))
+				return true;
+
+			if (String.Equals(wanted, LoggingOff, StringComparison.OrdinalIgnoreCase))
+			{
+				report = String.Format("Logging is off for this instance: the environment variable {0} is set to {1}, so no log file is written and no Windows event-log source is created.", LoggingVariableName, LoggingOff);
+				return false;
+			}
+
+			report = String.Format("The environment variable {0} is set to \"{1}\", which is neither {2} nor {3}, so this instance logs as usual. Set it to {3} to run without a log.", LoggingVariableName, wanted, LoggingOn, LoggingOff);
+			return true;
+		}
+
+		/// <summary>Whether a server should log, read from this process's environment.</summary>
+		/// <param name="report">The one line to log about the decision, or null where there is nothing to say.</param>
+		public static bool LoggingEnabledFromEnvironment(out string report)
+		{
+			return LoggingEnabledFromValue(Environment.GetEnvironmentVariable(LoggingVariableName), out report);
+		}
+
 		/// <summary>Runs the program. Returns 0 for a clean stop and 1 for a failure the program has reported.</summary>
 		public static int Run(string[] args)
 		{
@@ -129,10 +191,13 @@ namespace Alphora.Dataphor.DAE.Service
 		// revisit if a deployment turns up that registers the service without an instance name.
 		private static int RunServer(string instanceName)
 		{
+			string loggingReport;
+			bool loggingEnabled = LoggingEnabledFromEnvironment(out loggingReport);
+
 			IHost host;
 			try
 			{
-				host = BuildHost(instanceName, () => StartServer(instanceName));
+				host = BuildHost(instanceName, () => StartServer(instanceName, loggingEnabled), loggingReport, loggingEnabled);
 			}
 			catch (Exception exception)
 			{
@@ -160,10 +225,17 @@ namespace Alphora.Dataphor.DAE.Service
 		}
 
 		/// <summary>The program's own server: the named instance of this machine's instance list, started.</summary>
-		private static DataphorServiceHost StartServer(string instanceName)
+		private static DataphorServiceHost StartServer(string instanceName, bool loggingEnabled)
 		{
 			DataphorServiceHost serviceHost = new DataphorServiceHost();
 			serviceHost.InstanceName = instanceName;
+
+			// NOTE: this one property is the whole of what LoggingVariableName turns off, because the server's only log
+			// destinations are the instance's rolling log file and the Windows event log, and Server gates both on it. A
+			// second destination - a structured log, which backlog/feat-host-structured-logs holds - must be gated on it
+			// too, or an elevated run with logging off would start writing to the machine again.
+			serviceHost.LoggingEnabled = loggingEnabled;
+
 			serviceHost.Start();
 			return serviceHost;
 		}
@@ -182,6 +254,15 @@ namespace Alphora.Dataphor.DAE.Service
 		/// why this method is public: the repository has no InternalsVisibleTo convention to use instead.
 		/// </para>
 		/// </param>
+		/// <param name="loggingReport">
+		/// The one line to log about this server's logging decision, from <see cref="LoggingEnabledFromValue"/>, or null
+		/// where there is nothing to say. It reaches the host's own logger, so a console session reads it on standard
+		/// output and a Windows service in the Windows event log.
+		/// </param>
+		/// <param name="loggingEnabled">
+		/// Whether that decision left logging on. Read only to tell a warning from information - the decision itself is
+		/// the caller's to apply to the server it starts, which is where it can still be overridden.
+		/// </param>
 		// NOTE: accepted tradeoff - host-instance-directory added InstanceManager.InstanceDirectory and
 		// DATAPHOR_INSTANCE_DIRECTORY, so a test can now point Start() at an instance list of its own and the machine's list
 		// is no longer the reason this parameter exists; it is kept anyway and the plan paragraph that gave that as its
@@ -190,7 +271,7 @@ namespace Alphora.Dataphor.DAE.Service
 		// needs both (127.0.0.1 so that no case opens a port another machine can reach, logging off so that an elevated run
 		// does not create the Windows event-log source); and one case needs a start that throws, which a real server can only
 		// be made to do more slowly and less reliably. Revisit if those two properties ever move into the configuration.
-		public static IHost BuildHost(string instanceName, Func<DataphorServiceHost> startServer)
+		public static IHost BuildHost(string instanceName, Func<DataphorServiceHost> startServer, string loggingReport, bool loggingEnabled)
 		{
 			// HostBuilder, not Host.CreateDefaultBuilder: nothing here reads appsettings.json, environment-variable or
 			// command-line configuration, and the default builder would add all three plus providers this program does
@@ -208,10 +289,32 @@ namespace Alphora.Dataphor.DAE.Service
 						services =>
 						{
 							services.Configure<HostOptions>(options => options.ShutdownTimeout = ShutdownTimeout);
-							services.AddHostedService(provider => new DataphorHostedService(instanceName, startServer, provider.GetRequiredService<ILogger<DataphorHostedService>>()));
+							services.AddHostedService(provider => new DataphorHostedService(instanceName, startServer, provider.GetRequiredService<ILogger<DataphorHostedService>>(), loggingReport, LoggingReportLevel(loggingReport, loggingEnabled)));
 						}
 					)
 					.Build();
+		}
+
+		/// <summary>Builds the host for a caller with nothing to report about the server's logging.</summary>
+		/// <remarks>
+		/// The overload above documents both parameters; this is the shape the program had before
+		/// <see cref="LoggingVariableName"/> existed, kept because a caller that decides logging for itself - a host
+		/// application, or a test handing in a server of its own - has no line to log about the decision.
+		/// </remarks>
+		public static IHost BuildHost(string instanceName, Func<DataphorServiceHost> startServer)
+		{
+			return BuildHost(instanceName, startServer, null, true);
+		}
+
+		/// <summary>At what level the line about the logging decision is logged.</summary>
+		/// <remarks>
+		/// The only line reported with logging left on is the one about a value that was not understood, which is a
+		/// mistake in a machine's environment and so a warning; a deliberate off is information. Decided here so that
+		/// both programs that build a host say it the same way.
+		/// </remarks>
+		private static LogLevel LoggingReportLevel(string loggingReport, bool loggingEnabled)
+		{
+			return (loggingReport != null) && loggingEnabled ? LogLevel.Warning : LogLevel.Information;
 		}
 
 		/// <summary>
@@ -289,22 +392,37 @@ namespace Alphora.Dataphor.DAE.Service
 	/// </remarks>
 	internal sealed class DataphorHostedService : IHostedService
 	{
-		public DataphorHostedService(string instanceName, Func<DataphorServiceHost> startServer, ILogger logger)
+		public DataphorHostedService(string instanceName, Func<DataphorServiceHost> startServer, ILogger logger, string loggingReport, LogLevel loggingReportLevel)
 		{
 			_instanceName = instanceName;
 			_startServer = startServer;
 			_logger = logger;
+			_loggingReport = loggingReport;
+			_loggingReportLevel = loggingReportLevel;
 		}
 
 		private readonly string _instanceName;
 		private readonly Func<DataphorServiceHost> _startServer;
 		private readonly ILogger _logger;
+		private readonly string _loggingReport;
+		private readonly LogLevel _loggingReportLevel;
 
 		private DataphorServiceHost _serviceHost;
 
 		public Task StartAsync(CancellationToken cancellationToken)
 		{
 			_logger.LogInformation("Dataphor Server instance {InstanceName} is starting.", _instanceName);
+
+			// NOTE: accepted tradeoff - a Windows service running with logging off, on a machine where the server's
+			// event-log source does not exist, records nowhere why its instance has no Log folder: this host's only
+			// destinations are a console it has not got and an event-log provider it does not install where the source is
+			// absent (see AddEventLog). Weighed and kept, because the deployments that ask for logging off - a test run, a
+			// container - read a console, and an installed service has the source from the installer. Revisit if an
+			// operator is ever seen to meet a silent instance.
+			// Logged before the server starts, so that the decision is on the record even for a start that then fails.
+			if (_loggingReport != null)
+				_logger.Log(_loggingReportLevel, "{LoggingReport}", _loggingReport);
+
 			try
 			{
 				// Assigned only once the server is running: a start that fails has already stopped what it built, and

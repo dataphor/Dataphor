@@ -44,10 +44,6 @@ namespace Alphora.Dataphor.Cli
 		/// <remarks>Thirty seconds, which is what the tray configuration utility waits.</remarks>
 		private const int DefaultTimeoutInSeconds = 30;
 
-		/// <summary>The two values of <c>--logging</c>; the default is on, as a hosted server has always logged.</summary>
-		private const string LoggingOn = "on";
-		private const string LoggingOff = "off";
-
 		/// <summary>ERROR_SERVICE_EXISTS, which <c>install</c> reports with the name of the service that is in the way.</summary>
 		private const int ErrorServiceExists = 1073;
 
@@ -78,15 +74,20 @@ namespace Alphora.Dataphor.Cli
 		private static Command NewRunCommand()
 		{
 			Option<string> instance = NewInstanceOption();
+			// The two values are DataphorHost's, so that this switch and the environment variable below take the same
+			// vocabulary and it is spelled in one place.
 			Option<string> logging =
 				new Option<string>("--logging")
 				{
 					Description =
-						"Whether the hosted server writes its log: " + LoggingOn + " (the default) or " + LoggingOff
-							+ ". A logging server in an elevated session also creates the Windows event-log source \""
-							+ ServiceUtility.EventLogSource + "\" and writes to the Windows event log."
+						"Whether the hosted server writes its log: " + DataphorHost.LoggingOn + " (the default) or "
+							+ DataphorHost.LoggingOff + ". A logging server in an elevated session also creates the"
+							+ " Windows event-log source \"" + ServiceUtility.EventLogSource + "\" and writes to the"
+							+ " Windows event log. Left out, the environment variable "
+							+ DataphorHost.LoggingVariableName + " decides, which is how the shipped host executables"
+							+ " are told; given, this switch wins over it."
 				};
-			logging.AcceptOnlyFromAmong(LoggingOn, LoggingOff);
+			logging.AcceptOnlyFromAmong(DataphorHost.LoggingOn, DataphorHost.LoggingOff);
 
 			Command result =
 				new Command
@@ -253,12 +254,22 @@ namespace Alphora.Dataphor.Cli
 		{
 			TextWriter error = parseResult.InvocationConfiguration.Error;
 			string instanceName = InstanceNameOf(parseResult, instance);
-			bool loggingEnabled = parseResult.GetValue(logging) != LoggingOff;
+
+			// The switch wins where it was given, and the environment variable decides where it was not, so that this
+			// program and the two shipped host executables - which are the same DataphorHost and have only the variable -
+			// never disagree about the same environment. Nothing is reported about a decision the switch made: the caller
+			// typed it.
+			string loggingReport = null;
+			bool loggingEnabled;
+			if (parseResult.GetResult(logging) == null)
+				loggingEnabled = DataphorHost.LoggingEnabledFromEnvironment(out loggingReport);
+			else
+				loggingEnabled = parseResult.GetValue(logging) != DataphorHost.LoggingOff;
 
 			IHost host;
 			try
 			{
-				host = DataphorHost.BuildHost(instanceName, delegate { return StartServer(instanceName, loggingEnabled); });
+				host = DataphorHost.BuildHost(instanceName, delegate { return StartServer(instanceName, loggingEnabled); }, loggingReport, loggingEnabled);
 			}
 			catch (Exception exception)
 			{

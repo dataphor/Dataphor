@@ -153,7 +153,7 @@ Hosts the named instance in this console window, exactly as `DAEServer.exe -n <n
 dataphor server run --instance Reporting
 ```
 
-`--logging off` runs the instance without writing its log; the default is `on`. This is the one thing `DAEServer.exe` cannot be told. It matters in an elevated session, because a logging server also creates the Windows event-log source `Dataphor Server` and writes host messages to the Windows event log; with logging off it creates neither the source nor the instance's own `Log` folder.
+`--logging off` runs the instance without writing its log; the default is `on`. It matters in an elevated session, because a logging server also creates the Windows event-log source `Dataphor Server` and writes host messages to the Windows event log; with logging off it creates neither the source nor the instance's own `Log` folder. Left out, the switch takes its answer from the environment variable `DATAPHOR_SERVER_LOGGING`, which is how `DAEServer.exe` and `DAEService.exe` are told the same thing (see [Installing Multiple Instances](dataphor-service.md#installing-multiple-instances)); given, the switch wins over the variable.
 
 ### `dataphor server install` and `dataphor server uninstall`
 

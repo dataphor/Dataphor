@@ -42,6 +42,8 @@ One computer can run several Dataphor Server instances side by side, from one se
 
   Press Ctrl+C to stop it. `DAEServer.exe` is the same program under another name and takes the same switches.
 
+An instance can be run without writing its log, by setting the environment variable `DATAPHOR_SERVER_LOGGING` to `off` before starting either program. It takes `on` and `off`; unset, or set to `on`, a server logs as it always has. With logging off the instance writes no `Log` folder, and an elevated session creates no `Dataphor Server` event-log source and writes no Windows event-log entries — which is what it is for: trying a configuration out, or running a server from a script, on a computer that is to be left unmarked. A server whose logging the variable turned off says so as it starts, so an instance with no log says why it has none; so does one whose value was not understood, which logs as usual rather than refusing to start. The variable affects only the processes that have it set, and is inherited by the processes they start; the same decision is `--logging` on [`dataphor server run`](command-line-tools.md#dataphor-server-run), which wins over the variable where it is given.
+
 ## Instance Configuration
 
 A computer's Dataphor Server instances are listed in one file, `ServerConfigurations.config`. It is an XML file with one entry per instance, carrying that instance's settings as attributes. The Service Configuration Utility edits it, the Dataphor Server reads it when an instance starts, and it can be edited by hand with any text editor.
