@@ -38,7 +38,11 @@ Three steps need a person and cannot be automated, and they are marked **by hand
   ```
   grep -rn "| planned" docs/migration-notes.md docs/migration-notes/
   ```
-- [ ] The [repository README](../../README.md)'s *Status* section is still true. It is the first thing a visitor reads, nothing checks it, and each of its claims has gone stale at least once. The script figures are read off the test manifest rather than measured by a run - `python -c "import json,collections;m=json.load(open('tests/DAE.Server.Tests/coverage-manifest.json'));print(len(m),collections.Counter(e['status'] for e in m))"` - and the other bullets against the pages they cite, [the node type checklist](node-type-checklist.md) for the user-interface one. Re-date the figures to this release.
+- [ ] The [repository README](../../README.md)'s *Status* section is still true. It is the first thing a visitor reads, nothing checks it, and each of its claims has gone stale at least once. Check the bullets that cite a page against that page — [the node type checklist](node-type-checklist.md) for the user-interface one. The script figures are read off the test manifest rather than measured by a run: the first command below gives the total and the state of each script, the second how many of those scripts the 3.1 repository shipped, the rest being written for this port. Re-date the figures to this release — and if the two counts no longer fit the sentence's split, a script has been deleted and the bullet needs rewriting rather than re-dating.
+  ```
+  python -c "import json,collections;m=json.load(open('tests/DAE.Server.Tests/coverage-manifest.json'));print(len(m),collections.Counter(e['status'] for e in m))"
+  git ls-tree -r --name-only origin/master | grep -c Coverage.Scripts/Documents
+  ```
 
 ## 5. Tag and publish
 
