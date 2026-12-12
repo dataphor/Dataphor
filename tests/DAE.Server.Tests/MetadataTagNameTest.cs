@@ -29,7 +29,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// This cannot be a text search. "DAE." appears in a .d4 file for three unrelated reasons - a tag name, a .NET class
 	/// name the engine loads (<c>class "Alphora.Dataphor.DAE.Diagnostics.TestIndexNode"</c>) and prose in a comment - and
 	/// only the first is a tag. Measured 2026-12-12 over the 323 .d4 files in the trees below: 94 distinct "DAE."-prefixed
-	/// strings, of which 26 are tag names. A grep would report the other 68, and a check that cries wolf 68 times is a
+	/// strings, of which 27 are tag names. A grep would report the other 67, and a check that cries wolf 67 times is a
 	/// check someone turns off. So this fixture parses the D4 and looks at tag names only, which also means it never sees
 	/// the one in a comment - correct, because a comment is not a tag.
 	/// </para>
@@ -88,8 +88,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"Descriptive of a characteristic the compiler computes, not a switch it reads: the compiler sets " +
 				"Schema.Operator.IsBuiltin itself, from Instructions.Contains(Schema.Object.Unqualify(operatorName)), in " +
 				"src/engine/DAE/Compiling/Compiler.cs. The tag agrees with what it computes, which is what " +
-				"EveryIsBuiltinTagNamesAnInstruction asserts; 276 operator declarations in the shipped catalog scripts carry " +
-				"it (measured 2026-12-12), so recording it is the right answer rather than deleting them."
+				"EveryIsBuiltinTagNamesAnInstruction asserts; 265 operator declarations in the shipped catalog scripts carry " +
+				"it (measured 2026-12-12; a text search finds 276 occurrences, the other 11 inside commented-out declarations " +
+				"in libraries/SQLDevice/Documents/Register.d4), so recording it is the right answer rather than deleting them."
 			},
 		};
 
@@ -98,6 +99,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// Recorded rather than derived so that the set is readable here and a change to it is a change someone made on purpose. <see cref="TheRecognizedSetIsTheEngines"/> holds it against
 		/// <see cref="DeriveRecognizedTagNames"/> in both directions, so it cannot rot and cannot quietly widen.
 		/// </summary>
+		/// <remarks>
+		/// NOTE: nothing holds this set against docs/reference/tags.md, which the failure messages below tell an author to
+		/// edit: that page is the ported 3.x reference and documents 9 of these 68 names (measured 2026-12-12), so asserting
+		/// the two agree would fail on a gap this check did not make. If the page is ever completed, that assertion belongs here.
+		/// </remarks>
 		private static readonly string[] RecognizedTagNames =
 		{
 			// Quoted "DAE.<name>" literals in the engine's own C#, 48 of them. DAE.Initialization.StackDisplacement is the
@@ -303,8 +309,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				);
 
 				// The only files this fixture may pass over are the ones that are not whole D4 scripts, and that list is
-				// ParserRoundTripCorpusTest's, held against the tree there. An entry that lands outside the trees walked
-				// here would fail this arm: narrow it to the entries inside them rather than widening the walk.
+				// ParserRoundTripCorpusTest's, held against the tree there. Every entry of it is inside the four trees this
+				// fixture walks today.
+				// NOTE: an AllowList entry that lands outside those four trees fails this arm, since the set skipped here can
+				// then no longer equal the whole list; narrow it to the entries inside them rather than widening the walk.
 				Assert.That
 				(
 					corpus.Skipped,
@@ -531,7 +539,10 @@ create operator HandWritten() class ""X"" static tags { DAE.Initialization.Stack
 					Statement parsed;
 					try
 					{
-						parsed = new Parser().ParseScript(ReadSourceForParsing(path, relative), messages);
+						// Through ParserRoundTripCorpusTest's reader, so that the two SQL device SystemCatalog resources that are
+						// String.Format templates are formatted here as they are there - between them they carry over 1,300 "DAE."
+						// occurrences, so leaving them unparsed would leave most of the libraries tree unchecked.
+						parsed = new Parser().ParseScript(ParserRoundTripCorpusTest.ReadSourceForParsing(path, relative), messages);
 					}
 					catch (Exception exception)
 					{
@@ -549,20 +560,6 @@ create operator HandWritten() class ""X"" static tags { DAE.Initialization.Stack
 				scan.FilesPerTree.Add(tree, files);
 			}
 			return scan;
-		}
-
-		/// <summary>
-		/// The text to parse for this file: the file as it stands, or - for one of <see cref="ParserRoundTripCorpusTest.FormatTemplates"/>,
-		/// the two SQL device SystemCatalog resources in the owned trees - the file formatted with its own device's
-		/// argument list, which is the text that device executes. Between them they carry over 1,300 "DAE." occurrences,
-		/// so leaving them unparsed would leave most of the libraries tree unchecked.
-		/// </summary>
-		private static string ReadSourceForParsing(string absolutePath, string relativePath)
-		{
-			string source = File.ReadAllText(absolutePath, Encoding.UTF8);
-			if (!ParserRoundTripCorpusTest.FormatTemplates.TryGetValue(relativePath, out object[] arguments))
-				return source;
-			return String.Format(source, arguments);
 		}
 
 		/// <summary>Every tag in one parse tree, with the declaration each hangs on.</summary>
@@ -665,6 +662,12 @@ create operator HandWritten() class ""X"" static tags { DAE.Initialization.Stack
 		/// <c>ParserRoundTripCorpusTest.EnumerateD4Files</c>'s; this one takes an extension because the recognised set is
 		/// derived from .cs and checked against .d4.
 		/// </summary>
+		/// <remarks>
+		/// NOTE: accepted tradeoff - the second copy of that walk, kept because the two prune different things (that one
+		/// excludes .git, node_modules, external and tickets/.logs across the whole repository; this one walks four trees
+		/// that hold none of them) and parameterizing one walk over both policies reads worse than two short ones. The
+		/// suite's rule for a duplicated helper is <c>ReferenceSignatureGoldenTest.Excerpt</c>'s: unify at the third caller.
+		/// </remarks>
 		private static IEnumerable<string> EnumerateFiles(string root, string pattern)
 		{
 			// System.Collections.Generic.Stack in full: Alphora.Dataphor.DAE.Stack<T> is the engine's runtime stack and wins

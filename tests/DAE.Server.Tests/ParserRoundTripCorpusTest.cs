@@ -69,8 +69,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// site passes, faithfully, because the count has to cover the template's highest placeholder or String.Format
 		// throws - Oracle's call site passes two where the SQL Server and PostgreSQL ones pass four. The values
 		// themselves change nothing the parser sees beyond the substitution, so a placeholder device name is enough.
-		// Shared with MetadataTagNameTest, which has to format a template before it can read the tags in it.
-		internal static readonly Dictionary<string, object[]> FormatTemplates = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase)
+		private static readonly Dictionary<string, object[]> FormatTemplates = new Dictionary<string, object[]>(StringComparer.OrdinalIgnoreCase)
 		{
 			// libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLDevice.cs RegisterSystemObjectMaps:
 			// String.Format(text, Name, "false", IsMSSQL70, IsAccess)
@@ -350,7 +349,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// The text the corpus parses for this file: the file as it stands, or - for one of the <see cref="FormatTemplates"/>
 		/// - the file formatted with its own device's argument list, which is the text that device executes.
 		/// </summary>
-		private static string ReadSourceForParsing(string absolutePath, string relativePath)
+		/// <remarks>
+		/// Shared with <c>MetadataTagNameTest</c>, which parses the same files to read the tags in them: the rule for which
+		/// files are templates and what to format them with is one rule, and a second copy of it is the one that would rot.
+		/// </remarks>
+		internal static string ReadSourceForParsing(string absolutePath, string relativePath)
 		{
 			string source = File.ReadAllText(absolutePath, Encoding.UTF8);
 			if (!FormatTemplates.TryGetValue(relativePath, out object[] arguments))
