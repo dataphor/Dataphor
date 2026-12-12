@@ -1538,9 +1538,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 	// "True" and the same operator over the literal true gave "true"
 	// (bug-mssql-device-renders-values-as-text-the-engine-does-not).
 	// NOTE: both SQL devices register this class for System.ToString(System.Boolean), so the correction is here rather
-	// than in one device's script - the PostgreSQL device answered the same capitalised text. The SQL Server device also
-	// registers it for System.ToIString(System.Boolean), where the case cannot change the answer to an IString
-	// comparison - IString comparison folds case - but does change the text an application reads back.
+	// than in one device's script - the PostgreSQL device answered the same capitalised text. The SQL Server device's
+	// script names it a second time, for System.ToIString(System.Boolean), but that line sits inside the block comment
+	// that script's own NOTE describes - there is no System.IString scalar type in the catalog at all - so nothing
+	// registers it and no second map changes with this one.
 	public class SQLBooleanToString : SQLDeviceOperator
 	{
 		public SQLBooleanToString(int iD, string name) : base(iD, name) {}

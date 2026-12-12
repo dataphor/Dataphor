@@ -879,51 +879,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		/// <summary>The table the Guid case below writes, on the device under test.</summary>
-		private const string GuidTableName = "GuidColumnTest";
-
-		/// <summary>
-		/// The values the Guid case writes, each as the text its selector takes; the case's text column carries the same
-		/// text beside the Guid. Row 2 is written in upper case, which both sides must render in lower case; the rest are
-		/// an all-zero value, a value with the high bit of the first group set, and two ordinary ones.
-		/// </summary>
-		private static readonly (int Id, string Written)[] GuidRows =
-		[
-			(1, "1d00f663-1111-2222-3333-444455556666"),
-			(2, "1D00F663-AAAA-BBBB-CCCC-DDDDEEEEFFFF"),
-			(3, "00000000-0000-0000-0000-000000000000"),
-			(4, "80000000-0000-0000-0000-000000000001"),
-			(5, "12345678-91ab-cdef-abcd-0123456789ab")
-		];
-
-		/// <summary>The three maps that render a Guid as text, as D4 names them; each is applied to the Guid column.</summary>
-		private static readonly string[] GuidRenderings = [ "ReadValue", "ToString", "NameFromGuid" ];
-
-		/// <summary>
-		/// The three maps that make a Guid out of text, as D4 writes them over this case's own columns: the Value
-		/// representation's selector and write accessor, and the AsString representation's selector.
-		/// </summary>
-		private static readonly string[] GuidSelectors = [ "Guid(S)", "Guid.AsString(S)", "Guid.WriteValue(G, S)" ];
-
-		/// <summary>Creates the Guid table - a Guid column and the text of the same value beside it - and writes the rows.</summary>
-		private static string GuidTableCreation()
-		{
-			var rows = new string[GuidRows.Length];
-			for (int index = 0; index < GuidRows.Length; index++)
-				rows[index] = String.Format("row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }}", GuidRows[index].Id, GuidRows[index].Written);
-			return
-				String.Format
-				(
-					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, G : Guid, S : String static tags {{ Storage.Length = \"50\" }}, key {{ ID }} }};\r\n" +
-						"insert table {{ {3} }} into {1};\r\n",
-					DeviceLibraryName,
-					GuidTableName,
-					DeviceUnderTestName,
-					String.Join(", ", rows)
-				);
-		}
-
 		/// <summary>
 		/// Every map this device registers over a D4 <c>Guid</c> answers what the engine answers. Six maps: the three that
 		/// render a Guid as text, compared with the text the engine renders for the same value, and the three that make a
@@ -941,18 +896,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <em>operator does not exist: uuid = character varying</em> the moment the value is compared. Each map casts now.
 		/// </para>
 		/// <para>
-		/// Expectations are read from the engine rather than written here, for the reason the rendering case above gives at
-		/// length: a value in C# would be a second oracle beside the corpus, and this family is one where the corpus's own
-		/// expectation contradicts the engine - its NameFromGuid check wants the underscored form without the
-		/// <c>Object_</c> prefix that Schema.Object.NameFromGuid puts on it, and
-		/// device-corpus-expectations-the-engine-contradicts owns that ruling.
-		/// </para>
-		/// <para>
-		/// The selector half is probed through a restriction rather than a projection on purpose: an uncast character
-		/// column survived being read back as a Guid, because PostgreSQLGuid.ToScalar converts a string, so those three
-		/// maps were only wrong where the uuid type itself had to be used. Each probe is caught rather than left to raise,
-		/// so one statement the server refuses still reports every other map; <see cref="TestServerInstance.Evaluate"/>
-		/// gives each probe its own session and process, so a device transaction rolled back by one does not reach the next.
+		/// The values, the table and the probe itself are <see cref="DeviceGuidMapProbe"/>, shared with the sibling in
+		/// <see cref="LiveDeviceTest"/>; that is where the reason the expectations are read from the engine rather than
+		/// written in C# is recorded, and why the selector half is probed through a restriction rather than a projection -
+		/// an uncast character column survived being read back as a Guid, because PostgreSQLGuid.ToScalar converts a
+		/// string, so those three maps were only wrong where the uuid type itself had to be used. Each probe is caught
+		/// rather than left to raise, so one statement the server refuses still reports every other map;
+		/// <see cref="TestServerInstance.Evaluate"/> gives each probe its own session and process, so a device transaction
+		/// rolled back by one does not reach the next.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -961,37 +912,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			if (!TestEnvironment.PGSQLConfigured)
 				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a Guid back as text, and make one from text, through a PostgreSQL device"));
 
-			_instance.ExecuteScript(GuidTableCreation());
-			try
-			{
-				var disagreements = new List<string>();
-				foreach (var row in GuidRows)
-				{
-					foreach (var rendering in GuidRenderings)
-						DeviceMapComparison.CompareWithTheEngine
-						(
-							_instance,
-							disagreements,
-							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written),
-							String.Format("({0}.{1} add {{ {2}(G) Rendered }})[{3} by {{ ID }}].Rendered", DeviceLibraryName, GuidTableName, rendering, row.Id),
-							String.Format("{0}(Guid(\"{1}\"))", rendering, row.Written)
-						);
-					foreach (var selector in GuidSelectors)
-						DeviceMapComparison.CompareWithTheEngine
-						(
-							_instance,
-							disagreements,
-							String.Format("G = {0} over \"{1}\"", selector, row.Written),
-							String.Format("Count({0}.{1} where ID = {2} and G = {3})", DeviceLibraryName, GuidTableName, row.Id, selector),
-							String.Format("Count(table {{ row {{ {0} ID, Guid(\"{1}\") G, \"{1}\" S }} }} where ID = {0} and G = {2})", row.Id, row.Written, selector)
-						);
-				}
-				Assert.That(disagreements, Is.Empty, "a Guid map did not answer what the engine answers for the same value");
-			}
-			finally
-			{
-				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, GuidTableName));
-			}
+			Assert.That
+			(
+				DeviceGuidMapProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"a Guid map did not answer what the engine answers for the same value"
+			);
 		}
 
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
