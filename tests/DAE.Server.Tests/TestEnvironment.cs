@@ -402,7 +402,33 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// its evidence, which is the one thing these fixed names are for.
 		public static void EmptyMSSQLDatabase(string databaseName)
 		{
-			ExecuteOnMSSQL(MSSQLConnectionStringFor("master"), String.Format("if db_id('{0}') is null create database [{0}];", databaseName));
+			EmptyMSSQLDatabase(databaseName, null);
+		}
+
+		/// <summary>
+		/// <see cref="EmptyMSSQLDatabase(string)"/> for a pass that needs the database to sort and compare text in a
+		/// particular way: <paramref name="collation"/> is the SQL Server collation to create it with, or null for the
+		/// server's default.
+		/// </summary>
+		/// <remarks>
+		/// It applies to the create only, so a database an earlier run left behind keeps the collation it was made with - which
+		/// is why a caller that depends on the collation has to ask what it got rather than assume
+		/// (<see cref="MSSQLDatabaseComparesTextCaseSensitively"/>). Altering it in place instead would be the alternative,
+		/// and it is not worth the exclusive access that needs: the names these passes use are their own, so the only database
+		/// that can be found with the wrong collation is one a developer made by hand.
+		/// </remarks>
+		public static void EmptyMSSQLDatabase(string databaseName, string collation)
+		{
+			ExecuteOnMSSQL
+			(
+				MSSQLConnectionStringFor("master"),
+				String.Format
+				(
+					"if db_id('{0}') is null create database [{0}]{1};",
+					databaseName,
+					collation == null ? String.Empty : " collate " + collation
+				)
+			);
 			ExecuteOnMSSQL
 			(
 				MSSQLConnectionStringFor(databaseName),
@@ -447,6 +473,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				using (SQLCursor cursor = command.Open(SQLCursorType.Dynamic, SQLIsolationLevel.ReadCommitted))
 					return cursor.Next() && !cursor.IsNull(0) ? Convert.ToString(cursor[0]) : null;
 			}
+		}
+
+		/// <summary>
+		/// Whether <paramref name="databaseName"/> on the configured server tells two spellings differing only in case apart.
+		/// </summary>
+		/// <remarks>
+		/// Asked of the server rather than read off the collation name, because it is the property a pass depends on and the
+		/// name is only a proxy for it: the collation a database was created with can have been altered, and a pass that
+		/// needs case to matter and silently got a database where it does not would pass against the defect it is there to
+		/// catch. The comparison is of two literals, so it is the database's own default collation that answers.
+		/// </remarks>
+		public static bool MSSQLDatabaseComparesTextCaseSensitively(string databaseName)
+		{
+			return QueryMSSQL(MSSQLConnectionStringFor(databaseName), "select case when 'a' = 'A' then 0 else 1 end") == "1";
 		}
 
 		#endregion

@@ -104,6 +104,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// against a right one is the clearest statement of why that ruling is wanted.
 		/// </para>
 		/// <para>
+		/// bug-mssql-device-comparetext-does-not-ignore-case moved none of them, and that is the expected result rather than
+		/// a sign nothing happened: the corpus's CompareText check is 101, and on the case-insensitive collation this
+		/// database has it passed against the wrong map as well as against the right one. The same roll-up - 962 applicable,
+		/// 899 passing, 63 failing - was measured before and after that fix.
+		/// <see cref="TheDeviceComparesTextIgnoringCaseOnACaseSensitiveDatabase"/> is where that defect is caught, on a
+		/// database of its own.
+		/// </para>
+		/// <para>
 		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
 		/// table that used to be left in the database. Until bug-a-failed-device-query-breaks-the-next-statement, a query
 		/// the server refused left its cursor bound to the device session's connection and the statement after it died
@@ -889,6 +897,132 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CharacterCountTableName));
+			}
+		}
+
+		/// <summary>
+		/// The second database this pass puts a device's tables in: the same server, created with a case-sensitive collation.
+		/// </summary>
+		/// <remarks>
+		/// A database of its own because a collation belongs to a database, and because DataphorDeviceCoverage must stay as
+		/// it is: the corpus runs on it, and its recorded failure families are what a case-insensitive collation produces.
+		/// </remarks>
+		private const string CaseSensitiveDatabaseName = "DataphorDeviceCoverageCaseSensitive";
+
+		/// <summary>The collation that database is created with - the case-sensitive sibling of a stock installation's default.</summary>
+		/// <remarks>
+		/// SQL_Latin1_General_CP1_CS_AS rather than a Windows collation, because it differs from the
+		/// SQL_Latin1_General_CP1_CI_AS a stock SQL Server and every LocalDB instance default to in nothing but the CI/CS
+		/// letters: so the pass below changes one property of the database and not two.
+		/// </remarks>
+		private const string CaseSensitiveCollation = "SQL_Latin1_General_CP1_CS_AS";
+
+		/// <summary>The device the case-folding case creates, against <see cref="CaseSensitiveDatabaseName"/>.</summary>
+		private const string CaseSensitiveDeviceName = "CaseSensitiveDevice";
+
+		/// <summary>The table the case-folding case writes, on that device.</summary>
+		private const string CompareTextTableName = "CompareTextTest";
+
+		/// <summary>
+		/// A <c>CompareText</c> this device evaluates says that two spellings differing only in case are the same text, which
+		/// is what the engine says for the same pair - on a database whose collation says they are different text.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-mssql-device-comparetext-does-not-ignore-case, and the sibling of
+		/// <see cref="LivePGSQLDeviceTest.TheDeviceComparesTextIgnoringCase"/>. D4 has two text comparisons: iCompare and its
+		/// relatives are ordinal and case-sensitive, and CompareText is ordinal <em>ignoring case</em> - Globalization.d4 in
+		/// TestFramework.Coverage.Scripts states that rule and pins it on the engine. This device mapped CompareText onto
+		/// SQLDevice.SQLCompare, the plain comparison the database answers with its own collation, so a CompareText the
+		/// device evaluated answered -1 for "Alphora" against "ALPHORA" where the engine answers 0. The map folds both sides
+		/// with T-SQL's Upper now.
+		/// </para>
+		/// <para>
+		/// <b>Why this one case needs a database of its own.</b> On the collation a stock SQL Server and every LocalDB
+		/// instance default to, SQL_Latin1_General_CP1_CI_AS, the plain comparison ignores case too - so the wrong map gave
+		/// the right answer and a case on DataphorDeviceCoverage would have passed against it. Measured 2026-12-12 on SQL
+		/// Server 2016 LocalDB, driving the engine over a copied library folder: CompareText over two columns of a table on
+		/// this device answered 0 for that pair on a CI database both before and after the fix, and -1 before and 0 after on
+		/// a database differing only in holding SQL_Latin1_General_CP1_CS_AS. So the collation is the one thing this case
+		/// changes, and <see cref="TestEnvironment.MSSQLDatabaseComparesTextCaseSensitively"/> is asked rather than assumed:
+		/// a case that silently ran on a case-insensitive database would be a case that proves nothing.
+		/// </para>
+		/// <para>
+		/// One pair, because one behaviour is at stake: whether the comparison the device pushes folds case. What is
+		/// deliberately not pinned here is the magnitude - the engine answers the difference between the first differing
+		/// characters, so CompareText("Alphora", "Alp") is 4 on the engine and 1 through a device that answers the sign - and
+		/// the ordering, the folded values being ordered by the database's collation rather than by character code, which is
+		/// why CompareText("A_B", "ab") is 29 on the engine and -1 here. Both measured the same day, both unchanged by this
+		/// fix, and both belong to device-pushdown-comparison-and-order-semantics - which carries the measurement that the
+		/// shipped reference page, docs/reference/system-library/operators/System.CompareText.md, documents the result as
+		/// -1, 0 or 1, so the engine is the outlier on the magnitude rather than the device. A pair differing only in case is
+		/// the one comparison where no collation and no sign convention can excuse a difference.
+		/// </para>
+		/// <para>
+		/// The golden Query.Restrict.CompareText of <see cref="MSSQLDeviceTranslationGoldenTests"/> is the other half of the
+		/// guard and needs no server at all: it pins that the device really pushes the folded comparison down. Without it, a
+		/// device that quietly left CompareText to the engine would pass here against itself.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceComparesTextIgnoringCaseOnACaseSensitiveDatabase()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("compare text ignoring case through a SQL Server device"));
+
+			TestEnvironment.EmptyMSSQLDatabase(CaseSensitiveDatabaseName, CaseSensitiveCollation);
+			Assert.That
+			(
+				TestEnvironment.MSSQLDatabaseComparesTextCaseSensitively(CaseSensitiveDatabaseName),
+				Is.True,
+				String.Format
+				(
+					"the database {0} does not compare text case sensitively, so this case cannot see the defect it is for - drop it and let this pass create it with {1}",
+					CaseSensitiveDatabaseName,
+					CaseSensitiveCollation
+				)
+			);
+
+			// Three scripts rather than one, for the reason the fixture's own Registration gives: a device is started in a
+			// statement of its own so that its operator maps are committed before anything reads the catalog for them.
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n{1}\r\n",
+					DeviceLibraryName,
+					TestEnvironment.MSSQLDeviceDefinition(CaseSensitiveDeviceName, CaseSensitiveDatabaseName, "command")
+				)
+			);
+			_instance.ExecuteScript(String.Format("Diagnostics.EnsureDeviceStarted('{0}');\r\n", CaseSensitiveDeviceName));
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, S1 : String, S2 : String, key {{ ID }} }};\r\n" +
+						"insert table {{ row {{ 1 ID, \"Alphora\" S1, \"ALPHORA\" S2 }} }} into {1};\r\n",
+					DeviceLibraryName,
+					CompareTextTableName,
+					CaseSensitiveDeviceName
+				)
+			);
+			try
+			{
+				var disagreements = new List<string>();
+				DeviceMapComparison.CompareWithTheEngine
+				(
+					_instance,
+					disagreements,
+					"CompareText(\"Alphora\", \"ALPHORA\")",
+					String.Format("({0}.{1} add {{ CompareText(S1, S2) R }})[1 by {{ ID }}].R", DeviceLibraryName, CompareTextTableName),
+					"CompareText(\"Alphora\", \"ALPHORA\")"
+				);
+				Assert.That(disagreements, Is.Empty, "the device did not compare text the way the engine compares it");
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CompareTextTableName));
 			}
 		}
 

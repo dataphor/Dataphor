@@ -631,7 +631,37 @@ begin
 		    create operator System.Min(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Min" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Max(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.iAddition(System.String, System.String) class "SQLDevice.SQLAddition" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.CompareText(System.String, System.String) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
+			// CompareText is ordinal *ignoring case* where iCompare and its relatives in the block above are ordinal and
+			// case-sensitive - the engine's StringCompareTextNode is String.Compare(..., OrdinalIgnoreCase), and Globalization.d4
+			// in TestFramework.Coverage.Scripts pins the rule - so this map must not be folded back into that block.
+			// SQLDevice.SQLCompare, which it was mapped to, is that plain comparison and so answers with whatever collation the
+			// database has: measured 2026-12-12 on SQL Server 2016 LocalDB, CompareText over two columns of a table on this device
+			// answered 0 for "Alphora" against "ALPHORA" on a SQL_Latin1_General_CP1_CI_AS database and -1 on a
+			// SQL_Latin1_General_CP1_CS_AS one, where the engine answers 0 for both - so the old map was right only by accident of
+			// how the database happened to be configured.
+			// Upper rather than Lower, which is the one place this parts from the PostgreSQL device's otherwise identical map. There
+			// the two were measured to answer identically for every pair that could tell them apart; on SQL Server 2016 they do not.
+			// Of five pairs measured that distinguish them - U+00DF (German sharp s) against "SS", dotless U+0131 against "i",
+			// dotted capital U+0130 against "i", final sigma U+03C2 against capital U+03A3, and "Strasse" spelled with U+00DF
+			// against "STRASSE" - Upper agrees with the engine on whether the pair is the same text for three and Lower for two,
+			// measured against the NLS case table Directory.Build.props selects for every executable here (four and one under
+			// ICU, which only moves the final sigma). Upper is also the fold the engine's own OrdinalIgnoreCase performs, so it
+			// is the direction to be wrong in where the two disagree. Where it is wrong, concretely: Globalization.d4 pins on the
+			// engine that CompareText(Unicode({{ 305 }}), 'I') is not 0 - a dotless i is not an I - and the server's Upper makes
+			// those two the same text, so a CompareText over a device column answers 0 for that pair. No fold reproduces the
+			// engine's case table; folding buys D4's equality for cased ASCII and an approximation of it elsewhere, which is the
+			// same blocked ticket's territory as the sign and the ordering below.
+			// NOTE: folding both sides means a restriction or a join on this operator cannot use a plain index on the column.
+			// Nothing known indexes on CompareText, so the simple form is kept; a deployment that needs the index can add a
+			// computed column over Upper of the column and index that.
+			// What folding does not fix, and what was equally true of SQLCompare before it: this answers the sign where the engine
+			// answers the difference between the first differing characters (CompareText("Alphora", "Alp") is 4 there, 1 here), and
+			// the folded values are ordered by the database's collation rather than by character code, so even the sign can differ -
+			// CompareText("A_B", "ab") is 29 in the engine and -1 here. Both belong to
+			// device-pushdown-comparison-and-order-semantics, which carries the measurement that
+			// docs/reference/system-library/operators/System.CompareText.md documents the result as -1, 0 or 1 - the sign this map
+			// gives and not the difference the engine gives.
+			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when Upper({{0}}) = Upper({{1}}) then 0 when Upper({{0}}) < Upper({{1}}) then -1 when Upper({{0}}) > Upper({{1}}) then 1 else null end)", DAE.IsSystem = "true" }}, 
 			// Characters, not bytes, with trailing blanks counted - and T-SQL has no single function for that. DATALENGTH
 			// counts bytes, which is twice the characters now that a D4 String is an nvarchar column (MSSQLString), and LEN
 			// counts characters but drops trailing blanks. Appending a character before measuring is what stops LEN dropping
@@ -792,6 +822,10 @@ begin
 			create operator System.Min(System.IString) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Min" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Max(System.IString) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.iAddition(System.IString, System.IString) class "SQLDevice.SQLAddition" static tags {{ DAE.IsSystem = "true" }}, 
+			// Left on the plain comparison where the System.String map above now folds case, because the whole of this block
+			// assumes a case-insensitive database: IString is case-insensitive text, so iCompare, iEqual, iLess and their
+			// relatives above are case-insensitive operators mapped onto case-sensitive SQL just as this one is. Whatever
+			// restores the type has that to settle for every map here, not for this one alone.
 			create operator System.CompareText(System.IString, System.IString) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Length(System.IString) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Len" }} static tags {{ DAE.IsSystem = "true" }}, // This is not an exact mapping because the LEN operator in T-SQL excludes trailing blanks
 			create operator System.SubString(System.IString, System.Integer, System.Integer) class "MSSQLDevice.MSSQLSubString" static tags {{ DAE.IsSystem = "true" }}, 
