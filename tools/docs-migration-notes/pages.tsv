@@ -308,3 +308,4 @@ docs/migration-notes/catalog-and-libraries.md	7198d1b306d4	The `System.Internet`
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	3f88065340a8	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	82706e625e97	**`AlignedElement` owns what a control spends on its
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	852e9c6910c0	A long value in a PostgreSQL `text` column
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	85240b0e6b5b	A `CompareText` over two `String` values on a

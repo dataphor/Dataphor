@@ -110,8 +110,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// record "Object reference not set to an instance of an object". Three of them read a date or a time of day as
 		/// text, and what disagrees with the engine there is now the corpus's own recorded expectation rather than the
 		/// device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the family below
-		/// says what each of the three expectations claims. The sibling grouping for PostgreSQL is in
-		/// bug-pgsql-device-operator-coverage-failures, and <see cref="LivePGSQLDeviceTest"/> carries its families.
+		/// says what each of the three expectations claims. The sibling grouping for PostgreSQL was triaged by
+		/// bug-pgsql-device-operator-coverage-failures, whose conclusions now sit in the two blocked tickets
+		/// device-corpus-expectations-the-engine-contradicts and device-pushdown-comparison-and-order-semantics;
+		/// <see cref="LivePGSQLDeviceTest"/> carries the families that run asserts.
 		/// </para>
 		/// <para>
 		/// The failure count and the full attribution of every failure to a family are deliberately not asserted: the set

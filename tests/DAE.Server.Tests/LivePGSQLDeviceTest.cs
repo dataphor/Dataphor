@@ -266,60 +266,67 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// <para>
 		/// Measured 2026-12-11 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 769 pass and 167
-		/// fail (3 Type, 164 Operator)</b>. Two measurements came before it, both on the same cluster. The first, on
+		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 770 pass and 166
+		/// fail (3 Type, 163 Operator)</b>. Three measurements came before it, all on the same cluster. The first, on
 		/// 2026-12-10, was the first of the whole corpus and had 763 passing and 173 failing;
 		/// bug-pgsql-device-renders-dates-and-amounts-as-wrong-text corrected five rendering maps and four checks - 120,
 		/// 709, 990 and 991 - flipped to passing, leaving 767 and 169. Then
 		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast all six of the maps over a D4 Guid, and 227
-		/// (System.Guid.ReadValue) and 993 (System.ToString(Guid)) flipped as well. Until
-		/// debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query matched no operator
-		/// case at all, so what this fixture reported was 210 type cases and nothing whatever about how the device
-		/// translates an operator; the 726 operator cases are new coverage, and most of the failures below are theirs.
+		/// (System.Guid.ReadValue) and 993 (System.ToString(Guid)) flipped as well, leaving 769 and 167. Then
+		/// bug-pgsql-device-operator-coverage-failures made System.CompareText fold case, and 101 flipped, which is the
+		/// run above. Until debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query
+		/// matched no operator case at all, so what this fixture reported was 210 type cases and nothing whatever about
+		/// how the device translates an operator; the 726 operator cases are new coverage, and most of the failures below
+		/// are theirs.
 		/// </para>
 		/// <para>
-		/// The failures are not one per defect, and not every family below is a verdict on this device - the two families
-		/// in this paragraph are not, and nor are the three the recorded-expectation paragraph further down carries.
-		/// <b>104 of the 164 operator failures record "No transaction in progress for this process."</b> - each is a case
+		/// The failures are not one per defect, and no family below is a verdict on this device's translation any longer.
+		/// <b>104 of the 163 operator failures record "No transaction in progress for this process."</b> - each is a case
 		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
 		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
 		/// and the corpus's own enclosing commit raises. So the case's real outcome is unknown, and the cause is the
 		/// engine's transaction handling rather than the device:
 		/// bug-a-nested-transaction-is-not-reflected-at-the-database proposes reflecting a nested D4 transaction at the
-		/// database as a savepoint, which would let these 104 report what they actually found. <b>Two more are cases whose
-		/// own text cannot compile</b> - it names System.GroupName(String), which the engine does not have - which is the
-		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns. Those two are the only cases of that kind
-		/// with a pattern here, not the only ones there are; the paragraph below counts the rest.
+		/// database as a savepoint, which would let these 104 report what they actually found.
 		/// </para>
 		/// <para>
-		/// <b>That leaves 60 operator failures - 164 less those 104 - and they are the first operator coverage this device
+		/// <b>That leaves 59 operator failures - 163 less those 104 - and they are the first operator coverage this device
 		/// has ever had.</b> The subtraction is written out because the figure has been recorded as 58, as 60 and as 62
-		/// before now, each of them this arithmetic with a different set of families taken out first: 60 is the whole
-		/// remainder and is the figure to carry. Few of the 60 are verdicts on this device.
-		/// bug-pgsql-device-operator-coverage-failures triaged the same list case by case, each against what the engine
-		/// answers for the expression rather than against the recorded expectation, and put <b>34 of them on the corpus's
-		/// own side</b> - 12 whose text cannot compile or names something that is not there, and 22 whose recorded
-		/// expectation contradicts the engine - against <b>one wrong translation</b>, System.CompareText, which that
-		/// ticket fixes; the rest are the blocked question of whether a device owes the engine's answer. It carries every
-		/// case id and message and owns splitting what is left into one fix per family. Its partition and this fixture's
-		/// families are not the same partition and do not add to the same totals: a family here is one the run asserts a
-		/// pattern for, which is a smaller set. The largest of those is the 29 cases below, where the device pushes a
-		/// cast or an arithmetic operation into PostgreSQL, which does not apply D4's range.
+		/// before now, each of them this arithmetic with a different set of families taken out first: 59 is the whole
+		/// remainder and is the figure to carry. <b>None of the 59 is a verdict on this device's translation.</b>
+		/// bug-pgsql-device-operator-coverage-failures triaged all 66 of the original remainder case by case, each
+		/// against what the engine answers for the expression rather than against the recorded expectation, and found
+		/// <b>one wrong translation</b> - System.CompareText, which it corrected - against <b>34 on the corpus's own
+		/// side</b> (12 whose text cannot compile or names something that is not there, 22 whose recorded expectation
+		/// contradicts the engine, and device-corpus-expectations-the-engine-contradicts owns the ruling on all 34) and
+		/// <b>22 that are the blocked question of whether a device owes the engine's answer</b>
+		/// (device-pushdown-comparison-and-order-semantics: 19 where a value outside a D4 type's range reaches
+		/// PostgreSQL, which has no such range, and 3 where a comparison or an order is answered by the database's
+		/// collation). The remaining 3 of the 59 - 146, 148 and 717 - were device defects whose expectations are on the
+		/// corpus's own side as well, so the two tickets that corrected the device left the checks failing. That triage
+		/// and this fixture's families are not the same partition and do not add to the same totals: a family here is one
+		/// the run asserts a pattern for, which is a smaller set - 143 of the 166 failures, the 23 without a pattern
+		/// reaching the reader through the roll-up instead.
 		/// </para>
 		/// <para>
-		/// Five of the checks that fail on their own recorded expectation have a pattern below, pointed at
-		/// device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a device
-		/// ticket. Each was measured on 2026-12-11 with the device returning exactly what
-		/// the engine returns for the same value. They are 146 and 148, two sequences of the same
-		/// System.DateTime.ReadAsString operator with two different expectations, so no device can pass both; 798, which
-		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects ToString(Money) to render -$1.00 as
-		/// "-1.00" where the engine's own conversion is decimal.ToString("C") and gives "($1.00)"; and 717, which expects
-		/// NameFromGuid to give the underscored form of the Guid alone where the engine's own
-		/// Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes. Two device defects were in this
-		/// group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five maps that
-		/// rendered a date, a timestamp or an amount as text the engine does not render, and
+		/// Seventeen of the checks that fail on the corpus's own side have a pattern below - fourteen of the 34, and the
+		/// three whose device defect has been fixed and whose expectation is the corpus's as well - every one of them
+		/// pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a
+		/// device ticket. Each was measured on 2026-12-11 with the device returning exactly what the engine returns for
+		/// the same value, or with the check's own text failing to compile. Ten expect a refusal that neither the engine
+		/// nor the device gives: SubString, Insert and Remove with an index or a length at the end of the string (509, 724, 725,
+		/// 770, 772, 773) and ToInteger over a Decimal or a Money that has to be rounded (922, 923, 931, 932). Then 146
+		/// and 148, two sequences of the same System.DateTime.ReadAsString operator with two different expectations, so
+		/// no device can pass both; 798, which expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects
+		/// ToString(Money) to render -$1.00 as "-1.00" where the engine's own conversion is decimal.ToString("C") and
+		/// gives "($1.00)"; 717, which expects NameFromGuid to give the underscored form of the Guid alone where the
+		/// engine's own Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes; and 366 and 371, whose
+		/// own insert statements call System.GroupName(String), an operator the engine does not have. Two device defects
+		/// were in this group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five
+		/// maps that rendered a date, a timestamp or an amount as text the engine does not render, and
 		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast the six maps that crossed between a uuid and a character
-		/// string with no cast at all.
+		/// string with no cast at all. The third defect, System.CompareText, was not in this group - check 101's
+		/// expectation agreed with the engine all along - and that check passes now.
 		/// </para>
 		/// <para>
 		/// Of the 3 type failures, neither family is this device's translation: case 70 is a keyless table of Binary,
@@ -348,7 +355,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// What is deliberately <em>not</em> asserted is the number of failures, or that every failure falls in a family
-		/// here: 45 distinct messages were measured on 2026-12-11, several of them collation- or version-dependent, so a
+		/// here: 44 distinct messages were measured on 2026-12-11, several of them collation- or version-dependent, so a
 		/// count pinned to one cluster would fail on the next server this matrix is measured against. The roll-up carries
 		/// the counts and every failure line and is reported whole as a warning, so what a run found reaches the TRX
 		/// whether or not a pattern here names it.
@@ -376,11 +383,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"No transaction in progress for this process\.", RegexOptions.CultureInvariant)
 			),
 			(
-				// 29 operator cases: a value outside a D4 type's range that PostgreSQL accepts where the engine refuses it.
+				// 19 operator cases - 231, 462, 587 and the sixteen ToByte checks 866-869, 875-878, 888-891 and 895-898 -
+				// where a value outside a D4 type's range reaches PostgreSQL, which has no such range: a D4 Byte is a
+				// smallint there, so the cast or the arithmetic the device pushes answers 256 where the engine refuses it.
 				// Matched without regard to case because the corpus writes both "failed to throw on positive overflow" and
 				// "failed to throw on Negative Overflow".
-				"bug-pgsql-device-operator-coverage-failures",
-				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+				"device-pushdown-comparison-and-order-semantics",
+				new Regex(@"failed to throw on (?:positive overflow|negative overflow|numbers outside of the range)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
+			),
+			(
+				// 10 operator cases whose message is the same shape as the family above and whose owner is not: the corpus
+				// expects a refusal that the engine does not give either, so the device is not the disagreement. They are
+				// SubString, Insert and Remove with an index or a length at the end of the string (509, 724, 725, 770, 772,
+				// 773) and ToInteger over a Decimal or a Money that has to be rounded (922, 923, 931, 932). Two entries
+				// rather than one wider pattern, so that each half names the ticket that can actually resolve it.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"failed to throw on (?:index out of range|length out of range|Decimals unrepresentable|Moneys unrepresentable)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			),
 			(
 				// 3 operator cases - 146, 148 and 798 - whose recorded expectation is not what the engine renders; the
@@ -389,22 +407,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
 			),
 			(
-				// Case 996, the fourth of the same family and the one the pattern above cannot match - the corpus names a
-				// conversion failure after the conversion rather than after an accessor.
+				// Case 996, of the same family and the one the pattern above cannot match - the corpus names a conversion
+				// failure after the conversion rather than after an accessor.
 				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
 			),
 			(
-				// Case 717, the fifth of the same family: the corpus expects the underscored Guid without the Object_
-				// prefix Schema.Object.NameFromGuid puts on it, so correcting the map to the engine's answer
+				// Case 717, of the same family: the corpus expects the underscored Guid without the Object_ prefix
+				// Schema.Object.NameFromGuid puts on it, so correcting the map to the engine's answer
 				// (bug-pgsql-device-guid-maps-treat-a-uuid-as-text) left this check failing on its own expectation. The
 				// other two Guid checks that failed, 227 and 993, pass and have no pattern here.
 				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
 			),
 			(
-				// 2 operator cases whose own text names System.GroupName(String), an operator the engine does not have.
-				"test-pre-3-1-scripts-policy",
+				// Cases 366 and 371, of the same family: their own insert statements call System.GroupName(String), an
+				// operator the engine does not have, so the checks cannot run at all. Pointed at the device corpus's own
+				// ticket rather than at test-pre-3-1-scripts-policy, which ruled on the engine's coverage *scripts* and
+				// says in as many words that the device corpus - rows of a table, not scripts - was not covered by it.
+				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
 			)
 		];
@@ -960,6 +981,67 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			object fromEngine = _instance.Evaluate(throughTheEngine);
 			if (!Equals(fromDevice, fromEngine))
 				disagreements.Add(String.Format("{0}: the device answered \"{1}\" where the engine answers \"{2}\".", what, fromDevice, fromEngine));
+		}
+
+		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
+		private const string CompareTextTableName = "CompareTextTest";
+
+		/// <summary>
+		/// A <c>CompareText</c> this device evaluates says that two spellings differing only in case are the same text,
+		/// which is what the engine says for the same pair.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of the <c>CompareText</c> half of bug-pgsql-device-operator-coverage-failures. D4 has two text
+		/// comparisons: iCompare and its relatives are ordinal and case-sensitive, and CompareText is ordinal <em>ignoring
+		/// case</em> - Globalization.d4 in TestFramework.Coverage.Scripts states that rule and pins it on the engine. This
+		/// device mapped CompareText onto SQLDevice.SQLCompare, the plain comparison the database answers with its own
+		/// collation, so a CompareText the device evaluated answered -1 for "Alphora" against "ALPHORA" where the engine
+		/// answers 0. The map folds both sides with <c>lower()</c> now, which is also what flips the corpus's check 101.
+		/// </para>
+		/// <para>
+		/// One pair, because one behaviour is at stake: whether the comparison the device pushes folds case. What is
+		/// deliberately not pinned here is the magnitude - the engine returns the character difference, so
+		/// CompareText("Dataphor", "Alphora") is 3 on the engine and 1 through a device that normalises the sign, and the
+		/// corpus's check 101 records the sign. Settling that is the engine's and the corpus's business, and
+		/// device-pushdown-comparison-and-order-semantics owns whether a device owes the engine's answer at all. A pair
+		/// differing only in case is the one comparison where no collation and no sign convention can excuse a difference.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceComparesTextIgnoringCase()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("compare text ignoring case through a PostgreSQL device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, S1 : String, S2 : String, key {{ ID }} }};\r\n" +
+						"insert table {{ row {{ 1 ID, \"Alphora\" S1, \"ALPHORA\" S2 }} }} into {1};\r\n",
+					DeviceLibraryName,
+					CompareTextTableName,
+					DeviceUnderTestName
+				)
+			);
+			try
+			{
+				var disagreements = new List<string>();
+				CompareWithTheEngine
+				(
+					disagreements,
+					"CompareText(\"Alphora\", \"ALPHORA\")",
+					String.Format("({0}.{1} add {{ CompareText(S1, S2) R }})[1 by {{ ID }}].R", DeviceLibraryName, CompareTextTableName),
+					"CompareText(\"Alphora\", \"ALPHORA\")"
+				);
+				Assert.That(disagreements, Is.Empty, "the device did not compare text the way the engine compares it");
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CompareTextTableName));
+			}
 		}
 
 		/// <summary>The table the transaction-failure case below creates, qualified: Evaluate runs on a session with no default library.</summary>

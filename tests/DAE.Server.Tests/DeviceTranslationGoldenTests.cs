@@ -450,6 +450,19 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// one device.
 			new TranslationCase("Query.Restrict.NonASCIIStringLiteral", TranslationCaseKind.Query, @"Employee where Name = ""中文 αβγ Привет é"""),
 			new TranslationCase("Query.Restrict.Comparison", TranslationCaseKind.Query, "Employee where Salary > $1000.00"),
+			// A CompareText in a restriction, which is the shape that shows both whether the device pushes D4's
+			// case-insensitive text comparison and what it pushes. The pair this makes with the live fixture's
+			// TheDeviceComparesTextIgnoringCase is the guard rather than either half, for the reason Query.Extend.Guid
+			// gives at its own site: without a golden saying the device really does push the comparison into the server,
+			// a device that quietly left it to the engine would pass the live case against itself, because the engine's
+			// answer is what that case compares against. The defect it was added for is the CompareText arm of
+			// bug-pgsql-device-operator-coverage-failures - that device mapped CompareText onto SQLDevice.SQLCompare, the
+			// plain comparison the server answers with its own collation, so what it pushed did not ignore case at all;
+			// it folds both sides with lower() now. The SQL Server device still has the unfolded shape, an arm of
+			// bug-mssql-device-operator-coverage-failures that this golden is where to see: that server's default
+			// collation is case-insensitive, so the same map can look right on a casual test and still be wrong on a
+			// case-sensitive deployment.
+			new TranslationCase("Query.Restrict.CompareText", TranslationCaseKind.Query, @"Employee where CompareText(Name, ""alphora"") = 0"),
 			new TranslationCase("Query.Restrict.Precedence", TranslationCaseKind.Query, "Employee where (ID = 1) or ((ID = 2) and (Department_ID = 3))"),
 			new TranslationCase("Query.Restrict.Nil", TranslationCaseKind.Query, "Employee where IsNil(Department_ID)"),
 			// The three current-time operators in one restriction, because what has to be pinned is that neither device

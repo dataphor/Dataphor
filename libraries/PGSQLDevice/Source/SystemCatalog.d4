@@ -640,7 +640,23 @@ begin
 		    create operator System.Min(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Min" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Max(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.iAddition(System.String, System.String) static tags {{ Storage.TranslationString = "(({{0}})::varchar || ({{1}})::varchar)", DAE.IsSystem = "true" }},
-			create operator System.CompareText(System.String, System.String) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
+			// D4 has two text comparisons and they are not interchangeable: iCompare and its relatives, in the block
+			// above, are ordinal and case-sensitive, while CompareText is ordinal *ignoring case* - the engine's
+			// StringCompareTextNode is String.Compare(..., StringComparison.OrdinalIgnoreCase), and
+			// tests/libraries/TestFramework.Coverage.Scripts/Documents/Globalization.d4 states that rule and pins it. So
+			// this map must not be folded back into the iCompare block: until 2026-12-11 it was SQLDevice.SQLCompare, the
+			// plain comparison, and the device then answered that "Alphora" and "ALPHORA" are different text where D4 says
+			// they are the same (measured on PostgreSQL 16.2; device-coverage check 101). The shape below is SQLCompare's
+			// own case expression - equal, less, greater, else nil - over lower() of each side.
+			// NOTE: folding both sides means a restriction or a join on this operator cannot use a plain index on the
+			// column. Nothing known indexes on CompareText, so the simple form is kept; a deployment that needs the index
+			// can add an expression index over lower() of the column.
+			// Folding fixes equality and nothing else: the engine returns the character difference where this returns the
+			// sign (CompareText('Dataphor', 'Alphora') is 3 there, 1 here), and the folded strings are ordered by the
+			// database's collation rather than by character code, so even the sign can differ - measured on 16.2,
+			// CompareText('A_B', 'ab') is 29 in the engine and -1 here. Both were equally true of SQLCompare, and both are
+			// the question device-pushdown-comparison-and-order-semantics owns.
+			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when lower({{0}}) = lower({{1}}) then 0 when lower({{0}}) < lower({{1}}) then -1 when lower({{0}}) > lower({{1}}) then 1 else null end)", DAE.IsSystem = "true" }},
 			create operator System.Length(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "char_length" }} static tags {{ DAE.IsSystem = "true" }}, // Doesn't exclude trailing blanks
 			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})", DAE.IsSystem = "true" }}, 
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1)" }},
