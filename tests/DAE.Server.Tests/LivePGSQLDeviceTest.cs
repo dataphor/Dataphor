@@ -257,6 +257,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(DeviceProperty(LibraryDeviceName, "MajorVersion"), Is.EqualTo(reportedMajor), "the device did not determine the server's major version.");
 		}
 
+		// NOTE: the roll-up counts below are written out in three places that have to move together - this paragraph,
+		// AGENTS.md's PGSQL bullet, and docs/users-guide/dataphor-service.md - one per audience, and the review of
+		// bug-pgsql-device-operator-coverage-failures found the user's guide copy had drifted by three checks. Each copy
+		// carries the date it was measured, which is the only thing keeping a stale one honest. If a fourth copy ever
+		// wants writing, give the partition one owner and have the others point at it instead.
 		/// <summary>
 		/// The families of device-case failure this corpus still has against a PostgreSQL server, each with the ticket that
 		/// owns it and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest
@@ -1003,7 +1008,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// One pair, because one behaviour is at stake: whether the comparison the device pushes folds case. What is
 		/// deliberately not pinned here is the magnitude - the engine returns the character difference, so
 		/// CompareText("Dataphor", "Alphora") is 3 on the engine and 1 through a device that normalises the sign, and the
-		/// corpus's check 101 records the sign. Settling that is the engine's and the corpus's business, and
+		/// corpus's check 101 records the sign - as does the shipped reference page for the operator,
+		/// docs/reference/system-library/operators/System.CompareText.md, which documents the result as -1, 0 or 1, so the
+		/// corpus is not the only witness against the engine here. Settling that is the engine's business, and
 		/// device-pushdown-comparison-and-order-semantics owns whether a device owes the engine's answer at all. A pair
 		/// differing only in case is the one comparison where no collation and no sign convention can excuse a difference.
 		/// </para>
