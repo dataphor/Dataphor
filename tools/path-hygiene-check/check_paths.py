@@ -80,6 +80,11 @@ DRIVE_PATH = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:[\\/]")
 BUILD_SUFFIXES = (
     ".csproj", ".vbproj", ".vcxproj", ".wixproj", ".proj", ".props", ".targets",
     ".sln", ".slnx", ".slnf", ".user", ".pubxml",
+    # The installer's WiX sources belong here too: every file in the install image
+    # is named by a `Source` attribute in one of them, which is exactly where a
+    # hand-edited absolute path would sit. Measured 2026-12-12: the three tracked
+    # .wxs files hold no drive-letter path, so this adds coverage, not findings.
+    ".wxs", ".wxi",
 )
 
 # Host names the project's own documentation uses as a generic example, mapped to
@@ -95,13 +100,24 @@ PLACEHOLDER_HOSTS = {
 }
 
 # Repository-relative path prefixes excluded from the scan entirely, forward
-# slashes, each mapped to the reason it is excluded. Meant to stay empty: the
-# answer to a finding is to remove the path, not to exempt it. The one case this
-# was expected to need - the generic example paths in the vendored WiX 3.5
-# targets files - is gone, because installer-msi deleted that whole directory.
-# The mechanism stays because the alternative, the first time a vendored tree
-# with example paths is added, is weakening the patterns, which is much worse.
-EXEMPT_PREFIXES = {}
+# slashes, each mapped to the reason it is excluded. Nothing goes in here to make
+# a real leak pass: the answer to a finding is to remove the path. The case it was
+# expected to need - the generic example paths in the vendored WiX 3.5 targets
+# files - is gone, because installer-msi deleted that whole directory.
+#
+# The one entry is the file that cannot be written any other way. Prose about a
+# share path is written with its parts in angle brackets, which the patterns
+# cannot match, but a test *of* the patterns has to hold the real shape - so this
+# check's own test file is ten findings against itself, and the gate was red on
+# the commit that added it. Exempting that one file is what keeps its fixtures
+# readable as the literal shapes under test.
+# NOTE: the cost is that this is the only tracked file the gate never reads, and
+# it is the file most likely to be filled with host-name-shaped examples. Invent
+# the names in it; never paste a real one.
+EXEMPT_PREFIXES = {
+    "tools/path-hygiene-check/test_check_paths.py":
+        "this check's own fixtures, which have to hold the shapes it looks for",
+}
 
 # A NUL byte in this many leading bytes means the file is binary and is skipped.
 # NOTE: that makes a tracked UTF-16 text file invisible to this check, since every
@@ -150,9 +166,6 @@ class Report:
         self.files = 0          # text files scanned
         self.binary = 0         # tracked files skipped as binary
         self.exempt = []        # (prefix, reason) for each prefix that suppressed a file
-
-    def count(self, kind):
-        return sum(1 for finding in self.findings if finding.kind == kind)
 
     @property
     def errors(self):

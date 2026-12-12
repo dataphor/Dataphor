@@ -19,7 +19,8 @@ docs/x/y.md:33: network share path (\\<host>\<a>)                 an error
 src/windows/Z/Z.csproj:12: absolute path with a drive letter (C:\) an error
 legacy/a/b.cs: cannot read                                        an error: a tracked file that could not be opened
 no text files scanned                                            an error
-4034 files scanned, 360 skipped as binary, 0 findings             the summary
+tools/path-hygiene-check/test_check_paths.py: exempt (…)              not a finding: an exempted path
+4037 files scanned, 360 skipped as binary, 0 findings             the summary
 ```
 
 Exit code 0 when there is no finding, 1 when there is, 2 for a bad argument (a `--root` that is not a folder).
@@ -38,7 +39,7 @@ If `git` cannot be run, the root is not a work tree, or `git ls-files` fails, th
 
 Each tracked file is read as bytes. A NUL byte in the first 8 KiB means binary, and the file is skipped and counted in the summary. Otherwise it is decoded as UTF-8 with `errors="replace"` — the shapes being looked for are pure ASCII, so a replacement character can never hide one, and this avoids guessing at the encoding of the older ANSI-ish sources. A tracked file that cannot be opened at all is a `cannot read` finding and an error, because a file the gate could not open is a file it did not check. A file git still tracks but that is gone from the working tree - a deletion not yet staged - is one of those findings, so a local run while a file is pending deletion fails until the deletion is staged or committed; CI only ever sees committed trees, so this costs nothing there.
 
-Measured on the tree on 2026-12-12: `git ls-files` lists 4,395 entries — 4,034 text files, 360 binary files (images, icons, fonts, three DLLs inside the parked `legacy/` tree, and a handful of documents) and the one `tess` gitlink. The 4,034 read and scan in about a second.
+Measured on the tree on 2026-12-12: `git ls-files` lists 4,399 entries — 4,037 text files scanned, 360 binary files (images, icons, fonts, three DLLs inside the parked `legacy/` tree, and a handful of documents), the one `tess` gitlink and the one exempted file below. The 4,037 read and scan in about a second.
 
 ## The two shapes
 
@@ -55,7 +56,7 @@ The three matches on the tree today are all the generic example deployment addre
 
 ### An absolute path rooted at a drive letter — build files only
 
-`.csproj`, `.vbproj`, `.vcxproj`, `.wixproj`, `.proj`, `.props`, `.targets`, `.sln`, `.slnx`, `.slnf`, `.user` and `.pubxml`, compared case-insensitively — which is also how `.pubxml.user` is covered, through `.user`. `.pubxml` is in the list although nothing in the tree has one: it is where a publish wizard writes a deployment address for a web project, and the incident this tool guards against was that same wizard writing ClickOnce `PublishUrl` and `InstallUrl` properties straight into a `.csproj`.
+`.csproj`, `.vbproj`, `.vcxproj`, `.wixproj`, `.proj`, `.props`, `.targets`, `.sln`, `.slnx`, `.slnf`, `.user`, `.pubxml`, `.wxs` and `.wxi`, compared case-insensitively — which is also how `.pubxml.user` is covered, through `.user`. `.pubxml` is in the list although nothing in the tree has one: it is where a publish wizard writes a deployment address for a web project, and the incident this tool guards against was that same wizard writing ClickOnce `PublishUrl` and `InstallUrl` properties straight into a `.csproj`.
 
 A **single** letter before the colon is the whole trick, and it is what keeps `http:`, `https:` and `file:` out — those are what a build file is full of, every `xmlns="http://schemas.microsoft.com/…"`. Without that rule the same scan reports hundreds of matches, essentially all of them XML namespace declarations. With it, the build files measure clean today, so this arm needs no exemption.
 
@@ -68,11 +69,11 @@ Both are in the Configuration block of `check_paths.py`, both mapping the thing 
 | | What it holds | Today |
 |---|---|---|
 | `PLACEHOLDER_HOSTS` | Host names the project's own documentation uses as a generic example, compared case-insensitively because Windows host names are | One entry, for the ClickOnce example deployment address |
-| `EXEMPT_PREFIXES` | Repository-relative path prefixes, forward slashes, excluded from the scan entirely | **Empty, and meant to stay empty** |
+| `EXEMPT_PREFIXES` | Repository-relative path prefixes, forward slashes, excluded from the scan entirely | One entry, for this check's own test file |
 
 `PLACEHOLDER_HOSTS` is an allowlist of *placeholders*, which is not what the privacy rule forbids: the rule forbids writing down real internal names, and these are the project's own invented ones. Its one entry is tied to what the ClickOnce deployment documentation and `installer/clickonce/Publish-WindowsClient.ps1` use as their example, so changing the example there means changing this.
 
-`EXEMPT_PREFIXES` exists for a vendored tree whose own example paths are not this project's to edit — the one case it was expected to need, the generic paths in the vendored WiX 3.5 targets files, is gone, because `installer-msi` deleted that whole directory. The mechanism stays because the alternative, the first time such a tree is added, is weakening the patterns, which is much worse. The tests exercise it by passing their own configuration in.
+`EXEMPT_PREFIXES` was built for a vendored tree whose own example paths are not this project's to edit — the case it was expected to need, the generic paths in the vendored WiX 3.5 targets files, is gone, because `installer-msi` deleted that whole directory. Its one entry today is `test_check_paths.py`, the file that cannot be written any other way: prose about a share path is written with its parts in angle brackets, which the patterns cannot match, but a test *of* the patterns has to hold the real shape, so this check's own test file is ten findings against itself — and the gate was red on the commit that added it, which is how this was found. Exempting that one file is what keeps its fixtures readable as the literal shapes under test. Nothing else goes in the list: the answer to a real finding is to remove the path.
 
 ## When the check fails
 
@@ -86,8 +87,10 @@ Stated so that none of these is mistaken for coverage:
 
 - **A share on a single-character machine name.** The cost of the two-character host rule. Widening the host to one character re-admits every regular-expression character class in the tree, which is the worse trade.
 - **A UTF-16 text file**, which is skipped as binary because every ASCII character in one carries a NUL byte. No UTF-16 file is tracked today, so nothing readable is lost; one added later would need the binary rule extended rather than this gate trusted.
+- **A share path written with forward slashes** (`//<host>/<share>`), which Windows accepts in many places. Matching it means matching every URL and every C++ comment in the tree, so it is not looked for; the form a publishing wizard writes is the backslash one.
 - **A path split across two lines.** Scanning is line by line. A path a wizard wrote is on one line.
 - **A leak in a commit message** rather than in a tracked file. Nothing mechanical here can see it.
+- **Anything inside `tools/path-hygiene-check/test_check_paths.py`**, the one exempted file, which is also the file most likely to be filled with host-name-shaped examples. Invent the names in its fixtures; never paste a real one. The exemption prints on every run, so it is never silent.
 - **Any other inherited name.** A path-shaped check finds a path-shaped leak. A general audit of the tree for names belonging to outside parties needs a human reading it; `hygiene-scrub-inherited-identifiers` did one such pass, for one name.
 
 A finding inside a code fence or a code span in a document is still a finding, deliberately: the three live sites are inside code spans and are allowed by the placeholder host, not by where they sit.
