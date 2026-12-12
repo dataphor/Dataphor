@@ -287,7 +287,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// "live intent, broken text" category test-pre-3-1-scripts-policy owns.
 		/// </para>
 		/// <para>
-		/// <b>The remaining 60 operator failures each say what the case actually found</b>, and they are the first operator
+		/// <b>The remaining 62 operator failures each say what the case actually found</b>, and they are the first operator
 		/// coverage this device has ever had. bug-pgsql-device-operator-coverage-failures carries them grouped by family
 		/// with every case id and message, and owns splitting them into one fix per family; its own triage found that many
 		/// are the corpus's side rather than the device's. The largest family is the 29 cases below, where the device
@@ -299,9 +299,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// a timestamp or an amount as text the engine does not render, and what is left are four checks whose own
 		/// recorded expectations contradict the engine - 146 and 148, two sequences of the same
 		/// System.DateTime.ReadAsString operator with two different expectations, so no device can pass both; 798, which
-		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); and 996, which expects ToString(Money) to render "98.60"
-		/// where the engine's own conversion is decimal.ToString("C") and gives "$98.60". All four were measured on
-		/// 2026-12-11 with the device returning exactly what the engine returns, and
+		/// expects a twenty-four-hour 11:01:00 for Time(11,1,1); and 996, which expects ToString(Money) to render -$1.00
+		/// as "-1.00" where the engine's own conversion is decimal.ToString("C") and gives "($1.00)". All four were
+		/// measured on 2026-12-11 with the device returning exactly what the engine returns, and
 		/// device-corpus-expectations-the-engine-contradicts owns the ruling on the expectations. The two patterns below
 		/// are pointed there rather than at a device ticket for that reason.
 		/// </para>
@@ -744,6 +744,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// device renders both Money maps through a C# operator class rather than through a translation string.
 		/// </para>
 		/// </remarks>
+		// NOTE: this case and its sibling in LiveDeviceTest are the same loop over different column lists, written out
+		// twice. Factoring them into one helper was weighed and left here: the row values differ, the sibling has no
+		// Money column to cover yet, and this is the only one of the two a live run is available for on this machine.
+		// The moment to do it is the ToString(Money) arm of bug-mssql-device-operator-coverage-failures, which adds a
+		// Money column to the sibling and so pays for the duplication a second time.
 		[Test]
 		public void EveryRenderingMapReturnsTheTextTheEngineReturns()
 		{

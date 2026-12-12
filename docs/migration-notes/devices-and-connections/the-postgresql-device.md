@@ -1,6 +1,6 @@
 # Migration notes: The PostgreSQL device
 
-The PostgreSQL device itself - the library shipping again, what the current Npgsql driver changed, and the `Time` column. What column type the device declares for a D4 column, and what it makes of a table it did not create, are the column-type and schema-adoption pages beside this one; a change shared with the SQL Server device is on the parent page.
+The PostgreSQL device itself - the library shipping again, what the current Npgsql driver changed, the `Time` column, and what a `Date`, `DateTime` or `Money` reads back as when it is read as text. What column type the device declares for a D4 column, and what it makes of a table it did not create, are the column-type and schema-adoption pages beside this one; a change shared with the SQL Server device is on the parent page.
 
 Part of the [migration notes](../../migration-notes.md); that page is the index and says how to use these.
 

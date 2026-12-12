@@ -664,6 +664,13 @@ begin
 			// NOTE: like the SQL Server device's equivalent maps, all six spell AM and PM in English and assume the en-US
 			// ordering and separators, while the engine renders in the process culture; if an engine ever has to agree with
 			// a non-English culture, the culture has to reach all six.
+			// NOTE: the maps that go the other way - the AsString selectors and WriteAsString accessors further up, and
+			// ToDate/ToDateTime - parse with a bare ::date or ::timestamp cast, which reads "2/4/2004" by the server's own
+			// DateStyle: 4 February on a cluster set to MDY (the default under an English locale) and 2 April on one set to
+			// DMY, with no error either way. to_char takes no DateStyle, so the six maps here are unaffected, and the
+			// dependency predates this change - the engine has always rendered this ordering. What changed is that until
+			// now the device's own rendering was ISO, so text this device rendered and then parsed could not be misread.
+			// If a deployment ever runs a non-MDY DateStyle, the parse maps are where it shows (measured on 16.2).
 			create operator System.ToString(System.DateTime) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::timestamp, 'FMMM/FMDD/YYYY FMHH12:MI:SS AM')" }},
 			create operator System.ToString(System.Date) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char(({{0}})::date, 'FMMM/FMDD/YYYY')" }},
 			create operator System.ToString(System.Time) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "to_char({{0}}, 'FMHH12:MI:SS AM')" }},
