@@ -72,6 +72,10 @@ namespace Alphora.Dataphor.DAE.Language.SQL
 			AppendFormat(" )");
 		}
 		
+		// NOTE: money, boolean and hexadecimal values fall through to the base emitter, which writes them in D4
+		// syntax ($10.5, true, 0x1F) rather than SQL. Fine now, and measured: no SQL device builds a ValueExpression
+		// with those token types - the D4 compiler and the catalog emitter do, and neither sends its text to a
+		// database server. If a device ever pushes one of them down, this override has to handle it.
 		protected override void EmitValueExpression(ValueExpression expression)
 		{
 			if (expression.Value == null)

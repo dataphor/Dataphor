@@ -56,9 +56,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </remarks>
 	// Not [Parallelizable], for CoverageScripts' reasons - each case starts a server, and two engines in one process share
 	// the engine's static state - and for one of its own: the prototype's switch is process-wide, so a case that ran beside
-	// this fixture would be compiled too. The three fixtures in this assembly that are Parallelizable
-	// (CliOutputEncodingTest, MSSQLStoreConnectionStringTest, TerminalServiceUtilityTest) start no engine and prepare no
-	// plan, so they are unaffected; a new Parallelizable fixture that did would have to be checked against this.
+	// this fixture would be compiled too. The four fixtures in this assembly that are Parallelizable
+	// (CliOutputEncodingTest, MSSQLStoreConnectionStringTest, SQLTextEmitterTest, TerminalServiceUtilityTest) start no
+	// engine and prepare no plan, so they are unaffected; a new Parallelizable fixture that did would have to be checked
+	// against this.
 	[TestFixture]
 	public class CompiledScalarExpressionTest
 	{
