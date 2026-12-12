@@ -4,6 +4,8 @@ The bugs the port has found, each naming the workstream that fixes it. Cited by 
 
 Part of the [modernization plan](../modernization-plan.md); that page says how the register is used.
 
+NOTE: one asymmetry in what is here is observed rather than decided. The WS7 tickets that corrected a SQL device's *operator translation maps* - the five of the SQL Server operator arm and their PostgreSQL siblings - recorded each correction as an entry in [operators-pushed-into-a-device.md](../migration-notes/devices-and-connections/operators-pushed-into-a-device.md) and took no row here, while K51, a PostgreSQL *column-type* read accessor that truncated a value, took one. Nobody has ruled on where the line is; if a reader decides those maps belong here too, it is a batch of rows to add at once rather than a row the next such ticket owes.
+
 | # | Defect | Where | Status | Fix in |
 |---|---|---|---|---|
 | K1 | A static, non-thread-safe `D4TextEmitter` is shared by all catalog sessions; concurrent DDL interleaves the text of the object scripts written to the catalog store. Possible silent catalog corruption on any store. Each script is now emitted by its own emitter; `ConcurrentDDLTest` compares every stored script with its serial emission (16 sessions × 15 cycles; it failed in 6 of 6 runs on the shared emitter, as garbled stored scripts and "Destination is too short" from the shared `StringBuilder`). | `src/engine/Server/Device.Catalog/ServerCatalogDeviceSession.cs`, `ScriptPersistentObject`, `ScriptCatalogObject` | fixed | WS2 `port-catalog-emitter-race` |

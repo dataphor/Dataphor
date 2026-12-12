@@ -288,10 +288,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The bargain every live device fixture strikes with the corpus, in one place because each of them strikes the
 		/// same one: the run must account for every check that applied, both kinds of check must have applied, and what is
-		/// left must still fail in the families the fixture records - so a family that is fixed, or a new one in place of a
-		/// recorded one, is reported rather than absorbed. The whole roll-up reaches the result either way, as a warning
-		/// when the run is what the fixture recorded and in the failure otherwise, because the roll-up <em>is</em> the
-		/// result of the run.
+		/// left must still fail in the families the fixture records - so a family that is fixed is reported rather than
+		/// quietly matching nothing. A failure in a family nothing here records is <em>not</em> asserted, deliberately: see
+		/// the remarks on either fixture's own KnownFailureFamilies for why the set cannot be pinned to one server. The
+		/// whole roll-up reaches the result either way, as a warning when the run is what the fixture recorded and in the
+		/// failure otherwise, because the roll-up <em>is</em> the result of the run.
 		/// </summary>
 		/// <remarks>
 		/// The first four are what make the roll-up readable as a result rather than as a tail. A report that accounts for

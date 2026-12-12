@@ -265,8 +265,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// The families of device-case failure this corpus still has against a PostgreSQL server, each with the ticket that
 		/// owns it and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest
-		/// strikes: the corpus must fail, and fail in these ways, or the run fails - so a family that is fixed, or a new one
-		/// that appears in place of a recorded one, is reported rather than absorbed.
+		/// strikes: the corpus must fail, and fail in these ways, or the run fails - so a family that is fixed is reported
+		/// rather than quietly matching nothing. A failure in a family nothing here records is not asserted; the last
+		/// paragraph of the remarks says why.
 		/// </summary>
 		/// <remarks>
 		/// <para>
