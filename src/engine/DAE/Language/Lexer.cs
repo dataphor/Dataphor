@@ -621,6 +621,10 @@ namespace Alphora.Dataphor.DAE.Language
 									throw new LexerException(LexerException.Codes.InvalidNumericValue);
 								break;
 
+							// NOTE: this case overwrites the token type, so a money literal silently loses its '$' - $1e2 reads
+							// as the Float 100 and $1e2d as the Decimal 100, where $1d and $1.5d are refused by the 'D'/'d' case
+							// above.  3.1 read $1e2 the same way, and the shapes the scanner accepts are a D4 language surface an
+							// application may contain, so narrowing this needs a ticket that says so.
 							case 'E':
 							case 'e':
 								Advance();

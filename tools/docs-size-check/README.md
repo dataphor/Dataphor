@@ -63,11 +63,15 @@ libraries-and-class-loading.md (1,489) - four pages with no room for a sentence,
 text for one of them splits it first. devices.md was the fifth at 1,485 until
 bug-pgsql-device-boolean-column-is-an-integer had a sentence for it and did split it, moving the
 PostgreSQL-device paragraph to devices/postgresql-device.md: the parent is 1,082 and the child 628, which
-is what a split buys and what the four above are each worth doing for. Migration notes: d4-language.md
-(3,961, one sentence from the 4,000-word limit) and devices-and-connections.md (3,841), both growing with
-every landing entry; adopting-an-existing-schema.md is further off at 3,409, but its entries run 500 to
-900 words each, so it is two appends from the limit rather than ten. When one trips the check, split that
-page into a parent page beside a folder of the same name rather than raising it.
+is what a split buys and what the four above are each worth doing for. Migration notes, re-measured
+2026-12-11: the two pages this NOTE named as nearest their limit have both since been split rather than
+raised - devices-and-connections.md by bug-pgsql-device-renders-dates-and-amounts-as-wrong-text and
+d4-language.md by bug-a-decimal-literal-with-an-exponent-fails-to-compile, whose four prepared-plan
+entries moved to d4-language/prepared-plans-and-the-plan-cache.md - so no migration-notes page is now
+within 900 words of the limit, the largest being d4-language.md (3,100), the-postgresql-device.md (2,747)
+and devices-and-connections.md (2,726). Which page is nearest changes with every landing entry, so
+re-measure with --limit 0 rather than reading these figures. When one trips the check, split that page
+into a parent page beside a folder of the same name rather than raising it.
 ```
 
 `EXCEPTIONS` maps a page to the reason it is allowed over the limit. **It is empty, and is meant to stay empty.** It exists for a page whose length is not a choice — generated content, say — and an entry in it is a decision for a human to make, not a way past a red gate.

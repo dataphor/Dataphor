@@ -18,6 +18,7 @@ A running list of every change that an existing application, a deployment or a c
   - [Printed and scripted D4](migration-notes/d4-language/printed-and-scripted-d4.md): the D4 the server writes out rather than runs.
   - [Defaults, checks and handlers](migration-notes/d4-language/defaults-checks-and-handlers.md): a column's or a table's default, check and handler, and what a running form is told about them.
   - [D4 server links](migration-notes/d4-language/server-links.md): a connection to another Dataphor server, its settings and its link users.
+  - [Prepared plans and the plan cache](migration-notes/d4-language/prepared-plans-and-the-plan-cache.md): what a repeated statement, or a plan prepared once and used again, is answered from.
 - [D4 transactions and rights](migration-notes/d4-transactions.md): transactions, application transactions, isolation levels, rights, ownership.
 - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
 - [Catalog and libraries](migration-notes/catalog-and-libraries.md): the catalog store, `.d4l` descriptors, library registration and upgrade, library assemblies.
