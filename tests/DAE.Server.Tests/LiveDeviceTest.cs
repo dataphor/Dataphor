@@ -87,9 +87,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 895 pass and 67 fail (5 Type,
-		/// 62 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
-		/// operator case on either SQL device until that ticket corrected it.
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 901 pass and 61 fail (5 Type,
+		/// 56 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
+		/// operator case on either SQL device until that ticket corrected it. The six that moved from failing to passing
+		/// since the first measurement of the same day are bug-mssql-device-counts-bytes-where-d4-counts-characters': 614
+		/// (Length), 718 to 721 (PadLeft and PadRight) and 198 (EndsWith).
 		/// </para>
 		/// <para>
 		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
@@ -107,10 +109,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// (tickets/backlog/bug-a-doomed-sql-server-transaction-goes-unnoticed).
 		/// </para>
 		/// <para>
-		/// Of the 67, the families below match 40, and bug-mssql-device-operator-coverage-failures attributes the other 27
-		/// check by check and owns the final tidy-up of this list. About half of those mirror families the PostgreSQL device
-		/// has - a value outside a D4 type's range that the server accepts, bit shifts, outer joins, Guid - and the rest are
-		/// this device's own: EndsWith and StartsWith, PadLeft and PadRight, Length and a datediff overflow. Three read a
+		/// Of the 61, the families below match 40, and bug-mssql-device-operator-coverage-failures attributes the other 21
+		/// check by check and owns the final tidy-up of this list. Most of those mirror families the PostgreSQL device
+		/// has - a value outside a D4 type's range that the server accepts, bit shifts, outer joins, Guid - and what is left
+		/// of this device's own is a datediff overflow and the case-sensitivity halves of StartsWith (751, 752) and EndsWith
+		/// (199), which are the blocked pushdown question rather than work. Three read a
 		/// date or a time of day as text, and what disagrees with the engine there is the corpus's own recorded expectation
 		/// rather than the device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the
 		/// family below says what each of the three expectations claims. The sibling grouping for PostgreSQL was triaged by
@@ -587,6 +590,207 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RenderingTableName));
+			}
+		}
+
+		/// <summary>The table the character-counting case below writes, on the device under test.</summary>
+		private const string CharacterCountTableName = "CharacterCountTest";
+
+		/// <summary>The Unicode column of that table: a plain D4 String, which this device declares as an nvarchar.</summary>
+		private const string UnicodeColumnName = "S";
+
+		/// <summary>
+		/// The second column, the same D4 String declared as a varchar - the per-column escape hatch a deployment that does
+		/// not want Unicode storage uses (the Storage.NativeDomainName tag, read by SQLString.NativeDomainName). It is here
+		/// because it is the reason these maps cannot simply halve a byte count: this column holds one byte per character
+		/// where the other holds two.
+		/// </summary>
+		private const string SingleByteColumnName = "V";
+
+		/// <summary>
+		/// The values the character-counting case writes, each as the D4 String literal that selects it, with the second
+		/// operand each operator gets for that value.
+		/// </summary>
+		/// <remarks>
+		/// Each row is here for something a shorter list would not reach: a value padded wider than twice its own length
+		/// (every row), the empty string (4), a value with a trailing blank and a pattern that is nothing but a blank (6), a
+		/// value whose characters are two bytes each in the Unicode column and unrepresentable in the single-byte one (7), a
+		/// value whose suffix also occurs at its start (8, which is what no arithmetic over a found position can answer,
+		/// CharIndex reporting the first occurrence), a pattern that is the whole value plus a trailing blank (9, which
+		/// T-SQL's blank-padded comparison makes equal to the value unless the comparison defeats it), a pattern that is a
+		/// blank in the middle (10), and an empty pattern against a value that is not empty (11).
+		/// </remarks>
+		private static readonly (int Id, string Value, string Suffix, string Prefix, string Needle, bool NeedsUnicode)[] CharacterCountRows =
+		[
+			(1, "Alphora", "ora", "Alp", "pho", false),
+			(2, "I am your father", "father", "I am", "your", false),
+			(3, "A_B", "_B", "A_", "_", false),
+			(4, "", "", "", "", false),
+			(5, "Four", "Four", "Four", "Four", false),
+			(6, "ab ", " ", "a", "b", false),
+			(7, "\u4e2d\u6587 \u00e9", "\u00e9", "\u4e2d", "\u6587", true),
+			(8, "abcabc", "abc", "abc", "bc", false),
+			(9, "ab", "ab ", "ab ", "ab ", false),
+			(10, "a b", " b", "a ", " ", false),
+			(11, "xyz", "", "", "", false)
+		];
+
+		/// <summary>
+		/// Every expression the character-counting case asks of one value, as a format string whose {0} is either the column
+		/// name - which makes it the device's answer - or the value written as a literal, which makes it the engine's.
+		/// </summary>
+		/// <remarks>
+		/// The two pad widths are deliberate: 10 is wider than every value here and so reaches the padding arm, and 2 is
+		/// narrower than most and so reaches the arm that returns the value unchanged - the arm that compares the caller's
+		/// width with the value's length, which is where a byte count was being compared with a character count.
+		/// </remarks>
+		private static IEnumerable<string> CharacterCountExpressions(string suffix, string prefix, string needle)
+		{
+			yield return "Length({0})";
+			yield return "PadLeft({0}, 10)";
+			yield return "PadRight({0}, 10)";
+			yield return "PadLeft({0}, 10, \"x\")";
+			yield return "PadRight({0}, 10, \"x\")";
+			yield return "PadLeft({0}, 2)";
+			yield return "PadRight({0}, 2)";
+			yield return String.Format("EndsWith({{0}}, \"{0}\")", suffix);
+			yield return String.Format("StartsWith({{0}}, \"{0}\")", prefix);
+			yield return String.Format("LastIndexOf({{0}}, \"{0}\")", needle);
+			yield return String.Format("LastPos(\"{0}\", {{0}})", needle);
+
+			// IndexOf and Pos are left out where the pattern is empty, and only there: those two answer 0 on this device
+			// where the engine answers -1, which is an open question recorded at the site - the NOTE on MSSQLPos in
+			// libraries/MSSQLDevice/Source/Device.MSSQL/MSSQLOperators.cs - and not one this case may decide.
+			if (needle.Length > 0)
+			{
+				yield return String.Format("IndexOf({{0}}, \"{0}\")", needle);
+				yield return String.Format("Pos(\"{0}\", {{0}})", needle);
+			}
+		}
+
+		/// <summary>Creates the character-counting table, one Unicode column and one single-byte column, and writes the rows.</summary>
+		private static string CharacterCountTableCreation()
+		{
+			var rows = new List<string>();
+			foreach (var row in CharacterCountRows)
+				rows.Add
+				(
+					String.Format
+					(
+						"row {{ {0} ID, \"{1}\" {2}, \"{3}\" {4} }}",
+						row.Id,
+						row.Value,
+						UnicodeColumnName,
+						// A value the single-byte column cannot hold goes in as the empty string rather than as itself: SQL
+						// Server stores a question mark per character for it, so writing it would make this case compare the
+						// engine's answer about the value with the device's answer about a different value. The row is asked
+						// of the Unicode column only, so what is in this column for it is never read.
+						row.NeedsUnicode ? String.Empty : row.Value,
+						SingleByteColumnName
+					)
+				);
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : String, {4} : String tags {{ Storage.NativeDomainName = \"varchar(30)\" }}, key {{ ID }} }};\r\n" +
+						"insert table {{ {5} }} into {1};\r\n",
+					DeviceLibraryName,
+					CharacterCountTableName,
+					DeviceUnderTestName,
+					UnicodeColumnName,
+					SingleByteColumnName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map whose answer depends on counting the characters of a value returns, from the server, what the engine
+		/// returns for the same value: Length, the four PadLeft and PadRight signatures, EndsWith, StartsWith, LastIndexOf,
+		/// LastPos, IndexOf and Pos.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The defect this was added for is bug-mssql-device-counts-bytes-where-d4-counts-characters. A D4 String became an
+		/// nvarchar column (bug-mssql-device-text-columns-lose-characters), two bytes per character, and these maps were
+		/// written around T-SQL's DATALENGTH, which counts bytes: Length answered twice the characters, the pads compared
+		/// the caller's width with a byte count and so padded to the wrong width, and EndsWith answered false for every
+		/// value it was given.
+		/// </para>
+		/// <para>
+		/// It asserts nothing of its own about what the answers should be, so it is not a second oracle beside the corpus:
+		/// each expectation is read from the engine at run time by applying the same operator to the same value written as a
+		/// literal, which a literal makes the engine evaluate. The corpus does cover six of these operators - checks 614,
+		/// 718 to 721, 198 and 199 - but a recorded expectation may not be edited, three of the operators here have no check
+		/// at all, and none of the checks reaches the single-byte column or the patterns rows 8 to 11 carry.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, and the pair is the guard rather than either half: the
+		/// Query.Extend.OperatorTranslation case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device
+		/// really does push all of these into the server except IndexOf and Pos, and this case pins that what it pushes says
+		/// what the engine says. Without the golden, a device that quietly left one of them to the engine would pass here
+		/// against itself. IndexOf and Pos are the two the golden cannot carry - that corpus is shared with the PostgreSQL
+		/// device, which maps neither - and what stands in for it is that both of them disagreed with the engine before the
+		/// fix and agree after it, which only a pushed-down expression can do.
+		/// </para>
+		/// <para>
+		/// Both column types are asked, because the two differ in exactly the way the defect was about: a D4 String is an
+		/// nvarchar column of two bytes per character unless the column carries Storage.NativeDomainName, which is how a
+		/// deployment asks for a varchar of one byte per character. A map that halved a byte count would pass on one and
+		/// fail on the other.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryCharacterCountingMapReturnsWhatTheEngineReturns()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("count the characters of a value through a SQL Server device"));
+
+			_instance.ExecuteScript(CharacterCountTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in CharacterCountRows)
+					foreach (string column in row.NeedsUnicode ? new[] { UnicodeColumnName } : new[] { UnicodeColumnName, SingleByteColumnName })
+						foreach (string expression in CharacterCountExpressions(row.Suffix, row.Prefix, row.Needle))
+						{
+							object fromDevice =
+								_instance.Evaluate
+								(
+									String.Format
+									(
+										"({0}.{1} add {{ {2} Computed }})[{3} by {{ ID }}].Computed",
+										DeviceLibraryName,
+										CharacterCountTableName,
+										String.Format(expression, column),
+										row.Id
+									)
+								);
+							object fromEngine = _instance.Evaluate(String.Format(expression, "\"" + row.Value + "\""));
+							if (!Equals(fromDevice, fromEngine))
+								disagreements.Add
+								(
+									String.Format
+									(
+										"{0} over column {1} of row {2}: the device returned \"{3}\" where the engine returns \"{4}\".",
+										String.Format(expression, "\"" + row.Value + "\""),
+										column,
+										row.Id,
+										fromDevice,
+										fromEngine
+									)
+								);
+						}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a map that counts characters returned something the engine does not return for the same value"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CharacterCountTableName));
 			}
 		}
 

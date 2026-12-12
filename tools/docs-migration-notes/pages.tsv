@@ -312,3 +312,4 @@ docs/migration-notes/extensions-user-interface.md	82706e625e97	**`AlignedElement
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	852e9c6910c0	A long value in a PostgreSQL `text` column
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	85240b0e6b5b	A `CompareText` over two `String` values on a
 docs/migration-notes/devices-and-connections.md	dbc5e0627b2b	**A query a SQL Server refuses no longer
+docs/migration-notes/devices-and-connections.md	d65f71e29fdf	**The SQL Server device's operator maps that count

@@ -1,4 +1,4 @@
-/*
+﻿/*
 	Dataphor
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
@@ -475,7 +475,19 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			new TranslationCase("Query.Project", TranslationCaseKind.Query, "Employee over { ID, Name }"),
 			new TranslationCase("Query.Rename", TranslationCaseKind.Query, "Employee rename { ID EmployeeID, Name EmployeeName }"),
 			new TranslationCase("Query.Extend", TranslationCaseKind.Query, "Employee add { (Salary + $1.00) * 2 Adjusted }"),
-			new TranslationCase("Query.Extend.OperatorTranslation", TranslationCaseKind.Query, "Employee add { Length(Name) NameLength, Upper(Name) UpperName }"),
+			// The operator maps whose answer depends on counting the characters of a value, in one case because one defect ran
+			// through all of them: bug-mssql-device-counts-bytes-where-d4-counts-characters. Each of these was written around a
+			// byte count on the SQL Server device - T-SQL's DATALENGTH - which stopped being a character count when a D4 String
+			// became an nvarchar column, so Length answered twice the characters, the pads padded to the wrong width, and
+			// EndsWith answered false for every value. What this golden is for is the half the live fixture cannot prove: its
+			// EveryCharacterCountingMapReturnsWhatTheEngineReturns reads its expectation from the engine, so a device that
+			// quietly left one of these to the engine would pass there against itself. Upper rides along because it was here
+			// first and is the cheapest reminder that a plain one-for-one call map still is one.
+			// IndexOf and Pos are deliberately absent: the PostgreSQL device maps neither (its System.IndexOf line is commented
+			// out), and this corpus is shared, so a case naming them would be a case that cannot be translated on one of the two
+			// devices. The SQL Server device changed both, and what stands in for a golden there is the live fixture's record of
+			// what each answered before and after.
+			new TranslationCase("Query.Extend.OperatorTranslation", TranslationCaseKind.Query, "Employee add { Length(Name) NameLength, Upper(Name) UpperName, PadLeft(Name, 10) Padded, PadRight(Name, 10) PaddedRight, PadLeft(Name, 10, \"x\") PaddedWith, PadRight(Name, 10, \"x\") PaddedRightWith, EndsWith(Name, \"a\") Ends, StartsWith(Name, \"A\") Starts, LastIndexOf(Name, \"a\") LastIndex, LastPos(\"a\", Name) LastPosition }"),
 			new TranslationCase("Query.Join.Inner", TranslationCaseKind.Query, "Employee join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Left", TranslationCaseKind.Query, "Employee left join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Right", TranslationCaseKind.Query, "Employee right join (Department rename { ID Department_ID, Name DepartmentName })"),
@@ -509,7 +521,12 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's
 			// truncating cast went unnoticed for so long. The same map is what a restriction or a join over such a column
 			// goes through, so this one case pins all of them.
-			new TranslationCase("Query.Extend.TextRead", TranslationCaseKind.Query, "TextColumn add { (Note).ReadValue() S }"),
+			// SQLDevice.Length over the same column rides in this case rather than in one of its own, because the shape it
+			// needs is this one and what it pins is one line: the length of an unbounded text column. On the SQL Server device
+			// that column is an ntext, which T-SQL's LEN refuses and which cannot be concatenated, so the character count there
+			// has to cast first - an arm of bug-mssql-device-counts-bytes-where-d4-counts-characters that the live fixture
+			// cannot reach, a row extractor over a table holding such a column being a plan no SQL device supports.
+			new TranslationCase("Query.Extend.TextRead", TranslationCaseKind.Query, "TextColumn add { (Note).ReadValue() S, SQLDevice.Length(Note) L }"),
 			// All six maps a SQL device registers over a D4 Guid, in the one shape that reaches every one of them: the
 			// three that render a Guid as text and the three that make a Guid out of text. The pair this makes with the
 			// live fixture's EveryGuidMapAnswersWhatTheEngineAnswers is the guard rather than either half, for the reason

@@ -137,7 +137,17 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		}
 	}
 
-	// Pos(ASubString, AString) ::= case when ASubstring = '' then 1 else CharIndex(ASubstring, AString) end - 1
+	// Pos(ASubString, AString) ::= case when DataLength(ASubString) = 0 then 1 else CharIndex(ASubString, AString) end - 1
+	//
+	// DataLength is a byte count and is used here only for the one thing a byte count answers correctly: whether the value
+	// is empty. The test used to be ASubString = '', and T-SQL compares character strings blank-padded, so a pattern of
+	// nothing but blanks compared equal to '' and every Pos searching for a space answered 0 - measured 2026-12-12 on SQL
+	// Server 2016 LocalDB: Pos(' ', 'a b') was 0 where the engine answers 1.
+	//
+	// NOTE: an empty pattern still answers 0 where the engine answers -1, whatever the string it is looked for in
+	// (measured the same day: IndexOf('xyz', ''), IndexOf('', ''), Pos('', 'xyz') and Pos('', '') are all 0 on the device
+	// and all -1 in the engine). Which of the two is right is not obvious - .NET's own "xyz".IndexOf("") is 0 - and no
+	// device-coverage check covers it, so it is left as it is rather than changed on a guess.
 	public class MSSQLPos : SQLDeviceOperator
 	{
 		public MSSQLPos(int iD, string name)
@@ -159,9 +169,13 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 							(
 								new BinaryExpression
 								(
-									localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], false),
+									new CallExpression
+									(
+										"DataLength",
+										new[] { localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], false) }
+									),
 									"iEqual",
-									new ValueExpression(String.Empty, TokenType.String)
+									new ValueExpression(0, TokenType.Integer)
 								),
 								new ValueExpression(1, TokenType.Integer)
 							)
@@ -185,7 +199,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		}
 	}
 
-	// IndexOf(AString, ASubString) ::= case when ASubstring = '' then 1 else CharIndex(ASubstring, AString) end - 1
+	// IndexOf(AString, ASubString) ::= case when DataLength(ASubString) = 0 then 1 else CharIndex(ASubString, AString) end - 1
+	// The emptiness test and what is still open about it are described on MSSQLPos above.
 	public class MSSQLIndexOf : SQLDeviceOperator
 	{
 		public MSSQLIndexOf(int iD, string name)
@@ -207,9 +222,13 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 							(
 								new BinaryExpression
 								(
-									localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[1], false),
+									new CallExpression
+									(
+										"DataLength",
+										new[] { localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[1], false) }
+									),
 									"iEqual",
-									new ValueExpression(String.Empty, TokenType.String)
+									new ValueExpression(0, TokenType.Integer)
 								),
 								new ValueExpression(1, TokenType.Integer)
 							)

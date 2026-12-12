@@ -606,7 +606,16 @@ begin
 			create operator System.Max(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.iAddition(System.String, System.String) class "SQLDevice.SQLAddition" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.CompareText(System.String, System.String) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Length(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "DataLength" }} static tags {{ DAE.IsSystem = "true" }}, // This uses DATALENGTH because the LEN operator in T-SQL excludes trailing blanks
+			// Characters, not bytes, with trailing blanks counted - and T-SQL has no single function for that. DATALENGTH
+			// counts bytes, which is twice the characters now that a D4 String is an nvarchar column (MSSQLString), and LEN
+			// counts characters but drops trailing blanks. Appending a character before measuring is what stops LEN dropping
+			// them, and the cast to nvarchar(max) is what stops the append itself being truncated: measured 2026-12-12 on SQL
+			// Server 2016 LocalDB, on a value filling an nvarchar(4000) column Len(x + '.') is 4000 and
+			// Len(cast(x as nvarchar(max)) + '.') is 4001. DataLength(x) / 2 would be shorter and wrong: a column a deployment
+			// has opted out of Unicode for with Storage.NativeDomainName is a varchar, one byte per character. Every map below
+			// that needs a character count writes this expression out again - a translation string is catalog data and cannot
+			// be factored out of this script - so keep them identical.
+			create operator System.Length(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }}, 
 			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})", DAE.IsSystem = "true" }}, 
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, DataLength({{0}}) - {{1}})" }}, 
 			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
@@ -621,10 +630,10 @@ begin
 			create operator System.TrimLeft(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "LTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.TrimRight(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "RTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.Trim(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "LTrim(RTrim({{0}} ))" }} ,
-			create operator System.PadLeft(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when DataLength({{0}}) >= {{1}} then {{0}} else space({{1}} - DataLength({{0}})) + {{0}} end)", DAE.IsSystem = "true" }},
-			create operator System.PadLeft(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when DataLength({{0}}) >= {{1}} then {{0}} else replicate(substring({{2}},1,1),{{1}} - DataLength({{0}})) + {{0}} end)", DAE.IsSystem = "true" }},
-			create operator System.PadRight(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when DataLength({{0}}) >= {{1}} then {{0}} else {{0}} + space({{1}} - DataLength({{0}})) end)", DAE.IsSystem = "true" }},
-			create operator System.PadRight(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when DataLength({{0}}) >= {{1}} then {{0}} else {{0}} + replicate(substring({{2}},1,1), {{1}} - DataLength({{0}})) end)", DAE.IsSystem = "true" }},
+			create operator System.PadLeft(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else space({{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) + {{0}} end)", DAE.IsSystem = "true" }},
+			create operator System.PadLeft(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else replicate(substring({{2}},1,1),{{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) + {{0}} end)", DAE.IsSystem = "true" }},
+			create operator System.PadRight(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else {{0}} + space({{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) end)", DAE.IsSystem = "true" }},
+			create operator System.PadRight(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else {{0}} + replicate(substring({{2}},1,1), {{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) end)", DAE.IsSystem = "true" }},
 			create operator System.ToBoolean(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when rtrim(ltrim(upper({{0}}))) = 'FALSE' then 0 else (case when rtrim(ltrim(upper({{0}}))) = 'TRUE' then 1 else cast('Not a valid Boolean Value' as Integer) end) end)" }},
 			create operator System.ToDecimal(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "cast({{0}} as Decimal(28,8))" }},
 			create operator System.ToInteger(System.String) class "MSSQLDevice.MSSQLToInt" static tags {{ DAE.IsSystem = "true" }}, 
@@ -670,7 +679,9 @@ begin
 			create operator SQLDevice.SQLText.WriteValue(SQLDevice.SQLText, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator SQLDevice.iLike(SQLDevice.SQLText, System.String) class "SQLDevice.SQLLike" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator SQLDevice.iIndexer(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }},
-			create operator SQLDevice.Length(SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "DataLength({{0}})" }},
+			// The same character count as System.Length(System.String) above, and the cast earns its place twice here: this
+			// column is an ntext (MSSQLText), which LEN refuses outright and which cannot be concatenated at all.
+			create operator SQLDevice.Length(SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }},
 			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})" }},
 			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, DataLength({{0}}) - {{1}})" }},
 			create operator SQLDevice.Pos(System.String, SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "PatIndex('%' + {{0}} + '%', {{1}}) - 1" }},
@@ -695,6 +706,12 @@ begin
 				create operator System.ToVersionNumber(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "dbo.DAE_StringToVersionNumber" }} static tags {{ DAE.IsSystem = "true" }},
 				create operator System.ToString(System.VersionNumber) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "dbo.DAE_VersionNumberToString" }} static tags {{ DAE.IsSystem = "true" }} 
 			}} ;
+	// NOTE: the block below is commented out, and the operator maps inside it - System.Length(System.IString) and the
+	// four IString pads among them - are registered by nothing. There is no System.IString scalar type in the catalog
+	// at all (measured 2026-12-12: ScalarTypes has no row whose Name contains IString), the lexer has no production for
+	// the "..."i literal the type needs, and the coverage script IStringLibrary is a recorded known failure for exactly
+	// that reason (tests/DAE.Server.Tests/coverage-manifest.json, owner test-pre-3-1-scripts-policy). So a defect found
+	// by reading these lines is not a defect a deployment can reach; whatever restores the type restores them with it.
 /*
 	end
 	else
@@ -890,11 +907,21 @@ begin
 		    create operator System.VersionNumber.WriteAsString(System.VersionNumber, System.String) static tags {{ Storage.TranslationString = "dbo.DAE_StringToVersionNumber( {{1}} )", DAE.IsSystem = "true" }},
 		    create operator System.Compatible(System.VersionNumber, System.VersionNumber) static tags {{ Storage.TranslationString = "case when( select	case when CharIndex('*', {{0}} ) >= 0 then SubString( {{0}}, 0, CharIndex('*', {{0}} )) else SubString( {{0}}, 0, Len( {{0}} )) end ) = (	select case	when CharIndex('*', {{0}} ) >= 0 then SubString( {{1}}, 0, CharIndex('*', {{0}} ))	else SubString( {{1}}, 0, Len( {{0}} )) end ) then	1 else 0 end", DAE.IsSystem = "true" }},
 		    
-		    create operator System.LastIndexOf(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{1}}, {{0}}) = 0 then -1 else Len({{0}}) - (CharIndex(Reverse({{1}}), Reverse({{0}})) + Len({{1}}) - 1) end" }}, 		   
-		   	create operator System.LastPos(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{0}}, {{1}}) = 0 then -1 else Len({{1}}) - (CharIndex(Reverse({{0}}), Reverse({{1}})) + Len({{0}}) - 1) end" }}, 
+		    create operator System.LastIndexOf(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{1}}, {{0}}) = 0 then -1 else (Len(cast({{0}} as nvarchar(max)) + '.') - 1) - (CharIndex(Reverse({{1}}), Reverse({{0}})) + (Len(cast({{1}} as nvarchar(max)) + '.') - 1) - 1) end" }}, 		   
+		   	create operator System.LastPos(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{0}}, {{1}}) = 0 then -1 else (Len(cast({{1}} as nvarchar(max)) + '.') - 1) - (CharIndex(Reverse({{0}}), Reverse({{1}})) + (Len(cast({{0}} as nvarchar(max)) + '.') - 1) - 1) end" }}, 
 		   	create operator System.Replace(System.String, System.String, System.String) class "SQLDevice.SQLCallOperator" attributes{{"OperatorName" = "Replace"}} static tags {{ DAE.IsSystem = "true" }}, 
-		    create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when (Len({{1}}) <> 0 and CharIndex({{1}}, {{0}}) = 1) then 1 else 0 end" }},
-		    create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when (Len({{1}}) <> 0 and Charindex({{1}}, {{0}}) = DataLength({{0}} + '1') - DataLength({{1}} + '1') + 1) then 1 else 0 end" }},
+		    // A prefix and a suffix test rather than arithmetic over a found position, which these two were and which cannot
+		    // be made right: CharIndex answers with the *first* occurrence, so an EndsWith written that way says false for
+		    // "abcabc" ending with "abc". The character count is System.Length(System.String)'s, above. Two details are
+		    // load-bearing. The '.' appended to both sides of the comparison is there because T-SQL compares character
+		    // strings blank-padded, so without it a pattern that is the string plus trailing blanks ("ab " against "ab")
+		    // compares equal and both operators answer true where the engine answers false. And the empty pattern needs no
+		    // case of its own now - Left(x, 0) and Right(x, 0) are both '' - which is what the Len({{1}}) <> 0 guard these
+		    // maps used to carry got wrong, answering false where the engine answers true. Both comparisons are still the
+		    // column's collation's, so whether they ignore case is the open question of
+		    // tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here.
+		    create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when Left(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
+		    create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when Right(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
 		    create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when substring({{0}}, {{1}} + 1, 1) like '[0-9]' then 1 else 0 end", DAE.IsSystem = "true" }},
 		    create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when {{0}} like '%[^0-9]%' then 0 else 1 end", DAE.IsSystem = "true" }},
 		    create operator System.IsLetter(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when substring({{0}}, {{1}} + 1, 1) like '[a-zA-Z]' then 1 else 0 end", DAE.IsSystem = "true" }},
