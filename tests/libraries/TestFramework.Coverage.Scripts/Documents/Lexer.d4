@@ -90,6 +90,18 @@ var LDecimal37 : Decimal := 1E+28;
 var LDecimal38 : Decimal := 1.9999E+28;
 var LDecimal39 : Decimal := 9.9999E-28;
 
+// Scientific notation with the exact-decimal suffix: the scanner accepts an exponent followed by 'd',
+// so the conversion has to read one back.
+if 1e18d <> 1000000000000000000d then
+	raise Error("Decimal literal with a positive exponent did not yield the expected value.");
+if 1.5e2d <> 150d then
+	raise Error("Decimal literal with a fraction and a positive exponent did not yield the expected value.");
+if 1e-18d <> 0.000000000000000001d then
+	raise Error("Decimal literal with a negative exponent did not yield the expected value.");
+
+// An exponent outside the Decimal range is an error, not an unhandled overflow.
+NegativeTest("var LDecimalOverflow : Decimal := 1e40d;", "Decimal literal outside the Decimal range allowed");
+
 // Money literals
 var LMoney1 : Money := $0;
 var LMoney2 : Money := $1;

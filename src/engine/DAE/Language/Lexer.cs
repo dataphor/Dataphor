@@ -72,7 +72,15 @@ namespace Alphora.Dataphor.DAE.Language
 			get
 			{
 				CheckType(TokenType.Decimal);
-				return Decimal.Parse(Token, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture);
+				// AllowExponent because the scanner builds decimal tokens with an exponent on purpose: its 'e'/'E'
+				// case takes an optional sign and keeps scanning digits, and a following 'd'/'D' makes the token a
+				// Decimal.  Without it, every literal the scanner accepted in scientific notation (1e18d) failed to
+				// parse here and surfaced as a syntax error.  TryParse so that an exponent outside Decimal's range
+				// (1e40d) is a lexer error naming the rule rather than an unhandled OverflowException.
+				decimal result;
+				if (!Decimal.TryParse(Token, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowExponent, System.Globalization.CultureInfo.InvariantCulture, out result))
+					throw new LexerException(LexerException.Codes.InvalidNumericValue);
+				return result;
 			}
 		}
 
@@ -81,6 +89,9 @@ namespace Alphora.Dataphor.DAE.Language
 			get
 			{
 				CheckType(TokenType.Money);
+				// NOTE: no AllowExponent here, unlike AsDecimal: a money token cannot carry one.  The scanner's
+				// 'e'/'E' case overwrites the token type with Float, so $1e2 never reaches this property as Money.
+				// A decimal point can, which is the one style allowed.
 				return Decimal.Parse(Token, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture);
 			}
 		}
