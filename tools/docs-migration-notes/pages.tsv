@@ -288,9 +288,12 @@ docs/migration-notes/forms-and-the-windows-client/element-sizes.md	1126cbca7b4f	
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
 docs/migration-notes/extensions-user-interface.md	74654697f690	**The development environment's three Help-menu links to the
 docs/migration-notes/extensions-user-interface.md	1c10cef11a70	**A designer class derived from `D4Editor`, and a
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	e26b3dafd915	The PostgreSQL device now recognises the names PostgreSQL
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	16848db5204e	A text column adopted from a database the
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	1d7ddf2eeadf	A SQL Server or PostgreSQL device no longer
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	e26b3dafd915	The PostgreSQL device now recognises the names PostgreSQL
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	cfd6bd7cfb71	A PostgreSQL device now adopts a `time` column,
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	17bbf6cb4a52	A PostgreSQL device no longer takes a `boolean`
 docs/migration-notes/devices-and-connections.md	da2414ca7642	`DateTime()`, `Date()` and `Time()` are no longer translated
 docs/migration-notes/devices-and-connections.md	22ab5e733b51	A money amount of a million or more,
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	473c465afe0e	The SQL Server device now declares a Unicode
@@ -298,10 +301,8 @@ docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	4
 docs/migration-notes/devices-and-connections.md	3441c601345c	A D4 `Time` column on a PostgreSQL device
 docs/migration-notes/devices-and-connections.md	0bcdafb7ac3d	**A device class derived from `MSSQLDevice` or `PostgreSQLDevice`
 docs/migration-notes/devices-and-connections.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	cfd6bd7cfb71	A PostgreSQL device now adopts a `time` column,
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	d7789a905a62	**The scheduling calendar asks for a size of
 docs/migration-notes/catalog-and-libraries.md	7198d1b306d4	The `System.Internet` library registers on a server that
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	3f88065340a8	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	82706e625e97	**`AlignedElement` owns what a control spends on its
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	519ad89b5b73	A PostgreSQL device no longer takes a `boolean`
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	852e9c6910c0	A long value in a PostgreSQL `text` column

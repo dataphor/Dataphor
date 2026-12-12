@@ -82,7 +82,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			QuerySupportedByDifferentDevice = 126124,
 			
 			/// <summary>Error code 126125: "The query is not supported by any device."</summary>
-			QueryUnsupported = 126125
+			QueryUnsupported = 126125,
+
+			/// <summary>Error code 126126: "Device "{0}" cannot adopt table "{1}" because it has no key the device can hold: {2}"</summary>
+			CannotAdoptKeylessTable = 126126
 		}
 
 		// Resource manager for this exception class.

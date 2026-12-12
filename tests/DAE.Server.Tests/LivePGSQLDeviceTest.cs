@@ -1082,6 +1082,95 @@ end;
 		}
 
 		/// <summary>
+		/// The table the case below refuses, in lower case because the create statement does not quote the name and
+		/// PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string KeyedBooleanTableName = "boolinkeytest";
+
+		/// <summary>
+		/// That table's primary key, which PostgreSQL names after the table. It is the index the device has to report as
+		/// dropped, and the name the refusal has to carry.
+		/// </summary>
+		private const string KeyedBooleanIndexName = KeyedBooleanTableName + "_pkey";
+
+		/// <summary>
+		/// That table and its three rows, created on the server rather than through the device: the <c>boolean</c> column
+		/// of the case above, this time inside the table's primary key, so that leaving the column out costs the table its
+		/// only unique index. Two of the three rows agree on <c>(id, note)</c> and differ only in the excluded column,
+		/// which is the shape the invented key the device used to put over the remaining columns de-duplicated away.
+		/// </summary>
+		private static readonly string CreateTheKeyedBooleanTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null, {3} boolean not null, note varchar(10), primary key (id, {3}))');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, false, ''a''), (1, true, ''a''), (2, false, ''b'')');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				KeyedBooleanTableName,
+				BooleanColumnName
+			);
+
+		/// <summary>
+		/// A table whose only unique index names a column the device leaves out is not adopted at all, and <c>Reconcile</c>
+		/// reports which index and which column cost it. Such a table used to adopt with a key the reconciliation invented
+		/// over the columns that remained, tagged <c>Storage.IsImposedKey</c> - which makes the shared SQL layer emit
+		/// <c>select distinct</c>, because an imposed key is true of what the engine reads only where it covers every
+		/// column. Over what is left of such a table it is a key over a projection instead, so the <c>distinct</c> hid rows
+		/// that were genuinely different: measured against PostgreSQL 16.2 over this table with a fourth row, the table
+		/// variable read three of the four and an insert failed outright with <c>0A000: FOR UPDATE is not allowed with
+		/// DISTINCT clause</c>, and nothing anywhere said the primary key had been dropped.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The error row is the assertion rather than the log warning or the <c>Storage.ExcludedKeys</c> tag. Those are the
+		/// same decision written for a reader, and the tag cannot reach the catalog for a refused table at all, there being
+		/// no table variable to carry it; the error row is what a deployment's reconciliation sees.
+		/// </para>
+		/// <para>
+		/// The refusal is per table, which is the point of asserting the error count: it reaches
+		/// <c>Device.Reconcile</c>'s per-object try/catch, so every other table on the device adopts as before.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture
+		/// shares one database with the device-coverage corpus.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceRefusesATableWhoseOnlyKeyNamesAnExcludedColumn()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table whose primary key holds a boolean column"));
+
+			_instance.ExecuteScript(CreateTheKeyedBooleanTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(KeyedBooleanTableName);
+				TestContext.Progress.WriteLine("Reconcile: {0}", errors.Count == 0 ? "(no errors)" : String.Join(" | ", errors));
+
+				Assert.That
+				(
+					errors.Count,
+					Is.EqualTo(1),
+					String.Format("Reconcile reported {0} errors where it should have reported the one refused table.", errors.Count)
+				);
+				Assert.That(errors[0], Does.Contain(KeyedBooleanIndexName), "the error does not name the index whose loss cost the table its key.");
+				Assert.That(errors[0], Does.Contain(BooleanColumnName), "the error does not name the excluded column that cost the table its index.");
+
+				Assert.That
+				(
+					FindReconciledTableVar(KeyedBooleanTableName),
+					Is.Null,
+					String.Format("the device adopted {0} anyway, so it has a declared key that is not the table's own.", KeyedBooleanTableName)
+				);
+			}
+			finally
+			{
+				DropTheTable(KeyedBooleanTableName);
+			}
+		}
+
+		/// <summary>
 		/// The table the text-column case below adopts, in lower case because the create statement does not quote the name
 		/// and PostgreSQL folds an unquoted identifier to lower case.
 		/// </summary>

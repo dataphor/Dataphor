@@ -41,6 +41,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			Storage.IsImposedKey -> indicates that the key on which it appears was imposed by catalog reconciliation and must be ensured with a distinct clause in select statements referencing the owning table
 			Storage.IsClustered -> Indicates that the key on which it appears should be defined as a clustered index // Deprecated, replaced by DAE.IsClustered, same semantics
 			Storage.ShouldReconcile -> Indicates that the object on which it appears should be reconciled with the target system.
+			Storage.ExcludedColumns -> written by catalog reconciliation onto a table variable it created, naming each column of the target system's table that the device would not map
+			Storage.ExcludedKeys -> written by catalog reconciliation onto a table variable it created, naming each unique index of the target system's table that was dropped because an excluded column names it. Such a table variable gets no imposed key and is not adopted
+			Storage.ExcludedOrders -> as Storage.ExcludedKeys, for a non-unique index. The table variable loses an access path and nothing else
 
 		Basic Data type mapping ->
 			These data type mappings are provided for by the SQLScalarType descendent classes in this namespace.
@@ -2055,6 +2058,39 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return batch;
         }
 
+		/// <summary>Adopts a table of the device's database into the server catalog, refusing one that has no key.</summary>
+		/// <remarks>
+		/// <para>
+		/// This is the adopt path of a reconciliation whose master is the device, and it runs inside Device.Reconcile's
+		/// per-object try/catch - so a table refused here becomes one error row of Reconcile's list naming that table, and
+		/// every other table on the device adopts as before.
+		/// </para>
+		/// <para>
+		/// A table variable arrives here with no keys only where GetDeviceIndexes dropped the table's own unique index,
+		/// because an excluded column named it, and GetDeviceCatalog therefore imposed none - the comment on that loop has
+		/// why an imposed key would be false of the data. The refusal takes nothing working away: such a table variable
+		/// hides rows from every read and fails every write, so nothing can be relying on one.
+		/// </para>
+		/// <para>
+		/// Not in CheckSupported, which is the other place a device refuses a table: Compiler.CompileCreateTableStatement
+		/// calls that with a base table variable whose keys have deliberately not been compiled yet, so a guard there would
+		/// refuse every create table ... in &lt;device&gt;.
+		/// </para>
+		/// </remarks>
+		protected override void CreateDeviceTableInServer(ServerProcess process, TableVar tableVar)
+		{
+			if (tableVar.Keys.Count == 0)
+				throw new SQLException
+				(
+					SQLException.Codes.CannotAdoptKeylessTable,
+					Name,
+					tableVar.Name,
+					D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedKeys", "(no index was reported excluded)")
+				);
+
+			base.CreateDeviceTableInServer(process, tableVar);
+		}
+
 		protected override void CreateServerTableInDevice(ServerProcess process, TableVar tableVar)
 		{
 			using (Plan plan = new Plan(process))
@@ -2576,6 +2612,55 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			localTableVar.MetaData.Tags.AddOrUpdate("Storage.ExcludedColumns", excluded == String.Empty ? entry : excluded + ", " + entry, true);
 		}
 
+		/// <summary>Records an index the device would not reconcile, in the server log and on the table variable itself.</summary>
+		/// <remarks>
+		/// <para>
+		/// GetDeviceIndexes drops an index that names a column the table variable does not have - which is a column
+		/// ShouldIncludeColumn rejected, ReportExcludedColumn having said so - because there is nothing on the table variable
+		/// for the key or the order to name. Which of the two it was decides what the loss costs, so the two are reported
+		/// under a tag each rather than together. A dropped order costs the table variable an access path and nothing else. A
+		/// dropped unique index is the table's own statement of what identifies a row: GetDeviceCatalog imposes no key in its
+		/// place and CreateDeviceTableInServer refuses the table, so Storage.ExcludedKeys is also what those two read.
+		/// </para>
+		/// <para>
+		/// Each entry is "&lt;index name&gt; (&lt;column name&gt;)", accumulated as Storage.ExcludedColumns accumulates, and
+		/// names the first column of the index the table variable turned out not to have - the index is lost whole however
+		/// many of its columns are missing, and the excluded columns are each in the log already.
+		/// </para>
+		/// <para>
+		/// Nothing is raised from here, for the reason ReportExcludedColumn gives: GetDeviceCatalog runs outside the
+		/// per-object try/catch that builds Reconcile's error list, so raising here would stop the whole reconciliation
+		/// rather than the one table. The refusal is in CreateDeviceTableInServer, which runs inside it. And the tag reaches
+		/// the catalog only where the reconciliation creates the server's table variable from this one, so a table variable
+		/// an earlier release already adopted does not gain it - Device.ReconcileTable brings an existing table variable's
+		/// columns, keys and orders up to date and never its metadata. Where the dropped index was the table's only unique
+		/// one the tag never persists at all, the table being refused; the log is the whole report for both of those.
+		/// </para>
+		/// </remarks>
+		protected void ReportExcludedIndex(Plan plan, BaseTableVar localTableVar, string schemaName, string tableName, string indexName, string nativeColumnName, bool isKey)
+		{
+			plan.ServerProcess.ServerSession.Server.LogMessage
+			(
+				LogEntryType.Warning,
+				String.Format
+				(
+					"Device \"{0}\" excluded {1} index \"{2}\" from the reconciliation of table \"{3}.{4}\" because table variable \"{5}\" does not have its column \"{6}\".",
+					Name,
+					isKey ? "unique" : "non-unique",
+					indexName,
+					schemaName,
+					tableName,
+					localTableVar.Name,
+					nativeColumnName
+				)
+			);
+
+			string tagName = isKey ? "Storage.ExcludedKeys" : "Storage.ExcludedOrders";
+			string excluded = D4.MetaData.GetTag(localTableVar.MetaData, tagName, String.Empty);
+			string entry = String.Format("{0} ({1})", indexName, nativeColumnName);
+			localTableVar.MetaData.Tags.AddOrUpdate(tagName, excluded == String.Empty ? entry : excluded + ", " + entry, true);
+		}
+
 		private string _deviceIndexesExpression = String.Empty;
 		public string DeviceIndexesExpression
 		{
@@ -2665,7 +2750,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 									key.Columns.Add(localTableVar.Columns[columnIndex]);
 							}
 							else
+							{
+								// Behind the flag, so that an index naming two columns the table variable does not have is reported
+								// once - it is one index lost either way.
+								if (shouldIncludeIndex)
+									ReportExcludedIndex(plan, localTableVar, schemaName, tableName, indexName, (string)cursor[3], true);
 								shouldIncludeIndex = false;
+							}
 						}
 						else
 						{
@@ -2679,7 +2770,11 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 									order.Columns.Add(orderColumn);
 							}
 							else
+							{
+								if (shouldIncludeIndex)
+									ReportExcludedIndex(plan, localTableVar, schemaName, tableName, indexName, (string)cursor[3], false);
 								shouldIncludeIndex = false;
+							}
 						}
 					}
 					
@@ -2816,6 +2911,25 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					if ((objectValue is TableVar) && (((TableVar)objectValue).Keys.Count == 0))
 					{
 						TableVar localTableVar = (TableVar)objectValue;
+
+						// Not where the table had a unique index of its own and an excluded column cost it that index. The imposed key
+						// is sound only because it covers every column and SQLRetrieve adds a distinct clause to make it true - a
+						// relation has no duplicate rows, and SQL's do not belong to it. Over what is left of such a table it is a key
+						// over a projection instead, and de-duplicating a projection hides rows that are genuinely different.
+						// CreateDeviceTableInServer refuses the table rather than adopting it with no key at all: a keyless base table
+						// variable is of no use to an application, and today it crashes the engine
+						// (debt-a-keyless-table-variable-crashes-the-engine).
+						if (D4.MetaData.GetTag(localTableVar.MetaData, "Storage.ExcludedKeys", String.Empty) != String.Empty)
+							continue;
+
+						// NOTE: the key built here leaves out every Storage.Deferred column while the distinct clause that makes it true
+						// covers them, so a table with a deferred column and no unique index of its own adopts with a key that is false
+						// of what the engine returns: measured on PostgreSQL 16.2, a table (id integer, note text) holding two rows with
+						// id = 1 adopts as key { id } and Count(<it> where id = 1) answers 2. Not changed here, and not a tripwire: both
+						// ways out cost a table variable that reads correctly today - refusing the table, or covering the deferred
+						// columns, which refuses it anyway because CheckSupported requires SupportsComparison of every key column and
+						// neither SQL device compares SQLText - so which way it should go is a compatibility decision for the owner,
+						// carried as device-adopted-key-leaves-out-deferred-columns in tickets/blocked/.
 						Key key = new Key(plan.GetNextObjectID());
 						foreach (TableVarColumn column in localTableVar.Columns)
 							if (!Convert.ToBoolean(D4.MetaData.GetTag(column.MetaData, "Storage.Deferred", "false")))

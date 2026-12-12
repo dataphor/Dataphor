@@ -252,6 +252,40 @@ Storage.ExcludedColumns = "<string>"
 
 - Table Variables
 
+### ExcludedKeys
+
+Reports the unique indexes a device dropped while reconciling a table variable from an existing table in the target system. An index that names a column the device left out of the table variable - see ExcludedColumns - cannot be carried as a key, because there is nothing on the table variable for the key to name, so the reconciliation drops it and records it here: one entry per index, the index's name in the target system followed by the name of a column the table variable does not have in parentheses, with the entries separated by a comma and a space. The same losses are written to the instance log, one warning per index.
+
+Where the dropped index was the table's only unique one, the table variable has no key at all. The reconciliation imposes none in its place - an imposed key is true of what the server reads only where it covers every column, and a key over the columns an exclusion leaves behind would hide rows - and the adoption of that one table fails instead, so Reconcile reports it and the rest of the device reconciles as before. For such a table the tag never reaches the catalog, there being no table variable to carry it, and the log is the whole report. A table variable that has another unique index the device can hold does reconcile, and carries this tag beside the key it kept.
+
+This tag is written by the Dataphor Server and read by people; nothing in the server reads it back, and setting it has no effect.
+
+**Syntax**
+
+```text
+Storage.ExcludedKeys = "<string>"
+```
+
+**Applicable On**
+
+- Table Variables
+
+### ExcludedOrders
+
+Reports the non-unique indexes a device dropped while reconciling a table variable from an existing table in the target system, in the same form and for the same reason as ExcludedKeys. A non-unique index becomes an order rather than a key, so its loss costs the table variable an access path and nothing else: the table variable reconciles, and every column the device mapped is on it.
+
+This tag is written by the Dataphor Server and read by people; nothing in the server reads it back, and setting it has no effect.
+
+**Syntax**
+
+```text
+Storage.ExcludedOrders = "<string>"
+```
+
+**Applicable On**
+
+- Table Variables
+
 ### IsClustered
 
 This tag has been deprecated. Use the DAE.IsClustered tag instead. For backwards compatibility, the Storage.IsClustered tag will continue to function as described in this documentation, but support for this tag will be dropped in a future version. Because the tag is deprecated, the compiler will automatically replace Storage.IsClustered tags with DAE.IsClustered tags.
