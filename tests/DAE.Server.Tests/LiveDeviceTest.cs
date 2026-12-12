@@ -72,79 +72,90 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// The families of device-case failure this corpus has against a real SQL Server, each with the ticket that owns it
 		/// and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest strikes,
 		/// in C# because the corpus is not in that manifest: the corpus must fail, and fail in these ways, or the run fails -
-		/// so a family that is fixed, or a new one that appears in place of a recorded one, is reported rather than absorbed.
+		/// so a family that is fixed is reported rather than quietly matching nothing.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <b>This is the first time the corpus has run against a SQL Server at all.</b> Until
-		/// debt-the-device-corpus-loses-the-results-before-its-first-failure this fixture ran TestMSSQLDevice.d4, whose
-		/// third statement cannot succeed on any version - it raises an error naming every catalog object called
-		/// TestFramework.Coverage.Devices.TestDevice-something, and the library's own Logic.d4 creates an operator
-		/// TestDevice(Name, Integer) whose catalog name is exactly that. So the run stopped there, the corpus untouched, and
-		/// that one statement was this fixture's whole known failure. Driving TestDevice directly never runs it;
-		/// test-pre-3-1-scripts-policy still owns whether the script itself may be repaired, and its third arm is where
-		/// that question lives.
-		/// </para>
-		/// <para>
 		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 899 pass and 63 fail (5 Type,
-		/// 58 Operator)</b>, in 2 minutes. The 752 operator cases are new coverage: the applicability query matched no
-		/// operator case on either SQL device until that ticket corrected it. The six that moved from failing to passing
-		/// earlier the same day are bug-mssql-device-counts-bytes-where-d4-counts-characters': 614
-		/// (Length), 718 to 721 (PadLeft and PadRight) and 198 (EndsWith).
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 900 pass and 62 fail (5 Type,
+		/// 57 Operator)</b>, in 1 minute 52 seconds, and afterwards the database holds only the corpus library's own five
+		/// tables and not one of the test tables the checks create. The 752 operator cases are coverage nothing had before
+		/// December 2026: the corpus's applicability query joined on the engine's generated operator name, which carries an
+		/// object id, so it matched no operator case on either SQL device until
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure corrected it. The first measurement after that,
+		/// on 2026-12-10, was 709 passing and 253 failing, and 198 of the 253 were one cascade: a query the server refused
+		/// left its cursor bound to the device session's connection and destroyed the statement after it - which also left
+		/// the test table of a destroyed finally-drop in the database for every later check needing that table to collide
+		/// with. bug-a-failed-device-query-breaks-the-next-statement ended both, and
+		/// <see cref="ARefusedQueryDoesNotBreakTheNextStatement"/> is what holds the device to it now.
 		/// </para>
 		/// <para>
-		/// Four more cases moved later the same day, with bug-mssql-device-renders-values-as-text-the-engine-does-not, and
-		/// they are why the total went up rather than down. 227 - Guid.ReadValue, which used to fail with <em>Unable to
-		/// cast object of type 'System.Guid' to type 'System.String'</em> - passes. And 717 (NameFromGuid), 988
-		/// (ToString(Boolean)) and 996 (ToString(Money)) started failing, each on its own recorded expectation rather than
-		/// on the device: each of those three expectations is the text this device gave <em>before</em> that ticket, and
-		/// each contradicts what the engine answers for the same call. They have families of their own below, owned by
-		/// device-corpus-expectations-the-engine-contradicts; that one check 996 passes against a wrong device and fails
-		/// against a right one is the clearest statement of why that ruling is wanted.
+		/// <b>Every one of the 62 is attributed below, and not one of them is a wrong translation any longer.</b> That is
+		/// the result of the five tickets the SQL Server operator arm was split into, and the arithmetic from the 253 is
+		/// worth having in one place. Of the 253, 198 were the cursor defect: 186 of those pass now and the other 12 turned
+		/// out to be a defect of their own, the first family below. Of the 55 that were not, eight were the device's: six
+		/// character-counting maps (bug-mssql-device-counts-bytes-where-d4-counts-characters - checks 614, 718 to 721 and
+		/// 198), the Guid read accessor (227, bug-mssql-device-renders-values-as-text-the-engine-does-not) and the
+		/// subtraction of two far-apart DateTimes (590, the last map corrected, held by
+		/// <see cref="TheDeviceSubtractsTwoFarApartDateTimes"/>). Three checks started failing in exchange, each on its own
+		/// recorded expectation rather than on the device - 717, 988 and 996, which a paragraph below names - which is how
+		/// 253 less 186 less 8 plus 3 comes to 62.
 		/// </para>
 		/// <para>
-		/// bug-mssql-device-comparetext-does-not-ignore-case moved none of them, and that is the expected result rather than
-		/// a sign nothing happened: the corpus's CompareText check is 101, and on the case-insensitive collation this
-		/// database has it passed against the wrong map as well as against the right one. The same roll-up - 962 applicable,
-		/// 899 passing, 63 failing - was measured before and after that fix.
+		/// The CompareText defect (bug-mssql-device-comparetext-does-not-ignore-case) moved none of them, and that is the
+		/// expected result rather than a sign nothing happened: the corpus's CompareText check is 101, and on the
+		/// case-insensitive collation this database has it passed against the wrong map as well as against the right one.
 		/// <see cref="TheDeviceComparesTextIgnoringCaseOnACaseSensitiveDatabase"/> is where that defect is caught, on a
 		/// database of its own.
 		/// </para>
 		/// <para>
-		/// <b>The cascade that made 198 of the previous run's 253 failures unreadable is gone</b>, and so is every test
-		/// table that used to be left in the database. Until bug-a-failed-device-query-breaks-the-next-statement, a query
-		/// the server refused left its cursor bound to the device session's connection and the statement after it died
-		/// releasing that cursor: 113 checks recorded only "Unable to open cursor.", 12 recorded only "Object reference not
-		/// set to an instance of an object.", and the 73 the leftover tables collided with recorded the engine's or the
-		/// server's "already defined". That measurement was 709 passes and 253 failures on 2026-12-10; 186 of the 253 now
-		/// pass.
+		/// So what is left divides into a ruling and two pieces of work. <b>Forty-nine of the 62 wait on a ruling, not on
+		/// code.</b> Thirty-nine are tickets/blocked/device-corpus-expectations-the-engine-contradicts: twenty-seven where
+		/// the device and the engine agree and the recorded expectation disagrees with both, and twelve whose own text cannot
+		/// compile or names a table or an operator that is not there. Ten are
+		/// tickets/blocked/device-pushdown-comparison-and-order-semantics, where what a comparison or an ordering pushed into
+		/// a database ought to answer is itself the open question. The remaining thirteen are work with a ticket each:
+		/// twelve are bug-a-doomed-sql-server-transaction-goes-unnoticed - SQL Server dooms a transaction on a conversion
+		/// error without saying so, the device does not notice, and the corpus's own finally-drop then finds that the table
+		/// it created has been rolled back under it - and one is
+		/// feat-let-a-sql-device-key-a-binary-column, a keyless table of Binary whose inferred key has no columns because
+		/// this device compares no Binary column.
 		/// </para>
 		/// <para>
-		/// The 12 that did not are the last family below, and they are a defect of their own rather than this one coming
-		/// back: SQL Server dooms a transaction on a conversion error and the device does not notice, so the corpus's own
-		/// finally-drop finds the table it created already rolled back
-		/// (tickets/backlog/bug-a-doomed-sql-server-transaction-goes-unnoticed).
+		/// Three of the twenty-seven are the clearest statement of why that ruling is wanted, because correcting the device
+		/// is what made them fail: 717 (NameFromGuid), 988 (ToString(Boolean)) and 996 (ToString(Money)) each record the
+		/// text this device gave <em>before</em> bug-mssql-device-renders-values-as-text-the-engine-does-not, and each of
+		/// those three texts contradicts what the engine answers for the same call. A fourth of the same kind is coming and
+		/// is not here yet: 994 (ToString(Decimal)) passes today against an answer the engine contradicts, and
+		/// tickets/fix/bug-sql-devices-render-a-decimal-with-trailing-zeros owns correcting the map that makes it so.
 		/// </para>
 		/// <para>
-		/// Of the 63, the families below match 43, and bug-mssql-device-operator-coverage-failures attributes the other 20
-		/// check by check and owns the final tidy-up of this list. Most of those mirror families the PostgreSQL device
-		/// has - a value outside a D4 type's range that the server accepts, bit shifts, outer joins, Guid - and what is left
-		/// of this device's own is a datediff overflow and the case-sensitivity halves of StartsWith (751, 752) and EndsWith
-		/// (199), which are the blocked pushdown question rather than work. Three read a
-		/// date or a time of day as text, and what disagrees with the engine there is the corpus's own recorded expectation
-		/// rather than the device: bug-mssql-device-time-renders-as-wrong-text corrected the device's rendering maps, and the
-		/// family below says what each of the three expectations claims; the Guid 227 among them is gone, the map it
-		/// recorded having been corrected. The sibling grouping for PostgreSQL was triaged by
-		/// bug-pgsql-device-operator-coverage-failures, whose conclusions now sit in the two blocked tickets
-		/// device-corpus-expectations-the-engine-contradicts and device-pushdown-comparison-and-order-semantics;
-		/// <see cref="LivePGSQLDeviceTest"/> carries the families that run asserts.
+		/// Two things the SQL Server set is not. It is not the PostgreSQL set with the server's name changed: Avg(Integer)
+		/// (checks 57, 58 and 250) is an expectations failure there and <b>passes</b> here, the expectation question being
+		/// the same and the symptom not. And it is not the same partition <see cref="LivePGSQLDeviceTest"/> records - that
+		/// fixture's families are a coarser grouping over a larger set, so the two fixtures' counts do not add to the same
+		/// totals.
 		/// </para>
 		/// <para>
-		/// The failure count and the full attribution of every failure to a family are deliberately not asserted: the set
-		/// is collation- and version-dependent, and a count pinned to one server would fail on the next. The roll-up
-		/// carries the counts and every failure line and is reported whole as a warning, so what a run found reaches the
-		/// TRX whether or not a pattern here names it.
+		/// What is asserted and what is not. Each pattern below must match the roll-up, so a family that stops happening
+		/// fails the run instead of standing as a stale claim. <b>The failure count is deliberately not asserted, and
+		/// neither is the attribution being complete</b>: the set is collation- and version-dependent - the ten pushdown
+		/// failures turn mostly on this database's collation, the prefix-and-suffix pair among them having been measured to
+		/// agree with the engine on a case-sensitive one - and a count pinned to one server would fail on the next, which is
+		/// one CI runs against (at most SQL Server 2019, below the supported minimum). So a <em>new</em> failure arrives as
+		/// a line in the reported roll-up rather than as a failed assertion. The roll-up carries the counts and every
+		/// failure line and is reported whole as a warning, so what a run found reaches the TRX whether or not a pattern
+		/// here names it; reading it is how a new family is noticed.
+		/// </para>
+		/// <para>
+		/// <b>This fixture used not to reach the corpus at all.</b> Until
+		/// debt-the-device-corpus-loses-the-results-before-its-first-failure it ran the library's own TestMSSQLDevice.d4,
+		/// whose third statement cannot succeed on any version - it raises an error naming every catalog object called
+		/// TestFramework.Coverage.Devices.TestDevice-something, and the library's own Logic.d4 creates an operator
+		/// TestDevice(Name, Integer) whose catalog name is exactly that. So the run stopped there, the corpus untouched, and
+		/// that one statement was this fixture's whole known failure. Driving TestDevice directly never runs it;
+		/// test-pre-3-1-scripts-policy still owns whether the script itself may be repaired, and its third arm is where that
+		/// question lives.
 		/// </para>
 		/// <para>
 		/// What this fixture proved before it reached the corpus, and still proves: the three libraries register, both SQL
@@ -153,46 +164,159 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// device.
 		/// </para>
 		/// </remarks>
+		// Ordered by owning ticket, and within an owner by the arm of it the family belongs to, so that the list reads as
+		// the partition the remarks above describe. Each pattern is written against the message the roll-up prints for the
+		// check rather than against the check's id: the ids the corpus assigns are generator-assigned and drift, so a
+		// pattern over an id would go stale silently where one over a message does not.
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
 				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert: SQL Server dooms the
 				// transaction on the conversion error without saying so, the device reports no transaction failure, and the
-				// corpus's own finally-drop then finds that the table it created has been rolled back under it. These are the
-				// 12 that used to record "Object reference not set to an instance of an object." - the cursor defect's other
-				// face - so this is what they say now that the cursor defect is fixed.
+				// corpus's own finally-drop then finds that the table it created has been rolled back under it. 893, 894, 915,
+				// 916, 936, 937, 953, 954, 959, 960, 978 and 979. These are the 12 that recorded "Object reference not set to
+				// an instance of an object." while the cursor defect was in place - that defect's other face - so this is what
+				// they say now that it is fixed.
 				"bug-a-doomed-sql-server-transaction-goes-unnoticed",
 				new Regex(@"Cannot drop the table '[^']*TestTable', because it does not exist", RegexOptions.CultureInvariant)
 			),
 			(
-				// 14 cases: a value outside a D4 type's range that SQL Server accepts where the engine refuses it. Matched
-				// without regard to case because the corpus writes both "out of range" and "Negative Overflow".
-				"bug-mssql-device-operator-coverage-failures",
+				// 14 cases, and the first of the eight families of device-corpus-expectations-the-engine-contradicts'
+				// first arm - twenty-seven checks where the device and the engine agree and the recorded expectation
+				// disagrees with both. These fourteen are an index or a length at the very end of a value, and a
+				// fractional value converted to a whole number, where the corpus records a refusal and both the device
+				// and the engine answer a value: SubString, Insert and Remove (509, 724, 725, 770, 772, 773), and
+				// ToInteger and ToLong over a Decimal and a Money (922, 923, 931, 932, 945, 946, 949, 950). Matched
+				// without regard to case because the corpus writes both "out of range" and "Negative Overflow". That
+				// ticket's own table names the ToInteger pair of those eight; the ToLong pair is the same semantic and
+				// was measured on this device.
+				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			),
 			(
-				// 3 cases: System.DateTime (twice) and System.Time read as text. The device is no longer what is wrong here.
-				// bug-mssql-device-time-renders-as-wrong-text corrected the five rendering maps that disagreed with the
-				// engine, and the System.Date case this family used to match a fourth time now passes; what these three
-				// record is the corpus's own expectation disagreeing with the engine, which is the coverage ticket's to
-				// settle and not a defect in the translation. The Time check expects a twenty-four-hour "11:01:00" for
-				// Time(11,1,1), which does not match its own input; the DateTime check's two sequences expect two different
-				// forms for the one operator ("2/4/2004 11:01:01" and "2004-2-4 11:01:01"), so no device can pass both.
-				// There is no reference runtime to re-derive a corpus expectation from, so none of the three was edited.
-				"bug-mssql-device-operator-coverage-failures",
+				// 3 cases: System.DateTime read as text twice (146, 148) and System.Time once (798). The device is not what is
+				// wrong here - bug-mssql-device-time-renders-as-wrong-text corrected the rendering maps that disagreed with the
+				// engine, and the System.Date case this family used to match a fourth time now passes. What these three record
+				// is the corpus disagreeing with the engine and, in two of them, with itself: the Time check expects a
+				// twenty-four-hour "11:01:00" for Time(11,1,1), which does not match its own input, and the two DateTime
+				// sequences expect two different forms for the one operator ("2/4/2004 11:01:01" and "2004-2-4 11:01:01"), so
+				// no device can pass both. There is no reference runtime to re-derive a recorded expectation from, so none of
+				// the three was edited.
+				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
 			),
 			(
-				// 6 cases where the column's collation answers a comparison the device pushed down, and D4's own answer
-				// differs: System.String/108 and /109, the iEqual, iGreater and iGreater(Name,Name) cases, and the
-				// case-sensitivity half of StartsWith.
+				// Case 170, of the same arm: the corpus numbers Sunday 1 and the engine numbers it 0, so every DayOfWeek
+				// answer is one more than the engine's.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"System\.DayOfWeek\(DateTime\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 431 and 552, of the same arm: the device's outer join is row for row the engine's own, and the literal
+				// table the check expects is equal to neither.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Specified i(?:Left|Right)Join\(table,table\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 558 to 561, of the same arm: the corpus expects 32 for 255 shifted right by 3 over each of Byte,
+				// Short, Integer and Long, where the device and the engine both answer 31.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"iShiftRight\([A-Za-z]+,Integer\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 996, of the same arm. The corpus records "0.01" and "-1.00" for ToString(Money), which is a rendering
+				// with no currency symbol, no grouping and a plain minus - the engine's node is decimal.ToString("C") and
+				// answers "$0.01" and "($1.00)". So this check passed while the device was wrong and fails now that it agrees
+				// with the engine; the Money cases of the ReadAsString family above are the same situation from the other
+				// side, that accessor being the "F" rendering the corpus writes there.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 988, of the same arm: the corpus records "True" and "False" where the engine's BooleanToStringNode
+				// answers the lower-case D4 keywords. The shared SQLDevice.SQLBooleanToString class renders them in lower case
+				// now, so this check fails on both SQL devices rather than on neither.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 717, of the same arm: the corpus expects the underscored Guid without the Object_ prefix
+				// Schema.Object.NameFromGuid puts on every name it makes, so correcting the map to the engine's answer left
+				// this check failing on its own expectation. The other Guid check that used to fail, 227, passes.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 366 and 371, and the first of the eight families of that ticket's second arm - twelve checks whose own
+				// text cannot compile or names something that is not there, none of which has ever run: operator checks were
+				// unreachable on either SQL device until December 2026. These two call System.GroupName(String) in their insert
+				// statements, an operator the engine does not have. The device corpus is a different corpus from the engine's
+				// coverage scripts, so test-pre-3-1-scripts-policy - which this family used to name - does not cover it.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 71 and 1182, of the same arm: each names a table nothing creates. 71's text says
+				// ListBinaryBinaryBinaryTestTable, and 1182's says ListStringIntegerBooleanTestTable where the table it creates
+				// is ListStringBooleanTestTable.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Unknown identifier ""List[A-Za-z]*TestTable""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 100, of the same arm: its insert statement carries the literal "4.", which a trailing point with no
+				// digit after it makes Invalid numeric value to the lexer, by design.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Invalid numeric value", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 568, of the same arm: its insert names a column Boolean3 where the table it creates has Boolean2.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Target row type does not have a column named ""Boolean3""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 611 and 612, of the same arm: their text reads {"String", "String", "Integer} - a string constant with
+				// no closing quote.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Unterminated string constant", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 918, of the same arm: its NegativeTest( call is missing the opening quote of its first argument, so the
+				// check does not parse. Its data is valid Guids, which a ToGuid is not expected to refuse anyway.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@""","" or ""\)"" expected", RegexOptions.CultureInvariant)
+			),
+			(
+				// Case 955, of the same arm: its insert writes a row of a Decimal and a Money into a table selector whose
+				// heading is the other way round.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Row expression cannot be converted to the row type for this table selector", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 1001 and 1003, of the same arm: their data includes the comma-separated forms "23,12,56" and "1,2,14",
+				// which the engine refuses as well as the server does.
+				"device-corpus-expectations-the-engine-contradicts",
+				new Regex(@"Conversion failed when converting", RegexOptions.CultureInvariant)
+			),
+			(
+				// 6 cases where the column's collation answers a comparison the device pushed down and D4's own answer
+				// differs: System.String/108 and /109 (761, 762), iEqual(String,String) (368), iGreater(Name,Name) (388),
+				// iGreater(String,String) (391), and the case-sensitivity half of StartsWith (752).
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"compared insensitively|Did not compare case sensitively", RegexOptions.CultureInvariant)
 			),
 			(
-				// 2 cases, the ordering half of the same blocked ticket: SQL Server orders a uniqueidentifier differently.
+				// 2 cases, the ordering half of the same blocked ticket: SQL Server orders a uniqueidentifier differently
+				// (224, 225).
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
+			),
+			(
+				// 2 cases, the prefix-and-suffix half of it: EndsWith (199) and StartsWith (751), whose own wording differs
+				// from the collation family's above. Measured 2026-12-11 on a second database collated
+				// SQL_Latin1_General_CP1_CS_AS: both operators agree with the engine on every case-differing pair there and
+				// disagree on this database, so for these two there is nothing wrong but the collation.
+				"device-pushdown-comparison-and-order-semantics",
+				new Regex(@"Not comparing Case Sensitively|Not working regardless of string case", RegexOptions.CultureInvariant)
 			),
 			(
 				// Case 70, the keyless table of Binary, measured in the PostgreSQL sibling's roll-up first and now here
@@ -201,36 +325,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// distinct value is what that key refuses.
 				"feat-let-a-sql-device-key-a-binary-column",
 				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
-			),
-			(
-				// 2 cases whose own text names System.GroupName(String), an operator the engine does not have - the same
-				// "live intent, broken text" category as the script this fixture no longer runs.
-				"test-pre-3-1-scripts-policy",
-				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 996. The corpus records "0.01" and "-1.00" for ToString(Money), which is a rendering with no
-				// currency symbol, no grouping and a plain minus - the engine's node is decimal.ToString("C") and answers
-				// "$0.01" and "($1.00)". So this check passed while the device was wrong and fails now that it agrees with
-				// the engine; the three Money cases of the ReadAsString family are the same situation from the other side,
-				// that accessor being the "F" rendering the corpus writes here. The sibling fixture carries the same three
-				// patterns, 996 and 717 having reached that device first.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 988, of the same family: the corpus records "True" and "False" where the engine's
-				// BooleanToStringNode answers the lower-case D4 keywords. The shared SQLDevice.SQLBooleanToString class now
-				// renders them in lower case, so this check fails on both SQL devices rather than on neither.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 717, of the same family: the corpus expects the underscored Guid without the Object_ prefix
-				// Schema.Object.NameFromGuid puts on every name it makes, so correcting the map to the engine's answer left
-				// this check failing on its own expectation. The other Guid check that used to fail, 227, passes.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
 			)
 		];
 
@@ -1186,6 +1280,121 @@ end;
 				{
 					// The table is already gone, which is the ordinary case.
 				}
+			}
+		}
+
+		/// <summary>The table the DateTime-subtraction case below writes, on the device under test.</summary>
+		private const string SubtractionTableName = "DateTimeSubtractionTest";
+
+		/// <summary>
+		/// The pairs the subtraction case asks of, each value as the D4 selector that makes it. The two far-apart pairs are
+		/// the corpus's own rows of device-coverage check 590 - 72,319 days and 34,237 days - and each is past the roughly
+		/// 68 years that is as many seconds as a T-SQL int holds, which is what the old map overflowed on. The other three
+		/// are what a day-and-remainder map can get wrong where a plain second count cannot: one whole day, a negative span
+		/// whose two times of day straddle a date boundary (so the whole-day part and the remainder have opposite signs),
+		/// and two equal values.
+		/// No date before 1753 and none after 9999: this device declares a D4 DateTime as a T-SQL datetime, whose range is
+		/// that, and the widest span inside it is about 2.6e18 ticks against a bigint's 9.2e18.
+		/// </summary>
+		private static readonly (int Id, string Left, string Right)[] SubtractionRows =
+		[
+			(1, "DateTime(2003, 10, 31)", "DateTime(2003, 10, 30)"),
+			(2, "DateTime(2099, 10, 3)", "DateTime(1901, 10, 3)"),
+			(3, "DateTime(2063, 4, 4)", "DateTime(1969, 7, 9)"),
+			(4, "DateTime(2003, 10, 30, 23, 0, 0)", "DateTime(2003, 10, 31, 1, 0, 0)"),
+			(5, "DateTime(2004, 2, 4, 11, 1, 1)", "DateTime(2004, 2, 4, 11, 1, 1)")
+		];
+
+		/// <summary>Creates the subtraction table, two DateTime columns, and writes the pairs.</summary>
+		private static string SubtractionTableCreation()
+		{
+			var rows = new string[SubtractionRows.Length];
+			for (int index = 0; index < SubtractionRows.Length; index++)
+			{
+				var row = SubtractionRows[index];
+				rows[index] = String.Format("row {{ {0} ID, {1} A, {2} B }}", row.Id, row.Left, row.Right);
+			}
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, A : DateTime, B : DateTime, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					SubtractionTableName,
+					DeviceUnderTestName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Subtracting one DateTime from another over a device table answers what the engine answers for the same two
+		/// values, for a span of nearly two centuries as well as for one of a day.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of the first arm of bug-mssql-device-operator-coverage-failures, which is device-coverage check
+		/// 590's two far-apart rows: the map was <c>cast(DateDiff(s, {1}, {0}) as bigint) * 10000000</c>, and the cast
+		/// reached DateDiff's result rather than its arithmetic, so a span over about 68 years is more seconds than the int
+		/// DateDiff returns can hold and the server answered <em>The datediff function resulted in an overflow</em> instead
+		/// of a value. Measured 2026-12-12 on SQL Server 2016 LocalDB, before the fix: row 2 and row 3 raised where the
+		/// engine answers 62483616000000000 and 29580768000000000 ticks, and the other three rows already agreed.
+		/// </para>
+		/// <para>
+		/// The expectation is read from the engine at run time rather than written here, the way
+		/// <see cref="EveryRenderingMapReturnsTheTextTheEngineReturns"/> reads its own: the same subtraction over two
+		/// literals holds no device table, so that side is the engine's own node and this case needs no ruling on the
+		/// corpus's recorded expectation for check 590. The corpus's own row is kept whole either way - there is no
+		/// reference runtime to re-derive a recorded expectation from, so none was edited.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, and the pair is the guard rather than either half: the DS column
+		/// of the Query.Extend.Time case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that this device really
+		/// does push the subtraction into the server, and this case pins that what it pushes answers what the engine
+		/// answers. Without the golden, a device that quietly left the subtraction to the engine would pass here against
+		/// itself.
+		/// </para>
+		/// <para>
+		/// There is no PostgreSQL sibling: that device maps the same operator to
+		/// <c>CAST(extract(epoch from ({0}) - ({1})) AS bigint) * 10000000</c>, which never had an int to overflow, and
+		/// check 590 passes there.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceSubtractsTwoFarApartDateTimes()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("subtract two DateTimes nearly two centuries apart through a SQL Server device"));
+
+			_instance.ExecuteScript(SubtractionTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in SubtractionRows)
+					DeviceMapComparison.CompareWithTheEngine
+					(
+						_instance,
+						disagreements,
+						String.Format("{0} - {1}", row.Left, row.Right),
+						String.Format
+						(
+							"({0}.{1} add {{ (A - B) Elapsed }})[{2} by {{ ID }}].Elapsed",
+							DeviceLibraryName,
+							SubtractionTableName,
+							row.Id
+						),
+						String.Format("{0} - {1}", row.Left, row.Right)
+					);
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"subtracting two DateTimes on the device did not answer what the engine answers for the same two values"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, SubtractionTableName));
 			}
 		}
 

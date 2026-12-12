@@ -197,9 +197,36 @@ begin
 		create operator System.iSubtraction(System.TimeSpan, System.TimeSpan) static tags {{ Storage.TranslationString = "(cast({{0}}-{{1}} as bigint))", DAE.IsSystem = "true" }},
 	    create operator System.iSubtraction(System.Time,System.TimeSpan)  static tags {{ Storage.TranslationString = "DateAdd(ss,((cast({{1}} as BigInt) % cast(36000000000 as BigInt))) / -10000000, DateAdd(hh, (cast({{1}} as BigInt) / cast(-36000000000 as BigInt)), cast({{0}} as DateTime)))", DAE.IsSystem = "true" }},
 
-		create operator System.iSubtraction(System.DateTime,System.DateTime) static tags {{ Storage.TranslationString = "cast(DateDiff(s, {{1}}, {{0}}) as bigint) * 10000000", DAE.IsSystem = "true" }},
-		// BTR 7/13/2009 - The implementation below assumes the difference will be a positive value. The above definition corrects this issue (and is more efficient).
-		//create operator System.iSubtraction(System.DateTime,System.DateTime) static tags {{ Storage.TranslationString = "(((floor(cast({{0}}-{{1}} as bigint)) * 24 + DatePart(hh,dateadd(dd,floor(cast({{0}}-{{1}} as bigint)) + 1,{{0}}-{{1}}))) * 60 + DatePart(mi,dateadd(dd,floor(cast({{0}}-{{1}} as bigint)) + 1,{{0}}-{{1}}))) * 60 + DatePart(ss,dateadd(dd,floor(cast({{0}}-{{1}} as bigint)) + 1,{{0}}-{{1}}))) * 10000000", DAE.IsSystem = "true" }},
+		// Whole days plus the seconds inside the last day, and not DateDiff(s, ...), which overflows: DateDiff returns an
+		// int, so a span over about 68 years is more seconds than it can hold and the server answers "The datediff function
+		// resulted in an overflow" instead of a value - the cast to bigint was applied to DateDiff's result and so could
+		// never help. Measured 2026-12-12 on SQL Server 2016 LocalDB: DateTime(2099,10,3) - DateTime(1901,10,3) raised with
+		// the old map and answers 62483616000000000 ticks with this one, and DateTime(2063,4,4) - DateTime(1969,7,9) answers
+		// 29580768000000000, each of which is what the engine answers for the same subtraction over literals. Every pair the
+		// old map could answer at all it answers identically, so this corrects the overflow and changes nothing else.
+		// DateDiff(dd, ...) counts date boundaries rather than elapsed days, which is why the remainder is measured from
+		// {{1}} shifted by that many whole days rather than from {{1}} itself: the shift lands on {{0}}'s own date, so what is
+		// left is the difference of the two times of day, under a day in absolute value, where DateDiff(s, ...) cannot
+		// overflow. The product stays inside a bigint - the widest span a T-SQL datetime can hold, 1753-01-01 to
+		// 9999-12-31 23:59:59, is about 2.6e18 ticks against bigint's 9.2e18 - and a D4 DateTime is narrower still.
+		// DateDiff_big(s, {{1}}, {{0}}) * 10000000 is the one-function form, and it was measured to give this one's answer for
+		// all seven pairs tried, both signs and both ends of that range included. It is declined because it arrived in SQL
+		// Server 2016 and these maps are registered outside this script's version branches - the same reason the note above
+		// System.ToString(System.DateTime) gives for not using FORMAT. The supported floor is SQL Server 2022 (plan
+		// decisions D15 and Q12), so using it would be allowed; what it would cost is taking this operator from right under
+		// 68 years to never right on a server below 2016, where this form is right everywhere.
+		// Whole seconds lose nothing D4 keeps: a DateTime selected from a tick count carrying a fraction of a second comes
+		// back truncated to the whole second in the engine too (measured: DateTime.Ticks(632031984305000000).Ticks is
+		// 632031984300000000).
+		// BTR's 7/13/2009 alternative was deleted here rather than left commented out beside this one: it was reaching for
+		// this same whole-days shape, it assumed the difference was positive, and this one does not.
+		// NOTE: each operand is written into the SQL three times where the old map wrote it once, so an operand that is a
+		// function call is called three times per row rather than one - the goldens' DS column shows it, the right operand
+		// there being the DateTime selector's own scalar function. A column costs nothing extra. If a subtraction of two
+		// computed DateTimes over a large table ever shows up as slow, the fix is for the device to emit the operands into a
+		// derived table or a cross apply once and subtract the aliases, which is a change to how a translation string is
+		// substituted rather than to this string.
+		create operator System.iSubtraction(System.DateTime,System.DateTime) static tags {{ Storage.TranslationString = "(cast(DateDiff(dd, {{1}}, {{0}}) as bigint) * cast(864000000000 as bigint) + cast(DateDiff(s, DateAdd(dd, DateDiff(dd, {{1}}, {{0}}), {{1}}), {{0}}) as bigint) * 10000000)", DAE.IsSystem = "true" }},
 		
 		
 		create operator System.iAddition(System.Date,System.TimeSpan) static tags {{ Storage.TranslationString = "DateAdd(dd, {{1}} / 864000000000, {{0}})", DAE.IsSystem = "true" }},

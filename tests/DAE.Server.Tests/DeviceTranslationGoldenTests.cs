@@ -458,10 +458,13 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// answer is what that case compares against. The defect it was added for is the CompareText arm of
 			// bug-pgsql-device-operator-coverage-failures - that device mapped CompareText onto SQLDevice.SQLCompare, the
 			// plain comparison the server answers with its own collation, so what it pushed did not ignore case at all;
-			// it folds both sides with lower() now. The SQL Server device still has the unfolded shape, an arm of
-			// bug-mssql-device-operator-coverage-failures that this golden is where to see: that server's default
+			// it folds both sides with lower() now. The SQL Server device had the same defect and the same shape, and
+			// bug-mssql-device-comparetext-does-not-ignore-case corrected it with Upper() rather than lower() - the two
+			// folds were measured to answer identically on PostgreSQL and not on SQL Server, and that map's own comment
+			// carries the five pairs that tell them apart. Holding both devices' SQL for one case is what shows that one
+			// defect needed two different corrections. Why a golden and not only a live case: this server's default
 			// collation is case-insensitive, so the same map can look right on a casual test and still be wrong on a
-			// case-sensitive deployment.
+			// case-sensitive deployment - the live fixture meets that by making a second database of its own.
 			new TranslationCase("Query.Restrict.CompareText", TranslationCaseKind.Query, @"Employee where CompareText(Name, ""alphora"") = 0"),
 			new TranslationCase("Query.Restrict.Precedence", TranslationCaseKind.Query, "Employee where (ID = 1) or ((ID = 2) and (Department_ID = 3))"),
 			new TranslationCase("Query.Restrict.Nil", TranslationCaseKind.Query, "Employee where IsNil(Department_ID)"),
@@ -518,7 +521,16 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 			// no ReadAsString column for Boolean because neither device maps System.Boolean.ReadAsString - the line is
 			// commented out in both scripts - so the engine answers it and there is nothing pushed down to pin.
 			new TranslationCase("Query.Restrict.Time", TranslationCaseKind.Query, "AllTypes where Clock = Time(11, 2, 1)"),
-			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM, ToString(Flag) TB }"),
+			// The DS column is the subtraction of two DateTimes, and it rides here for the same reason the rendering columns
+			// do: what guards it is the pair of this golden and the live fixture's
+			// TheDeviceSubtractsTwoFarApartDateTimes, and a map left out here could be dropped to the engine with that case
+			// still passing against itself. The SQL Server device's map used to be DateDiff(s, ...) cast to a bigint, which
+			// overflows on a span over about 68 years because DateDiff itself returns an int - the whole of
+			// bug-mssql-device-operator-coverage-failures' first arm - so what this golden records is that the device emits
+			// whole days and the seconds inside the last day instead. The right operand is a literal rather than a second
+			// column because AllTypes has only one DateTime column, which also puts the DateTime selector's own map in the
+			// recorded SQL.
+			new TranslationCase("Query.Extend.Time", TranslationCaseKind.Query, "AllTypes add { ReadHour(Clock) H, ReadAsString(Clock) S, WriteHour(Clock, ID) W, TimePart(Stamp) T, ToTime(Note) V, ToString(Clock) TC, ReadAsString(Stamp) RS, ToString(Stamp) TS, ReadAsString(Calendar) RD, ToString(Calendar) TD, ReadAsString(Price) RM, ToString(Price) TM, ToString(Flag) TB, (Stamp - DateTime(1901, 10, 3)) DS }"),
 			// Reading an unbounded text column as a String, which is how an application gets a String out of one: the
 			// representation's read accessor, in the only shape that reaches it - a plain select of the column emits the
 			// column bare and the engine reads the value as a deferred stream, which is why the PostgreSQL device's
