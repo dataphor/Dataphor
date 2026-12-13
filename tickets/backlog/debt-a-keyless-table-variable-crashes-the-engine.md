@@ -4,7 +4,7 @@ files: src/engine/DAE/Compiling/Compiler.cs, src/engine/DAE/Schema/Device.cs, li
 repro: verified
 severity: edge-case
 likelihood: contrived
-tradeoffs: Nothing on any path today can put a base table variable with no keys into the catalog, so the guard is code that cannot fire and a maintainer may reasonably say the three places that already prevent it are the real protection and that the next person to work on key inference will meet this in a minute of debugging rather than a day.
+tradeoffs: Nothing on any path today can put a base table variable with no keys into the catalog, so the guard is code that cannot fire and a maintainer may reasonably say the three places that already prevent it are the real protection and that the next person to work on key inference will meet this in a minute of debugging rather than a day - but weigh that against the second trigger below, which needed no keyless table variable and killed the process in ordinary use.
 ----
 ## What happens
 
@@ -27,3 +27,21 @@ The third of those is the one being changed: `bug-an-excluded-column-costs-a-rec
 The seam, not the symptom: a base table variable with no keys should be refused where one would enter the catalog, with the error the engine already has for the case (`SchemaException.Codes.KeyRequired`, 113229, *unable to determine a clustering order for table variable "{0}" because it has no non-sparse keys defined* - or a clearer message if one is added). `Device.CreateDeviceTableInServer` is where every device's reconciliation inserts one, and it already calls `CheckSupported` on the way; `Compiler.FindClusteringKey` and `FindClusteringOrder` already raise 113229 when asked for an order, which is evidence that the rest of the engine expects a key to be there rather than that it copes without one.
 
 The recursion itself is worth a look while there: a fallback that can reach its own starting point is a hazard beyond this one trigger, and whether `EmitEqualNode` should give up rather than recurse when `iCompare` resolves to nothing is a question about that pair rather than about keys.
+
+## A second trigger for the recursion, found 2026-12-12
+
+The recursion does not need a keyless table variable. It fires whenever an operator the compiler needs cannot be resolved where it is asked for, and a catalog object whose recorded dependencies are incomplete is one way to arrange that - no keys are missing and nothing is contrived about it.
+
+Measured on `modernization` at `9a454288`, with the engine driven by hand and nothing patched: three statements, on the default device, with one `Integer` column -
+
+```
+create table A { PID : Integer, key { PID } };
+insert row { 1 PID } into A;
+create table B from (A);
+```
+
+Then a second server over the same instance directory: the first statement mentioning `B` prints `Stack overflow.` and a 6,787-line trace whose repeating pair is `Compiler.EmitEqualNode` / `Compiler.EmitBinaryNode`, 3,358 times each, under `ServerCatalogDeviceSession.LoadCatalogObject`. A statement mentioning `A` in that same second process answers normally. The cause is that `B` was written into the catalog store recording 2 dependencies where `A` records 11, so the key constraint its stored definition makes the loader compile is built against operators that are not there; `bug-a-copied-key-is-enforced-only-by-the-storage` owns that cause and closes this route.
+
+Two things this changes for the ticket above. The recursion is reachable today in ordinary use, not only through a probe, so the closing paragraph of the section above, which treats it as a side question, is understating it: it is the difference between an error message and a dead server, and it is the only one of the two halves of this ticket with a demonstrated normal-use trigger. And closing the route (that other ticket) removes this trigger without touching the recursion, so after it lands the hazard is again latent - which is an argument for the guard, not against it, since what made this instance survivable was luck about which operator was missing.
+
+A guard here is also cheap to state: `EmitEqualNode` reaching its own starting point means neither `=` nor a usable `?=` was found for the operands, which is a resolution failure and has an error. Giving up with that error, rather than recursing, turns every member of this class - this trigger, the keyless one above, and whatever the next one is - into something a person can read.
