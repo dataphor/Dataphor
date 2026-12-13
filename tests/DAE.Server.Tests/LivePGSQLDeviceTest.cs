@@ -1049,6 +1049,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// that is nothing but a blank (6), characters outside Latin-1 (7, which the UTF-8 database holds in the one column
 		/// like any other value) and a blank in the middle (10).
 		/// </remarks>
+		// NOTE: these eleven rows are, today, the same eleven values as LiveDeviceTest.CharacterCountRows, so the NOTE on
+		// EveryRenderingMapReturnsTheTextTheEngineReturns above - that two fixtures keep their own rows because the two
+		// servers accept different values - does not yet argue for the duplication here. It is kept rather than shared
+		// because the reasons each row is here differ per server (row 9 is a blank-padded comparison in the sibling and a
+		// pattern one character longer than the value here) and because this list is meant to grow for this device:
+		// bug-a-device-text-position-outside-the-value-answers-wrongly's PostgreSQL arm adds the rows that reach
+		// SubString, Insert and Remove. If that arm lands and the two lists are still identical afterwards, share them -
+		// one list on DeviceMapComparison beside the probe - rather than letting a third copy appear.
 		private static readonly (int Id, string Value, string Suffix, string Prefix, string Needle)[] CharacterCountRows =
 		[
 			(1, "Alphora", "ora", "Alp", "pho"),

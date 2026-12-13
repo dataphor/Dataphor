@@ -881,9 +881,14 @@ begin
 			// answers true. The guard protected nothing even so: position('' in x) is 1 on this server, not 0. Unlike the
 			// same pair on the SQL Server device, these need no character appended to both sides of the comparison, because
 			// PostgreSQL compares text and character varying without padding either side with blanks. left and right are
-			// PostgreSQL 9.1 and the supported minimum for this device is 14. Both comparisons are still the column's
+			// PostgreSQL 9.1 and the supported minimum for this device is 14. Both comparisons are the column's
 			// collation's, so whether they ignore case is the open question of
-			// tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here.
+			// tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here - but note that this is
+			// the one thing the new shape does move, because position is *not* collation-aware and these two therefore
+			// were not either: PostgreSQL refuses position over a nondeterministic collation outright (measured 2026-12-13
+			// on 16.2: "nondeterministic collations are not supported for substring searches"), so over such a column
+			// these operators used to raise and now answer, ignoring case where the engine does not. Under every
+			// deterministic collation, which compares for equality byte for byte, nothing moves.
 			create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when left({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
 			create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when right({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
 			create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (substring({{0}}, {{1}} + 1, 1) ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},

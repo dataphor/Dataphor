@@ -6,6 +6,14 @@
 // Created May 28, 2004
 // Adam Stevenson
 // This populates the DeviceCase table. This table contains all of the Device Specific test cases, both 'type' and 'operator' type tests.
+// NOTE: the bracketed "nnnID," comment in front of each row is NOT the check number. DeviceCase.ID is assigned by
+// GetNextGenerator("DeviceCase.ID") in insertion order, so a check's ID is its row's *position* in the insert below,
+// while the comments are the identifiers the 3.x record carried and they drift behind the positions from row 147 on
+// (three are duplicated and four rows at the end carry none): the two System.EndsWith rows are checks 198 and 199
+// although they are commented 195 and 196, and the two System.StartsWith rows are 751 and 752 although commented 749
+// and 750. Measured 2026-12-13 against the roll-up, which prints the real ID beside the check's Name/Sequence. So take
+// a number from a roll-up line rather than from these comments, and prefer naming a check by its Name/Sequence - that
+// pair is this file's own key and no numbering question touches it.
 
 //table of { ID : System.Integer, Name : System.Name, Sequence : System.Integer, Type : System.String, Enabled : System.Boolean, Description : SQLDevice.SQLText, Table : Coverage.Devices.Script, InsertTableStatement : Coverage.Devices.Script, BeforeScript : Coverage.Devices.Script, Script : Coverage.Devices.Script, AfterScript : Coverage.Devices.Script, DropStatement : Coverage.Devices.Script, User_ID : System.String, DateTimeCreated : System.DateTime }
 
