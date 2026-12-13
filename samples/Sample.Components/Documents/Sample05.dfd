@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-16"?>
 <interface xmlns:bop="www.alphora.com/schemas/bop" text="Sample05" ondefault="SetHtmlBoxURLPropertyAction">
-  <source expression="TableDee&#xD;&#xA;	add&#xD;&#xA;	{&#xD;&#xA;		&quot;http://www.alphora.com&quot; ShowLinkActionURL tags { DAE.IsComputed = &quot;false&quot; },&#xD;&#xA;		&quot;http://www.alphora.com&quot; HtmlBoxURL tags{ DAE.IsComputed = &quot;false&quot; }&#xD;&#xA;	};&#xD;&#xA;		" openstate="Edit" bop:name="Source1" />
+  <source expression="TableDee&#xD;&#xA;	add&#xD;&#xA;	{&#xD;&#xA;		&quot;https://github.com/dataphor/Dataphor&quot; ShowLinkActionURL tags { DAE.IsComputed = &quot;false&quot; },&#xD;&#xA;		&quot;file:///c:/&quot; HtmlBoxURL tags{ DAE.IsComputed = &quot;false&quot; }&#xD;&#xA;	};&#xD;&#xA;		" openstate="Edit" bop:name="Source1" />
   <showlinkaction url="file:///c:/" beforeexecute="SetShowLinkActionURLPropertyAction" text="E&amp;xecute" bop:name="ShowLinkAction1" />
   <setpropertyaction node="HtmlBox1" membername="URL" source="Source1" columnname="HtmlBoxURL" text="Refresh" bop:name="SetHtmlBoxURLPropertyAction" />
   <setpropertyaction node="ShowLinkAction1" membername="URL" source="Source1" columnname="ShowLinkActionURL" bop:name="SetShowLinkActionURLPropertyAction" />
@@ -19,7 +19,7 @@
             <textbox acceptsreturn="False" width="35" maxwidth="35" columnname="HtmlBoxURL" title="Enter the desired URL or path." source="Source1" bop:name="TextBox2" />
             <trigger action="SetHtmlBoxURLPropertyAction" marginleft="5" margintop="10" bop:name="Trigger2" />
           </row>
-          <htmlbox pixelwidth="300" pixelheight="300" url="http://www.alphora.com" bop:name="HtmlBox1" />
+          <htmlbox pixelwidth="300" pixelheight="300" url="file:///c:/" bop:name="HtmlBox1" />
         </column>
       </group>
     </column>

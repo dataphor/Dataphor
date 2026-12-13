@@ -48,9 +48,10 @@ namespace Alphora.Dataphor.UI.Tests
 	{
 		/// <summary>
 		/// The product's own C#, which is not all under <c>src</c>: the Frontend library's server half is compiled from
-		/// <c>libraries/Frontend/Source</c> and is where derived forms are generated. The samples' documents and the
-		/// prose under <c>docs/</c> also name the address and are deliberately outside this scan: each is content a
-		/// reader judges rather than something the product opens, and what should replace it is a question of its own.
+		/// <c>libraries/Frontend/Source</c> and is where derived forms are generated. The form documents are scanned by
+		/// <see cref="TheRetiredDomainAppearsInAFormDocumentOnlyAsAnXmlNamespaceName"/> instead, which is the shape
+		/// their scale needs; the prose under <c>docs/</c> is outside both, being content a reader judges rather than
+		/// something the product opens.
 		/// </summary>
 		/// <remarks>
 		/// NOTE: C# only, because that is where an address something opens can hide. A URL written into a
@@ -109,6 +110,90 @@ namespace Alphora.Dataphor.UI.Tests
 		private static IEnumerable<string> Sources()
 		{
 			return TestRepository.CheckedInSources(_sourceRoots);
+		}
+
+		/// <summary>
+		/// The three XML namespace names the retired address is the identity of, as a form document spells them: the
+		/// BOP serializer's two and a DILX customization's.
+		/// </summary>
+		/// <remarks>
+		/// These three strings may never change. Every <c>.dfd</c> and <c>.dfdx</c> document in every deployment
+		/// carries one of them as the value of an <c>xmlns</c> attribute, the project's compatibility rules forbid
+		/// changing the document formats, and the deserializer matches the namespace by name - so a well-meant sweep
+		/// of the retired vendor address through the documents would break every form document in existence. That
+		/// warning, rather than the three strings, is what this fixture exists to deliver.
+		/// </remarks>
+		private static readonly string[] _documentNamespaceIdentities =
+		{
+			"www.alphora.com/schemas/bop",
+			"www.alphora.com/schemas/ibop",
+			"http://www.alphora.com/schemas/dilx"
+		};
+
+		/// <summary>
+		/// An <c>xmlns</c> attribute and the value it is given, so that an occurrence of the address can be asked
+		/// whether it <em>is</em> a namespace declaration's value rather than merely sitting on the same line as one.
+		/// </summary>
+		private static readonly Regex _namespaceDeclaration =
+			new Regex(@"xmlns(?::[A-Za-z0-9_.\-]+)?\s*=\s*""(?<value>[^""]*)""", RegexOptions.Compiled);
+
+		/// <summary>
+		/// In a form document or a customization, every occurrence of the retired vendor address is one of the three
+		/// namespace names above, written as the whole value of an <c>xmlns</c> attribute - and never an address a
+		/// node opens.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A shape rule rather than a recorded list, which is what the scale forces: measured 2026-12-13 the documents
+		/// hold 125 occurrences of the address across 76 files and every one is a namespace declaration, so listing
+		/// them file by file would be a list nobody could maintain and a diff on every new document. Stated this way,
+		/// a new <c>url="http://www.alphora.com"</c> anywhere in any document fails, and adding a document does not.
+		/// </para>
+		/// <para>
+		/// This is the reproduction of <c>bug-a-sample-opens-a-web-page-that-is-gone</c>, which was <c>Sample05</c>
+		/// seeding its <c>showlinkaction</c> and its <c>htmlbox</c> with the vendor's address, so both opened a
+		/// browser error page. Written as a source scan for the same reason the C# pass above is: a browser drawing an
+		/// error page cannot be reproduced without the network.
+		/// </para>
+		/// <para>
+		/// The <c>.d4l</c> library descriptors are deliberately left out. They carry the same namespace attribute and
+		/// nothing an address could hide in, so bringing them in would mean a second enumerator for no catch.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheRetiredDomainAppearsInAFormDocumentOnlyAsAnXmlNamespaceName()
+		{
+			List<string> found = new List<string>();
+
+			foreach (string relativePath in FormDocumentCorpus.Enumerate())
+			{
+				string path = Path.Combine(TestRepository.Directory, relativePath);
+				int number = 0;
+				foreach (string line in File.ReadAllLines(path))
+				{
+					number++;
+					foreach (Match match in _retiredDomain.Matches(line))
+						if (!IsNamespaceDeclarationValue(line, match))
+							found.Add(relativePath + "(" + number + "): " + match.Value);
+				}
+			}
+
+			Assert.That(found, Is.Empty, "occurrences of the retired vendor address in a form document that are not one of the namespace names " + String.Join(", ", _documentNamespaceIdentities) + " given as the value of an xmlns attribute");
+		}
+
+		/// <summary> Whether the occurrence is the entire value of an <c>xmlns</c> attribute on the line, and that
+		/// value is one of the three names the format's identity is. </summary>
+		private static bool IsNamespaceDeclarationValue(string line, Match occurrence)
+		{
+			foreach (Match declaration in _namespaceDeclaration.Matches(line))
+			{
+				Group value = declaration.Groups["value"];
+				// The whole value, not a substring of it: a longer address that merely starts with a namespace name is
+				// an address, not an identity.
+				if ((value.Index == occurrence.Index) && (value.Length == occurrence.Length))
+					return Array.IndexOf(_documentNamespaceIdentities, value.Value) >= 0;
+			}
+			return false;
 		}
 	}
 }
