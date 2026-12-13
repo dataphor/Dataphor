@@ -5,6 +5,13 @@ files: src/engine/DAE/Device.Memory/MemoryDevice.cs, src/engine/DAE/Runtime.Data
 difficulty: medium
 repro: verified
 ----
+<!-- resume-note -->
+RESUME: A prior agent run on this ticket did not complete.
+  Prior run: 2026-12-13T16:40:19.650Z (agent: claude)
+  Log file: C:\Projects\DataphorModernized\modernization\tickets\.logs\bug-altering-a-memory-table-leaves-its-indexes-behind.implement.2026-12-13T16-40-19-650Z.log
+Read the log to see what was done. Resume where it left off.
+If the prior run hit a timeout or repeated error, be cautious not to rush into the same situation.
+<!-- /resume-note -->
 ## What is wrong
 
 A table on the in-memory device (`System.Temp`, or any device of class `System.MemoryDevice`) keeps one internal index - a tree - for each way its rows can be looked up: one for each key, one for each declared `order`. Those trees are built once, when the table is first touched. An `alter table` that **adds** a key or an order afterwards is accepted, changes the table variable, and leaves the trees as they were. Reading the table in the new order then fails, because the device offers an access path no tree keeps.

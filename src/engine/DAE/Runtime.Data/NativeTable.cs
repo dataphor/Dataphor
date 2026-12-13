@@ -115,26 +115,34 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 			// A tree for each later access path that no tree built already can be read in - the leading-part rule stated on
 			// AccessPaths, which is also the lookup IndexFor makes, so every access path is served by one of these trees
-			// whether or not it got one of its own. Its data is the clustered key, which is what a lookup through a
-			// non-clustered tree finds the row itself by, so its data row type is the clustered tree's key row type.
+			// whether or not it got one of its own.
 			for (int index = 1; index < accessPaths.Count; index++)
 				if (!IsKept(accessPaths[index]))
-					NonClusteredIndexes.Add
-					(
-						new NativeRowTree
-						(
-							accessPaths[index],
-							new Schema.RowType(accessPaths[index].Columns),
-							keyRowType,
-							_fanout,
-							_capacity,
-							false
-						)
-					);
+					NonClusteredIndexes.Add(NewNonClusteredIndex(accessPaths[index]));
 		}
 
-		/// <summary>Whether a tree built so far can be read in the given order - the lookup <see cref="IndexFor"/> makes, asked
-		/// while the trees are still being built and so without its lock or its error.</summary>
+		/// <summary>An empty tree keyed on the given access path.</summary>
+		/// <remarks>
+		/// Its data is the clustered tree's key, which is what a lookup through a non-clustered tree finds the row itself by, so
+		/// its data row type is the clustered tree's key row type. One place builds these, because <see cref="Reconcile"/> adds
+		/// one for an access path the table has gained and it has to be the tree <see cref="Create"/> would have built for it.
+		/// </remarks>
+		private NativeRowTree NewNonClusteredIndex(Schema.Order accessPath)
+		{
+			return
+				new NativeRowTree
+				(
+					accessPath,
+					new Schema.RowType(accessPath.Columns),
+					ClusteredIndex.KeyRowType,
+					_fanout,
+					_capacity,
+					false
+				);
+		}
+
+		/// <summary>Whether a tree of this table can be read in the given order - the lookup <see cref="IndexFor"/> makes, asked
+		/// without its lock or its error, by a caller that holds the lock itself or is still building the trees.</summary>
 		private bool IsKept(Schema.Order accessPath)
 		{
 			return accessPath.Equivalent(ClusteredIndex.Key) || NonClusteredIndexes.Contains(accessPath);
@@ -685,6 +693,140 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		/// <summary>
+		/// Brings this table's trees back into step with its table variable, keeping the rows: drops each tree whose order the
+		/// variable no longer offers, builds and fills one for each order it has gained, and rebuilds the table where the order
+		/// its rows are physically kept in has itself changed. Does nothing where the orders are the ones the trees were built
+		/// from.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The trees are derived from the table variable (<see cref="AccessPaths"/>) when the table is created, and an
+		/// <c>alter table</c> that adds or drops a key or an order changes that answer afterwards. Without this the device goes
+		/// on offering what the variable says while the table keeps what the variable said: a read in an added order finds no
+		/// tree for the access path the plan claims, and a dropped order leaves a tree that every insert, update and delete
+		/// maintains and nothing reads.
+		/// </para>
+		/// <para>
+		/// Columns are the one part of the definition that cannot have moved - the memory device refuses an alteration that
+		/// creates or drops one (MemoryDevice.InternalPrepare) - which is why <see cref="TableType"/> and <see cref="RowType"/>
+		/// are left alone except where the whole table is rebuilt.
+		/// </para>
+		/// </remarks>
+		// NOTE: the memory device's own rollback is a no-op - the engine's undo log drives it, see the accepted-tradeoff NOTE
+		// in MemoryDeviceSession - so an alteration that is rolled back leaves behind whatever trees this built. The cost is a
+		// tree maintained on every write that nothing reads, which is the dropped-order case above: waste, never a wrong answer.
+		public void Reconcile(IValueManager manager)
+		{
+			_lock.EnterWriteLock();
+			try
+			{
+				InternalReconcile(manager);
+			}
+			finally
+			{
+				_lock.ExitWriteLock();
+			}
+		}
+
+		private void InternalReconcile(IValueManager manager)
+		{
+			List<Schema.Order> accessPaths = AccessPaths(manager, TableVar);
+
+			// The clustered tree holds the rows and both of its row types are derived from its key, so a change in the first
+			// access path - which an alteration moving the DAE.IsClustered tag can make - is not a tree added or dropped but
+			// every tree rebuilt.
+			if (!accessPaths[0].Equals(ClusteredIndex.Key))
+			{
+				InternalRebuild(manager);
+				return;
+			}
+
+			for (int index = NonClusteredIndexes.Count - 1; index >= 0; index--)
+				if (!accessPaths.Contains(NonClusteredIndexes[index].Key))
+				{
+					NonClusteredIndexes[index].Drop(manager);
+					NonClusteredIndexes.RemoveAt(index);
+				}
+
+			// The rule Create builds trees by, asked of the trees that are left: one for each access path no remaining tree can
+			// be read in, filled from the rows the table already holds.
+			for (int index = 1; index < accessPaths.Count; index++)
+				if (!IsKept(accessPaths[index]))
+				{
+					NativeRowTree tree = NewNonClusteredIndex(accessPaths[index]);
+					NonClusteredIndexes.Add(tree);
+					InternalPopulate(manager, tree);
+				}
+		}
+
+		/// <summary>Reads the rows out, builds every tree afresh from the table variable, and puts the rows back.</summary>
+		/// <remarks>
+		/// The rows are copied rather than read in place, because the trees that own the values they read are the trees being
+		/// dropped. Call with the write lock held.
+		/// </remarks>
+		private void InternalRebuild(IValueManager manager)
+		{
+			List<IRow> rows = new List<IRow>(_rowCount);
+			try
+			{
+				ForEachRow(manager, row => rows.Add((IRow)row.Copy()));
+
+				InternalDrop(manager);
+				Create(manager);
+
+				foreach (IRow row in rows)
+					InternalInsert(manager, row);
+			}
+			finally
+			{
+				foreach (IRow row in rows)
+					row.Dispose();
+			}
+		}
+
+		/// <summary>Inserts every row the table holds into the given tree. Call with the write lock held.</summary>
+		private void InternalPopulate(IValueManager manager, NativeRowTree tree)
+		{
+			ForEachRow(manager, row => IndexInsert(manager, tree, row));
+		}
+
+		/// <summary>
+		/// Calls back for each row of the table, read out of the clustered tree as a row that does not own its values - they
+		/// belong to that tree, and the row is disposed after the call. Call with the lock held.
+		/// </summary>
+		/// <remarks>
+		/// The rows are read from the clustered tree's own chain of data nodes rather than through a <see cref="Scan"/>, because
+		/// a scan takes the table's read lock and the two callers hold the write lock, which the lock refuses to recurse
+		/// through.
+		/// </remarks>
+		private void ForEachRow(IValueManager manager, Action<IRow> action)
+		{
+			for (NativeRowTreeNode node = ClusteredIndex.Head; node != null; node = node.NextNode)
+			{
+				NativeRowTreeDataNode dataNode = (NativeRowTreeDataNode)node;
+				for (int entryNumber = 0; entryNumber < dataNode.EntryCount; entryNumber++)
+				{
+					Row row = new Row(manager, RowType);
+					try
+					{
+						// The clustered tree holds each row as a key and a data row, and owns the values of both
+						row.ValuesOwned = false;
+						using (Row key = new Row(manager, ClusteredIndex.KeyRowType, dataNode.Keys[entryNumber]))
+							key.CopyTo(row);
+						using (Row data = new Row(manager, ClusteredIndex.DataRowType, dataNode.Rows[entryNumber]))
+							data.CopyTo(row);
+
+						action(row);
+					}
+					finally
+					{
+						row.Dispose();
+					}
+				}
+			}
+		}
+
 		/// <summary>The tree that keeps this table in the given order, chosen under the read lock because a Truncate rebuilds the list of trees.</summary>
 		/// <remarks>
 		/// Fails where no tree can be read in the order, which is a defect in whoever chose it rather than anything the caller
@@ -697,19 +839,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_lock.EnterReadLock();
 			try
 			{
-				if (key.Equivalent(ClusteredIndex.Key))
-					return ClusteredIndex;
-
-				int index = NonClusteredIndexes.IndexOf(key);
-				if (index < 0)
-					throw new RuntimeException(RuntimeException.Codes.NoAccessPathForOrder, TableVar.DisplayName, key.Name);
-
-				return NonClusteredIndexes[index];
+				return InternalIndexFor(key);
 			}
 			finally
 			{
 				_lock.ExitReadLock();
 			}
+		}
+
+		/// <summary>As <see cref="IndexFor"/>, for a caller that holds the lock itself.</summary>
+		private NativeRowTree InternalIndexFor(Schema.Order key)
+		{
+			if (key.Equivalent(ClusteredIndex.Key))
+				return ClusteredIndex;
+
+			int index = NonClusteredIndexes.IndexOf(key);
+			if (index < 0)
+				throw new RuntimeException(RuntimeException.Codes.NoAccessPathForOrder, TableVar.DisplayName, key.Name);
+
+			return NonClusteredIndexes[index];
 		}
 
 		/// <summary>
@@ -721,7 +869,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		{
 			if ((index == ClusteredIndex) || NonClusteredIndexes.Contains(index))
 				return index;
-			return index.IsClustered ? ClusteredIndex : NonClusteredIndexes[index.Key];
+			// Through the named lookup, because a Reconcile can drop a tree rather than replace it: a scan left open on the
+			// order an alteration has just taken away has no tree to move to, and saying which table and which order is the
+			// whole point of that error.
+			return index.IsClustered ? ClusteredIndex : InternalIndexFor(index.Key);
 		}
 	}
 
