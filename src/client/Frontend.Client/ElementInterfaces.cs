@@ -403,12 +403,24 @@ namespace Alphora.Dataphor.Frontend.Client
 		/// </remarks>
 		bool NilIfBlank { get; set; }
 
+		/// <summary> The number of character columns to use when editing. </summary> <doc/>
+		/// <value> <para>An Integer value of at least 1.</para>
+		/// <para>Default: 40</para></value>
+		/// <remarks> This is the approximate natural width of the editor.
+		/// The width will automatically adjust as needed from a minimum width of 1
+		/// character to a maximum needed to fill the form. Width does not control
+		/// how many characters are allowed, only how the control is displayed. The
+		/// width is approximate and based on the average character width of the
+		/// current font.
+		/// </remarks>
+		int Width { get; set; }
+
 		/// <summary> The number of character rows to use when editing. </summary> <doc/>
 		/// <value> <para>An Integer value of at least 1.</para>
-		/// <para>Default: 1</para></value>
-		/// <remarks> This is the approximate natural height of the textbox. 
+		/// <para>Default: 6</para></value>
+		/// <remarks> This is the approximate natural height of the editor.
 		/// The height will automatically adjust as needed from a minimum height of 1
-		/// to a maximum needed to fill the form. 
+		/// row to a maximum needed to fill the form.
 		/// </remarks>
 		int Height { get; set; }
 

@@ -5,7 +5,6 @@
 
 using System;
 using System.Drawing;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -75,7 +74,7 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <para>
 	/// Every element is driven dormant - no host, no session, no form - which is what makes the sweep cheap. Two
 	/// pieces of activation state have to be filled in for a width member to run, and neither has a reachable setter;
-	/// <see cref="Activation"/> fills them by reflection and says so loudly if either is renamed.
+	/// <see cref="ElementActivation"/> fills them by reflection and says so loudly if either is renamed.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -234,7 +233,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			public DormantText(DBText control, int characters)
 			{
-				Activation.Fill(this, control);
+				ElementActivation.Fill(this, control);
 				Width = characters;
 			}
 
@@ -250,7 +249,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			public DormantTextBox(DBTextBox control, int characters)
 			{
-				Activation.Fill(this, control);
+				ElementActivation.Fill(this, control);
 				Width = characters;
 			}
 
@@ -266,7 +265,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			public DormantNumericTextBox(NumericScrollBox control, int characters)
 			{
-				Activation.Fill(this, control);
+				ElementActivation.Fill(this, control);
 				Width = characters;
 			}
 
@@ -282,7 +281,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			public DormantDateTimeBox(DateLookup control, int characters)
 			{
-				Activation.Fill(this, control);
+				ElementActivation.Fill(this, control);
 				Width = characters;
 			}
 
@@ -291,32 +290,6 @@ namespace Alphora.Dataphor.UI.Tests
 			public void LayOutControl(Rectangle bounds)
 			{
 				LayoutControl(bounds);
-			}
-		}
-
-		/// <summary>
-		/// The two pieces of activation state every width member here reads, filled in by reflection because neither
-		/// has a setter a dormant node can use: <c>ControlElement.Control</c>'s registers the control with the host
-		/// session, and the character widths are measured inside <c>TitledElement.Activate</c>. Renaming either field
-		/// fails this fixture with a sentence naming it rather than with a NullReferenceException sixty assertions
-		/// later, which is the intent - the same shape as <c>TextElementSizeTest.DormantTrigger</c>.
-		/// </summary>
-		private static class Activation
-		{
-			private static readonly FieldInfo _controlField = PrivateField(typeof(ControlElement), "_control");
-			private static readonly FieldInfo _characterWidthsField = PrivateField(typeof(TitledElement), "_characterWidths");
-
-			private static FieldInfo PrivateField(Type type, string name)
-			{
-				return
-					type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)
-						?? throw new InvalidOperationException(type.Name + " no longer holds that state in a private field named " + name);
-			}
-
-			public static void Fill(TitledElement element, WinForms.Control control)
-			{
-				_controlField.SetValue(element, control);
-				_characterWidthsField.SetValue(element, Element.GetCharacterWidths(control));
 			}
 		}
 
