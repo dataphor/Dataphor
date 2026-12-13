@@ -366,17 +366,22 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// <c>EngineResourceTest.LayoutLibraryContext</c> in <c>tests/DAE.Server.Tests</c> is the precedent and its
-		/// remarks give the reason: loading the layout's copy of an assembly into the default context would shadow, for
-		/// every fixture that runs after this one, whatever copy this test process already holds under the same identity.
+		/// <c>LayoutAssemblies.LayoutFolderContext</c> in <c>tests/DAE.Server.Tests</c> is the precedent - it began as
+		/// <c>EngineResourceTest.LayoutLibraryContext</c> and moved to a file of its own when the registered-class
+		/// inventory needed it too - and its remarks give the reason: loading the layout's copy of an assembly into the
+		/// default context would shadow, for every fixture that runs after this one, whatever copy this test process
+		/// already holds under the same identity.
 		/// </para>
 		/// <para>
-		/// The delta here is <see cref="Load"/> looking in the subject's own folder first, because reading a resource set
-		/// can need the subject's siblings: measured, a context that resolves nothing fails
+		/// That context probes the subject's own folder first as <see cref="Load"/> does, and for the same reason:
+		/// reading a resource set can need the subject's siblings - measured, a context that resolves nothing fails
 		/// <c>Microsoft.CodeAnalysis.CSharp</c>'s and <c>Microsoft.CodeAnalysis.VisualBasic</c>'s sets with
-		/// <c>FileNotFoundException</c> for <c>Microsoft.CodeAnalysis</c>. Returning null for everything else is what
-		/// keeps Windows Forms, WPF and System.Drawing types coming from the default context, where the types a picture
-		/// deserializes into already live. Several out-of-band package assemblies in the layout have
+		/// <c>FileNotFoundException</c> for <c>Microsoft.CodeAnalysis</c>. The delta here is stopping there: that context
+		/// then sweeps the layout's other library folders, which is right for a library assembly's dependency on another
+		/// library's and wrong for these subjects, most of which are in <c>bin/</c> and are nobody's private copy.
+		/// Returning null for everything outside the subject's own folder is also what keeps Windows Forms, WPF and
+		/// System.Drawing types coming from the default context, where the types a picture deserializes into already
+		/// live. Several out-of-band package assemblies in the layout have
 		/// shared-framework-looking names (<c>System.ServiceModel.*</c>, <c>System.Configuration.ConfigurationManager</c>,
 		/// <c>System.Security.Cryptography.Pkcs</c>) and are therefore loaded from the layout rather than from the
 		/// framework - which is what the shipped programs do with them, so it is the right answer rather than a hazard.

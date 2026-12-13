@@ -50,7 +50,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public readonly List<RegisteredClassRow> Rows = new List<RegisteredClassRow>();
 
 		/// <summary>What went wrong while sweeping: an assembly that would not load, a <c>GetClasses()</c> that threw, a
-		/// registering assembly in <c>bin/</c> that this sweep's rules do not account for.</summary>
+		/// registering assembly in <c>bin/</c> or under <c>Libraries/</c> that this sweep's rules do not account for.</summary>
 		public readonly List<string> Problems = new List<string>();
 
 		/// <summary>Files looked at, which is every <c>.dll</c> in the layout - most of them third-party and most of the rest not registering.</summary>
@@ -198,7 +198,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					result.Problems.Add(String.Format("{0}: will not load: {1}", path, Describe(exception)));
 					continue;
 				}
-				Collect(result, assembly, LibraryOf(path));
+				string library = LibraryOf(path);
+				CheckTheLibraryDescriptor(result, path, library);
+				Collect(result, assembly, library);
 			}
 
 			CheckTheBinFolder(result);
@@ -268,6 +270,67 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						)
 					);
 			}
+		}
+
+		/// <summary>
+		/// Checks the sweep's rule for a library folder against the library's own descriptor: an assembly whose classes
+		/// this inventory attributes to a library is one that library registers.
+		/// </summary>
+		/// <remarks>
+		/// The sweep finds a registering assembly by where the file sits and what attribute it carries; a server registers
+		/// the files the library's <c>.d4l</c> marks <c>isassembly</c> whose environments admit <c>WindowsServer</c>, and
+		/// nothing else (<c>LibraryUtility.RegisterLibraryAssemblies</c>). The two agree for all fifteen library assemblies
+		/// in the layout today, and this is what says so on the day they stop. An assembly a build drops into a library
+		/// folder - or into a folder beneath one - without the descriptor declaring it would otherwise put classes in this
+		/// file that no server registers, which is the one error the file must not make: a consumer would accept a class
+		/// name the product rejects, and answering that question without a server is what the file is for. The descriptor
+		/// is read with the product's own deserializer rather than as XML, for the same reason the System library's two
+		/// assemblies are asked of the product rather than spelled.
+		/// </remarks>
+		private static void CheckTheLibraryDescriptor(RegisteredClassInventory inventory, string path, string library)
+		{
+			string descriptorName = Schema.LibraryUtility.GetFileName(library);
+			string descriptor = Path.Combine(TestEnvironment.LibrariesDirectory, library, descriptorName);
+			if (!File.Exists(descriptor))
+			{
+				inventory.Problems.Add(String.Format("{0} registers classes and this sweep attributes them to library {1}, which has no {2} - so there is no library to register it and those rows do not belong in the file.", path, library, descriptorName));
+				return;
+			}
+
+			Schema.Library declared;
+			try
+			{
+				using (FileStream stream = File.OpenRead(descriptor))
+					declared = Schema.LibraryUtility.LoadFromStream(stream);
+			}
+			catch (Exception exception)
+			{
+				// Reported rather than thrown, as the load and the invoke above are, so that one run says this about every
+				// library rather than only the first.
+				inventory.Problems.Add(String.Format("{0}: will not read: {1}", descriptor, Describe(exception)));
+				return;
+			}
+			if (declared == null)
+			{
+				inventory.Problems.Add(String.Format("{0}: is not a library descriptor.", descriptor));
+				return;
+			}
+
+			List<string> serverAssemblies = new List<string>();
+			foreach (Schema.FileReference file in declared.Files)
+				if (file.IsAssembly && ((file.Environments.Count == 0) || file.Environments.Contains(Schema.Environments.WindowsServer)))
+					serverAssemblies.Add(Path.GetFileName(file.FileName));
+
+			string fileName = Path.GetFileName(path);
+			if (!serverAssemblies.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+				inventory.Problems.Add
+				(
+					String.Format
+					(
+						"{0} registers classes, and library {1}'s descriptor does not declare it as an assembly a server loads - it declares {2} - so a server registers nothing from it, while this sweep put its classes in the file against that library. Either the build put the file there without declaring it, or this sweep's rule has to change.",
+						fileName, library, serverAssemblies.Count == 0 ? "no server assembly at all" : String.Join(", ", serverAssemblies.OrderBy(name => name, StringComparer.Ordinal))
+					)
+				);
 		}
 
 		/// <summary>Whether the file at <paramref name="path"/> carries an assembly-level <see cref="DAERegisterAttribute"/>.</summary>
@@ -380,7 +443,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			try
 			{
-				return (SettingsList)method.Invoke(null, new object[] { });
+				SettingsList classes = (SettingsList)method.Invoke(null, new object[] { });
+				if (classes == null)
+					throw new InvalidOperationException(String.Format("Its registration type {0}'s {1} answered null.", className, ClassLoader.DAERegisterGetClassesMethodName));
+				return classes;
 			}
 			catch (TargetInvocationException exception)
 			{

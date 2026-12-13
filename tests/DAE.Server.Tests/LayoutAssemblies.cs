@@ -46,7 +46,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// Shared by <see cref="EngineResourceTest"/>, which reads the library assemblies' manifest resource names, and
 	/// <see cref="RegisteredClassInventoryTest"/>, which invokes their <c>GetClasses()</c>. <c>tests/UI.Tests</c> carries
 	/// a third copy of the shape (<c>ThirdPartyResourceTest.ShippedAssemblyContext</c>) that this cannot serve: it is a
-	/// different test project, and that sweep reads <c>bin/</c> as well, where probing a folder first would be wrong.
+	/// different test project, and its context stops at the subject's own folder instead of sweeping the other library
+	/// folders, because most of its subjects are in <c>bin/</c> and are nobody's private copy.
 	/// </para>
 	/// </remarks>
 	// NOTE: a loaded assembly's file stays mapped until the test process exits, so a run holds the layout's own copies

@@ -85,7 +85,7 @@ AGENTS.md lists, case by case, exactly what each variable turns on and what each
 
 ### Rewriting the checked-in comparison files
 
-Four passes generate something and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, the System library's own D4 declarations - those three from a running server - and the inventory of plug-in classes the runtime layout's assemblies register, which is read off the assemblies themselves. Each has a variable that **rewrites** its files instead of comparing them, deletes the ones nothing produces any more, and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
+Four passes generate something and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, the System library's own D4 declarations - those three from a running server - and the inventory of plug-in classes the runtime layout's assemblies register, which is read off the assemblies themselves. Each has a variable that **rewrites** its files instead of comparing them - the three that write a folder of them also delete the ones nothing produces any more, and the registered-class inventory is a single file with nothing to delete - and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
 
 | Variable | Which files |
 |---|---|
