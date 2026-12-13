@@ -22,8 +22,8 @@ namespace Alphora.Dataphor.UI.Tests
 	/// their secure form, which fails the handshake with no certificate at all, and <c>docs.</c> and <c>news.</c> accept
 	/// no connection on any port tried. So a link pointing there takes a reader to a browser error, which is what
 	/// <c>bug-help-menu-links-point-at-a-dead-domain</c> removed from the development environment's Help menu and About
-	/// box. This pass is that fix's reproduction, written as a source scan because the behaviour it prevents - a browser
-	/// opening an error page - cannot be reproduced without the network. Same shape and same reason as
+	/// box. The C# pass below is that fix's reproduction, written as a source scan because the behaviour it prevents -
+	/// a browser opening an error page - cannot be reproduced without the network. Same shape and same reason as
 	/// <see cref="HardCodedResourceNameTest"/>: the sources as checked in, with the exceptions recorded and asserted
 	/// both ways, so that one appearing <em>or disappearing</em> is a diff here.
 	/// </para>
@@ -167,7 +167,7 @@ namespace Alphora.Dataphor.UI.Tests
 
 			foreach (string relativePath in FormDocumentCorpus.Enumerate())
 			{
-				string path = Path.Combine(TestRepository.Directory, relativePath);
+				string path = TestRepository.Resolve(relativePath);
 				int number = 0;
 				foreach (string line in File.ReadAllLines(path))
 				{
