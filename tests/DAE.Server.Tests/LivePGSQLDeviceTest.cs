@@ -1016,6 +1016,210 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 		}
 
+		/// <summary>The table the character-counting case below writes, on the device under test.</summary>
+		private const string CharacterCountTableName = "CharacterCountTest";
+
+		/// <summary>
+		/// Its one text column: a plain D4 String, which this device declares as a character varying of the default
+		/// Storage.Length. One column and not two, which is where this case differs from its SQL Server sibling: PostgreSQL
+		/// compares text and character varying without padding either side with blanks, so there is nothing for a second
+		/// column type to tell apart here. The one column type that would behave differently is a char(n) asked for by name
+		/// with Storage.NativeDomainName, and it is deliberately not here - char(n) is blank-padded, so a column of it
+		/// cannot hold the trailing blank rows 6 and 9 are about, and the comparison below would be between the engine's
+		/// answer about a value and the device's answer about a different one.
+		/// </summary>
+		private const string CharacterCountColumnName = "S";
+
+		/// <summary>
+		/// The values the character-counting case writes, each as the D4 String literal that selects it, with the second
+		/// operand each operator gets for that value.
+		/// </summary>
+		/// <remarks>
+		/// The eleven rows of <see cref="LiveDeviceTest.CharacterCountRows"/>, which the SQL Server sibling asks the same
+		/// operators of; four of them are this case's reproductions and the other seven are the family's ordinary cases,
+		/// which is what makes it a guard over Length, the pads, LastIndexOf and LastPos rather than a two-operator
+		/// reproduction. Row 4 is the empty value with an empty pattern and row 11 an empty pattern against a value that is
+		/// not empty - both answered false on this device where the engine answers true. Row 8's suffix also occurs at its
+		/// start, which is what no arithmetic over a found position can answer, position reporting the first occurrence.
+		/// Row 9's pattern is the value plus a trailing blank, and it is here for a different reason than in the sibling:
+		/// there it is T-SQL's blank-padded comparison, which PostgreSQL does not do, and here it is a pattern one
+		/// character longer than the value, which made the old EndsWith's right-hand side 0 and so made it answer true for
+		/// any such pattern, found or not. The rest carry a value padded wider than its own length (every row), an
+		/// underscore, which is a wildcard to a pattern match and not to these maps (3), a trailing blank and a pattern
+		/// that is nothing but a blank (6), characters outside Latin-1 (7, which the UTF-8 database holds in the one column
+		/// like any other value) and a blank in the middle (10).
+		/// </remarks>
+		private static readonly (int Id, string Value, string Suffix, string Prefix, string Needle)[] CharacterCountRows =
+		[
+			(1, "Alphora", "ora", "Alp", "pho"),
+			(2, "I am your father", "father", "I am", "your"),
+			(3, "A_B", "_B", "A_", "_"),
+			(4, "", "", "", ""),
+			(5, "Four", "Four", "Four", "Four"),
+			(6, "ab ", " ", "a", "b"),
+			(7, "中文 é", "é", "中", "文"),
+			(8, "abcabc", "abc", "abc", "bc"),
+			(9, "ab", "ab ", "ab ", "ab "),
+			(10, "a b", " b", "a ", " "),
+			(11, "xyz", "", "", "")
+		];
+
+		/// <summary>
+		/// Every expression the character-counting case asks of one value, as a format string whose {0} is either the column
+		/// name - which makes it the device's answer - or the value written as a literal, which makes it the engine's.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The maps whose translation measures a value rather than only the two this case was added for, and the set is
+		/// exactly what the Query.Extend.OperatorTranslation golden of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins
+		/// as pushed into the server for this device. The two pad widths are deliberate: 10 is wider than every value here
+		/// and so reaches the padding arm, and 2 is narrower than most and so reaches the arm that returns the value
+		/// unchanged.
+		/// </para>
+		/// <para>
+		/// LastIndexOf and LastPos are asked of every row but the two whose pattern is empty, which the comment in the
+		/// body explains. IndexOf and Pos are not here at all: this device maps neither - both lines are commented out in its own
+		/// SystemCatalog.d4 - so asking for one would make the engine answer both sides of the comparison and the case
+		/// would record a pass that says nothing about the device. SubString, Insert and Remove are not here either,
+		/// although this device does map all three: they have a defect of their own, which
+		/// bug-a-device-text-position-outside-the-value-answers-wrongly owns - the engine clamps a position to the value
+		/// and these maps do not - so rows that reach it would fail for that defect rather than this one and rows that do
+		/// not reach it would prove nothing. That ticket's PostgreSQL arm should add those operators and the rows that
+		/// reach them here rather than build a second case, which is why the rows and this list are named members.
+		/// </para>
+		/// </remarks>
+		private static IEnumerable<string> CharacterCountExpressions(string suffix, string prefix, string needle)
+		{
+			yield return "Length({0})";
+			yield return "PadLeft({0}, 10)";
+			yield return "PadRight({0}, 10)";
+			yield return "PadLeft({0}, 10, \"x\")";
+			yield return "PadRight({0}, 10, \"x\")";
+			yield return "PadLeft({0}, 2)";
+			yield return "PadRight({0}, 2)";
+			yield return String.Format("EndsWith({{0}}, \"{0}\")", suffix);
+			yield return String.Format("StartsWith({{0}}, \"{0}\")", prefix);
+
+			// LastIndexOf and LastPos are left out where the pattern is empty, and only there, for the reason the sibling
+			// leaves IndexOf and Pos out at the same point: the engine answers -1 for an empty pattern deliberately
+			// (StringUtility in src/engine/DAE/Runtime.Instructions/StringNodes.cs guards every one of these operators with
+			// searchFor == String.Empty ? -1), this device answers the position PostgreSQL's own position() implies - 0 over
+			// an empty value and the value's length over a longer one, measured - and which of the two is the specification
+			// is the ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for, the corpus having
+			// recorded the device's answer for the same question about Pos in its check 722. This case reads every other
+			// expectation from the engine at run time, so covering the empty pattern here would decide that ruling by
+			// accident; the measurement is an appended arm of that ticket. The three defects this case was added for are
+			// wrong whichever way it goes, and rows 4 and 11 still reach them through EndsWith and StartsWith above.
+			if (needle.Length > 0)
+			{
+				yield return String.Format("LastIndexOf({{0}}, \"{0}\")", needle);
+				yield return String.Format("LastPos(\"{0}\", {{0}})", needle);
+			}
+		}
+
+		/// <summary>Creates the character-counting table, one String column, and writes the rows.</summary>
+		private static string CharacterCountTableCreation()
+		{
+			var rows = new List<string>();
+			foreach (var row in CharacterCountRows)
+				rows.Add(String.Format("row {{ {0} ID, \"{1}\" {2} }}", row.Id, row.Value, CharacterCountColumnName));
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : String, key {{ ID }} }};\r\n" +
+						"insert table {{ {4} }} into {1};\r\n",
+					DeviceLibraryName,
+					CharacterCountTableName,
+					DeviceUnderTestName,
+					CharacterCountColumnName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Every map whose answer is measured off a value returns, from the server, what the engine returns for the same
+		/// value: Length, the four PadLeft and PadRight signatures, EndsWith, StartsWith, LastIndexOf and LastPos.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-pgsql-device-prefix-and-suffix-tests-answer-wrongly. Both of this device's prefix and
+		/// suffix tests did arithmetic over the position at which the pattern was found, and that answered wrongly three
+		/// ways: a guard on the pattern's length made an empty pattern false where every piece of text begins and ends with
+		/// nothing (rows 4 and 11); position reports the *first* occurrence, so an EndsWith written that way said false for
+		/// "abcabc" ending with "abc" (row 8); and position answers 0 for a pattern it does not find, which the old
+		/// right-hand side also was exactly when the pattern was one character longer than the value, so EndsWith answered
+		/// true for any such pattern, found or not (row 9). Each is a prefix or a suffix test now.
+		/// </para>
+		/// <para>
+		/// It asserts nothing of its own about what the answers should be, so it is not a second oracle beside the
+		/// device-coverage corpus (decision D2): each expectation is read from the engine at run time by applying the same
+		/// operator to the same value written as a literal, which a literal makes the engine evaluate. The corpus does
+		/// cover these two operators - checks 195 and 196 over EndsWith and 749 and 750 over StartsWith - but a recorded
+		/// expectation may not be edited, and none of the four uses an empty pattern, a repeated pattern or a pattern one
+		/// character longer than the value, so all four passed over the wrong maps.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, and the pair is the guard rather than either half: the
+		/// Query.Extend.OperatorTranslation case of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins that this device
+		/// really does push all of these into the server, and this case pins that what it pushes answers what the engine
+		/// answers. Without the golden, a device that quietly left one of them to the engine would pass here against
+		/// itself.
+		/// </para>
+		/// <para>
+		/// One column rather than the two of <see cref="LiveDeviceTest.EveryCharacterCountingMapReturnsWhatTheEngineReturns"/>,
+		/// for the reason <see cref="CharacterCountColumnName"/> gives, and no nil row: both the old maps and the new ones
+		/// answer D4 false where either argument is nil and the engine answers nil, which is the shape of every
+		/// boolean-returning map on both SQL devices rather than anything these two lines introduce, and which
+		/// bug-a-device-boolean-map-answers-false-over-a-nil-value owns. Whether a comparison this device pushes into the
+		/// server owes the engine's answer about *case* is a third question, and not this case's either: the three defects
+		/// above are wrong under every collation, and the ruling is
+		/// tickets/blocked/device-pushdown-comparison-and-order-semantics.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryCharacterCountingMapReturnsWhatTheEngineReturns()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("measure a value, and test what it starts and ends with, through a PostgreSQL device"));
+
+			_instance.ExecuteScript(CharacterCountTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in CharacterCountRows)
+					foreach (string expression in CharacterCountExpressions(row.Suffix, row.Prefix, row.Needle))
+					{
+						string throughTheEngine = String.Format(expression, "\"" + row.Value + "\"");
+						DeviceMapComparison.CompareWithTheEngine
+						(
+							_instance,
+							disagreements,
+							String.Format("{0} over row {1}", throughTheEngine, row.Id),
+							String.Format
+							(
+								"({0}.{1} add {{ {2} Computed }})[{3} by {{ ID }}].Computed",
+								DeviceLibraryName,
+								CharacterCountTableName,
+								String.Format(expression, CharacterCountColumnName),
+								row.Id
+							),
+							throughTheEngine
+						);
+					}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a map that measures a value returned something the engine does not return for the same value"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CharacterCountTableName));
+			}
+		}
+
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
 		private const string CompareTextTableName = "CompareTextTest";
 

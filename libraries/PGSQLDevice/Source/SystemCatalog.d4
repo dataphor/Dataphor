@@ -871,8 +871,21 @@ begin
 			create operator System.LastIndexOf(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when position({{1}} in {{0}}) = 0 then -1 else char_length({{0}}) - (position(DAE_Reverse({{1}}) in DAE_Reverse({{0}})) + char_length({{1}}) - 1) end" }},
 			create operator System.LastPos(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when position({{0}} in {{1}}) = 0 then -1 else char_length({{1}}) - (position(DAE_Reverse({{0}}) in DAE_Reverse({{1}})) + char_length({{0}}) - 1) end" }},
 			create operator System.Replace(System.String, System.String, System.String) class "SQLDevice.SQLCallOperator" attributes{{"OperatorName" = "Replace"}} static tags {{ DAE.IsSystem = "true" }},
-			create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when (char_length({{1}}) <> 0 and position({{1}} in {{0}}) = 1) then 1 else 0 end" }},
-			create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when (char_length({{1}}) <> 0 and position({{1}} in {{0}}) = char_length({{0}}) - char_length({{1}}) + 1) then 1 else 0 end" }},
+			// A prefix and a suffix test rather than arithmetic over a found position, which these two were and which cannot
+			// be made right three ways over. position answers with the *first* occurrence, so an EndsWith written that way
+			// said false for "abcabc" ending with "abc". position also answers 0 for a pattern it does not find, and the old
+			// right-hand side char_length({{0}}) - char_length({{1}}) + 1 was 0 exactly when the pattern was one character
+			// longer than the value, so the two agreed and EndsWith said true for any such pattern, found or not. And the
+			// empty pattern needs no case of its own now - left(x, 0) and right(x, 0) are both the empty string - which is
+			// what the char_length({{1}}) <> 0 guard these maps used to carry got wrong, answering false where the engine
+			// answers true. The guard protected nothing even so: position('' in x) is 1 on this server, not 0. Unlike the
+			// same pair on the SQL Server device, these need no character appended to both sides of the comparison, because
+			// PostgreSQL compares text and character varying without padding either side with blanks. left and right are
+			// PostgreSQL 9.1 and the supported minimum for this device is 14. Both comparisons are still the column's
+			// collation's, so whether they ignore case is the open question of
+			// tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here.
+			create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when left({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
+			create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when right({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
 			create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (substring({{0}}, {{1}} + 1, 1) ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
 			create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}} ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
 			create operator System.IsLetter(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (upper(substring({{0}}, {{1}} + 1, 1)) ~ '^[A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
