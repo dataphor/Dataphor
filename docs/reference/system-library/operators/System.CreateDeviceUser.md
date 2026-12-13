@@ -19,9 +19,10 @@ For information on device user mappings and connection strings, refer to the [Ba
 
 ```d4
 CreateUser("JS1", "John Smith", "Password");
-create device Linter
-     class "Alphora.Dataphor.DAE.Device.Linter.LinterDevice,AlphoraLinterDevice";
-CreateDeviceUser("JS1", "Linter", "SYSTEM", "DevicePassword");
+create device Sales
+    class "MSSQLDevice.MSSQLDevice"
+    attributes { "ServerName" = "(local)", "DatabaseName" = "Sales" };
+CreateDeviceUser("JS1", "Sales", "SYSTEM", "DevicePassword");
 ```
 
 **See Also**

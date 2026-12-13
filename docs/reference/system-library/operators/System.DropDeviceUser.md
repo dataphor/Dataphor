@@ -15,10 +15,11 @@ create operator .System.DropDeviceUser(const AUserID : System.UserID, const ADev
 
 ```d4
 CreateUser("JS1", "John Smith", "Password");
-create device Linter
-     class "Alphora.Dataphor.DAE.Device.Linter.LinterDevice,AlphoraLinterDevice";
-CreateDeviceUser("JS1", "Linter", "SYSTEM", "DevicePassword");
-DropDeviceUser("JS1", "Linter");
+create device Sales
+    class "MSSQLDevice.MSSQLDevice"
+    attributes { "ServerName" = "(local)", "DatabaseName" = "Sales" };
+CreateDeviceUser("JS1", "Sales", "SYSTEM", "DevicePassword");
+DropDeviceUser("JS1", "Sales");
 ```
 
 **See Also**

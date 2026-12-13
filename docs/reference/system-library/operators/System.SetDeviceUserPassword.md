@@ -15,7 +15,7 @@ create operator .System.SetDeviceUserPassword(const AUserID : System.UserID, con
 
 ```d4
 create device Test
-    class "Alphora.Dataphor.DAE.Device.Memory.MemoryDevice,Alphora.Dataphor.DAE";
+    class "System.MemoryDevice";
 CreateDeviceUser("Admin", "Test", "Admin", "secret");
 SetDeviceUserPassword("Admin", "Test", "power");
 ```

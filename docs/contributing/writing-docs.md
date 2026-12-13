@@ -40,20 +40,23 @@ Every page of that set is capped at 1,500 words. A page that outgrows the cap is
 
 The migration-notes pages are capped too, at 4,000 words, as the checker's second set. The limit differs because the pages differ: those are a lookup table a reader greps rather than prose a reader navigates, and `tools/docs-migration-notes/README.md` works the number out. Nothing else under `docs/` is capped — which is not licence to write a long page anywhere else: two short pages are easier to find things in than one long one.
 
-## The two checks
+## The three checks
 
-Both are standard-library Python 3 — no packages, no network — and both run in about a second:
+All three are standard-library Python 3 — no packages, no network — and all three run in about a second:
 
 ```
 python tools/docs-link-check/check_links.py docs --installed-set installer/image/installed-docs.txt
 python tools/docs-size-check/check_size.py
+python tools/docs-d4-check/check_d4.py docs --classes tests/goldens/registered-classes.txt
 ```
 
 The first checks every link and image reference under `docs/` and reports the ones that point at nothing: a missing file, a file name with the wrong letter case, a heading anchor that no heading produces, a path that leaves the repository. The expected result is **0 errors**: every link under `docs/` must resolve, with no exemptions. Its [README](../../tools/docs-link-check/README.md) documents the options and exactly what counts as a link. `--installed-set` adds the one rule that is not about whether a link resolves here, and the section after this one explains it.
 
 The second is the word-count cap above. The expected result is **0 over the limit**.
 
-[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs both on every push and pull request that touches `docs/`, any of the three checkers it runs, or the installed-set list below. The third is `tools/docs-migration-notes/check_notes.py`, which gates the shape of the migration-notes entries rather than anything about a page's links or length; [its README](../../tools/docs-migration-notes/README.md) is where that rule lives, and it is not one of the two commands above because it checks the entries rather than the pages. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
+The third reads the plug-in class name out of every D4 example — the `class "…"` strings in a block fenced as `d4` — and reports the ones that name a class the product does not register. The expected result is **0 errors**: an example naming a class the engine does not have fails on that line for anybody who copies it, which is what eight operator pages did from 2007 until this check was written. It resolves a name the way the engine does, so an example may write an unqualified one (`class "MSSQLDevice"` reaches `MSSQLDevice.MSSQLDevice`); its [README](../../tools/docs-d4-check/README.md) has that rule, the inventory of registered classes it reads, and why the parse check that was prototyped beside it is not here. Run it after writing or editing a D4 example.
+
+[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs all three on every push and pull request that touches `docs/`, any of the four checkers it runs, the registered-class inventory, or the installed-set list below. The fourth is `tools/docs-migration-notes/check_notes.py`, which gates the shape of the migration-notes entries rather than anything about a page's links or length; [its README](../../tools/docs-migration-notes/README.md) is where that rule lives, and it is not one of the three commands above because it checks the entries rather than the pages. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
 
 Run the link check after moving, renaming or linking a page. It is also the completeness test for a documentation change: a page you added but linked from nowhere is not reported, but a link you repointed at the wrong place is.
 

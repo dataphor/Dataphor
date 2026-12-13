@@ -14,11 +14,11 @@ create operator .System.ChangeDeviceUserPassword(const ADeviceName : System.Name
 **Using System.ChangeDeviceUserPassword**
 
 ```d4
-CreateUser("JS1", "John Smith", "Password");
-create device Linter
-    class "Alphora.Dataphor.DAE.Device.Linter.LinterDevice,AlphoraLinterDevice";
-CreateDeviceUser("JS1", "Linter", "SYSTEM", "DevicePassword");
-ChangeDeviceUserPassword("Linter", "SYSTEM", "NewDevicePassword");
+create device Sales
+    class "MSSQLDevice.MSSQLDevice"
+    attributes { "ServerName" = "(local)", "DatabaseName" = "Sales" };
+CreateDeviceUser("Admin", "Sales", "SYSTEM", "DevicePassword");
+ChangeDeviceUserPassword("Sales", "DevicePassword", "NewDevicePassword");
 ```
 
 **See Also**

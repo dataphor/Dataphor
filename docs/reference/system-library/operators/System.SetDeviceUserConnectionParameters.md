@@ -15,12 +15,8 @@ create operator .System.SetDeviceUserConnectionParameters(const AUserID : System
 
 ```d4
 create device MSSQL reconciliation { mode = { command }, master = server }
-    class "Alphora.Dataphor.DAE.Device.MSSQL.MSSQLDevice.AlphoraMSSQLDevice";
-    {
-      "ServerName" = ".",
-      "DatebaseName" = "SP",
-                        "ConnectionParameters" = "maxpoolsize=200"
-    };
+    class "MSSQLDevice.MSSQLDevice"
+    attributes { "ServerName" = "(local)", "DatabaseName" = "SP", "ConnectionParameters" = "maxpoolsize=200" };
 CreateDeviceUser("Admin", "MSSQL", "Admin", "secret");
 SetDeviceUserConnectionParameters("Admin", "MSSQL", "maxpoolsize=1000");
 ```
