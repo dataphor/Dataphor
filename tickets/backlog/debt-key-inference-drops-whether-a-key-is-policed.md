@@ -34,3 +34,5 @@ So the wrong value is dormant rather than harmful. What makes it worth fixing is
 Either way the check is the same: an unenforced key inherited through a `where`, a projection, a rename, an `adorn`, each join flavour and a `create table ... from` must all report unpoliced. `tests/libraries/TestFramework.Coverage.Scripts/Documents/JoinKeyInference.d4` is where the join half of that belongs; it already characterizes what each join infers.
 
 When this lands, `Compiler.IsOrderUnique` goes back to reading `Schema.Key.Enforced` and loses the remark that explains why it does not.
+
+`TableNode.CopyKey` is also edited by `bug-the-keys-of-an-expression-cannot-be-read`, which is in flight: it gives that method and its order counterpart a `Plan` first parameter, so that the keys and orders of a derived table variable carry a catalog identifier again. That is a different fact at the same site and does not change anything this ticket has to decide; expect the signature, not the body, to have moved.
