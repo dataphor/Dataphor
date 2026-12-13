@@ -578,6 +578,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			return false;
 		}
 
+		// NOTE: zero is a trap for a subclass that draws text. Every subclass today overrides this - AlignedElement
+		// from its character count, Image from its picture, File and TextEditor from their own controls - so there is
+		// no instance; an element added under TitledElement that overrode only the three height members would ask for
+		// no width at all and be drawn as a sliver beside anything else, which is what bug-text-editor-asks-for-no-width
+		// was. If a fifth subclass ever arrives, hold the set to overriding this with a reflection case in
+		// tests/UI.Tests rather than making the member abstract, which would break a custom C# element deriving from
+		// TitledElement.
 		protected virtual int GetControlNaturalWidth()
 		{
 			return 0;

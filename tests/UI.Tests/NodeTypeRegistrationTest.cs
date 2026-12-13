@@ -150,8 +150,10 @@ namespace Alphora.Dataphor.UI.Tests
 		/// internal class is public, and <c>Activator.CreateInstance</c> - which is what
 		/// <c>NodeTypeTable.CreateInstance</c> calls - builds the node and returns an <see cref="INode"/>, measured
 		/// 2026-11-29. So this is a recorded fact rather than a defect, and recording it is what makes a node class that
-		/// loses its public constructor along with its public visibility a failure here. No form document in this
-		/// repository names <c>texteditor</c>, so nothing else in the suite would notice.
+		/// loses its public constructor along with its public visibility a failure here. <c>ProbeControls.dfd</c> in
+		/// <c>tests/libraries/TestFramework.Controls</c> names <c>texteditor</c>, so a lost constructor would fail
+		/// <see cref="FormDocumentRoundTripTest"/> too - it deserializes every form document in the repository -
+		/// but only here is the reason the class is non-public written down.
 		/// </summary>
 		private static readonly string[] _entriesWhoseClassIsNotPublic = { "texteditor" };
 
