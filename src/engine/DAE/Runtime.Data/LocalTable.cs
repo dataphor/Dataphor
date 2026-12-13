@@ -18,13 +18,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public LocalTable(TableNode tableNode, Program program, TableValue tableValue) : base(tableNode, program)
 		{
 			_nativeTable = (NativeTable)tableValue.AsNative;
-			_key = NativeTable.AccessPaths(program.ValueManager, _nativeTable.TableVar)[0];
+			_key = _nativeTable.ClusteredIndex.Key;
 		}
 		
 		public LocalTable(TableNode tableNode, Program program) : base(tableNode, program)
 		{
 			_nativeTable = new NativeTable(program.ValueManager, tableNode.TableVar);
-			_key = NativeTable.AccessPaths(program.ValueManager, tableNode.TableVar)[0];
+			_key = _nativeTable.ClusteredIndex.Key;
 		}
 		
 		protected override void Dispose(bool disposing)
@@ -40,7 +40,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public new TableNode Node { get { return (TableNode)_node; } }
 		
 		protected internal NativeTable _nativeTable;
-		/// <summary>The order this buffer is read in: the first of the table's access paths, which is its clustered tree's key.</summary>
+		/// <summary>The order this buffer is read in: its clustered tree's key, which is the first of the table's access paths
+		/// (NativeTable.AccessPaths) and is asked of the table rather than derived again here.</summary>
 		private Schema.Order _key;
 		private Scan _scan;
 

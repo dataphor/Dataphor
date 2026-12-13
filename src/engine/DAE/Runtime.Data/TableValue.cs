@@ -1084,13 +1084,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 	
 	public class TableValueScan : TableScan
 	{
-		// The first access path is the clustered tree's key, so this reads the rows themselves rather than reaching one of
-		// the non-clustered trees and looking each row up through it. See NativeTable.AccessPaths.
-		public TableValueScan(TableValue tableValue) : base(tableValue.Manager, tableValue.AsNative as NativeTable, NativeTable.AccessPaths(tableValue.Manager, ((NativeTable)tableValue.AsNative).TableVar)[0], ScanDirection.Forward, null, null) { }
+		// The clustered tree's key, which is the first of the table's access paths (NativeTable.AccessPaths), so this reads the
+		// rows themselves rather than reaching one of the non-clustered trees and looking each row up through it. Asked of the
+		// table, which already holds the answer, rather than derived again from the table variable: deriving it again is also
+		// the one way these two could name an order the trees of this table do not keep.
+		public TableValueScan(TableValue tableValue) : base(tableValue.Manager, tableValue.AsNative as NativeTable, ((NativeTable)tableValue.AsNative).ClusteredIndex.Key, ScanDirection.Forward, null, null) { }
 		public TableValueScan(TableNode node, TableValue tableValue) : base(tableValue.Manager, node)
 		{
 			_nativeTable = tableValue.AsNative as NativeTable;
-			Key = NativeTable.AccessPaths(Manager, _nativeTable.TableVar)[0]; // ?? Why doesn't this use the order from the compile (ANode.Order)?
+			Key = _nativeTable.ClusteredIndex.Key; // ?? Why doesn't this use the order from the compile (ANode.Order)?
 			Direction = ScanDirection.Forward;
 		}
 		

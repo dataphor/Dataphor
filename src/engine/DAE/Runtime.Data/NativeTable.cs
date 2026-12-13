@@ -137,14 +137,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// while the trees are still being built and so without its lock or its error.</summary>
 		private bool IsKept(Schema.Order accessPath)
 		{
-			if (accessPath.Equivalent(ClusteredIndex.Key))
-				return true;
-
-			foreach (NativeRowTree tree in NonClusteredIndexes)
-				if (accessPath.Equivalent(tree.Key))
-					return true;
-
-			return false;
+			return accessPath.Equivalent(ClusteredIndex.Key) || NonClusteredIndexes.Contains(accessPath);
 		}
 
 		/// <summary>
@@ -216,6 +209,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// non-sparse or tagged DAE.IsClustered has no clustering key either, but no such table can be created - the engine
 		/// refuses one with the same error FindClusteringKey raises - so this does not answer for that shape.
 		/// </remarks>
+		// NOTE: FindClusteringKey can name a key that does not tell two rows apart - an unenforced one, and a sparse one
+		// where the DAE.IsClustered tag names it - and the clustered tree built on the answer then refuses a second row the
+		// key was meant to permit, with the tree's own "Duplicate key violation". Measured, and filed with the two other
+		// shapes it reaches as bug-a-clustering-key-may-be-one-two-rows-can-share; the condition belongs in
+		// FindClusteringKey, which Compiler.EnsureOrderUnique reads for the same purpose.
 		private static Schema.Order ClusteringKeyOrder(IValueManager manager, Schema.TableVar tableVar)
 		{
 			return tableVar.Keys.Count == 0 ? null : manager.OrderFromKey(manager.FindClusteringKey(tableVar));
@@ -261,7 +259,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// </remarks>
 		public static Schema.Order AccessPathOrder(IValueManager manager, Schema.TableVar tableVar, Schema.Order order)
 		{
-			return AccessPathOrder(manager, manager.OrderFromKey(manager.FindClusteringKey(tableVar)), order);
+			// The same basis AccessPaths completes with, fallback included: a table variable with no key of its own is completed
+			// with its clustering order, and answering for that shape is the difference between this and FindClusteringKey.
+			return AccessPathOrder(manager, ClusteringKeyOrder(manager, tableVar) ?? manager.FindClusteringOrder(tableVar), order);
 		}
 
 		/// <summary>
