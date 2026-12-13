@@ -34,9 +34,9 @@ The Dataphor Server functions as a DBMS in that it must coordinate requests from
 
 Each subsystem is responsible for a specific set of tasks in the overall system. The Manager coordinates the interaction between the different subsystems. The Catalog is the repository for the data structures which the Dataphor Server can access. The Compiler is responsible for translating user requests into efficient executable plans, which the Query Processor is then responsible for executing. The Storage Integrator provides the abstraction layer through which all data in the Dataphor Server is accessed.
 
-Collectively, these subsystems reside in a .NET Framework application domain hosted within an operating system process. This is known as a Dataphor Server *instance* and represents a single Dataphor Server providing data management services for a single database. Note that, like a traditional DBMS, the Dataphor Server can host multiple applications within a single instance.
+Collectively, these subsystems reside within a single operating system process. This is known as a Dataphor Server *instance* and represents a single Dataphor Server providing data management services for a single database. Note that, like a traditional DBMS, the Dataphor Server can host multiple applications within a single instance.
 
-A Dataphor Server instance can be hosted within any .NET Framework application, or within a Windows Service. For more information on configuring the Dataphor Server as a Windows Service, see the Dataphor User’s Guide.
+A Dataphor Server instance can be hosted within any .NET application, or within a Windows Service. For more information on configuring the Dataphor Server as a Windows Service, see the Dataphor User’s Guide.
 
 ### Manager
 
@@ -48,7 +48,7 @@ The Manager controls the interaction between all the subsystems of the Dataphor 
 - Plan
 - Cursor
 
-The manager exposes the functionality of the Dataphor Server at these different layers through the Call-Level Interface (CLI), an Application Programming Interface (API) designed specifically for use with the Dataphor Server. The CLI is a set of .NET Framework interfaces which allow programmatic access to the functionality of the Dataphor Server. Each layer of the manager architecture has a corresponding level in the CLI which exposes the functionality associated at that level.
+The manager exposes the functionality of the Dataphor Server at these different layers through the Call-Level Interface (CLI), an Application Programming Interface (API) designed specifically for use with the Dataphor Server. The CLI is a set of .NET interfaces which allow programmatic access to the functionality of the Dataphor Server. Each layer of the manager architecture has a corresponding level in the CLI which exposes the functionality associated at that level.
 
 All the functionality and capabilities of the Dataphor Server are exposed through a data access language called D4. This language provides the interface to the logical model of the system, and is the main application development language for Dataphor applications. It is an imperative language in the syntactic style of Pascal, extended to include all the functionality of a database management language. In particular, it is a relationally complete language based on the relational algebra. For a complete discussion of the D4 language, see the D4 Language Guide in this manual.
 

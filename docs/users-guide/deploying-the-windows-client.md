@@ -83,7 +83,7 @@ Two things take the sting out of the larger figure. **Only the first install dow
 
 Publish with `-FrameworkDependent` if you would rather manage the runtimes yourself. Each user's machine then needs **both** the .NET Desktop Runtime 10 and the ASP.NET Core Runtime 10 — installing only the first is the mistake to expect — or the .NET 10 SDK, which includes both.
 
-ClickOnce itself is a Windows feature built on the .NET Framework, which is part of Windows, so there is no prerequisite to install for the deployment mechanism.
+ClickOnce itself is a Windows feature built on the .NET Framework that ships as part of Windows — not on the .NET 10 runtime the client itself uses — so there is no prerequisite to install for the deployment mechanism.
 
 ## Signing
 

@@ -366,7 +366,7 @@ The physical representation of a value is the byte encoding of that value suitab
 The device representation of a value is the value as it appears at the connectivity implementation boundary. This is the way a value appears as it is first presented to the DAE from a device. This is also the representation as it appears when it is handed back to the device through the connectivity implementation.
 
 **Native Representation**  
-The native representation of a value in the host implementation language of the Dataphor Server, namely a .NET representation of the value. For example, the native representation of values of type `System.Integer` is as a value of type `Int32` in the .NET Framework.
+The native representation of a value in the host implementation language of the Dataphor Server, namely a .NET representation of the value. For example, the native representation of values of type `System.Integer` is as a value of type `Int32` in .NET.
 
 **Logical Representation**  
 The logical representation of a value in D4. A given type may have multiple logical representations exposed through accessors in the D4 language.

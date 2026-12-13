@@ -127,7 +127,7 @@ Tags are general purpose strings that are identified by a name.
 Order information on a table variable (Table or View) is considered metadata because it is ignored within the logical model.
 
 **[Class Definitions](#class-definitions)**  
-Certain structures within the catalog reference host language (.NET Framework) implemented code. Again, the meaning of these references has no meaning within the logical model.
+Certain structures within the catalog reference host language (.NET) implemented code. Again, the meaning of these references has no meaning within the logical model.
 
 Metadata in D4 has the following syntax:
 
@@ -544,7 +544,7 @@ The Dataphor Server defines the following native representations:
 
 |  |  |  |
 |----|----|----|
-| [Native Accessor](../reference/data-access-components.md) | Native (.NET Framework)Type | [Metadata Tag Name](#metadata) |
+| [Native Accessor](../reference/data-access-components.md) | Native (.NET) Type | [Metadata Tag Name](#metadata) |
 | AsBoolean | System.Boolean | DAE.AsBoolean |
 | AsByte | System.Byte | DAE.AsByte |
 | AsInt16 | System.Int16 | DAE.AsInt16 |

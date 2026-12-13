@@ -26,4 +26,4 @@ A set of "thin-client" software components that manage the presentation layer fo
 
 These components together provide the services and functionality required by the Dataphor platform to enable the declarative approach. The resulting paradigm is called *Automated Application Development (AAD)*. Each of these components are introduced in the following sections. Complete information on using each component is then provided in the subsequent chapters of this manual.
 
-The Dataphor product is built using the Microsoft .NET Framework. The .NET Framework provides a component library, a set of compilers, and an execution runtime. The Dataphor platform can be altered and extended using capabilities of the .NET Framework such as dynamic class loading.
+The Dataphor product is built on Microsoft .NET, and release 4.0 runs on .NET 10. .NET provides a component library, a set of compilers, and an execution runtime. The Dataphor platform can be altered and extended using capabilities of .NET such as dynamic class loading.

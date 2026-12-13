@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The core of the Dataphor technology is a Data Access Engine called the Dataphor Server. This component is a virtual Database Management System (DBMS) that provides a mapping layer between the presentation layer, and the physical persistence and manipulation of the data. A running Dataphor Server is called a Dataphor Server *instance*, and can be hosted within a Microsoft Windows Service, or directly within a .NET application domain.
+The core of the Dataphor technology is a Data Access Engine called the Dataphor Server. This component is a virtual Database Management System (DBMS) that provides a mapping layer between the presentation layer, and the physical persistence and manipulation of the data. A running Dataphor Server is called a Dataphor Server *instance*, and can be hosted within a Microsoft Windows Service, or directly inside another .NET application.
 
 In providing the services necessary to enable AAD, the Dataphor Server plays many different roles that have traditionally been filled by independent software systems. Some of these roles include:
 
@@ -75,7 +75,7 @@ The Data Access Components are a set of components and controls built in Microso
 
 ## Hosting a Dataphor Server
 
-The Dataphor Server can be hosted in a Microsoft Windows Service, or within a .NET application domain, typically within the Dataphoria IDE.
+The Dataphor Server can be hosted in a Microsoft Windows Service, or inside another .NET application that starts it in its own process — the Dataphoria development environment, the Windows client and the `dataphor` command-line tool each can.
 
 When running as a Microsoft Windows Service, the Dataphor Server can be started and stopped from the Windows service control manager (services snap-in), or by using the Dataphor Service Configuration Utility.
 
@@ -85,7 +85,7 @@ An instance's own settings — the port it serves on, where it keeps its catalog
 
 ## Deploying a Dataphor Application
 
-ecause the Dataphor Server is essentially "middleware", it can be deployed in a variety of different scenarios. Conceptually, a Dataphor deployment consists of the following roles:
+Because the Dataphor Server is essentially "middleware", it can be deployed in a variety of different scenarios. Conceptually, a Dataphor deployment consists of the following roles:
 
 - Dataphor Server
 - Storage Device(s)
