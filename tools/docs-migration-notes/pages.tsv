@@ -217,7 +217,7 @@ docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	5f6aa12b316
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	2777a4fcdae3	**The order and key definition editors open again.**
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	33a2f9bc279f	**The four collection browse dialogs show what they
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	c420eb71110f	`MetaDataEditForm` (same assembly) no longer adds another pair
-docs/migration-notes/extensions-user-interface/design-time-dialogs.md	724c1fec1339	**The eight design-time dialogs with an OK and
+docs/migration-notes/extensions-user-interface/design-time-dialogs.md	19b4df97d08b	**The eight design-time dialogs with an OK and
 docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
 docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
 docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.

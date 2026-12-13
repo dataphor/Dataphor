@@ -43,6 +43,15 @@ namespace Alphora.Dataphor.UI.Tests
 	/// exactly as a click on OK does.
 	/// </para>
 	/// <para>
+	/// Each of the eight opens with the focus on a text box, a list or a radio button, never on a button, which the
+	/// failure message names so that a surprise here can be read off a run. That is load-bearing rather than
+	/// incidental: Windows Forms makes a <em>focused</em> button the default one, so Enter clicks the button that has
+	/// the focus rather than the accept button - measured 2026-12-13 on <c>NameValueEdit</c> with the focus put on
+	/// Cancel, where Enter answered <c>Cancel</c>. A dialog added here whose first tab stop is a button would
+	/// therefore fail the Enter case while behaving exactly as Windows should; press the key on a control that is not
+	/// a button in that case.
+	/// </para>
+	/// <para>
 	/// NOTE: the case list below is hand-maintained - a ninth dialog with an OK/Cancel pair added to
 	/// <c>src/windows/DAE.Client.Controls/Design/</c> will not appear here by itself. Eight cases that say what they
 	/// cover are easier to read than machinery that infers them; if the list does go stale, the generalising move is a
@@ -130,6 +139,7 @@ namespace Alphora.Dataphor.UI.Tests
 
 				// Read before anything else: the handler behind either button closes the dialog, which disposes it here.
 				DialogResult answered = form.DialogResult;
+				bool closed = form.IsDisposed;
 
 				Assert.Multiple
 				(
@@ -137,6 +147,10 @@ namespace Alphora.Dataphor.UI.Tests
 					{
 						Assert.That(handled, Is.True, pressed + " was not handled at all");
 						Assert.That(answered, Is.EqualTo(expected), pressed + " left the dialog's result at " + answered);
+						// The other half of what accepting or cancelling means to the user: a result the dialog carries
+						// away while it stays on screen is not an answer. Disposal is what closing one shown this way
+						// leaves behind, so it is the observable here.
+						Assert.That(closed, Is.True, pressed + " left the dialog open");
 					}
 				);
 			}
