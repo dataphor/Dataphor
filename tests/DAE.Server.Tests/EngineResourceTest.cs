@@ -9,7 +9,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.Loader;
 
 using NUnit.Framework;
 
@@ -156,38 +155,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"Alphora.Dataphor.DAE.SQLite"
 		};
 
-		/// <summary>
-		/// Where the nine library assemblies are loaded, so that nothing else in this test process sees them.
-		/// </summary>
-		/// <remarks>
-		/// A library assembly is loaded by a running server out of the library folder that server copied for itself
-		/// (<c>LibraryUtility.RegisterLibraryAssemblies</c> calls <c>Assembly.LoadFrom</c> on it), and fixtures here
-		/// register <c>System.Platform</c>, <c>Frontend</c>, <c>SimpleDevice</c> and <c>TestFramework.Coverage.Base</c>
-		/// that way. Loading the layout's copy into the default context would shadow those copies for whichever fixtures
-		/// ran after this one, because <c>LoadFrom</c> answers with the image already loaded under that identity. A
-		/// context of its own keeps this fixture out of that path; returning null from <see cref="Load"/> sends every
-		/// dependency to the default context, where the engine assemblies this process runs on already are.
-		/// </remarks>
-		private sealed class LayoutLibraryContext : AssemblyLoadContext
-		{
-			public LayoutLibraryContext()
-				: base("DataphorLayoutLibraries")
-			{
-			}
-
-			protected override Assembly Load(AssemblyName assemblyName)
-			{
-				return null;
-			}
-		}
-
-		private static readonly LayoutLibraryContext _layoutLibraries = new LayoutLibraryContext();
-
 		/// <summary>The library assembly <paramref name="assemblyName"/> in the runtime layout, loaded out of the way of the rest of the process.</summary>
+		/// <remarks>
+		/// The load context, and the reason reading a library assembly here has to have one of its own, are
+		/// <see cref="LayoutAssemblies"/>' since <c>debt-registered-class-inventory</c> needed the same thing for the
+		/// inventory of registered classes. This fixture is where it started.
+		/// </remarks>
 		private static Assembly LayoutLibrary(string assemblyName)
 		{
-			// LoadFromAssemblyPath answers with the image this context has already loaded from the same file.
-			return _layoutLibraries.LoadFromAssemblyPath(LibraryAssemblyPath(assemblyName));
+			return LayoutAssemblies.Load(LibraryAssemblyPath(assemblyName));
 		}
 
 		/// <summary>The file holding library assembly <paramref name="assemblyName"/> in the runtime layout's Libraries folder.</summary>

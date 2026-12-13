@@ -85,13 +85,14 @@ AGENTS.md lists, case by case, exactly what each variable turns on and what each
 
 ### Rewriting the checked-in comparison files
 
-Three passes generate something from a running server and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, and the System library's own D4 declarations. Each has a variable that **rewrites** its files instead of comparing them, deletes the ones nothing produces any more, and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
+Four passes generate something and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, the System library's own D4 declarations - those three from a running server - and the inventory of plug-in classes the runtime layout's assemblies register, which is read off the assemblies themselves. Each has a variable that **rewrites** its files instead of comparing them, deletes the ones nothing produces any more, and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
 
 | Variable | Which files |
 |---|---|
 | `DATAPHOR_UPDATE_FRONTEND_GOLDENS=1` | `tests/goldens/frontend/` — a derived form per page type per table variable. |
 | `DATAPHOR_UPDATE_DEVICE_GOLDENS=1` | `tests/goldens/devices/` — the SQL each device generates for the shared translation corpus. |
 | `DATAPHOR_UPDATE_REFERENCE_GOLDENS=1` | `tests/goldens/reference/` — the declaration of every System operator and scalar type, and the inventory of operator names. Also `docs/reference/system-library/tables/` — a generated page per system table and the section index, which are their own goldens. |
+| `DATAPHOR_UPDATE_REGISTERED_CLASSES=1` | `tests/goldens/registered-classes.txt` — one row per plug-in class a D4 `class "..."` string can name, with the library and the assembly it comes from. The one file outside a running server where that list exists, so that a check with no .NET can read it. |
 
 **The diff is the review.** Read it before committing it: these files are the only record of what the product used to produce, and there is no reference runtime to regenerate one from if it is overwritten by mistake.
 
