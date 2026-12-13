@@ -106,8 +106,10 @@ namespace Alphora.Dataphor.DAE.Connection.ODBC
 					// a value the binary(n) column the device declares for this type can hold - that column pads a short value out
 					// to its own width however the value reaches it - and trims one that it cannot, so the write then succeeds
 					// carrying a shortened value where an unbounded parameter lets the server refuse it.
-					// bug-binary-parameter-trims-an-over-long-value owns the root cause - DotNetCommand.SetParameters grows a bound
-					// that the value overruns, but only for a string value - and the three classes that still bound theirs.
+					// bug-binary-parameter-trims-an-over-long-value has since closed the root cause: DotNetCommand.SetParameters,
+					// the method every connection class inherits, now grows a bound that a byte-array value overruns as it already
+					// did for a string one, so a bounded parameter no longer trims. Leaving this one unbounded costs nothing either
+					// way and keeps the reproduction below meaningful whatever the shared method later does.
 					// Reproduction: ODBCParameterTest.AByteArrayParameterLongerThanItsDeclaredLengthIsNotTrimmed.
 					oDBCParameter.OdbcType = OdbcType.Binary;
 				}

@@ -286,6 +286,54 @@ namespace Alphora.Dataphor.DAE.Connection
 			return ((length <= 0) || (length > MaxNVarCharLength)) ? "nvarchar(max)" : "nvarchar(" + length.ToString() + ")";
 		}
 
+		/// <summary>The longest binary a type descriptor can name; past it the descriptor has to say max instead.</summary>
+		/// <remarks>
+		/// binary(n) and varbinary(n) both count bytes to 8,000, and a declaration past that is refused outright - <i>The size
+		/// (9000) given to the type 'binary' exceeds the maximum allowed for any data type (8000)</i> - as is a declaration of
+		/// zero. A parameter past this is varbinary(max), which has no length to be wrong. Measured 2026-12-12 on SQL Server
+		/// 2016 LocalDB: varbinary(max) carried a 9,000-byte value whole.
+		/// </remarks>
+		private const int MaxBinaryLength = 8000;
+
+		/// <summary>The binary descriptor for a declared byte length, as varbinary(max) where the length cannot be named.</summary>
+		/// <remarks>
+		/// A length of zero or less is a caller that did not say how wide the value is; max is the only honest answer, as it is
+		/// for a length the type cannot name. Growing the declaration does not disturb the padding a fixed-length column
+		/// applies: measured 2026-12-12, a row holding a 24-byte value in a binary(30) column was found by a 24-byte comparison
+		/// value through a binary(30), a binary(24) and a varbinary(max) declaration alike, because SQL Server pads the
+		/// narrower operand for the comparison rather than converting the column.
+		/// </remarks>
+		private static string BinaryDescriptor(int length)
+		{
+			return ((length <= 0) || (length > MaxBinaryLength)) ? "varbinary(max)" : "binary(" + length.ToString() + ")";
+		}
+
+		/// <summary>The length a parameter's descriptor has to name: the declared one, widened to the value's own where the value overruns it.</summary>
+		/// <remarks>
+		/// The server cuts a value down to the type this descriptor names whatever the client sent, so a declaration narrower
+		/// than the value is a write that stores a shortened value and reports success, and a read that compares something
+		/// other than the value asked for. Nothing above here caps a value at the declared width - Storage.Length is a storage
+		/// hint the device reads, not a D4 constraint - and a value longer than its declaration reaches here in ordinary use:
+		/// a parameter of a pushed-down expression is built from the scalar type with no column to read
+		/// (SQLDevice.FromScalar), so it carries that type's default width whatever the column is. The client-side path's own
+		/// declaration is grown the same way, in DotNetCommand.SetParameters; the two have to agree.
+		/// </remarks>
+		/// <param name="declaredLength">What the parameter's SQL type declares. Only ever widened, never narrowed: a value that fits keeps the declaration it had, which is what keeps one cached plan serving a column's every value.</param>
+		/// <param name="valueLength">The value's own length, or zero where the parameter carries no value to read a length from.</param>
+		// NOTE: a widened declaration is keyed on the value's own length, so a back end that keys its plan cache on parameter
+		// type gets an entry per distinct length - the same churn the NOTE on SQLStoreConnection.NativeToParameter measured for
+		// the store (five distinct lengths left 6 cached plans where one fixed length left 2). It is reached for every string
+		// restriction whose value is longer than 20 characters, because that is the width a pushed-down expression's parameter
+		// carries, so it is not a rare case. Taken deliberately: comparing the whole value is the point, and a shortened
+		// comparison is a wrong answer where a crowded plan cache is a cost that can be seen and acted on. If a deployment
+		// reports that cost, the fix is to give a pushed-down expression's parameter the *column's* width rather than to narrow
+		// the declaration again - which is the same "carry the column's type down to its parameter" work the accepted tradeoff
+		// above already names as having nowhere to live in SQLParameter or in the SQL syntax tree the devices build.
+		private static int DescribedLength(int declaredLength, int valueLength)
+		{
+			return (valueLength > declaredLength) ? valueLength : declaredLength;
+		}
+
 		/// <summary> Generates a SQL Server type descriptor given a parameter definition. </summary>
 		/// <remarks>
 		/// <para>
@@ -322,11 +370,17 @@ namespace Alphora.Dataphor.DAE.Connection
 		private static string GetParamTypeDescriptor(SQLParameter parameter)
 		{
 			if (parameter.Type is SQLStringType)
-				return NVarCharDescriptor(((SQLStringType)parameter.Type).Length);
+			{
+				string value = parameter.Value as string;
+				return NVarCharDescriptor(DescribedLength(((SQLStringType)parameter.Type).Length, (value == null) ? 0 : value.Length));
+			}
 			else if (parameter.Type is SQLBooleanType)
 				return "bit";
 			else if (parameter.Type is SQLByteArrayType)
-				return "binary(" + ((SQLByteArrayType)parameter.Type).Length.ToString() + ")";
+			{
+				byte[] value = parameter.Value as byte[];
+				return BinaryDescriptor(DescribedLength(((SQLByteArrayType)parameter.Type).Length, (value == null) ? 0 : value.Length));
+			}
 			else if (parameter.Type is SQLIntegerType)
 			{
 				switch (((SQLIntegerType)parameter.Type).ByteCount)

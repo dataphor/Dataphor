@@ -103,6 +103,10 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
                     // Size is deliberately left unset, where the SQL Server and OLE DB commands set theirs from the type's
                     // declared length: the current driver truncates a byte array longer than Size, and the column here has
                     // no length to exceed, so bounding the parameter would silently drop bytes the column would have held.
+                    // bug-binary-parameter-trims-an-over-long-value has since closed that trim at the shared method -
+                    // DotNetCommand.SetParameters grows a bound a byte-array value overruns, as it already did for a string
+                    // one - so a bound here would no longer drop bytes either; it is still left unset, because a column with
+                    // no declared length has nothing to declare.
                     npgsqlParameter.NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bytea;
                 }
                 else if (parameter.Type is SQLTextType)

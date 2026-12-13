@@ -121,5 +121,42 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				}
 			}
 		}
+
+		/// <summary>
+		/// A string longer than the length its type declares reaches the server whole, through the type list sp_cursoropen is
+		/// given. Reproduction of the string arm of bug-binary-parameter-trims-an-over-long-value: the server cuts a value down to
+		/// the type that list names whatever the client sent, and the client-side path's own growth of the declared size
+		/// (DotNetCommand.SetParameters) does not reach this one, so the two descriptions disagreed - exactly the disagreement the
+		/// remarks on GetParamTypeDescriptor say must not exist. It is reached in ordinary use: a parameter of a pushed-down
+		/// expression - a restriction, a join, a key lookup - is built from the scalar type with no column to read
+		/// (SQLDevice.FromScalar), so every string parameter of a translated expression is declared at SQLString's default width of
+		/// 20 characters whatever the column is, and a device read is a statement beginning with "select", which is the path this
+		/// case takes. So a comparison against a name, a title or a description longer than 20 characters compared the first 20 -
+		/// which can miss the row it names, and can match a different row whose value is exactly that prefix.
+		/// </summary>
+		[Test]
+		public void AStringParameterLongerThanItsDeclaredLengthReachesTheServerIntact()
+		{
+			// Longer than the 20 characters a pushed-down expression's string parameter is declared at, and the declared width here
+			// is narrower still: before the fix this came back as its first three characters.
+			const int declaredLength = 3;
+			const string probe = "a title rather longer than its declaration";
+
+			using (MSSQLConnection connection = new MSSQLConnection(ServerConnectionString))
+			using (SQLCommand command = connection.CreateCommand(true))
+			{
+				command.CursorLocation = SQLCursorLocation.Server;
+				command.CommandType = SQLCommandType.Statement;
+				command.LockType = SQLLockType.ReadOnly;
+				command.Statement = "select @P1 as \"V\" from (select 0 as \"dummy1\") as \"dummy1\"";
+				command.Parameters.Add(new SQLParameter("P1", new SQLStringType(declaredLength), probe));
+
+				using (SQLCursor cursor = command.Open(SQLCursorType.Dynamic, SQLIsolationLevel.ReadUncommitted))
+				{
+					Assert.That(cursor.Next(), Is.True, "the cursor returned no row at all, so the statement rather than the parameter is what went wrong.");
+					Assert.That(cursor[0], Is.EqualTo(probe), "the string parameter was shortened to the length its type declares.");
+				}
+			}
+		}
 	}
 }
