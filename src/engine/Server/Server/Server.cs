@@ -394,11 +394,11 @@ namespace Alphora.Dataphor.DAE.Server
 			IServerCursor cursor;
 
 			// Users
-			// NOTE: this block, the two after it and RightAssignmentStatement's standalone arm format their values into the
-			// statement text between apostrophes without doubling an apostrophe in the value, so a catalog holding an account
-			// whose display name is O'Brien exports a script that cannot be replayed at all (verified 2026-12-08). The
-			// object-anchored arm cannot get this wrong, being built as a syntax tree and written out by D4TextEmitter, and
-			// that is the form the rest of the method wants. See bug-an-apostrophe-in-a-user-name-breaks-the-rebuild-script.
+			// Every statement this method writes is built as a syntax tree and emitted - by OperatorCallStatement below, or by
+			// RightAssignmentStatement - rather than formatted into the script text, so that the emitter quotes each value as
+			// the language requires. Formatting a value between apostrophes does not: an apostrophe in it closes the string
+			// literal early, and because a client parses a whole script before running any of it, one account whose display
+			// name was O'Brien made the entire script unreplayable rather than one statement.
 			result.Append("// Users\r\n");
 
 			cursor = localProcess.OpenCursor("select Users { ID }", null);
@@ -414,12 +414,12 @@ namespace Alphora.Dataphor.DAE.Server
 							case Engine.SystemUserID: break;
 							case Engine.AdminUserID:
 								if (_adminUser.Password != String.Empty)
-									result.AppendFormat("SetEncryptedPassword('{0}', '{1}');\r\n", _adminUser.ID, _adminUser.Password);
+									result.Append(OperatorCallStatement("SetEncryptedPassword", _adminUser.ID, _adminUser.Password));
 								break;
 
 							default:
 								Schema.User user = process.CatalogDeviceSession.ResolveUser((string)row[0/*"ID"*/]);
-								result.AppendFormat("CreateUserWithEncryptedPassword('{0}', '{1}', '{2}');\r\n", user.ID, user.Name, user.Password);
+								result.Append(OperatorCallStatement("CreateUserWithEncryptedPassword", user.ID, user.Name, user.Password));
 								break;
 						}
 					}
@@ -445,7 +445,7 @@ namespace Alphora.Dataphor.DAE.Server
 						Schema.User user = process.CatalogDeviceSession.ResolveUser((string)row[0/*"User_ID"*/]);
 						Schema.Device device = (Schema.Device)process.CatalogDeviceSession.ResolveCatalogObject((int)row[1/*"Device_ID"*/]);
 						Schema.DeviceUser deviceUser = process.CatalogDeviceSession.ResolveDeviceUser(device, user);
-						result.AppendFormat("CreateDeviceUserWithEncryptedPassword('{0}', '{1}', '{2}', '{3}', '{4}');\r\n", deviceUser.User.ID, deviceUser.Device.Name, deviceUser.DeviceUserID, deviceUser.DevicePassword, deviceUser.ConnectionParameters);
+						result.Append(OperatorCallStatement("CreateDeviceUserWithEncryptedPassword", deviceUser.User.ID, deviceUser.Device.Name, deviceUser.DeviceUserID, deviceUser.DevicePassword, deviceUser.ConnectionParameters));
 					}
 				}
 			}
@@ -467,7 +467,7 @@ namespace Alphora.Dataphor.DAE.Server
 					{
 						cursor.Select(row);
 
-						result.AppendFormat("AddUserToRole('{0}', '{1}');\r\n", (string)row[0/*"User_ID"*/], (string)row[1/*"Role_Name"*/]);
+						result.Append(OperatorCallStatement("AddUserToRole", (string)row[0/*"User_ID"*/], (string)row[1/*"Role_Name"*/]));
 					}
 				}
 			}
@@ -503,6 +503,25 @@ namespace Alphora.Dataphor.DAE.Server
 
 			result.Append("\r\n");
 			return result.ToString();
+		}
+
+		/// <summary>One operator call as a statement of the script, written by the emitter rather than formatted into text.</summary>
+		/// <remarks>
+		/// The emitter doubles an apostrophe in a string literal as the language requires, which formatting the value into the
+		/// statement text does not: a catalog holding an account whose display name is O'Brien exported a script that could not
+		/// be replayed at all, and because a client parses a whole script before running any of it, nothing in the script was
+		/// applied. Every value these statements carry is a string, and none of them is ever null - Schema.User and
+		/// Schema.DeviceUser coerce a null to String.Empty - so there is no nil to emit here; a ValueExpression over a null
+		/// would emit nothing at all rather than an empty literal.
+		/// </remarks>
+		private static string OperatorCallStatement(string operatorName, params string[] arguments)
+		{
+			CallExpression call = new CallExpression();
+			call.Identifier = operatorName;
+			foreach (string argument in arguments)
+				call.Expressions.Add(new ValueExpression(argument));
+			// A lone statement emits without its terminator; D4Emitter adds one only inside a Block.
+			return new D4TextEmitter().Emit(new ExpressionStatement(call)) + ";\r\n";
 		}
 
 		/// <summary>The right assignments of an account, with the catalog object of each assignment's right where it has one.</summary>
@@ -594,9 +613,8 @@ namespace Alphora.Dataphor.DAE.Server
 
 			if (catalogObjectID.Value == NoCatalogObjectID)
 				return
-					String.Format
+					OperatorCallStatement
 					(
-						"{0}('{1}', '{2}');\r\n",
 						(isGranted ? "GrantRightTo" : "RevokeRightFrom") + (granteeType == GranteeType.Role ? "Role" : "User"),
 						rightName,
 						grantee
@@ -627,6 +645,12 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 
 		/// <summary>The comment the script carries in place of a right assignment that authorizes nothing where it stands.</summary>
+		/// <remarks>
+		/// The values are flattened to one line, which is the comment's equivalent of the quoting a statement's literals get: a
+		/// line comment ends at the first line break, so an account name holding one would leave the rest of the sentence
+		/// standing as a statement and cost the whole script exactly as an unquoted apostrophe does (verified 2026-12-13). The
+		/// text is prose for whoever reads the script and nothing reads it back, so flattening loses nothing.
+		/// </remarks>
 		private static string DroppedAssignmentComment(GranteeType granteeType, string grantee, string rightName, bool isGranted, string reason)
 		{
 			return
@@ -634,11 +658,17 @@ namespace Alphora.Dataphor.DAE.Server
 				(
 					"// Not carried forward: the {0} of right {1} {2} {3} - {4}.\r\n",
 					isGranted ? "grant" : "revoke",
-					rightName,
+					SingleLine(rightName),
 					isGranted ? "to" : "from",
-					granteeType == GranteeType.Role ? "role " + grantee : String.Format("user '{0}'", grantee),
+					granteeType == GranteeType.Role ? "role " + SingleLine(grantee) : String.Format("user '{0}'", SingleLine(grantee)),
 					reason
 				);
+		}
+
+		/// <summary>One value with each of its line breaks replaced by a space, so that it cannot end the comment it sits in.</summary>
+		private static string SingleLine(string value)
+		{
+			return value.Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ");
 		}
 
 		/// <summary>Names a catalog object in a security statement: an operator by name and signature, anything else by name.</summary>

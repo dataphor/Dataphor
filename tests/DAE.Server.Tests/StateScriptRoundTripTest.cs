@@ -17,7 +17,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
 	/// WS4's rebuild workflow (docs/modernization-plan.md#ws4-catalog-store), the half a restart cannot show: export one
-	/// server's state with <c>ScriptServerState()</c>, replay it into a *different* server, and prove the four security
+	/// server's state with <c>ScriptServerState()</c>, replay it into a *different* server, and prove the five security
 	/// tables come back row for row.
 	/// </summary>
 	/// <remarks>
@@ -32,13 +32,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// lets its comparison be whole-table: most of a role right assignment's right name is an operator name with that
 	/// operator's object ID in it. The second case is the rebuild of an evolved catalog, where those numbers disagree: it
 	/// shifts the target's numbering first and then compares the two catalogs' assignments under a key that the numbering
-	/// cannot change. The third case needs one server: it is about the one row the script deliberately does not carry.
+	/// cannot change. The third case needs one server: it is about the rows the script deliberately does not carry. The fourth
+	/// is the first case again over security values that hold an apostrophe, which the script has to quote rather than format
+	/// into its statements.
 	/// </remarks>
 	[TestFixture]
 	public class StateScriptRoundTripTest
 	{
 		/// <summary>The security tables the server-state script is responsible for carrying.</summary>
-		private static readonly string[] SecurityTables = ["Users", "UserRoles", "UserRightAssignments", "RoleRightAssignments"];
+		private static readonly string[] SecurityTables = ["Users", "UserRoles", "UserRightAssignments", "RoleRightAssignments", "DeviceUsers"];
 
 		/// <summary>The two of those whose rows name no catalog object, and so read the same in two differently numbered catalogs.</summary>
 		private static readonly string[] NumberingFreeSecurityTables = ["Users", "UserRoles"];
@@ -219,10 +221,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				+ " GrantRightToRole('General.NoSuchRight0000009999Execute', 'InertReader');";
 
 		/// <summary>
+		/// The same dead assignment made to an account whose login name holds a line break, which a D4 string literal may carry
+		/// and a line comment may not: the account name is written here as a literal spanning two lines, so the value holds a
+		/// carriage return and a line feed.
+		/// </summary>
+		private const string InertAssignmentOnMultiLineAccountScript =
+			"CreateUser('n\r\nl', 'Broken Comment', 'secret');"
+				+ " GrantRightToUser('General.NoSuchRight0000009999Execute', 'n\r\nl');";
+
+		/// <summary>
 		/// The third form the script has for a right assignment: one whose right the Rights table does not hold authorizes
 		/// nothing where it stands, so the script says which assignment it dropped rather than carrying a statement that would
 		/// write the same dead row into the next catalog - and each export would otherwise add its predecessor's. GrantRightToRole
 		/// accepts a right that does not exist, which is how this case makes such a row and how the exports that wrote one made it.
+		///
+		/// The comment has to stay one line to cost nothing, which is the second thing asserted here: a line comment ends at the
+		/// first line break, so an account name carrying one would leave the rest of the sentence standing as a statement and the
+		/// whole script would fail to parse, exactly as an unquoted apostrophe in a statement does.
 		/// </summary>
 		[Test]
 		public void StateScriptDropsARightAssignmentThatAuthorizesNothing()
@@ -231,11 +246,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				instance.Server.Start();
 				instance.ExecuteScript(InertAssignmentScript);
+				instance.ExecuteScript(InertAssignmentOnMultiLineAccountScript);
 				Assert.That
 				(
-					instance.Evaluate("exists (RoleRightAssignments where Right_Name = 'General.NoSuchRight0000009999Execute')"),
+					instance.Evaluate("exists (RoleRightAssignments where Right_Name = 'General.NoSuchRight0000009999Execute') and exists (UserRightAssignments where Right_Name = 'General.NoSuchRight0000009999Execute')"),
 					Is.True,
-					"the assignment this case is about was not written, so nothing below is a test of what the script does with one"
+					"the assignments this case is about were not written, so nothing below is a test of what the script does with one"
 				);
 
 				string stateScript = (string)instance.Evaluate("ScriptServerState()");
@@ -251,6 +267,64 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Does.Contain("// Not carried forward: the grant of right General.NoSuchRight0000009999Execute to role "),
 					"the script does not say which assignment it dropped"
 				);
+				Assert.That
+				(
+					stateScript,
+					Does.Contain("// Not carried forward: the grant of right General.NoSuchRight0000009999Execute to user 'n l' - the catalog has no right of that name.\r\n"),
+					"the comment naming the account whose login name holds a line break does not stay on one line, so the rest of its sentence stands as a statement and the script cannot be parsed"
+				);
+			}
+		}
+
+		/// <summary>The role the apostrophe case's account belongs to, created in both catalogs as a rebuild's library scripts would.</summary>
+		private const string ApostropheRoleCreationScript = "create role ApostropheReaders;";
+
+		/// <summary>
+		/// One account and one device login, with an apostrophe in every value of them that can hold one: the account's login
+		/// name and display name, and the device login's name and connection parameters. The other values these statements carry
+		/// cannot - a role, right or device name is Name-typed and so a valid identifier, and an encrypted password is base64.
+		/// The account also has a password, a role membership and a right of its own, so that one case covers four of the five
+		/// statements Server.SaveSecurity formats; the fifth, the administrator's SetEncryptedPassword, carries only the
+		/// administrator's own name and an encrypted password and is not reached here, a test instance having no such password.
+		/// An apostrophe is written doubled in a D4 literal, so each value below holds exactly one.
+		/// </summary>
+		private const string ApostropheSecurityScript =
+			"CreateUser('O''Hara', 'J. O''Brien', 'secret');"
+				+ " AddUserToRole('O''Hara', 'ApostropheReaders');"
+				+ " GrantRightToUser('System.CreateTable', 'O''Hara');"
+				+ " CreateDeviceUser('O''Hara', 'Temp', 'dev''id', 'devpw', 'Param=O''Brien');";
+
+		/// <summary>
+		/// The first case again over values that hold an apostrophe. The script's statements have to quote their values the way
+		/// the language requires - doubling the apostrophe - rather than formatting them between apostrophes: an apostrophe
+		/// formatted in closes the string literal early, and because a client parses a whole script before running any of it,
+		/// the replay then applies *nothing*, not even the statements before the broken one.
+		/// </summary>
+		[Test]
+		public void StateScriptCarriesSecurityValuesContainingApostrophes()
+		{
+			using (TestServerInstance source = new TestServerInstance(nameof(StateScriptCarriesSecurityValuesContainingApostrophes) + ".Source"))
+			using (TestServerInstance target = new TestServerInstance(nameof(StateScriptCarriesSecurityValuesContainingApostrophes) + ".Target"))
+			{
+				source.Server.Start();
+				target.Server.Start();
+
+				source.ExecuteScript(ApostropheRoleCreationScript);
+				source.ExecuteScript(ApostropheSecurityScript);
+
+				string stateScript = (string)source.Evaluate("ScriptServerState()");
+				TestContext.WriteLine("ScriptServerState() = {0} characters", stateScript.Length);
+
+				target.ExecuteScript(ApostropheRoleCreationScript);
+				target.ExecuteScript(stateScript);
+
+				foreach (string table in SecurityTables)
+					Assert.That
+					(
+						ReadTable(target, table),
+						Is.EquivalentTo(ReadTable(source, table)),
+						table + " differs between the exported server and the server the state script was replayed into"
+					);
 			}
 		}
 

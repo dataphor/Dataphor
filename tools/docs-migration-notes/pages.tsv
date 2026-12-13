@@ -336,3 +336,4 @@ docs/migration-notes/devices-and-connections.md	a5ab42ff076e	**A statement no lo
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	28612ab81578	**Asking where one piece of text occurs inside
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	e38b794ff5a6	**`SubString`, `Insert` and `Remove` over a `String` column
+docs/migration-notes/catalog-and-libraries.md	5ef99551e893	An apostrophe in an account's login name or
