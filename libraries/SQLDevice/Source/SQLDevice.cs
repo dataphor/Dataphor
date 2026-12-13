@@ -3908,39 +3908,19 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				_executePool.Move(0, _executePool.Count - 1);
 
 				if (connectionHeader.DeviceCursor != null)
-				{
-					try
-					{
-						connectionHeader.DeviceCursor.ReleaseConnection(connectionHeader);
-					}
-					catch
-					{
-						// Taking the connection back from one query must not fail the statement that wanted it: the statement
-						// being served has nothing to do with the query being set aside, so that query's failure is not its
-						// to report. Either way the query is left in a state its own next read reports. A fetch that failed
-						// while the rest of a static cursor was being buffered has flagged that cursor out of service, so
-						// reading it again raises error 126127; a failure in the cursor's own teardown still leaves every
-						// piece of its state cleared, so reading it again resumes the query, which is what a cursor switch is
-						// for. What cannot be withheld is a transaction that went with it: the statement being served cannot
-						// run in a transaction the database has thrown away, and reporting success and then having the work
-						// rolled back out from under it at the end of its own transactional call would tell the application
-						// nothing at all. A process abort raised inside that buffering (SQLDeviceCursor.FetchNext yields to
-						// ServerProcess.CheckAborted) is withheld here too, and deliberately: the abort state is sticky, so
-						// the statement being served is aborted at its own next yield rather than never.
-						if (TransactionFailure)
-							throw;
-					}
-				}
+					TakeTheConnectionBackFrom(connectionHeader.DeviceCursor, connectionHeader);
 			}
 
 			// If the connection is closed, throw out the connection. The header's own connection can also be gone by now:
 			// a failing fetch releases its cursor (SQLDeviceCursor.ReleaseFailedCursor), and that release disposes the
 			// header when the device holds no transaction - which disposes its connection and drops the header from the
-			// pool through DisposableList's Disposed event. Before the withholding above, the throw got here first.
+			// pool through DisposableList's Disposed event. Before TakeTheConnectionBackFrom withheld that failure, the
+			// throw got here first.
 			if ((connectionHeader.Connection == null) || !connectionHeader.Connection.IsConnectionValid())
 			{
 				// SafeRemove rather than Remove: a header the pool has already dropped is not in it, and Remove is
-				// RemoveAt(IndexOf(value)), which removes at -1. For a header still in its pool the two are identical.
+				// RemoveAt(IndexOf(value)), which raises IndexOutOfRangeException at an index of -1 rather than doing
+				// nothing. For a header still in its pool the two are identical.
 				if (isBrowseCursor)
 					_browsePool.SafeRemove(connectionHeader);
 				else
@@ -3956,6 +3936,39 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				connectionHeader.Connection.BeginTransaction(_isolationLevel);
 			
 			return connectionHeader;
+		}
+		
+		/// <summary>Takes the connection back from the query that is still reading on it, for the statement that needs it.</summary>
+		/// <remarks>
+		/// Taking the connection back from one query must not fail the statement that wanted it: the statement
+		/// being served has nothing to do with the query being set aside, so that query's failure is not its
+		/// to report. Either way the query is left in a state its own next read reports. A fetch that failed
+		/// while the rest of a static cursor was being buffered has flagged that cursor out of service, so
+		/// reading it again raises error 126127; a failure in the cursor's own teardown still leaves every
+		/// piece of its state cleared, so reading it again resumes the query, which is what a cursor switch is
+		/// for. What cannot be withheld is a transaction that went with it: the statement being served cannot
+		/// run in a transaction the database has thrown away, and reporting success and then having the work
+		/// rolled back out from under it at the end of its own transactional call would tell the application
+		/// nothing at all. A process abort raised inside that buffering (SQLDeviceCursor.FetchNext yields to
+		/// ServerProcess.CheckAborted) is withheld here too, and deliberately: the abort state is sticky, so
+		/// the statement being served is aborted at its own next yield rather than never.
+		/// NOTE: a withheld failure from the cursor's teardown detaches the cursor from the connection
+		/// (SQLCursor.Dispose clears the command's active cursor before it closes it), so the connection is not
+		/// left believing it is busy - but a close that raised may not have freed the target system's own
+		/// reader, in which case the statement being served fails on the connection rather than on nothing.
+		/// Unobserved; this is where to look if a cursor switch ever reports a reader that is already open.
+		/// </remarks>
+		private void TakeTheConnectionBackFrom(SQLDeviceCursor deviceCursor, SQLConnectionHeader connectionHeader)
+		{
+			try
+			{
+				deviceCursor.ReleaseConnection(connectionHeader);
+			}
+			catch
+			{
+				if (TransactionFailure)
+					throw;
+			}
 		}
 		
 		public void ReleaseConnection(SQLConnection connection)

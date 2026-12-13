@@ -173,7 +173,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// own fetch can fail - the row the cursor had not reached yet being the one the target system refuses, say. So this
 		/// can still raise, and the caller decides what that means: a cursor switch withholds it, because the statement it is
 		/// freeing the connection for has nothing to do with the query being set aside
-		/// (SQLDeviceSession.RequestConnection, bug-freeing-a-connection-destroys-the-statement-that-needed-it).
+		/// (SQLDeviceSession.TakeTheConnectionBackFrom, bug-freeing-a-connection-destroys-the-statement-that-needed-it).
 		/// </remarks>
 		public void ReleaseConnection(SQLConnectionHeader connectionHeader, bool disposing)		
 		{

@@ -191,7 +191,7 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 		}
 
 		/// <summary>What a refused fetch's message starts with, so that a failure says plainly that the recorder meant to refuse.</summary>
-		public const string RefusalMessage = "REFUSED FETCH";
+		private const string RefusalMessage = "REFUSED FETCH";
 
 		private readonly CannedCursor _canned;
 
