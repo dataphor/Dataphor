@@ -686,6 +686,82 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		/// <summary>The value both inserts of the copied-key case write - the same row twice, which is the whole case.</summary>
+		private const string CopiedKeyValue = "AAEC";
+
+		/// <summary>The table the copied-key case creates by copying, qualified: Evaluate runs on a session with no default library.</summary>
+		private const string CopiedKeyCopyTableName = DeviceLibraryName + ".CopiedKeyCopy";
+
+		/// <summary>
+		/// A table created by copying an expression is held to its key by the engine even where the database can hold no index
+		/// for that key. A table of nothing but picture columns is identified by no columns at all in a SQL device - the device
+		/// cannot compare the type - which makes it a table of exactly one row, and <c>SQLDevice.TranslateCreateTable</c> builds
+		/// a unique index only for a key that has columns. The declared form of such a table was held to one row by a constraint
+		/// the engine compiled; the copied form was held by nothing, so a second identical row went into the database and the
+		/// table's own definition became false of its data (bug-a-copied-key-is-enforced-only-by-the-storage).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Here rather than in the server-free corpus because the corpus cannot witness the storage half: the recorder answers a
+		/// key check with a fixed answer, so <see cref="DeviceTranslationGoldenTests"/> can pin that the engine asks the question
+		/// (its <c>DuplicateRowAgainstNarrowedKey</c> case) but not that a real database accepts the second row when it does not.
+		/// Measured by hand against PostgreSQL 16 on 2026-12-12 before the fix, with exactly these statements: both inserts
+		/// reported success, <c>Count</c> answered 2, and <c>pg_indexes</c> for the schema held no row - no index on either table.
+		/// </para>
+		/// <para>
+		/// The error code rather than the message, because a key of no columns has no column to name and so gets no custom
+		/// message: what it raises is the generic insert-transition violation, the same code
+		/// <see cref="DeviceTranslationGoldenTests"/> pins for the same shape. The count afterwards is read back through the
+		/// device, so it is the database's answer rather than the engine's bookkeeping. The tables are dropped again, because
+		/// this fixture's database is emptied only at the start of a run.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ACopiedKeyOfNoColumnsStillHoldsTheTableToOneRow()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("hold a table copied from a query to one row on a PostgreSQL device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table CopiedKeySource in {1} {{ P : Binary }};\r\n" +
+						"create table CopiedKeyCopy in {1} from (CopiedKeySource);\r\n" +
+						"insert row {{ Binary(\"{2}\") P }} into CopiedKeyCopy;\r\n",
+					DeviceLibraryName,
+					DeviceUnderTestName,
+					CopiedKeyValue
+				)
+			);
+			try
+			{
+				Exception refusal = null;
+				try
+				{
+					_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ninsert row {{ Binary(\"{1}\") P }} into CopiedKeyCopy;\r\n", DeviceLibraryName, CopiedKeyValue));
+				}
+				catch (Exception exception)
+				{
+					refusal = exception;
+				}
+
+				Assert.That(refusal, Is.Not.Null, "a second identical row was accepted into a table that can hold only one.");
+				Assert.That
+				(
+					InProcessTestFixture.FindError(refusal, (int)Runtime.RuntimeException.Codes.InsertConstraintViolation),
+					Is.Not.Null,
+					"the second row was not refused by the key constraint the engine compiles for the copied key: " + FrontendFixture.FlattenMessages(refusal)
+				);
+				Assert.That(_instance.Evaluate(String.Format("Count({0})", CopiedKeyCopyTableName)), Is.EqualTo(1), "the database does not hold exactly one row for the copied table.");
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table CopiedKeyCopy;\r\ndrop table CopiedKeySource;\r\n", DeviceLibraryName));
+			}
+		}
+
 		/// <summary>The amount the Money case below writes: three decimal places, which PostgreSQL's money cannot hold.</summary>
 		private const string MoneyValue = "0.128";
 

@@ -3323,8 +3323,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// does not separate now fails where the statement used to be refused outright. That strengthening is inherent to
 		/// inferring a key for a keyless expression at all - the engine's own inference is a guess as well - and the
 		/// failure is the engine's own key violation naming the key, because the caller compiles a constraint for the key
-		/// inferred here (CompileTableVarKeyConstraints). The copied keys that do survive are left as they are, enforced
-		/// by the storage alone, which bug-a-copied-key-is-enforced-only-by-the-storage owns.
+		/// inferred here (CompileTableVarKeyConstraints). The copied keys that do survive are the table's own as well, by
+		/// the caller's MakeCopiedKeysTheTablesOwn, so they are enforced the same way.
 		/// </para>
 		/// <para>
 		/// Nothing is narrowed while a catalog is loading, for InferKey's reason: a stored table definition carries its
@@ -3348,6 +3348,80 @@ namespace Alphora.Dataphor.DAE.Compiling
 		
 			if (tableVar.Keys.Count == 0)
 				tableVar.Keys.Add(InferKey(plan, tableVar));
+		}
+		
+		/// <summary>
+		/// Makes the keys a base table variable copied from an expression its own, so that each is compiled into a key
+		/// constraint and the operators that constraint is built from are recorded as dependencies of the table.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Schema.TableVar.CopyTableVar marks every key it copies inherited, which is what its other caller needs - a view's
+		/// key is its source's and is enforced there - and wrong here: create table ... from creates a base table, and a key
+		/// on a base table has nothing to inherit from. Left inherited, a key is skipped by CompileTableVarKeyConstraints, so
+		/// nothing in the engine held the new table to its own definition: the storage did, where the storage could, and a key
+		/// of no columns - the table of exactly one row a SQL device infers for a table of nothing but pictures - was held by
+		/// nothing at all, because a device builds a unique index only for a key that has columns.
+		/// </para>
+		/// <para>
+		/// Compiling the constraint is also what records the operators it needs as dependencies of the table, and that is the
+		/// more dangerous half. With no constraint compiled the table was written into the catalog store with an almost empty
+		/// dependency list while its stored definition still carried the key, and a later server start recompiled that
+		/// definition - in a loading context, where the key is no longer inherited - against operators that were never
+		/// recorded and so are not loaded. An unresolvable = does not raise there: EmitEqualNode rewrites it as Compare(..) = 0
+		/// and EmitBinaryNode hands that straight back, until the stack is gone and the process with it.
+		/// </para>
+		/// <para>
+		/// Enforced is read from the copied metadata for the same consistency reason. CopyTableVar brings the source key's
+		/// DAE.Enforced tag across in the metadata but not the flag CompileKeyDefinition sets from it, so without this a key
+		/// the writer asked not to be enforced would gain a constraint in the creating session and lose it again on the next
+		/// server start, which reads the tag out of the stored definition.
+		/// </para>
+		/// <para>
+		/// A loading context is not excepted, unlike the narrowing above: a declared table has its key constraints compiled
+		/// whether or not a catalog is loading, so a copied key has to be the table's own there too.
+		/// </para>
+		/// <para>
+		/// NOTE: IsSparse is left as CopyTableVar set it - the source key's flag - and that flag is not part of what the catalog
+		/// stores, because Schema.Key.EmitStatement writes a key's columns and its metadata and nothing else. So a key arriving
+		/// here sparse without a DAE.IsSparse tag would be enforced sparsely in the creating session and strictly from the next
+		/// server start on. No such key was produced by the shapes probed on 2026-12-12 (an outer join's inferred key came
+		/// through non-sparse), so this is recorded rather than handled; if one turns up, the fix is to make the sparseness part
+		/// of what is stored, not to stop compiling the constraint.
+		/// </para>
+		/// </remarks>
+		private static void MakeCopiedKeysTheTablesOwn(Plan plan, Schema.BaseTableVar tableVar)
+		{
+			foreach (Schema.Key key in tableVar.Keys)
+			{
+				key.IsInherited = false;
+				key.Enforced = GetEnforced(plan, key.MetaData);
+			}
+		}
+		
+		/// <summary>
+		/// Records the sorts the orders a base table variable copied from an expression need as dependencies of the table.
+		/// </summary>
+		/// <remarks>
+		/// Schema.TableVar.CopyTableVar copies the source's orders as it copies its keys, carrying each order column's sort
+		/// object straight across, and nothing in create table ... from re-runs what records that sort - which is what
+		/// CompileOrderColumnDefinitions and OrderFromKey do for an order the writer declared. Each branch here is that
+		/// method's: a default sort is recorded itself, and a sort the writer defined is written into the stored definition as
+		/// its own definition text (Schema.OrderColumn.EmitStatement), so what the next server start needs is what that text
+		/// is built from. The stake is the keys' above - a stored definition is recompiled against its recorded dependencies
+		/// alone - but no failure has been reproduced from this gap: the sorts a copied order needs have so far resolved
+		/// without having been recorded. It is here so that the table's dependency record matches a declared table's exactly,
+		/// which is the invariant that keeps both halves honest.
+		/// </remarks>
+		private static void AttachCopiedOrderSortDependencies(Plan plan, Schema.BaseTableVar tableVar)
+		{
+			foreach (Schema.Order order in tableVar.Orders)
+				foreach (Schema.OrderColumn orderColumn in order.Columns)
+					if (orderColumn.Sort != null)
+						if (orderColumn.IsDefaultSort)
+							plan.AttachDependency(orderColumn.Sort);
+						else if (orderColumn.Sort.HasDependencies())
+							plan.AttachDependencies(orderColumn.Sort.Dependencies);
 		}
 		
 		public static void CompileTableVarKeys(Plan plan, Schema.TableVar tableVar, KeyDefinitions keys, bool ensureKey)
@@ -4443,6 +4517,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 									// variable, CheckSupported, the device's own create - ever sees a key the device could not hold.
 									NarrowCopiedKeysToWhatTheDeviceCanHold(plan, node.Table);
 									
+									// After the narrowing, so that a key the device could never have held is gone before anything treats these
+									// keys as the table's own - the catalog included.
+									MakeCopiedKeysTheTablesOwn(plan, node.Table);
+									
 									InsertNode insertNode = new InsertNode();
 									insertNode.SetLineInfo(plan, localStatement.FromExpression.LineInfo);
 										
@@ -4475,14 +4553,19 @@ namespace Alphora.Dataphor.DAE.Compiling
 							plan.EnsureDeviceStarted(node.Table.Device);
 							node.Table.Device.CheckSupported(plan, node.Table);
 		
-							// A key narrowed above is the engine's own rather than the source's, so it is enforced the way a declared
-							// key is. CompileTableVarKeyConstraints skips an IsInherited key and every copied key is one, so this
-							// compiles a constraint for that inferred key alone and is a no-op for every other create table ... from.
-							// Without it the narrowing would leave a stored table whose own definition is false of its data.
-							// NOTE: this costs nothing per row today, because the one key it compiles a constraint for is the one key the
-							// statement's own source could not supply. If CopyTableVar ever stops marking a copied key inherited - which is
-							// what bug-a-copied-key-is-enforced-only-by-the-storage would have it do - this call starts compiling a
-							// constraint per copied key, which is an extra read per row of the bulk copy people use this statement for.
+							// Every key this table has is its own by now (MakeCopiedKeysTheTablesOwn above): the ones copied from the
+							// source expression, and where none of those survived the narrowing the one inferred in their place. So this
+							// compiles a key constraint for each, which is both what holds the table to its own definition before any
+							// storage sees a row and what records the operators the constraint is built from as dependencies of the
+							// table - without which the stored definition cannot be recompiled on the next server start.
+							// NOTE: each constraint is a read of the new table per row copied, which roughly doubles the per-row cost of
+							// create table ... from on the in-memory device (measured 2026-12-12: ~19 to ~40 microseconds a row over
+							// 100,000 rows, Debug) and is a round-trip to the database per row on a SQL device, which that measurement
+							// does not reach. If that ever matters, the escape is to give this statement's own InsertNode the Unchecked
+							// modifier (DMLNode.DetermineModifiers reads it from Modifiers; TableNodes.cs:1974 is an existing example),
+							// and only where every key survived the copy: such a key already held over the source's rows, while a key the
+							// narrowing inferred is narrower than the source's and so is exactly the one the copy can violate
+							// (DeviceTranslationGoldenTests.DuplicateRowAgainstNarrowedKey pins that it is refused).
 							plan.PushGlobalContext();
 							try
 							{
@@ -4494,6 +4577,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 								plan.PopGlobalContext();
 							}
 
+							AttachCopiedOrderSortDependencies(plan, node.Table);
+							
 							foreach (Schema.TableVarColumn column in node.Table.Columns)
 								if (column.DataType is Schema.ScalarType)
 									plan.AttachDependency((Schema.ScalarType)column.DataType);

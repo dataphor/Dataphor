@@ -11,6 +11,7 @@ docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row
 docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
 docs/migration-notes/d4-language.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
+docs/migration-notes/d4-language.md	a724d0cb8c41	A table created by `create table ... from`
 docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "X" }`
 docs/migration-notes/d4-language.md	98067c1cc4bd	Reading a table on the in-memory device (`System.Temp`,
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
