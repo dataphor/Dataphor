@@ -134,9 +134,13 @@
     A design-time build is excluded for the SDK's own reason (GenerateErrorForMissingTargetingPacks): an editor
     evaluates a project before its restore is visible, where no pack is resolved to a folder yet and every answer here
     would be empty. A real build that has not restored fails on the pack itself, long before this target.
+
+    The condition does not name net10.0, although the override does. A project that targeted a later .NET would resolve
+    packs the override cannot reach, and this target exists so that such a build says so rather than going quietly back
+    to whatever the build machine has: moving the target framework has to come back here and to the override together.
   -->
   <Target Name="_DataphorCheckDotnetVersion" AfterTargets="ResolveFrameworkReferences"
-          Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetFrameworkVersion)' == 'v10.0' and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
       <_DataphorDotnetPack Include="@(ResolvedTargetingPack);@(ResolvedRuntimePack);@(ResolvedAppHostPack)" />
       <!-- Qualified, and in a pass of its own, because PackageDirectory is undefined on a pack that was never resolved to a folder at all - an unqualified %(PackageDirectory) over a list where one item lacks it fails with MSB4096 instead of reporting the pack. -->
@@ -150,7 +154,7 @@
     </ItemGroup>
 
     <Error Condition="'@(_DataphorDotnetPackWrong)' != ''"
-           Text="This build resolved .NET pack(s) that are not the maintenance release the product ships: @(_DataphorDotnetPackWrong->'%(Identity)', '; '), from @(_DataphorDotnetPackWrong->'%(DataphorPackFolder)', '; ') (a pack with no folder was not resolved at all). DataphorDotnetVersion in Directory.Build.targets says $(DataphorDotnetVersion), and the override beside it is what makes the build tools use that version, so either that override no longer matches the items they declare - the comment beside it says what it reaches into - or something else in this build set a pack version. A build that resolves another release ships a runtime that THIRD-PARTY-NOTICES.txt misstates, which is what the pin exists to stop." />
+           Text="This build resolved .NET pack(s) that are not the maintenance release the product ships: @(_DataphorDotnetPackWrong->'%(Identity)', '; '), from @(_DataphorDotnetPackWrong->'%(DataphorPackFolder)', '; ') (a pack with no folder was not resolved at all). DataphorDotnetVersion in Directory.Build.targets says $(DataphorDotnetVersion), and the override beside it is what makes the build tools use that version, so either that override no longer matches the items they declare - the comment beside it says what it reaches into - or this project targets a .NET version it does not name, or something else in this build set a pack version. A build that resolves another release ships a runtime that THIRD-PARTY-NOTICES.txt misstates, which is what the pin exists to stop." />
   </Target>
 
   <!--
