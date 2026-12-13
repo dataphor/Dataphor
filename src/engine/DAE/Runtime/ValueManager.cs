@@ -29,6 +29,13 @@ namespace Alphora.Dataphor.DAE.Runtime
 		IConveyor GetConveyor(Schema.IScalarType AScalarType);
 		Schema.IDataType CompileTypeSpecifier(string ATypeSpecifier);
 		Schema.Order FindClusteringOrder(Schema.TableVar ATableVar);
+		/// <summary>The key a table of the given table variable is physically kept in the order of.</summary>
+		/// <remarks>
+		/// Beside FindClusteringOrder because the two answer different questions where a key or a declared order carries
+		/// the DAE.IsClustered tag: the order is what the tag names, the key is what tells two rows of it apart. The
+		/// memory device's access paths are derived from both - see NativeTable.AccessPaths.
+		/// </remarks>
+		Schema.Key FindClusteringKey(Schema.TableVar ATableVar);
 		Schema.Order OrderFromKey(Schema.Key AKey);
 		bool OrderIncludesKey(Schema.Order AIncludingOrder, Schema.Key AIncludedKey);
 		bool OrderIncludesOrder(Schema.Order AIncludingOrder, Schema.Order AIncludedOrder);
@@ -90,6 +97,11 @@ namespace Alphora.Dataphor.DAE.Runtime
 		public Schema.Order FindClusteringOrder(Schema.TableVar tableVar)
 		{
 			return Compiler.FindClusteringOrder(_plan, tableVar);
+		}
+		
+		public Schema.Key FindClusteringKey(Schema.TableVar tableVar)
+		{
+			return Compiler.FindClusteringKey(_plan, tableVar);
 		}
 		
 		public bool OrderIncludesKey(Schema.Order includingOrder, Schema.Key includedKey)

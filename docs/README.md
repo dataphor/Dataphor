@@ -128,6 +128,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Catalog and the catalog store](architecture/catalog-and-store.md): the schema objects the server keeps, and the SQL database it persists them in.
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
+    - [The memory device](architecture/devices/the-memory-device.md): how a table in memory is stored, which orders it can be read in, and what a plan may claim about the sequence a scan gives.
     - [The PostgreSQL device](architecture/devices/postgresql-device.md): what is proved about that one device, what is not, and how it represents a D4 value.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
     - [How big an element on a form is](architecture/frontend/layout.md): what an element asks for, what the container gives it, and what its control spends on its own frame.
@@ -151,6 +152,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [Defaults, checks and handlers](migration-notes/d4-language/defaults-checks-and-handlers.md): a column's or a table's default, check and handler, and what a running form is told about them.
     - [D4 server links](migration-notes/d4-language/server-links.md): a connection to another Dataphor server, its settings and its link users.
     - [Prepared plans and the plan cache](migration-notes/d4-language/prepared-plans-and-the-plan-cache.md): what a repeated statement, or a plan prepared once and used again, is answered from.
+    - [Tables in memory](migration-notes/d4-language/tables-in-memory.md): the order a table on the in-memory device is kept in, the indexes it keeps, and what narrowing or searching it costs.
   - [D4 transactions and rights](migration-notes/d4-transactions.md): transactions, application transactions, isolation levels, rights, ownership.
   - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
   - [Catalog and libraries](migration-notes/catalog-and-libraries.md): the catalog store, `.d4l` descriptors, library registration and upgrade, library assemblies.

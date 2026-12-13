@@ -18,13 +18,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public LocalTable(TableNode tableNode, Program program, TableValue tableValue) : base(tableNode, program)
 		{
 			_nativeTable = (NativeTable)tableValue.AsNative;
-			_key = program.OrderFromKey(program.FindClusteringKey(_nativeTable.TableVar));
+			_key = NativeTable.AccessPaths(program.ValueManager, _nativeTable.TableVar)[0];
 		}
 		
 		public LocalTable(TableNode tableNode, Program program) : base(tableNode, program)
 		{
 			_nativeTable = new NativeTable(program.ValueManager, tableNode.TableVar);
-			_key = program.OrderFromKey(program.FindClusteringKey(tableNode.TableVar));
+			_key = NativeTable.AccessPaths(program.ValueManager, tableNode.TableVar)[0];
 		}
 		
 		protected override void Dispose(bool disposing)
@@ -40,15 +40,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public new TableNode Node { get { return (TableNode)_node; } }
 		
 		protected internal NativeTable _nativeTable;
+		/// <summary>The order this buffer is read in: the first of the table's access paths, which is its clustered tree's key.</summary>
 		private Schema.Order _key;
 		private Scan _scan;
 
 		protected override void InternalOpen()
 		{
-			if (_nativeTable.ClusteredIndex.Key.Equivalent(_key))
-				_scan = new Scan(Manager, _nativeTable, _nativeTable.ClusteredIndex, ScanDirection.Forward, null, null);
-			else
-				_scan = new Scan(Manager, _nativeTable, _nativeTable.NonClusteredIndexes[_key], ScanDirection.Forward, null, null);
+			_scan = new Scan(Manager, _nativeTable, _nativeTable.IndexFor(_key), ScanDirection.Forward, null, null);
 			_scan.Open();
 		}
 		

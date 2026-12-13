@@ -307,6 +307,14 @@ namespace Alphora.Dataphor.DAE.Runtime
 			/// <summary>Error code 104198: "Cursor value cannot be copied."</summary>
 			CursorValueCannotBeCopied = 104198,
 
+			/// <summary>Error code 104199: "Table "{0}" keeps no access path that can be read in {1}."</summary>
+			/// <remarks>
+			/// A table of the in-memory device keeps a tree for each of NativeTable.AccessPaths, and nothing may read it in
+			/// an order that is not one of them. Raised by NativeTable.IndexFor, so it names a defect in whatever chose the
+			/// order and not anything the statement being run did.
+			/// </remarks>
+			NoAccessPathForOrder = 104199,
+
 			/// <summary>Error code 104200: "Maximum row count exceeded in row manager."</summary>
 			RowManagerOverflow = 104200,
 

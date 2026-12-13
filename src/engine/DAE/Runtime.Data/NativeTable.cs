@@ -4,6 +4,7 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 
@@ -91,20 +92,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			TableType = TableVar.DataType;
 			RowType = TableType.RowType;
 
-			Schema.RowType keyRowType;
-			Schema.RowType dataRowType;
+			List<Schema.Order> accessPaths = AccessPaths(manager, TableVar);
+			Schema.Order clusteringKey = accessPaths[0];
 
-			// Create the indexes required to store data as described by the given table variable
-			// Determine Fanout, Capacity, Clustering Key
-			Schema.Order clusteringKey = manager.FindClusteringOrder(TableVar);
-			keyRowType = new Schema.RowType(clusteringKey.Columns);
-			dataRowType = new Schema.RowType();
+			// The clustered tree holds the rows themselves: its key is the first access path, its data every other column
+			Schema.RowType keyRowType = new Schema.RowType(clusteringKey.Columns);
+			Schema.RowType dataRowType = new Schema.RowType();
 			foreach (Schema.Column column in TableVar.DataType.Columns)
 				if (!clusteringKey.Columns.Contains(column.Name))
 					dataRowType.Columns.Add(new Schema.Column(column.Name, column.DataType));
-				
-			// Create the Clustered index
-			ClusteredIndex = 
+
+			ClusteredIndex =
 				new NativeRowTree
 				(
 					clusteringKey,
@@ -115,43 +113,127 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 					true
 				);
 
-			// DataLength and DataColumns for all non clustered indexes is the key length and columns of the clustered key				
-			dataRowType = keyRowType;
-				
-			// Create non clustered indexes for each key and order (unique sets)
-			foreach (Schema.Key nonClusteredKey in TableVar.Keys)
-				if (!nonClusteredKey.IsSparse && nonClusteredKey.Enforced)
-				{
-					// Such a key tells any two rows of the table apart on its own, so it is its own access path
-					if (!manager.OrderIncludesKey(ClusteredIndex.Key, nonClusteredKey))
-						EnsureNonClusteredIndex(manager.OrderFromKey(nonClusteredKey), dataRowType);
-				}
-				else
-					// A sparse or unenforced key does not, so its tree is keyed on the completed order
-					EnsureNonClusteredIndex(AccessPathOrder(manager, clusteringKey, manager.OrderFromKey(nonClusteredKey)), dataRowType);
-
-			foreach (Schema.Order order in TableVar.Orders)
-				EnsureNonClusteredIndex(AccessPathOrder(manager, clusteringKey, order), dataRowType);
+			// A tree for each later access path that no tree built already can be read in - the leading-part rule stated on
+			// AccessPaths, which is also the lookup IndexFor makes, so every access path is served by one of these trees
+			// whether or not it got one of its own. Its data is the clustered key, which is what a lookup through a
+			// non-clustered tree finds the row itself by, so its data row type is the clustered tree's key row type.
+			for (int index = 1; index < accessPaths.Count; index++)
+				if (!IsKept(accessPaths[index]))
+					NonClusteredIndexes.Add
+					(
+						new NativeRowTree
+						(
+							accessPaths[index],
+							new Schema.RowType(accessPaths[index].Columns),
+							keyRowType,
+							_fanout,
+							_capacity,
+							false
+						)
+					);
 		}
 
-		/// <summary>Adds a non-clustered tree keyed on the given order, unless the order is null or a tree already keeps it.</summary>
-		private void EnsureNonClusteredIndex(Schema.Order key, Schema.RowType dataRowType)
+		/// <summary>Whether a tree built so far can be read in the given order - the lookup <see cref="IndexFor"/> makes, asked
+		/// while the trees are still being built and so without its lock or its error.</summary>
+		private bool IsKept(Schema.Order accessPath)
 		{
-			if ((key == null) || NonClusteredIndexes.Contains(key))
+			if (accessPath.Equivalent(ClusteredIndex.Key))
+				return true;
+
+			foreach (NativeRowTree tree in NonClusteredIndexes)
+				if (accessPath.Equivalent(tree.Key))
+					return true;
+
+			return false;
+		}
+
+		/// <summary>
+		/// The orders a table of the given table variable can be read in: the clustered tree's key first, then one for each key
+		/// and each declared order.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This is the one derivation of "which orders does a table of this table variable offer", and everyone who needs the
+		/// answer asks it rather than working it out again: <see cref="Create"/> builds the trees from it, the memory device
+		/// offers exactly these orders as the access paths of an ordered scan (MemoryDevice.ChooseAccessPath), and LocalTable
+		/// and a scan of a table value read the table in the first of them. Three separate derivations of it disagreed before
+		/// 4.0, and the device's own left it offering an order no tree could be read in - which a table cannot survive, because
+		/// checking a second key is itself a read of the table in that key's order.
+		/// </para>
+		/// <para>
+		/// <b>A tree can be read in an order only where that order is a leading part of the tree's own key.</b> Appending to a
+		/// key cannot change where the first columns put a row, but a tree keyed { A, B } says nothing about where the rows sit
+		/// in B alone. That is what Schema.Order.Equivalent tests and what <see cref="IndexFor"/> looks a tree up by, and it is
+		/// what decides in <see cref="Create"/> which of these paths needs a tree of its own: one that an earlier path's tree can
+		/// be read in is still offered here and still served, by that tree. Which is why the question "what does this table
+		/// offer" and the question "what trees does it keep" are one derivation and two rules, rather than one of each: a device
+		/// that answered the second to the first offered a declared key whose columns sit inside the clustering order but not at
+		/// its front, and no tree kept that.
+		/// </para>
+		/// <para>
+		/// The device cannot ask the table itself for this, because it chooses an access path while compiling and the
+		/// NativeTable is built when the table is first touched - which is why this is a function of the table variable rather
+		/// than a question put to the table.
+		/// </para>
+		/// </remarks>
+		public static List<Schema.Order> AccessPaths(IValueManager manager, Schema.TableVar tableVar)
+		{
+			// Asked once each, and not once per candidate: both build their answer afresh and number it from the catalog's
+			// identifier generator, so asking per candidate would spend one of the catalog's object identifiers on every
+			// candidate of every compile. See Schema.ObjectIDGenerator, and the remarks on MemoryDevice.CanGiveRequestedOrder.
+			Schema.Order clusteringOrder = manager.FindClusteringOrder(tableVar);
+			Schema.Order clusteringKeyOrder = ClusteringKeyOrder(manager, tableVar) ?? clusteringOrder;
+
+			List<Schema.Order> accessPaths = new List<Schema.Order>();
+
+			// The clustered tree holds the rows, so its key has to tell any two of them apart: the clustering order, completed
+			// with the clustering key. Where that order cannot be completed - it sorts a clustering key column under a different
+			// comparison, so no completion of it is unique - the tag's physical ordering is given up and the clustering key kept
+			// instead; the declared order is then simply not an access path of this table, and the engine sorts for it as it does
+			// for any order no tree keeps.
+			accessPaths.Add(AccessPathOrder(manager, clusteringKeyOrder, clusteringOrder) ?? clusteringKeyOrder);
+
+			foreach (Schema.Key key in tableVar.Keys)
+			{
+				Schema.Order keyOrder = manager.OrderFromKey(key);
+				// A key that is neither sparse nor unenforced tells any two rows of the table apart on its own, so it is its own
+				// access path; one that is either does not, so its path is the completed order
+				AddAccessPath(accessPaths, (!key.IsSparse && key.Enforced) ? keyOrder : AccessPathOrder(manager, clusteringKeyOrder, keyOrder));
+			}
+
+			foreach (Schema.Order order in tableVar.Orders)
+				AddAccessPath(accessPaths, AccessPathOrder(manager, clusteringKeyOrder, order));
+
+			return accessPaths;
+		}
+
+		/// <summary>The order of the table variable's clustering key, or null where it has no key for an order to be completed with.</summary>
+		/// <remarks>
+		/// FindClusteringKey raises rather than answering null, and a table variable built at run time need not have a key at
+		/// all: the private buffer a sort materializes into carries the order and nothing else (SortTableBase.InternalOpen).
+		/// Nothing is appended for such a table, which is sound because the compiler has already made that order unique over
+		/// the rows the buffer will hold (Compiler.EnsureOrderUnique). A table variable with keys of which none is either
+		/// non-sparse or tagged DAE.IsClustered has no clustering key either, but no such table can be created - the engine
+		/// refuses one with the same error FindClusteringKey raises - so this does not answer for that shape.
+		/// </remarks>
+		private static Schema.Order ClusteringKeyOrder(IValueManager manager, Schema.TableVar tableVar)
+		{
+			return tableVar.Keys.Count == 0 ? null : manager.OrderFromKey(manager.FindClusteringKey(tableVar));
+		}
+
+		/// <summary>Adds the given access path, unless it is null or the list already offers exactly it.</summary>
+		/// <remarks>
+		/// Only an exact repeat is dropped - a table whose key is { A } and which also declares the order { A } offers that order
+		/// once. A path that is a leading part of a longer one is kept, because offering the shorter order is what lets the
+		/// engine seek by it: a plan that claims more columns than it has a condition for is one RestrictNode cannot build a
+		/// search key for. Which of these paths needs a tree of its own is <see cref="Create"/>'s question, not this one.
+		/// </remarks>
+		private static void AddAccessPath(List<Schema.Order> accessPaths, Schema.Order accessPath)
+		{
+			if ((accessPath == null) || accessPaths.Contains(accessPath))
 				return;
 
-			NonClusteredIndexes.Add
-			(
-				new NativeRowTree
-				(
-					key,
-					new Schema.RowType(key.Columns),
-					dataRowType,
-					_fanout,
-					_capacity,
-					false
-				)
-			);
+			accessPaths.Add(accessPath);
 		}
 
 		/// <summary>
@@ -167,49 +249,49 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// a value nothing has (Scan.EnsureKeyRow). The random identifier appended here until 4.0 was both at once.
 		/// </para>
 		/// <para>
-		/// The memory device chooses and advertises the access path of an ordered scan through this same method, so that the
-		/// order a plan claims and the key of the tree serving it stay one thing. See MemoryDevice.InternalPrepare.
-		/// </para>
-		/// <para>
 		/// Null where the given order already sorts by a clustering key column under a different comparison: appending that
 		/// column would give the access path two columns of one name, which a row type collapses into one and so leaves the
 		/// tree's key shorter than the order it claims, while leaving it out would give a key two rows can still share. So there
 		/// is no tree for such an order, and the engine sorts for it instead.
 		/// </para>
+		/// <para>
+		/// One order of one table is rarely the question on its own: <see cref="AccessPaths"/> is what the trees of a table and
+		/// the access paths the memory device offers are both derived from, and it is what to call.
+		/// </para>
 		/// </remarks>
-		// NOTE: the completion is the clustering order - what this table's own clustered tree is keyed on - where
-		// Compiler.EnsureOrderUnique completes with the clustering *key*. They are the same thing unless a key or a declared
-		// order carries DAE.IsClustered, which makes FindClusteringOrder return that one rather than the smallest key's;
-		// appending a non-unique order would then leave this access path non-unique too. Untested, and deliberately so: a
-		// table whose clustering order carries that tag over more than one column is already unusable before it gets here,
-		// which is bug-memory-device-offers-an-index-it-does-not-keep - a declared key whose columns sit inside that order
-		// but not at its front gets no tree and is offered as an access path anyway, so the table cannot take a row. Settle
-		// that ticket before trusting this path; it is where the two derivations of "which trees does this table keep" become
-		// one, and that is also where this completion would move to the clustering key.
 		public static Schema.Order AccessPathOrder(IValueManager manager, Schema.TableVar tableVar, Schema.Order order)
 		{
-			return AccessPathOrder(manager, manager.FindClusteringOrder(tableVar), order);
+			return AccessPathOrder(manager, manager.OrderFromKey(manager.FindClusteringKey(tableVar)), order);
 		}
 
 		/// <summary>
 		/// As <see cref="AccessPathOrder(IValueManager, Schema.TableVar, Schema.Order)"/>, for a caller that already has the
-		/// table's clustering order.
+		/// order of the table's clustering key.
 		/// </summary>
 		/// <remarks>
-		/// Every caller completes more than one order of the same table, and FindClusteringOrder builds its answer afresh and
-		/// numbers it from the catalog's identifier generator, so asking it once per order would spend one of the catalog's
-		/// identifiers per candidate on every compile - which the remarks on MemoryDevice.TakeAccessPath refuse for the same
-		/// reason. See Schema.ObjectIDGenerator.
+		/// <para>
+		/// The completion basis is the clustering <i>key</i>, which is what Compiler.EnsureOrderUnique completes a partial order
+		/// with, so that a tree holds the table in the sequence the engine's own sort would give. For every table that carries
+		/// no DAE.IsClustered tag it is also the clustering order, because FindClusteringOrder is then OrderFromKey of
+		/// FindClusteringKey; the two part company only where a key or a declared order carries that tag, and a clustering order
+		/// which is a declared order may be one two rows can share - appending it would leave the access path non-unique too.
+		/// </para>
+		/// <para>
+		/// Every caller completes more than one order of the same table, and FindClusteringKey's order is built afresh and
+		/// numbered from the catalog's identifier generator, so asking for it once per order would spend one of the catalog's
+		/// identifiers per candidate on every compile - which the remarks on MemoryDevice.CanGiveRequestedOrder refuse for the
+		/// same reason. See Schema.ObjectIDGenerator.
+		/// </para>
 		/// </remarks>
-		internal static Schema.Order AccessPathOrder(IValueManager manager, Schema.Order clusteringOrder, Schema.Order order)
+		internal static Schema.Order AccessPathOrder(IValueManager manager, Schema.Order clusteringKeyOrder, Schema.Order order)
 		{
 			Schema.Order accessPath = new Schema.Order(Schema.Object.UnassignedID, order);
-			if (manager.OrderIncludesOrder(accessPath, clusteringOrder))
+			if (manager.OrderIncludesOrder(accessPath, clusteringKeyOrder))
 				return accessPath;
 
 			// Read before the loop, as Compiler.EnsureOrderUnique reads it: appending to the order changes the answer
 			bool isDescending = accessPath.IsDescending;
-			foreach (Schema.OrderColumn clusteringColumn in clusteringOrder.Columns)
+			foreach (Schema.OrderColumn clusteringColumn in clusteringKeyOrder.Columns)
 			{
 				int existing = accessPath.Columns.IndexOf(clusteringColumn.Column.Name);
 				if (existing >= 0)
@@ -604,12 +686,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		}
 
 		/// <summary>The tree that keeps this table in the given order, chosen under the read lock because a Truncate rebuilds the list of trees.</summary>
+		/// <remarks>
+		/// Fails where no tree can be read in the order, which is a defect in whoever chose it rather than anything the caller
+		/// of the statement did: every order this table can be read in is one of <see cref="AccessPaths"/>, and that is also
+		/// what the trees are built from. It is named so that the defect says which table and which order, where indexing the
+		/// list of trees with the -1 of a failed lookup said only that an index was outside the bounds of an array.
+		/// </remarks>
 		internal NativeRowTree IndexFor(Schema.Order key)
 		{
 			_lock.EnterReadLock();
 			try
 			{
-				return key.Equivalent(ClusteredIndex.Key) ? ClusteredIndex : NonClusteredIndexes[key];
+				if (key.Equivalent(ClusteredIndex.Key))
+					return ClusteredIndex;
+
+				int index = NonClusteredIndexes.IndexOf(key);
+				if (index < 0)
+					throw new RuntimeException(RuntimeException.Codes.NoAccessPathForOrder, TableVar.DisplayName, key.Name);
+
+				return NonClusteredIndexes[index];
 			}
 			finally
 			{

@@ -73,6 +73,13 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			{
 				BaseTableVarNode node = (BaseTableVarNode)planNode;
 				PrepareTableNode(plan, node);
+				// The clustering key's order, which some tree of the table can always be read in - NativeTable.AccessPaths
+				// keeps one for it. InternalExecute opens that tree rather than the clustered one, so that the scan gives
+				// what this claims; it used to open the clustered tree whatever the claim was, and for a table whose
+				// clustering order is a declared order the two are different trees. The claim stays a key order rather than
+				// becoming the clustered tree's key because the engine performs a seek directly on a scan that already
+				// claims the search order (Compiler.EnsureSearchableNode) and RestrictNode then expects a condition for
+				// every column of that claim.
 				node.Order = Compiler.OrderFromKey(plan.Plan, Compiler.FindClusteringKey(plan.Plan, node.TableVar));
 				return new DevicePlanNode(node);
 			}
@@ -154,67 +161,58 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// The candidates are the trees NativeTable builds, found the way it builds them: a key that tells any two rows apart is
-		/// its own access path, and anything else - a sparse or unenforced key, a declared order - is keyed on its completion.
-		/// Both sides go through the one chooser, NativeTable.AccessPathOrder, and that matters: while the device offered a
-		/// declared order and the tree for it was keyed on that order followed by a value no row carried, an ordered scan of such
-		/// a table came back in a different sequence on every load and could not be searched by key at all.
+		/// The candidates are exactly the orders a table of this table variable can be read in, read from the one derivation of
+		/// them (NativeTable.AccessPaths) rather than worked out again here. Working them out here was half of this defect: this
+		/// walked the keys and orders with no condition on a tree being able to serve what it offered, so for a table whose
+		/// clustering order spans more than one column it offered a declared key whose columns sit inside that order but not at
+		/// its front - which no tree could be read in - and a table that offers such an order cannot take a row at all, because
+		/// checking a second key is itself a read of the table in that key's order.
 		/// </para>
 		/// <para>
-		/// A candidate is taken where the columns the expression named are a leading part of it, forwards or backwards. The rest
-		/// of the access path is then the tie-break between rows those columns cannot separate, and the caller advertises the
-		/// whole of it rather than the named part, so that what the plan says is what the scan gives. D4 leaves that tie-break
-		/// unspecified, so it need not be the one the engine's own sort would use (Compiler.EnsureOrderUnique completes a partial
-		/// order with the clustering key ascending, where a backwards scan of this tree gives it descending) - it needs to be
-		/// stated and stable, which it now is.
+		/// A candidate can give the order asked for where the columns the expression named are a leading part of it, forwards or
+		/// backwards, and the one taken is the shortest that can. The rest of the access path is then the tie-break between rows
+		/// those columns cannot separate, and the caller advertises the whole of what it took rather than the named part, so that
+		/// what the plan says is what the scan gives. D4 leaves that tie-break unspecified, so it need not be the one the
+		/// engine's own sort would use (Compiler.EnsureOrderUnique completes a partial order with the clustering key ascending,
+		/// where a backwards scan of this tree gives it descending) - it needs to be stated and stable, which it now is.
 		/// </para>
 		/// </remarks>
 		private static bool ChooseAccessPath(Schema.DevicePlan plan, OrderNode node, Schema.TableVar tableVar)
 		{
-			IValueManager manager = plan.Plan.ValueManager;
-			// Found at most once, and only where a candidate needs completing: FindClusteringOrder builds its answer afresh and
-			// numbers it from the catalog's identifier generator, so a table whose own key is the access path asked for spends
-			// nothing on it. Same reason as the reversed-order probe below.
-			Schema.Order clusteringOrder = null;
+			Schema.Order chosen = null;
+			ScanDirection chosenDirection = ScanDirection.Forward;
 
-			foreach (Schema.Key key in tableVar.Keys)
+			foreach (Schema.Order accessPath in NativeTable.AccessPaths(plan.Plan.ValueManager, tableVar))
 			{
-				Schema.Order keyOrder = manager.OrderFromKey(key);
-				Schema.Order accessPath;
-				if (!key.IsSparse && key.Enforced)
-					accessPath = keyOrder;
-				else
-				{
-					if (clusteringOrder == null)
-						clusteringOrder = manager.FindClusteringOrder(tableVar);
-					accessPath = NativeTable.AccessPathOrder(manager, clusteringOrder, keyOrder);
-				}
+				// The fewest columns of any path that can give the order asked for, so that the node claims the least it can:
+				// a longer path gives the order too, but every column of it beyond the ones the expression named is a column of
+				// the claim that nothing downstream has a condition for - and a seek the engine performs directly on a scan that
+				// already claims the search order needs one per column (RestrictNode.DetermineRestrictionAlgorithm).
+				if ((chosen != null) && (accessPath.Columns.Count >= chosen.Columns.Count))
+					continue;
 
-				if (TakeAccessPath(node, accessPath))
-					return true;
+				ScanDirection direction;
+				if (!CanGiveRequestedOrder(node, accessPath, out direction))
+					continue;
+
+				chosen = accessPath;
+				chosenDirection = direction;
 			}
 
-			foreach (Schema.Order order in tableVar.Orders)
-			{
-				if (clusteringOrder == null)
-					clusteringOrder = manager.FindClusteringOrder(tableVar);
-				if (TakeAccessPath(node, NativeTable.AccessPathOrder(manager, clusteringOrder, order)))
-					return true;
-			}
-
-			return false;
-		}
-
-		/// <summary>Takes the given access path for the node, forwards or backwards, where it begins with the order the node asks for.</summary>
-		private static bool TakeAccessPath(OrderNode node, Schema.Order accessPath)
-		{
-			if (accessPath == null)
+			if (chosen == null)
 				return false;
 
+			node.PhysicalOrder = chosen;
+			node.ScanDirection = chosenDirection;
+			return true;
+		}
+
+		/// <summary>Whether the given access path, read in the direction answered, gives the order the node asks for.</summary>
+		private static bool CanGiveRequestedOrder(OrderNode node, Schema.Order accessPath, out ScanDirection direction)
+		{
 			if (node.RequestedOrder.Equivalent(accessPath))
 			{
-				node.PhysicalOrder = accessPath;
-				node.ScanDirection = ScanDirection.Forward;
+				direction = ScanDirection.Forward;
 				return true;
 			}
 
@@ -223,11 +221,11 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			// See Schema.Object.UnassignedID.
 			if (node.RequestedOrder.Equivalent(new Schema.Order(Schema.Object.UnassignedID, accessPath, true)))
 			{
-				node.PhysicalOrder = accessPath;
-				node.ScanDirection = ScanDirection.Backward;
+				direction = ScanDirection.Backward;
 				return true;
 			}
 
+			direction = ScanDirection.Forward;
 			return false;
 		}
 		
@@ -492,7 +490,17 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				try
 				{
 					scan.NativeTable = EnsureNativeTable(((BaseTableVarNode)planNode).TableVar);
-					scan.Key = scan.NativeTable.ClusteredIndex.Key;
+					// Whichever tree can be read in the order the plan claimed, which InternalPrepare took from the clustering
+					// key and NativeTable.AccessPaths keeps one for - so IndexFor always finds one. Opening the clustered tree
+					// instead, whatever the claim was, is what let a plain scan of a table whose clustering order is a declared
+					// order come back in a sequence no plan claimed.
+					// NOTE: where that clustering order is a declared order not led by the clustering key - which needs the
+					// DAE.IsClustered tag, and no shipped library or sample uses it - the tree this opens is a non-clustered
+					// one, so a plain scan of such a table pays one clustered lookup per row. If one ever shows up as slow,
+					// the way out is to claim the clustered tree's own key instead, which needs RestrictNode to build a search
+					// key from fewer columns than the claim carries - see the backlog ticket
+					// debt-a-seek-needs-a-condition-per-claimed-column.
+					scan.Key = ((BaseTableVarNode)planNode).Order;
 					scan.Open();
 					return scan;
 				}

@@ -112,3 +112,134 @@ CheckSupported('System.Temp', 'select TestUnenforcedKey order by { U }');
 TestSearchable('TestUnenforcedKey order by { U }', 'TestUnenforcedKey browse by { U }');
 
 drop table TestUnenforcedKey;
+
+// The blocks below are the reproduction of bug-memory-device-offers-an-index-it-does-not-keep. A table in the in-memory
+// device may name the key or the declared order its rows are physically kept in, with the tag DAE.IsClustered. Where what
+// the tag named spanned more than one column, or sorted a column under a comparison other than the default, the table
+// misbehaved in four separate ways: an insert stopped with an internal error naming nothing, a search for a row the table
+// held answered nothing at all, and a row the table should accept was refused as a duplicate. Four pieces of code each
+// worked out for themselves which trees such a table keeps and what they are keyed on, and they did not agree; they now
+// read one derivation of it, NativeTable.AccessPaths.
+
+// A clustering key over more than one column, with a second key whose column sits inside that key but not at its front.
+// No tree was kept for that second key - the condition that decided asked whether its column appeared anywhere in the
+// clustering order rather than at the front of it - and the device offered the key as an access path anyway. Checking the
+// second key on an insert is itself a read of the table in that key's order, so the table could not take a single row.
+create table TestClusteredKey in System.Temp { A : Byte, B : Byte, key { A, B } tags { DAE.IsClustered = "true" }, key { B } };
+
+CheckSupported('System.Temp', 'select TestClusteredKey order by { B }');
+
+insert table { row { 1 A, 20 B } } into TestClusteredKey;
+insert table { row { 2 A, 10 B } } into TestClusteredKey;
+insert table { row { 3 A, 30 B } } into TestClusteredKey;
+
+TestSearchable('TestClusteredKey order by { B }', 'TestClusteredKey browse by { B }');
+CheckCount('TestClusteredKey where B = 10', 1);
+CheckCount('TestClusteredKey where A = 2 and B = 10', 1);
+
+drop table TestClusteredKey;
+
+// The same fault reached through a clustered declared order rather than a clustered key: the order spans both columns, so
+// the key { B } sits inside it but not at its front.
+create table TestClusteredOrderWithKeys in System.Temp { A : Byte, B : Byte, key { A }, key { B }, order { A, B } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 20 B } } into TestClusteredOrderWithKeys;
+insert table { row { 2 A, 10 B } } into TestClusteredOrderWithKeys;
+
+TestSearchable('TestClusteredOrderWithKeys order by { B }', 'TestClusteredOrderWithKeys browse by { B }');
+CheckCount('TestClusteredOrderWithKeys where B = 10', 1);
+CheckCount('TestClusteredOrderWithKeys where A = 1', 1);
+
+drop table TestClusteredOrderWithKeys;
+
+// A key whose order is a leading part of the clustered tree's key needs no tree of its own, because that tree can be read
+// in it - but the device must still offer the key's own order, and not the longer path that serves it. This shape worked
+// before the fix and is here because the fix could have broken it: a plan that claims more columns than the expression
+// named is one the engine cannot build a search key for (RestrictNode.DetermineRestrictionAlgorithm expects a condition
+// per claimed column), so a device that offered the longer path here would turn a restriction by this key into an
+// internal error.
+create table TestClusteredOrderLedByKey in System.Temp { A : Byte, B : Byte, key { A }, key { B }, order { B, A } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 20 B } } into TestClusteredOrderLedByKey;
+insert table { row { 2 A, 10 B } } into TestClusteredOrderLedByKey;
+
+CheckCount('TestClusteredOrderLedByKey where B = 20', 1);
+CheckCount('TestClusteredOrderLedByKey where A = 2', 1);
+TestSearchable('TestClusteredOrderLedByKey order by { B }', 'TestClusteredOrderLedByKey browse by { B }');
+
+drop table TestClusteredOrderLedByKey;
+
+// A clustered declared order that two rows can share. The clustered tree holds the rows, so its key has to tell any two of
+// them apart: it is keyed on that order completed with the clustering key. It used to be keyed on the declared order alone,
+// and the second row sharing a value in the ordered column was then refused with "Duplicate key violation" although no key
+// of the table forbids it.
+create table TestClusteredOrderNotUnique in System.Temp { A : Byte, B : Byte, key { A }, order { B } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 20 B } } into TestClusteredOrderNotUnique;
+insert table { row { 2 A, 20 B } } into TestClusteredOrderNotUnique;
+insert table { row { 3 A, 10 B } } into TestClusteredOrderNotUnique;
+
+// A restriction by the table's own key. The plan claimed the clustering key while the scan gave the clustered tree's own
+// order, and the engine performs a seek directly on a scan that already claims the search order, so this compared the
+// wrong column and answered nothing at all for every row the table held - with no error.
+CheckCount('TestClusteredOrderNotUnique', 3);
+CheckCount('TestClusteredOrderNotUnique where A = 1', 1);
+CheckCount('TestClusteredOrderNotUnique where A = 2', 1);
+CheckCount('TestClusteredOrderNotUnique where A = 3', 1);
+CheckCount('TestClusteredOrderNotUnique where B = 20', 2);
+
+TestSearchable('TestClusteredOrderNotUnique order by { B }', 'TestClusteredOrderNotUnique browse by { B }');
+
+// The sequence stated outright: B ascending, and the tie between the two rows sharing a B value broken by the clustering
+// key ascending, which is what the engine says a partial order means.
+begin
+	var LOrder : String := '';
+	var LCursor : cursor(typeof(TestClusteredOrderNotUnique)) := cursor(TestClusteredOrderNotUnique order by { B });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + (A from LCursor.Select()).ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '312' then
+		raise Error("TestClusteredOrderNotUnique order by { B } gave the rows in the sequence " + LOrder + ", not 312.");
+end;
+
+drop table TestClusteredOrderNotUnique;
+
+// A clustered declared order that sorts a clustering key column under a comparison other than the default. Appending the
+// clustering key to it would give the access path two columns of one name, which a row type collapses into one, and
+// leaving it out would give a key two rows can still share - so there is no tree for such an order: the clustered tree is
+// keyed on the clustering key instead and the engine sorts for the declared order. The clustered tree used to be keyed on
+// the declared order itself, where two spellings differing only in case are one value, so the second row below was
+// refused as a duplicate of the first although the table's key permits both.
+create table TestClusteredOrderWithSort in System.Temp { A : String, B : Byte, key { A }, order { A sort CompareText(left.value, right.value) } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 'a' A, 1 B } } into TestClusteredOrderWithSort;
+insert table { row { 'A' A, 2 B } } into TestClusteredOrderWithSort;
+
+CheckCount('TestClusteredOrderWithSort', 2);
+
+// Written out rather than through CheckCount, which builds the message of its failure by quoting the expression into a
+// D4 string literal and so cannot be given an expression containing a quote of its own.
+begin
+	if Count(TestClusteredOrderWithSort where A = 'a') <> 1 then
+		raise Error("TestClusteredOrderWithSort where A = 'a' found no row.");
+	if Count(TestClusteredOrderWithSort where A = 'A') <> 1 then
+		raise Error("TestClusteredOrderWithSort where A = 'A' found no row.");
+end;
+
+drop table TestClusteredOrderWithSort;
+
+// A declared order the clustered tree already keeps in full. No tree of its own is built for it any more - the clustered
+// tree can be read in it - and reading the table in that order has to go on working.
+create table TestOrderOnTheKey in System.Temp { A : Byte, B : Byte, key { A }, order { A } };
+
+insert table { row { 2 A, 20 B } } into TestOrderOnTheKey;
+insert table { row { 1 A, 10 B } } into TestOrderOnTheKey;
+
+CheckSupported('System.Temp', 'select TestOrderOnTheKey order by { A }');
+TestSearchable('TestOrderOnTheKey order by { A }', 'TestOrderOnTheKey browse by { A }');
+CheckCount('TestOrderOnTheKey where A = 1', 1);
+
+drop table TestOrderOnTheKey;

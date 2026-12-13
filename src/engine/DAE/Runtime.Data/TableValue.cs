@@ -1084,11 +1084,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 	
 	public class TableValueScan : TableScan
 	{
-		public TableValueScan(TableValue tableValue) : base(tableValue.Manager, tableValue.AsNative as NativeTable, tableValue.Manager.FindClusteringOrder(((NativeTable)tableValue.AsNative).TableVar), ScanDirection.Forward, null, null) { }
+		// The first access path is the clustered tree's key, so this reads the rows themselves rather than reaching one of
+		// the non-clustered trees and looking each row up through it. See NativeTable.AccessPaths.
+		public TableValueScan(TableValue tableValue) : base(tableValue.Manager, tableValue.AsNative as NativeTable, NativeTable.AccessPaths(tableValue.Manager, ((NativeTable)tableValue.AsNative).TableVar)[0], ScanDirection.Forward, null, null) { }
 		public TableValueScan(TableNode node, TableValue tableValue) : base(tableValue.Manager, node)
 		{
 			_nativeTable = tableValue.AsNative as NativeTable;
-			Key = Manager.FindClusteringOrder(_nativeTable.TableVar); // ?? Why doesn't this use the order from the compile (ANode.Order)?
+			Key = NativeTable.AccessPaths(Manager, _nativeTable.TableVar)[0]; // ?? Why doesn't this use the order from the compile (ANode.Order)?
 			Direction = ScanDirection.Forward;
 		}
 		

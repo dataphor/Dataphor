@@ -408,6 +408,9 @@
   <data name="104198" xml:space="preserve">
     <value>Cursor value cannot be copied.</value>
   </data>
+  <data name="104199" xml:space="preserve">
+    <value>Table "{0}" keeps no access path that can be read in {1}.</value>
+  </data>
   <data name="104200" xml:space="preserve">
     <value>Maximum row count exceeded in row manager.</value>
   </data>
