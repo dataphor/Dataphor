@@ -11655,6 +11655,51 @@ namespace Alphora.Dataphor.DAE.Compiling
 				return EmitCallNode(plan, statement, instruction, new PlanNode[]{leftOperand, rightOperand});
 		}
 		
+		/// <summary>Emits the comparison a comparison emitter falls back to, refusing one that re-enters a comparison already being rewritten.</summary>
+		/// <remarks>
+		/// <para>
+		/// Where the operands have no iEqual, iLess, iInclusiveLess, iGreater or iInclusiveGreater of their own, each of the five
+		/// emitters below rewrites its comparison in terms of iCompare - (left ?= right) = 0, and so on - and hands the rewritten
+		/// comparison to EmitBinaryNode, which dispatches it back to the same emitter. That re-entry is necessary, because the
+		/// rewritten comparison may itself need rewriting; left unbounded it dies on a .NET stack overflow, which no catch can
+		/// intercept and which in a server takes every session with it. Ordinary D4 reaches it: with
+		/// iCompare(const AL : T, const AR : Integer) : T declared over a type T whose own iCompare returns an Integer, every one of
+		/// T(1) = 1, &lt;&gt; 1, &lt; 1, &lt;= 1, &gt; 1 and &gt;= 1 killed the process (measured 2026-12-13).
+		/// </para>
+		/// <para>
+		/// What is refused is re-entry, not depth. A rewrite's result depends only on the instruction and the two operand types -
+		/// resolution does not change while one expression is being emitted - so a rewrite that reaches a comparison it is already in
+		/// the middle of emitting is asking what it has already asked, and will go round for ever; one that reaches a comparison it
+		/// has not yet asked about may still terminate, however deep it is. Bounding the depth instead would change what D4 compiles,
+		/// because an iCompare chain need not land on Integer in one step: with iCompare(W, Integer) : V and iCompare(V, Integer) :
+		/// Integer declared, W(5) = 5, W(5) = 6, W(5) &lt; 6 and W(5) &gt; 6 each compile through two turns of the rewrite and answer
+		/// correctly (measured the same day), and a one-step bound would refuse all four.
+		/// </para>
+		/// <para>
+		/// On re-entry the same call is made with mustResolve set rather than raising an error of its own. It always raises: the
+		/// identical call with mustResolve clear returned null one turn up, and CheckOperatorResolution reports the operator and
+		/// call signature that could not be resolved - for the measurement above, that iEqual has no signature matching
+		/// (General.T, System.Integer), which is the error writing iEqual(T(1), 1) out by hand gives.
+		/// </para>
+		/// </remarks>
+		private static PlanNode EmitComparisonRewrite(Plan plan, Statement statement, PlanNode comparisonNode, string instruction, PlanNode zeroNode)
+		{
+			PlanNode[] arguments = new PlanNode[]{comparisonNode, zeroNode};
+			string key = String.Concat(instruction, SignatureFromArguments(arguments).ToString());
+			if (plan.InComparisonRewrite(key))
+				return EmitCallNode(plan, statement, instruction, arguments, true);
+				
+			plan.PushComparisonRewrite(key);
+			try
+			{
+				return EmitBinaryNode(plan, statement, comparisonNode, instruction, zeroNode);
+			}
+			finally
+			{
+				plan.PopComparisonRewrite();
+			}
+		}
+		
 		public static PlanNode EmitEqualNode(Plan plan, PlanNode leftOperand, PlanNode rightOperand)
 		{
 			return EmitEqualNode(plan, new EmptyStatement(), leftOperand, rightOperand);
@@ -11666,7 +11711,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// ALeftOperand ?= ARightOperand = 0
 			PlanNode node = EmitCallNode(plan, statement, Instructions.Equal, new PlanNode[]{leftOperand, rightOperand}, false);
 			if (node == null)
-				node = EmitBinaryNode(plan, statement, EmitCallNode(plan, statement, Instructions.Compare, new PlanNode[]{leftOperand, rightOperand}), Instructions.Equal, new ValueNode(plan.DataTypes.SystemInteger, 0));
+				node = EmitComparisonRewrite(plan, statement, EmitCallNode(plan, statement, Instructions.Compare, new PlanNode[]{leftOperand, rightOperand}), Instructions.Equal, new ValueNode(plan.DataTypes.SystemInteger, 0));
 			return node;
 		}
 		
@@ -11686,7 +11731,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// ALeftOperand ?= ARightOperand < 0
 			PlanNode node = EmitCallNode(plan, statement, Instructions.Less, new PlanNode[]{leftOperand, rightOperand}, false);
 			if (node == null)
-				node = EmitBinaryNode(plan, statement, EmitCallNode(plan, statement, Instructions.Compare, new PlanNode[]{leftOperand, rightOperand}), Instructions.Less, new ValueNode(plan.DataTypes.SystemInteger, 0));
+				node = EmitComparisonRewrite(plan, statement, EmitCallNode(plan, statement, Instructions.Compare, new PlanNode[]{leftOperand, rightOperand}), Instructions.Less, new ValueNode(plan.DataTypes.SystemInteger, 0));
 			return node;
 		}
 		
@@ -11696,7 +11741,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// ALeftOperand ?= ARightOperand <= 0
 			PlanNode node = EmitCallNode(plan, statement, Instructions.InclusiveLess, new PlanNode[]{leftOperand, rightOperand}, false);
 			if (node == null)
-				node = EmitBinaryNode(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.InclusiveLess, new ValueNode(plan.DataTypes.SystemInteger, 0));
+				node = EmitComparisonRewrite(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.InclusiveLess, new ValueNode(plan.DataTypes.SystemInteger, 0));
 			return node;
 		}
 		
@@ -11706,7 +11751,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// ALeftOperand ?= ARightOperand > 0
 			PlanNode node = EmitCallNode(plan, statement, Instructions.Greater, new PlanNode[]{leftOperand, rightOperand}, false);
 			if (node == null)
-				node = EmitBinaryNode(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.Greater, new ValueNode(plan.DataTypes.SystemInteger, 0));
+				node = EmitComparisonRewrite(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.Greater, new ValueNode(plan.DataTypes.SystemInteger, 0));
 			return node;
 		}
 		
@@ -11716,7 +11761,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// ALeftOperand ?= ARightOperand >= 0
 			PlanNode node = EmitCallNode(plan, statement, Instructions.InclusiveGreater, new PlanNode[]{leftOperand, rightOperand}, false);
 			if (node == null)
-				node = EmitBinaryNode(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.InclusiveGreater, new ValueNode(plan.DataTypes.SystemInteger, 0));
+				node = EmitComparisonRewrite(plan, statement, EmitCompareNode(plan, statement, leftOperand, rightOperand), Instructions.InclusiveGreater, new ValueNode(plan.DataTypes.SystemInteger, 0));
 			return node;
 		}
 		

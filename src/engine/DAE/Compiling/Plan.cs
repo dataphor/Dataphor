@@ -343,6 +343,31 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return (_typeStack.Count > 0) && (_typeStack.Peek() is Schema.IListType);
 		}
 		
+		// ComparisonRewriteContext
+		// The comparison rewrites in progress on this plan, each keyed by the instruction and the operand types of the
+		// comparison it is about to emit. Left null until a rewrite actually happens: the rewrite is reached only where the
+		// direct operator did not resolve, and every = in every statement passes the emitter that pushes this.
+		// See Compiler.EmitComparisonRewrite for why re-entry on that key is what must be refused.
+		protected List<string> _comparisonRewrites;
+		
+		public bool InComparisonRewrite(string key)
+		{
+			return (_comparisonRewrites != null) && _comparisonRewrites.Contains(key);
+		}
+		
+		public void PushComparisonRewrite(string key)
+		{
+			if (_comparisonRewrites == null)
+				_comparisonRewrites = new List<string>();
+			_comparisonRewrites.Add(key);
+		}
+		
+		public void PopComparisonRewrite()
+		{
+			Error.AssertFail((_comparisonRewrites != null) && (_comparisonRewrites.Count > 0), "Comparison rewrite stack underflow");
+			_comparisonRewrites.RemoveAt(_comparisonRewrites.Count - 1);
+		}
+		
 		// CurrentStatement
 		protected System.Collections.Generic.Stack<Statement> _statementStack = new System.Collections.Generic.Stack<Statement>();
 		

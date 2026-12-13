@@ -1006,8 +1006,29 @@ namespace Alphora.Dataphor.DAE.Schema
 			Error.Fail("Device does not support reconciliation of server tables to device.");
 		}
 
+		/// <summary>Puts a table of the device's own database into the server catalog, refusing a table variable that carries no keys.</summary>
+		/// <remarks>
+		/// <para>
+		/// Not a key with no columns, which is legal and in use - a SQL device infers one for a table of nothing but pictures - but an
+		/// empty key list. Such a table variable is of no use: FindClusteringKey and FindClusteringOrder raise this same error for it
+		/// the moment any statement needs an order over it. This is the one insert path on which a table variable's keys come from a
+		/// foreign schema rather than from the compiler, so it is the one a future change can get wrong, and the guard says at the
+		/// catalog boundary what the engine would have said a statement later.
+		/// </para>
+		/// <para>
+		/// KeyRequired rather than a code of its own because the condition is a strict subset of what that code already reports - a
+		/// table variable with no keys has no non-sparse keys - which leaves nothing new for a translation or for an application's
+		/// error handling. Not in CheckSupported, which is the other place a device refuses a table: Compiler.CompileCreateTableStatement
+		/// calls that with a base table variable whose keys have deliberately not been compiled yet, so a guard there would refuse every
+		/// create table ... in &lt;device&gt;. The fuller account is on SQLDevice's override, which is the only path that reaches this today
+		/// and refuses the case with its own error first.
+		/// </para>
+		/// </remarks>
 		protected virtual void CreateDeviceTableInServer(ServerProcess process, TableVar tableVar)
 		{
+			if (tableVar.Keys.Count == 0)
+				throw new SchemaException(SchemaException.Codes.KeyRequired, tableVar.DisplayName);
+				
 			// Add the TableVar to the Catalog
 			// Note that this does not call the usual CreateTable method because there is no need to request device storage.
 			Plan plan = new Plan(process);
