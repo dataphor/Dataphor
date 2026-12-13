@@ -115,9 +115,9 @@ jobs:
       # reach a library folder and no program's .deps.json - the solution build above writes it.
       #
       # NOTE: this runs the checker and deliberately not its own unit tests
-      # (tools/notices-check/test_check_notices.py). debt-tool-tests-not-run-by-ci is adding one
-      # discovery-based step for every tools/*/test_*.py, and a hand-written step naming this one
-      # folder is the shape that ticket exists to replace.
+      # (tools/notices-check/test_check_notices.py). Those run in hygiene.yml's *Tool unit tests* step,
+      # which discovers and runs the tests of every tool under tools/; this workflow's job is checking a
+      # built image, so do not add a tests step here.
       - name: Third-party notices
         run: |
           $image = dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir

@@ -202,6 +202,6 @@ diff <scratch>/generated/tools/docs-migration-notes/pages.tsv <scratch>/landed/t
 
 An empty diff from both is the proof, and both were empty when this was last run, on 2026-12-08. `--out` writes `pages.tsv` below that folder too, so the real one is left alone.
 
-## Not gated by CI
+## CI
 
-`check_notes.py` does not run in `.github/workflows/docs.yml`, and nor do these tests; `tickets/backlog/debt-tool-tests-not-run-by-ci.md` tracks that gap for the repository's Python tools as a set. Run it by hand after editing a page. The *word limit* over these pages is gated, by `tools/docs-size-check` in that workflow.
+`check_notes.py` runs in `.github/workflows/docs.yml`, in its *Migration notes* step, on every push and pull request that touches `docs/`, this tool or the workflow itself. These tests run in `.github/workflows/hygiene.yml`, in its *Tool unit tests* step, which finds every `tools/*/test_*.py` rather than naming any tool, so this folder needs no workflow edit of its own. Running `python tools/docs-migration-notes/check_notes.py` after editing a page is still the fast way to see a failure, but nothing depends on anybody remembering to. The *word limit* over these pages is gated too, by `tools/docs-size-check` in that same documentation workflow.

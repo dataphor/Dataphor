@@ -95,4 +95,6 @@ Counts re-measured 2026-12-01 with this tool's own rule (`--limit 0` against a s
 
 ## CI
 
-`.github/workflows/docs.yml` runs both commands — the check and these tests — on every push and pull request that touches `docs/`, this tool or the workflow itself, so both sets are gated. Nothing else gates: `.github/workflows/build.yml` ignores `docs/**` on purpose. `tools/docs-migration-notes/check_notes.py`, which checks the migration-notes pages' table shape and search terms, is not in the workflow yet; `tickets/backlog/debt-tool-tests-not-run-by-ci.md` tracks that for the repository's Python tools as a set.
+`.github/workflows/docs.yml` runs the check on every push and pull request that touches `docs/`, this tool or the workflow itself, so both sets are gated. Nothing else gates: `.github/workflows/build.yml` ignores `docs/**` on purpose. `tools/docs-migration-notes/check_notes.py`, which checks the migration-notes pages' table shape and search terms, runs in that workflow too.
+
+These tests run elsewhere — in `.github/workflows/hygiene.yml`, whose *Tool unit tests* step finds every `tools/*/test_*.py` and runs it, so this folder is covered without any step naming it.

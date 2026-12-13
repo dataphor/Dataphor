@@ -44,9 +44,46 @@ jobs:
       - name: Tracked-file path hygiene
         run: python3 tools/path-hygiene-check/check_paths.py
 
-      # NOTE: this step can go when the step that discovers and runs every tools/*/test_*.py arrives
-      # (tickets/plan/debt-tool-tests-not-run-by-ci.md). The two are independent and land in either
-      # order; this is here now rather than waiting, because a tool whose tests nothing runs is the gap
-      # that ticket exists to close.
-      - name: Path hygiene checker tests
-        run: python3 -m unittest discover -s tools/path-hygiene-check
+      # Runs the unit tests of every tool under tools/ that has them, by finding them rather than by
+      # naming them: the rule is that a tool with a test file beside its module has those tests run on
+      # every push, so a tool that lands later is covered the day its tests do, with no workflow edit.
+      # The set has moved twice already - a tool was deleted and three arrived - and each hand-written
+      # step was a step somebody had to remember. This workflow hosts it rather than docs.yml because
+      # docs.yml triggers on an inclusion list of paths, which would reinstate exactly the hard-coded
+      # list this step exists to delete; here there is no filter (see the comment at the top).
+      #
+      # Each folder is its own discovery root because every one of these test files imports its module
+      # by bare name (`import check_paths`), which works only when that folder is on sys.path - which is
+      # what `discover -s <folder>` does. One run rooted at tools/ would fail on the imports.
+      #
+      # `find` rather than a shell glob, deliberately: the glob form ends its loop with a `[ -e ]` test,
+      # so with no match the command substitution exits non-zero and `set -e` aborts at the assignment -
+      # the step fails, but the diagnostic below never prints. `find` exits 0 when it matches nothing,
+      # which lets the guard do its job. Do not re-derive this.
+      #
+      # NOTE: a test file holding no test case is caught by the interpreter, not by this script -
+      # `unittest discover` exits 5 ("NO TESTS RAN") on Python 3.12 and later, which the Ubuntu image
+      # carries. On an older interpreter that case exits 0 and would pass silently, so an image
+      # downgrade is a known gap here rather than a mystery.
+      # NOTE: tests nested deeper than beside their module (tools/foo/tests/test_x.py) are not found -
+      # -mindepth/-maxdepth 2 matches only a test file beside its module, which is what the bare-name
+      # imports require. The fix for such a tool is to move its tests beside the module, not to widen
+      # the depth.
+      # NOTE: all of these tools are standard-library-only and platform-neutral, which is why this
+      # Ubuntu job needs no setup step. The first tool whose tests need an installed package or Windows
+      # breaks this step; give it what it needs then, not now.
+      - name: Tool unit tests
+        run: |
+          set -eo pipefail
+          folders=$(find tools -mindepth 2 -maxdepth 2 -name 'test_*.py' -printf '%h\n' | sort -u)
+          if [ -z "$folders" ]; then
+            echo "::error::No tools/*/test_*.py found; this step must not pass by finding nothing."
+            exit 1
+          fi
+          echo "Tool folders with tests:"; echo "$folders"
+          status=0
+          for folder in $folders; do
+            echo "--- $folder"
+            python3 -m unittest discover -s "$folder" || status=1
+          done
+          exit $status

@@ -332,7 +332,8 @@ class ShippedMapTest(unittest.TestCase):
     SOURCE_ROOTS = ("src/", "libraries/", "samples/", "tests/", "tools/")
 
     def test_every_source_path_in_the_shipped_map_is_in_the_tree(self):
-        area_map = json.load(open(coverage_report.DEFAULT_AREAS, encoding="utf-8-sig"))
+        with open(coverage_report.DEFAULT_AREAS, encoding="utf-8-sig") as area_file:
+            area_map = json.load(area_file)
         root = coverage_report.find_repo_root(os.path.dirname(os.path.abspath(coverage_report.__file__)))
         self.assertIsNotNone(root, "the test needs the repository it describes")
         named = [("area " + area["name"], path) for area in area_map["areas"] for path in area["paths"]]
