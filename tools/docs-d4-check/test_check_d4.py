@@ -68,6 +68,15 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual([], names_in('```text\nclass "Bogus"\n```\n'))
         self.assertEqual(["System.MemoryDevice"], names_in(block('class "System.MemoryDevice"')))
 
+    def test_the_reported_line_is_the_class_names_own_line(self):
+        # A finding sends a reader to a line, and on a long page the line the fence opens on is not the
+        # line to send them to: the prototype behind this tool reported that one and cost a reader
+        # minutes. Carriage returns are in the document because half the tree has them, and the line
+        # numbers are the file's either way.
+        page = ('Prose.\r\n\r\n```d4\r\n'
+                'create device Sales\r\n    class "MSSQLDevice.MSSQLDevice";\r\n```\r\n')
+        self.assertEqual([(5, "MSSQLDevice.MSSQLDevice")], check_d4.class_names(page))
+
     def test_an_unclosed_fence_runs_to_the_end_of_the_file(self):
         # A D4 block nobody closed is still an example, so its names are checked; and a D4 fence
         # inside an unclosed block of another kind is part of that block and not an example.

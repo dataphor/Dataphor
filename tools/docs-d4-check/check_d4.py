@@ -17,13 +17,19 @@ import sys
 
 
 # A class definition is `class <string>` (docs/reference/d4-grammar.md, <class definition>), the
-# string in either quoting form. Matched lower-case and as a whole word: every example under docs/
-# writes the keyword lower-case, and an attribute *name* that ends in `class` must not be read as
-# one - hence the lookbehind, which also keeps the string `"class"` from opening a match.
+# string in either quoting form. Matched lower-case because the keyword *is* lower-case: the parser
+# reaches it through Lexer.CheckSymbol, which compares with StringComparison.Ordinal
+# (src/engine/DAE/Language/Lexer.cs), so `Class "..."` is not a class definition a reader could copy
+# - it is a syntax error. Matched as a whole word because an attribute *name* that ends in `class`
+# must not be read as one - hence the lookbehind, which also keeps the string `"class"` from
+# opening a match.
 # NOTE: a D4 comment inside a block is not stripped, so a class name written inside one would be
 # checked as if it were code. No block under docs/ does that today (measured 2026-12-13: of the 783
 # class strings in d4 blocks, none follows a `//` or sits inside a `/* */`). If one appears, strip
-# D4 comments from a block's text before the names are taken out of it.
+# D4 comments from a block's text before the names are taken out of it. That is a condition of
+# the roots being documentation: pointing this tool at the D4 *source* trees instead would make
+# comment-stripping mandatory on the first run, because almost every unresolved class string in
+# libraries/, samples/, src/ and tests/libraries/ is a commented-out line (measured 2026-12-13).
 CLASS = re.compile(r"""(?<![\w."'])class\s*(?:"([^"\r\n]*)"|'([^'\r\n]*)')""")
 
 # The fence rule of tools/docs-link-check/check_links.py: three or more backticks or tildes, closed
@@ -31,7 +37,12 @@ CLASS = re.compile(r"""(?<![\w."'])class\s*(?:"([^"\r\n]*)"|'([^'\r\n]*)')""")
 # An unclosed fence runs to the end of the file. Written again here rather than imported because
 # that checker *skips* fenced blocks and this one wants their contents: the two want opposite
 # things of the same rule, and sharing a private function across that difference would tie each
-# tool's reading of a block to the other's.
+# tool's reading of a block to the other's. One deliberate difference, the same way round as
+# tools/docs-size-check makes it: the link checker treats a fence indented four spaces or more
+# outside a list item as an indented code block rather than a fence, and this one takes it as a
+# fence, because over-reading a block can only add a finding for a person to look at while
+# under-reading one would let a bad class name through. No block under docs/ is indented that far
+# today (measured 2026-12-13).
 FENCE = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>.*)$")
 
 # The info strings that mean "this block is D4". Compared case-insensitively on the first word, so
