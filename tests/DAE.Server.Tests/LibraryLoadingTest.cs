@@ -24,8 +24,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// (whose assembly must be found by the managed hook on the library folder), and ProbeNativeResolver loads the SNI dll
 	/// through its own assembly's load context, which goes through the unmanaged hook.
 	///
-	/// The Connection arm is a regression guard: that library's own four private managed packages have been copied flat into
-	/// its folder since <c>build-runtime-layout</c>, and registering it must still work once the resolver is installed.
+	/// The Connection arm is a regression guard: that library's own private managed packages - two of them today - have been
+	/// copied flat into its folder since <c>build-runtime-layout</c>, and registering it must still work once the resolver is
+	/// installed. How many there are follows the .NET release the build ships (DataphorDotnetVersion in
+	/// Directory.Build.targets): a package whose assembly the runtime supersedes is not placed at all.
 	///
 	/// The ODBCConnection arm is the same guard for the library device-connection-cleanup brought back into the build: its
 	/// folder holds one private managed package, System.Data.Odbc, and registering the library must not need an ODBC driver

@@ -83,7 +83,8 @@
     files with this list and fails the build on a difference.
 
     Microsoft.WindowsDesktop.App.Runtime.win-x64 is the one of the three that carries no notice file, only a LICENSE
-    (checked 2026-12-12 on the 10.0.8 packs); its own third-party content is covered by the base runtime's file.
+    (re-checked 2026-12-12 on the 10.0.16 packs, the release DataphorDotnetVersion now pins); its own third-party content
+    is covered by the base runtime's file.
   -->
   <ItemGroup>
     <DataphorImageRuntimePack Include="Microsoft.NETCore.App.Runtime.win-x64" />
@@ -255,7 +256,8 @@
 
       <!--
         Seven assemblies are shipped by two of the shared frameworks at once, and bin\ can hold only one copy of each.
-        Measured 2026-12-01 on the 10.0.8 runtime packs: Microsoft.VisualBasic.dll, System.Drawing.dll and WindowsBase.dll are
+        Re-measured 2026-12-12 on the 10.0.16 runtime packs, with the same answer as 2026-12-01 gave on the 10.0.8 ones:
+        Microsoft.VisualBasic.dll, System.Drawing.dll and WindowsBase.dll are
         type-forwarding facades in Microsoft.NETCore.App and the real implementations in Microsoft.WindowsDesktop.App (the
         facade WindowsBase.dll is 16 KB at assembly version 4.0.0.0, the implementation 2.1 MB at 10.0.0.0);
         System.Diagnostics.EventLog.dll, System.Diagnostics.EventLog.Messages.dll, System.Security.Cryptography.Pkcs.dll and

@@ -38,9 +38,9 @@ themselves declare (MIT, LGPL-2.1-or-later, MS-PL, PostgreSQL). Two are this
 file's own, because the components they cover declare no licence identifier at
 all: SQLite-public-domain and MS-SQLClient-SNI.
 
-Measured on 2026-12-12 against a release build of the install image: 55
-component entries over 54 distinct package versions - 45 packages in the
-seven programs' dependency closure, 6 that reach only a library folder,
+Measured on 2026-12-12 against a release build of the install image: 51
+component entries over 50 distinct package versions - 42 packages in the
+seven programs' dependency closure, 5 that reach only a library folder,
 and 3 .NET runtime packs - plus 2 shipped files. A check in continuous
 integration (tools/notices-check) compares this file with what is actually built
 and fails when the two disagree, so the lists are not a snapshot that can quietly
@@ -61,7 +61,7 @@ DockPanelSuite.ThemeVS2005/3.1.1                        MIT                   (C
 DockPanelSuite/3.1.1                                    MIT                   (C) 2007-2020 Weifen Luo and other contributors
 ICSharpCode.TextEditorEx/1.4.0                          LGPL-2.1-or-later     Copyright © Stef Heyenrath, SharpDevelop, Qwertie and MysticBoy 2014-2022
 ICSharpCode.TextEditorEx/1.4.0                          MS-PL                 Copyright 2005-2009 Paul Kohler (MiniSqlQuery). All rights reserved.
-Microsoft.AspNetCore.App.Runtime.win-x64/10.0.8         MIT                   © Microsoft Corporation. All rights reserved.
+Microsoft.AspNetCore.App.Runtime.win-x64/10.0.16        MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.Bcl.AsyncInterfaces/8.0.0                     MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.Bcl.Cryptography/10.0.16                      MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.Bcl.HashCode/6.0.0                            MIT                   © Microsoft Corporation. All rights reserved.
@@ -73,7 +73,6 @@ Microsoft.Data.SqlClient.Internal.Logging/7.1.2         MIT                   ©
 Microsoft.Data.SqlClient.SNI.runtime/7.1.2              MS-SQLClient-SNI      © Microsoft Corporation. All rights reserved.
 Microsoft.Data.SqlClient/7.1.2                          MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.Extensions.Hosting.WindowsServices/10.0.15    MIT                   © Microsoft Corporation. All rights reserved.
-Microsoft.Extensions.ObjectPool/10.0.13                 MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.IdentityModel.Abstractions/8.19.1             MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.IdentityModel.JsonWebTokens/8.16.0            MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.IdentityModel.Logging/8.19.1                  MIT                   © Microsoft Corporation. All rights reserved.
@@ -82,9 +81,9 @@ Microsoft.IdentityModel.Protocols/8.16.0                MIT                   ©
 Microsoft.IdentityModel.Tokens.Saml/8.19.1              MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.IdentityModel.Tokens/8.19.1                   MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.IdentityModel.Xml/8.19.1                      MIT                   © Microsoft Corporation. All rights reserved.
-Microsoft.NETCore.App.Runtime.win-x64/10.0.8            MIT                   © Microsoft Corporation. All rights reserved.
+Microsoft.NETCore.App.Runtime.win-x64/10.0.16           MIT                   © Microsoft Corporation. All rights reserved.
 Microsoft.SqlServer.Server/1.0.0                        MIT                   © Microsoft Corporation. All rights reserved.
-Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.8     MIT                   © Microsoft Corporation. All rights reserved.
+Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.16    MIT                   © Microsoft Corporation. All rights reserved.
 Newtonsoft.Json.Bson/1.0.3                              MIT                   Copyright © James Newton-King 2017
 Newtonsoft.Json/13.0.1                                  MIT                   Copyright © James Newton-King 2008
 Newtonsoft.Json/13.0.4                                  MIT                   Copyright © James Newton-King 2008
@@ -95,14 +94,11 @@ System.Configuration.ConfigurationManager/9.0.21        MIT                   ©
 System.Data.Odbc/10.0.15                                MIT                   © Microsoft Corporation. All rights reserved.
 System.Data.OleDb/10.0.15                               MIT                   © Microsoft Corporation. All rights reserved.
 System.Data.SQLite.Core/1.0.119                         SQLite-public-domain  Copyright © 2004-2008 Hipp, Wyrick & Company, Inc.
-System.Diagnostics.EventLog/10.0.15                     MIT                   © Microsoft Corporation. All rights reserved.
 System.Diagnostics.PerformanceCounter/10.0.15           MIT                   © Microsoft Corporation. All rights reserved.
 System.DirectoryServices.Protocols/8.0.2                MIT                   © Microsoft Corporation. All rights reserved.
 System.DirectoryServices/8.0.0                          MIT                   © Microsoft Corporation. All rights reserved.
 System.IdentityModel.Tokens.Jwt/8.16.0                  MIT                   © Microsoft Corporation. All rights reserved.
-System.Security.Cryptography.Pkcs/10.0.13               MIT                   © Microsoft Corporation. All rights reserved.
 System.Security.Cryptography.ProtectedData/9.0.21       MIT                   © Microsoft Corporation. All rights reserved.
-System.Security.Cryptography.Xml/10.0.13                MIT                   © Microsoft Corporation. All rights reserved.
 System.ServiceModel.Http/10.1.0                         MIT                   © Microsoft Corporation. All rights reserved.
 System.ServiceModel.NetFramingBase/10.1.0               MIT                   © Microsoft Corporation. All rights reserved.
 System.ServiceModel.NetTcp/10.1.0                       MIT                   © Microsoft Corporation. All rights reserved.

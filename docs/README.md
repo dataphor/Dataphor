@@ -139,6 +139,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [What is alive](architecture/what-is-alive.md): which projects are in use, which are parked, and what the port removed.
   - [Third-party code in the tree](architecture/third-party-code.md): the third-party libraries and binaries the tree carries.
     - [The guard on third-party resources](architecture/third-party-code/resource-guard.md): the test that reads every resource of every assembly this product ships and did not build.
+    - [The .NET runtime the product installs](architecture/third-party-code/shipped-dotnet-runtime.md): which maintenance release of .NET a built Dataphor carries, and where that is decided.
 - [Modernization plan](modernization-plan.md): the plan for moving Dataphor to .NET 10, with its workstreams, decisions and sequencing. Three records that used to be sections of it are pages beside it now, under `modernization-plan/`:
   - [Known defects](modernization-plan/known-defects.md): the bugs the port has found, cited by number as K1…, each naming the workstream that fixes it.
   - [Appendix A Spike results](modernization-plan/appendix-a-spike-results.md): what the baseline survey's spike measured — the source patches, the compile result per project, the runtime results.

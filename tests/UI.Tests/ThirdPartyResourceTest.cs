@@ -382,7 +382,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// framework - which is what the shipped programs do with them, so it is the right answer rather than a hazard.
 		/// </para>
 		/// </remarks>
-		// NOTE: a loaded assembly's file stays mapped until the test process exits, so this run holds the layout's own copies open - as EngineResourceTest already does with the library assemblies, for 192 files rather than nine. A build running at the same time as a test run could then fail to mirror the layout; nothing in CI or the ticket runner does both at once. If that ever bites, read each subject out of a copy instead.
+		// NOTE: a loaded assembly's file stays mapped until the test process exits, so this run holds the layout's own copies open - as EngineResourceTest already does with the library assemblies, for 191 files rather than nine. A build running at the same time as a test run could then fail to mirror the layout; nothing in CI or the ticket runner does both at once. If that ever bites, read each subject out of a copy instead.
 		private sealed class ShippedAssemblyContext : AssemblyLoadContext
 		{
 			public ShippedAssemblyContext(string directory)

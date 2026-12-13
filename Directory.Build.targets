@@ -58,6 +58,102 @@
   </PropertyGroup>
 
   <!--
+    The .NET maintenance release the product ships. Dataphor is published self-contained (plan decision D10), so the
+    install image and the ClickOnce payload each carry a copy of the .NET runtime itself, and *which* copy that is is
+    part of what ships: THIRD-PARTY-NOTICES.txt names the three runtime packs by version, and tools\notices-check holds
+    that notice to what a built image actually carries.
+
+    Nothing in the repository used to say which release that was, and so it was not a decision at all. The .NET build
+    tools declare the pack versions they were released alongside (Microsoft.NETCoreSdk.BundledVersions.props),
+    global.json asks for "10.0.100 or the newest of that kind", and the runtime a build packaged was therefore
+    whichever one the machine that ran the build happened to have: measured 2026-12-12, build tools 10.0.204 shipped
+    runtime 10.0.8 and the automated build's 10.0.405 shipped 10.0.16, so the notice could only be right on one machine
+    at a time. This property is that decision, made once and in the repository.
+
+    **Raising it is deliberate, and nothing will say when it has fallen behind** - with the pin in place the notice
+    check is quiet by construction, where before it was what noticed (loudly, on the wrong machine). The release
+    checklist carries the obligation to raise it; docs\architecture\third-party-code\shipped-dotnet-runtime.md is the
+    page, and says what was weighed, pinning global.json to one exact version of the build tools included.
+
+    The override below is the one declaration that moves all of it together - all three runtime packs, the application
+    host pack and all three reference packs (measured 2026-12-12 on build tools that declare 10.0.8). Three things to
+    know, the first two measured rather than read:
+
+      It cannot go in Directory.Build.props. That file is imported by Microsoft.Common.props, which the build tools
+      import *before* the file that declares these items, so an override there has no items to act on and silently
+      does nothing. This file is imported after them and works.
+
+      The condition goes on each metadata value and not on the item. An item-level
+      Condition="'%(TargetFramework)' == 'net10.0'" fails outright with MSB4191, "the reference to custom metadata
+      TargetFramework is not allowed in this condition". The condition is needed either way: the build tools declare
+      items with these same names for net7.0, net8.0 and net9.0 as well, and an unconditioned override would reach
+      those too.
+
+      DefaultRuntimeFrameworkVersion is deliberately not overridden. It is the floor a *framework-dependent* program
+      rolls forward from, 10.0.0, and the runtime layout is framework-dependent: it must keep running on whatever
+      10.x the machine has installed. Only what a self-contained publish carries is pinned here.
+  -->
+  <PropertyGroup>
+    <DataphorDotnetVersion>10.0.16</DataphorDotnetVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <KnownFrameworkReference Update="Microsoft.NETCore.App;Microsoft.AspNetCore.App;Microsoft.WindowsDesktop.App;Microsoft.WindowsDesktop.App.WPF;Microsoft.WindowsDesktop.App.WindowsForms">
+      <LatestRuntimeFrameworkVersion Condition="'%(TargetFramework)' == 'net10.0'">$(DataphorDotnetVersion)</LatestRuntimeFrameworkVersion>
+      <TargetingPackVersion Condition="'%(TargetFramework)' == 'net10.0'">$(DataphorDotnetVersion)</TargetingPackVersion>
+    </KnownFrameworkReference>
+    <KnownAppHostPack Update="Microsoft.NETCore.App">
+      <AppHostPackVersion Condition="'%(TargetFramework)' == 'net10.0'">$(DataphorDotnetVersion)</AppHostPackVersion>
+    </KnownAppHostPack>
+  </ItemGroup>
+
+  <!--
+    The pin above reaches into how the .NET build tools declare their pack versions, and a later release of them could
+    change that shape and leave the Update matching nothing - which would put the repository straight back to shipping
+    whichever runtime the build machine happened to have, silently, because with the pin in place the notice check is
+    quiet by construction and would no longer be what notices. So what the build tools actually *resolved* is held
+    against the property, and a difference fails the build.
+
+    It is here rather than in installer\image\InstallImage.csproj - which already compares the packs that contributed
+    files with the list it expects, in _DataphorComputeImage - so that it holds for every project in the repository
+    rather than only for the one build that assembles the install image: a wrong reference pack is a program compiled
+    against a release the product does not ship, and nothing else would say so.
+
+    Three lists, which together are every pack the pin names: the reference packs a compile reads
+    (ResolvedTargetingPack), the runtime packs a self-contained publish carries (ResolvedRuntimePack, empty for an
+    ordinary framework-dependent build) and the application host an executable gets its .exe from
+    (ResolvedAppHostPack). All three come from the SDK's own ResolveFrameworkReferences.
+
+    NOTE: the version is read off the folder the SDK resolved the pack to and not from %(NuGetPackageVersion), because
+    the application host carries no NuGet metadata at all in one case that must still pass - build tools that declare
+    the pinned version themselves resolve it from their own packs folder rather than downloading it, and then set only
+    a path (measured 2026-12-12: 10.0.8 from the build tools' own packs folder, 10.0.16 from the NuGet cache, the
+    second with the metadata and the first without). Both shapes end in \<version>, so the folder name answers for
+    both; a future shape that has neither leaves the version empty and fails here, which is the loud direction.
+
+    A design-time build is excluded for the SDK's own reason (GenerateErrorForMissingTargetingPacks): an editor
+    evaluates a project before its restore is visible, where no pack is resolved to a folder yet and every answer here
+    would be empty. A real build that has not restored fails on the pack itself, long before this target.
+  -->
+  <Target Name="_DataphorCheckDotnetVersion" AfterTargets="ResolveFrameworkReferences"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(TargetFrameworkVersion)' == 'v10.0' and '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_DataphorDotnetPack Include="@(ResolvedTargetingPack);@(ResolvedRuntimePack);@(ResolvedAppHostPack)" />
+      <!-- Qualified, and in a pass of its own, because PackageDirectory is undefined on a pack that was never resolved to a folder at all - an unqualified %(PackageDirectory) over a list where one item lacks it fails with MSB4096 instead of reporting the pack. -->
+      <_DataphorDotnetPack>
+        <DataphorPackFolder>%(_DataphorDotnetPack.PackageDirectory)</DataphorPackFolder>
+      </_DataphorDotnetPack>
+      <_DataphorDotnetPack>
+        <DataphorPackVersion>$([System.IO.Path]::GetFileName('%(_DataphorDotnetPack.DataphorPackFolder)'))</DataphorPackVersion>
+      </_DataphorDotnetPack>
+      <_DataphorDotnetPackWrong Include="@(_DataphorDotnetPack)" Condition="'%(_DataphorDotnetPack.DataphorPackVersion)' != '$(DataphorDotnetVersion)'" />
+    </ItemGroup>
+
+    <Error Condition="'@(_DataphorDotnetPackWrong)' != ''"
+           Text="This build resolved .NET pack(s) that are not the maintenance release the product ships: @(_DataphorDotnetPackWrong->'%(Identity)', '; '), from @(_DataphorDotnetPackWrong->'%(DataphorPackFolder)', '; ') (a pack with no folder was not resolved at all). DataphorDotnetVersion in Directory.Build.targets says $(DataphorDotnetVersion), and the override beside it is what makes the build tools use that version, so either that override no longer matches the items they declare - the comment beside it says what it reaches into - or something else in this build set a pack version. A build that resolves another release ships a runtime that THIRD-PARTY-NOTICES.txt misstates, which is what the pin exists to stop." />
+  </Target>
+
+  <!--
     _DataphorPackageFile: the package runtime files this project's closure would copy next to a host (packages that arrive
     through project references included), as the SDK selects them for build output: copy-local items only, minus the files
     that lose to the shared framework in conflict resolution. Class libraries compute these lists without copying them.

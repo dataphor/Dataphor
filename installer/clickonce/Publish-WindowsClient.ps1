@@ -182,7 +182,7 @@ $ThirdPartyNoticesFile = Join-Path $RepositoryRoot 'THIRD-PARTY-NOTICES.txt'
 
 # The .NET runtime packs a self-contained payload carries its copy of the runtime from, and the name each one's own
 # third-party notice is published under. $null is a pack that carries no notice file of its own:
-# Microsoft.WindowsDesktop.App.Runtime.win-x64 ships only a LICENSE (checked 2026-12-12 on the 10.0.8 packs), its
+# Microsoft.WindowsDesktop.App.Runtime.win-x64 ships only a LICENSE (re-checked 2026-12-12 on the 10.0.16 packs), its
 # third-party content being covered by the base runtime's file. The install image installs the same two files under
 # these same two names, and THIRD-PARTY-NOTICES.txt names them in its opening.
 $RuntimePackNotices = @{
