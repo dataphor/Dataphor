@@ -29,8 +29,13 @@ EXTERNAL_SCHEMES = ("http", "https", "mailto", "ftp")
 # the rule below sees addresses and never namespace names.
 # NOTE: this sees the link destinations under the roots it is given, which CI gives as docs/ alone.
 # A dead link in Markdown elsewhere in the tree - a tool's README, as tools/editor-support/bbedit's
-# was - is not covered. If a second one turns up there, widen the CI step's roots rather than
-# growing a scan of your own.
+# was - is not covered. If a second one turns up there, add that folder both as a root of the Docs
+# workflow's link step and to that workflow's paths filter, which is what decides whether the
+# workflow runs at all: a new root on its own would never see a change that touches only tools/.
+# NOTE: an address written bare in prose is not a link here either - README.md's "Not links, and
+# not reported" says which forms are read - so the rule below never sees one. No page under docs/
+# writes an address that way today; if that convention loosens, teach extract_links GitHub's
+# bare-address autolinks rather than special-casing these hosts.
 RETIRED_HOSTS = ("alphora.com",)
 
 

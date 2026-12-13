@@ -53,7 +53,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// their scale needs. The prose under <c>docs/</c> is outside both: prose that merely names the address is
 		/// allowed there - the migration notes tell an application's owner to search for it - while a prose
 		/// <em>link</em> to it is an error raised by <c>tools/docs-link-check/check_links.py</c>, whose
-		/// <c>RETIRED_HOSTS</c> rule covers the link destinations under the roots that checker is given.
+		/// <c>RETIRED_HOSTS</c> rule covers the link destinations under the roots the checker is given.
 		/// </summary>
 		/// <remarks>
 		/// NOTE: C# only, because that is where an address something opens can hide. A URL written into a
