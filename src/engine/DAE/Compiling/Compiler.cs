@@ -3824,7 +3824,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			try
 			{
 				newConstraint.MergeMetaData(constraint.MetaData);
-				newConstraint.Enforced = GetEnforced(plan, constraint.MetaData);
+				newConstraint.Enforced = GetEnforced(plan, newConstraint.MetaData);
 				newConstraint.ConstraintType = Schema.ConstraintType.Row;
 					
 				plan.EnterRowContext();
@@ -9447,14 +9447,19 @@ namespace Alphora.Dataphor.DAE.Compiling
 		public static Schema.DeviceOperator CompileDeviceOperatorMap(Plan plan, Schema.Device device, DeviceOperatorMap deviceOperatorMap)
 		{
 			plan.EnsureDeviceStarted(device);
+			// The map's class definition in a local, never written back into the map: a map with no class clause takes the device's
+			// default, and storing that default in the statement makes the next compilation of the same statement read it as the
+			// caller's own and demand the right to host an implementation, which a defaulted map deliberately does not need.
+			// CompileDeviceScalarTypeMap above does the same for the type half of a device's maps.
+			ClassDefinition classDefinition = deviceOperatorMap.ClassDefinition;
 			bool isSystemClassDefinition = false;
-			if (deviceOperatorMap.ClassDefinition == null)
+			if (classDefinition == null)
 			{
-				deviceOperatorMap.ClassDefinition = device.GetDefaultOperatorClassDefinition(deviceOperatorMap.MetaData);
+				classDefinition = device.GetDefaultOperatorClassDefinition(deviceOperatorMap.MetaData);
 				isSystemClassDefinition = true;
 			}
 			
-			if (deviceOperatorMap.ClassDefinition == null)
+			if (classDefinition == null)
 				throw new CompilerException(CompilerException.Codes.DeviceOperatorClassRequired, deviceOperatorMap, deviceOperatorMap.OperatorSpecifier.OperatorName, device.Name);
 				
 			if (!isSystemClassDefinition)
@@ -9471,9 +9476,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 				
 			int objectID = plan.GetObjectID(deviceOperatorMap.MetaData);
 			string deviceOperatorName = Schema.Object.GetGeneratedName(String.Format("{0}_{1}_Map", device.Name, operatorValue.Name), objectID);
-			object deviceOperatorObject = plan.CreateObject(deviceOperatorMap.ClassDefinition, new object[]{objectID, deviceOperatorName});
+			object deviceOperatorObject = plan.CreateObject(classDefinition, new object[]{objectID, deviceOperatorName});
 			if (!(deviceOperatorObject is Schema.DeviceOperator))
-				throw new CompilerException(CompilerException.Codes.DeviceOperatorClassExpected, deviceOperatorMap.ClassDefinition, deviceOperatorObject == null ? "null" : deviceOperatorObject.GetType().AssemblyQualifiedName);
+				throw new CompilerException(CompilerException.Codes.DeviceOperatorClassExpected, classDefinition, deviceOperatorObject == null ? "null" : deviceOperatorObject.GetType().AssemblyQualifiedName);
 				
 			Schema.DeviceOperator deviceOperator = (Schema.DeviceOperator)deviceOperatorObject;
 			deviceOperator.Library = operatorValue.Library.IsRequiredLibrary(device.Library) ? operatorValue.Library : device.Library;
@@ -9486,8 +9491,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 				deviceOperator.Operator = operatorValue;
 				plan.AttachDependency(operatorValue);
 
-				plan.CheckClassDependency(deviceOperator.Library, deviceOperatorMap.ClassDefinition);
-				deviceOperator.ClassDefinition = deviceOperatorMap.ClassDefinition;
+				plan.CheckClassDependency(deviceOperator.Library, classDefinition);
+				deviceOperator.ClassDefinition = classDefinition;
 				deviceOperator.MetaData = deviceOperatorMap.MetaData == null ? null : deviceOperatorMap.MetaData.Copy();
 				return deviceOperator;
 			}

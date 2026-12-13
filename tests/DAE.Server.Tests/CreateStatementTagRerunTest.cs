@@ -174,6 +174,53 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(key.GetMetaDataTag("Storage.IsClustered"), Is.EqualTo(Language.D4.Tag.None));
 		}
 
+		/// <summary>
+		/// A table rule written with the deprecated Storage.Enforced spelling. The compiler translates that spelling to the current
+		/// one, DAE.Enforced, in whichever tag collection it is handed, and for a row constraint it was handed the statement's -
+		/// which left the rewrite in the statement and the live constraint with the old spelling and no new one. A transition
+		/// constraint, the other kind of table rule, was already handed the constraint's own collection; both are asserted together,
+		/// because the fix is to make the one read like the other.
+		/// </summary>
+		/// <remarks>
+		/// Whether the rule is policed is read off the rewritten collection either way, so both kinds policed correctly before and
+		/// after; what differs is the tag spelling the live constraint carries and the one the catalog emits in the table's create
+		/// script, which is what a catalog rebuild would replay.
+		/// </remarks>
+		[Test]
+		public void TestADeprecatedEnforcedTagOnATableRuleIsRewrittenOnTheRuleItself()
+		{
+			Process.Execute
+			(
+				"create table EnforcedTagTable { ID : Integer, key { ID }, "
+					+ "constraint RowRule ID > 0 tags { Storage.Enforced = \"false\" }, "
+					+ "transition constraint TransitionRule on insert (new.ID > 0) tags { Storage.Enforced = \"false\" } };",
+				null
+			);
+
+			foreach (string constraintName in new string[] { "RowRule", "TransitionRule" })
+			{
+				Schema.TableVarConstraint constraint = ConstraintOn("EnforcedTagTable", constraintName);
+				Assert.That
+				(
+					constraint.GetMetaDataTag("DAE.Enforced").Value,
+					Is.EqualTo("True"),
+					String.Format("{0} did not get the current spelling of the deprecated tag", constraintName)
+				);
+				Assert.That
+				(
+					constraint.GetMetaDataTag("Storage.Enforced"),
+					Is.EqualTo(Language.D4.Tag.None),
+					String.Format("{0} kept the deprecated spelling as well", constraintName)
+				);
+				Assert.That(constraint.Enforced, Is.True, String.Format("{0} is not policed by the engine", constraintName));
+			}
+
+			// The row constraint is the one the table's own create statement carries; a transition constraint is emitted separately.
+			string script = Script("EnforcedTagTable");
+			Assert.That(script, Does.Contain("DAE.Enforced = \"True\""));
+			Assert.That(script, Does.Not.Contain("Storage.Enforced"));
+		}
+
 		/// <summary>The named table's key whose columns are exactly the given ones, as the running server's catalog holds it.</summary>
 		private Schema.Key KeyOn(string tableName, params string[] columnNames)
 		{
@@ -197,6 +244,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 								.Take(leadingColumnNames.Length)
 								.SequenceEqual(leadingColumnNames)
 					);
+		}
+
+		/// <summary>The named table's rule of that name, as the running server's catalog holds it.</summary>
+		private Schema.TableVarConstraint ConstraintOn(string tableName, string constraintName)
+		{
+			return CatalogObject<Schema.BaseTableVar>(tableName).Constraints[constraintName];
 		}
 
 		/// <summary>How many deprecated-tag warnings the plan's current compilation reported.</summary>

@@ -21,6 +21,7 @@ docs/migration-notes/d4-language/printed-and-scripted-d4.md	bfa37b29f77b	Printed
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	f8b835a612c1	A statement that creates a D4 object and
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	1e272077bd32	A view that gives itself a tag its
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b64fbd068c6c	`Script` now returns the declaration of a scalar
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	b7c008f5524f	A table's row rule written with the deprecated
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	7ba0c4425ef3	A rolled-back change to a column's default or
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	1acabed3b617	A constraint on a whole row created by
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	c2a3c2946e4f	A change to a data type's checks, default
@@ -34,6 +35,7 @@ docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	7f0c885892
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d4502b494c9c	`drop device`, `alter device`, `drop server`, `drop role`,
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	8bb1ade126ce	A statement plan the caller compiled once with
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d691c4cb8711	A query plan an application prepared once with
+docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	e5456c484c61	An `alter device` statement that creates an operator
 docs/migration-notes/d4-language/tables-in-memory.md	a584613da971	An `insert`, `update` or `delete` whose target narrows
 docs/migration-notes/d4-language/tables-in-memory.md	98067c1cc4bd	Reading a table on the in-memory device (`System.Temp`,
 docs/migration-notes/d4-language/tables-in-memory.md	1871dd00c7c9	A table on the in-memory device (`System.Temp`, or
