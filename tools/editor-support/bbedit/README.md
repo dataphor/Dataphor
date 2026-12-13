@@ -46,5 +46,3 @@ Darren Duncan - darren@databaseconsultinggroup.com
 # LICENSE AND COPYRIGHT
 
 Copyright © 2017-2017, Alphora, All Rights Reserved.
-
-[http://www.alphora.com](http://www.alphora.com)

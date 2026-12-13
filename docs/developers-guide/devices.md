@@ -27,9 +27,9 @@ This device provides a starting point for building Device interfaces to other SQ
 
 Additionally, developers can provide custom devices to enable access to any data store. Each device must provide at least forward only cursor access to the data. If the device is updatable, it must also be capable of executing update statements, or of accepting row-level update commands.
 
-As more devices are built, they will be included with the product. Check the Alphora website at <http://www.alphora.com> for the latest information on available devices.
+The list above is every device this release ships. A device added later appears in the project's repository at <https://github.com/dataphor/Dataphor> along with the rest of the source.
 
-For more information on building custom devices, refer to the Dataphor Device Development Kit, available from the Alphora website.
+For more information on building custom devices, refer to the [Storage Integration Architecture](storage-integration-architecture.md#summary) chapter of this guide, which describes the interfaces a device implements, and to the source of the devices listed above. The *Dataphor Device Development Kit* earlier releases pointed to was a separate offering of the company that sold this product; it is not available, and nothing in this project replaces it.
 
 ### Memory Device
 

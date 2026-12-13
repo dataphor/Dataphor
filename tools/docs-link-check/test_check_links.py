@@ -64,6 +64,13 @@ FIXTURE = {
     ),
     "docs/pending/p.md": "[later](later.md)\n",
     "pending.tsv": "page\ttarget\nindex.md\tpending/later.md\npending/p.md\tlater.md\n",
+    # A file of its own rather than more lines in index.md, which the tests above index by line.
+    "docs/retired.md": (
+        "# Retired\n"
+        "\n"
+        "[the website that is gone](http://www.alphora.com/tiern.asp?ID=DATDEVFAQ)\n"
+        "[a mail address at the same host](mailto:someone@alphora.com)\n"
+    ),
     "docs/index.md": (
         "# Index\n"
         "\n"
@@ -150,9 +157,32 @@ class FixtureTreeTest(unittest.TestCase):
 
     def test_external(self):
         self.assertEqual(self.finding(12).kind, "external")
-        self.assertEqual(self.report.count("error"), 6)
+        # docs/retired.md contributes one of each: the dead link and the mail address beside it.
+        self.assertEqual(self.report.count("error"), 7)
         self.assertEqual(self.report.count("pending"), 2)
-        self.assertEqual(self.report.count("external"), 1)
+        self.assertEqual(self.report.count("external"), 2)
+
+    def test_a_link_to_a_retired_host_is_an_error(self):
+        # The host is taken apart rather than searched for, so a host that merely ends in the same
+        # letters is not the retired one, and a `mailto:` is never examined at all - a future entry
+        # on the list must not start erroring on mail addresses at the same host.
+        dead = self.findings[("docs/retired.md", 3)]
+        self.assertEqual(dead.kind, "error")
+        self.assertIn("retired host alphora.com", dead.message)
+        self.assertEqual(self.findings[("docs/retired.md", 4)].kind, "external")
+        matches = [
+            ("http://alphora.com/x", "alphora.com"),
+            ("https://www.alphora.com", "alphora.com"),
+            ("http://user@www.alphora.com:8080/x", "alphora.com"),
+            ("http://WWW.Alphora.COM./x", "alphora.com"),
+            ("http://notalphora.com/x", None),
+            ("http://alphora.com.example.org/x", None),
+            ("mailto:someone@alphora.com", None),
+            ("guide/a.md", None),
+        ]
+        for dest, expected in matches:
+            with self.subTest(dest=dest):
+                self.assertEqual(check_links.retired_host(dest), expected)
 
 
 # The installer ships only part of docs/ (installer/image/installed-docs.txt says which part), so a

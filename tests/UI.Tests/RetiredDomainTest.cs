@@ -50,8 +50,10 @@ namespace Alphora.Dataphor.UI.Tests
 		/// The product's own C#, which is not all under <c>src</c>: the Frontend library's server half is compiled from
 		/// <c>libraries/Frontend/Source</c> and is where derived forms are generated. The form documents are scanned by
 		/// <see cref="TheRetiredDomainAppearsInAFormDocumentOnlyAsAnXmlNamespaceName"/> instead, which is the shape
-		/// their scale needs; the prose under <c>docs/</c> is outside both, being content a reader judges rather than
-		/// something the product opens.
+		/// their scale needs. The prose under <c>docs/</c> is outside both: prose that merely names the address is
+		/// allowed there - the migration notes tell an application's owner to search for it - while a prose
+		/// <em>link</em> to it is an error raised by <c>tools/docs-link-check/check_links.py</c>, whose
+		/// <c>RETIRED_HOSTS</c> rule covers the link destinations under the roots that checker is given.
 		/// </summary>
 		/// <remarks>
 		/// NOTE: C# only, because that is where an address something opens can hide. A URL written into a

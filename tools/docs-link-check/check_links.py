@@ -19,6 +19,33 @@ from urllib.parse import unquote
 
 EXTERNAL_SCHEMES = ("http", "https", "mailto", "ftp")
 
+# Hosts that answer nothing, so that a link to one is an error rather than an uncounted external
+# link. The company that sold this product is gone: measured 2026-12-08 its address and its `www`
+# host redirect to a secure form whose handshake fails with no certificate at all, and its `docs`
+# and `news` hosts accept no connection on any port tried - so every such link opens a browser
+# error. The address is still the identity of the BOP, DILX and node-type XML namespaces, which
+# every form document in existence carries and which may never change; those appear in the
+# documentation inside code fences and code spans, which this checker does not read as links, so
+# the rule below sees addresses and never namespace names.
+# NOTE: this sees the link destinations under the roots it is given, which CI gives as docs/ alone.
+# A dead link in Markdown elsewhere in the tree - a tool's README, as tools/editor-support/bbedit's
+# was - is not covered. If a second one turns up there, widen the CI step's roots rather than
+# growing a scan of your own.
+RETIRED_HOSTS = ("alphora.com",)
+
+
+def retired_host(dest):
+    """The retired host a destination's authority is, or is under; None if it is on none of them."""
+    match = re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*)", dest)
+    if not match:
+        return None
+    host = match.group(1).rpartition("@")[2].partition(":")[0].lower().rstrip(".")
+    for retired in RETIRED_HOSTS:
+        if (host == retired) or host.endswith("." + retired):
+            return retired
+    return None
+
+
 # ---------------------------------------------------------------------------
 # GitHub heading slugs (the github-slugger algorithm)
 
@@ -546,6 +573,9 @@ class _Checker:
         scheme = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*):", dest)
         if scheme:
             if scheme.group(1).lower() in EXTERNAL_SCHEMES:
+                retired = retired_host(dest)
+                if retired:
+                    return ("error", "retired host %s, which answers nothing: %s" % (retired, dest))
                 return ("external", dest)
             return ("error", "unsupported link scheme: %s" % dest)
         target, _, fragment = dest.partition("#")
