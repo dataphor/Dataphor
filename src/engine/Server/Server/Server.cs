@@ -395,10 +395,8 @@ namespace Alphora.Dataphor.DAE.Server
 
 			// Users
 			// Every statement this method writes is built as a syntax tree and emitted - by OperatorCallStatement below, or by
-			// RightAssignmentStatement - rather than formatted into the script text, so that the emitter quotes each value as
-			// the language requires. Formatting a value between apostrophes does not: an apostrophe in it closes the string
-			// literal early, and because a client parses a whole script before running any of it, one account whose display
-			// name was O'Brien made the entire script unreplayable rather than one statement.
+			// RightAssignmentStatement - rather than formatted into the script text, so that each value is quoted as the
+			// language requires. OperatorCallStatement's remark says what a value formatted in between apostrophes cost.
 			result.Append("// Users\r\n");
 
 			cursor = localProcess.OpenCursor("select Users { ID }", null);
