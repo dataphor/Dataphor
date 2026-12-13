@@ -205,7 +205,7 @@ There are three main structures that are built by the structuring step, dependin
 
 The singular structure builder constructs a singular user interface with a visual control for each visible column in the result set. By default, the type of control constructed is based on the native representation of the data type of the column, according to the following table:
 
-| Native Representation (.NET type) | Control Type   |
+| Native Representation (.NET type)           | Control Type   |
 |---------------------------------------------|----------------|
 | Boolean                                     | CheckBox       |
 | DateTime                                    | DateTimeBox    |
@@ -226,7 +226,7 @@ The control type used to perform the lookup can be specified on the reference me
 
 The plural structure builder constructs a plural user interface with a single grid control for displaying the entire result set, and a grid column for each visible column in the result set. By default, the type of grid column control constructed is based on the native representation of the data type of the column, according to the following table:
 
-| Native Representation (.NET type) | Control Type   |
+| Native Representation (.NET type)           | Control Type   |
 |---------------------------------------------|----------------|
 | Boolean                                     | CheckBoxColumn |
 | All others                                  | TextColumn     |

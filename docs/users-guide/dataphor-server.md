@@ -75,7 +75,7 @@ The Data Access Components are a set of components and controls built in Microso
 
 ## Hosting a Dataphor Server
 
-The Dataphor Server can be hosted in a Microsoft Windows Service, or inside another .NET application that starts it in its own process — the Dataphoria development environment, the Windows client and the `dataphor` command-line tool each can.
+The Dataphor Server can be hosted in a Microsoft Windows Service, or in-process inside another .NET application, which then shares its process with the server — the Dataphoria development environment, the Windows client and the `dataphor` command-line tool each can host one this way.
 
 When running as a Microsoft Windows Service, the Dataphor Server can be started and stopped from the Windows service control manager (services snap-in), or by using the Dataphor Service Configuration Utility.
 
