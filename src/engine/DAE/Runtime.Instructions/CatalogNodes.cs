@@ -652,7 +652,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			foreach (Schema.Column column in DataType.Columns)
 				TableVar.Columns.Add(new Schema.TableVarColumn(column));
 				
-			TableVar.Keys.Add(new Schema.Key(plan.GetNextObjectID(), new Schema.TableVarColumn[] { TableVar.Columns["Key_ID"], TableVar.Columns["Column_ID"] }));
+			// Key_ID and Column_Name, not Key_ID and Column_ID: a derived table variable's columns carry no identifier
+			// (Schema.TableVarColumn.Inherit), so Column_ID is zero for every column of one and cannot distinguish the
+			// rows of a multi-column key. Within one key a column name identifies the column, and this result has no
+			// Sequence column, so the order of the columns within a key was never conveyed by it; Column_ID is still
+			// reported. The visible consequence is that rows now come out alphabetically within each key rather than
+			// in the table's declaration order.
+			TableVar.Keys.Add(new Schema.Key(plan.GetNextObjectID(), new Schema.TableVarColumn[] { TableVar.Columns["Key_ID"], TableVar.Columns["Column_Name"] }));
 
 			TableVar.DetermineRemotable(plan.CatalogDeviceSession);
 			Order = Compiler.FindClusteringOrder(plan, TableVar);

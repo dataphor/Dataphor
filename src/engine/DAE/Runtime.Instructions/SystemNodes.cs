@@ -2245,10 +2245,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			_tableVar.InheritMetaData(SourceTableVar.MetaData);
 			
 			CopyTableVarColumns(SourceTableVar.Columns);
-			CopyPreservedKeys(SourceTableVar.Keys);
-			CopyPreservedOrders(SourceTableVar.Orders);
+			CopyPreservedKeys(plan, SourceTableVar.Keys);
+			CopyPreservedOrders(plan, SourceTableVar.Orders);
 
-			Order = CopyOrder(SourceNode.Order);
+			Order = CopyOrder(plan, SourceNode.Order);
 
 			if ((Order != null) && !TableVar.Orders.Contains(Order))
 				TableVar.Orders.Add(Order);

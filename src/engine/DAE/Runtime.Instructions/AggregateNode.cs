@@ -90,10 +90,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 			
 			CopyTableVarColumns(SourceTableVar.Columns);
-			CopyKeys(SourceTableVar.Keys);
-			CopyOrders(SourceTableVar.Orders);
+			CopyKeys(plan, SourceTableVar.Keys);
+			CopyOrders(plan, SourceTableVar.Orders);
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -258,7 +258,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
 			
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}

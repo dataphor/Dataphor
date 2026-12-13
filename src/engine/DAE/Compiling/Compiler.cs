@@ -4739,7 +4739,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					{
 						CompileCreateTableVarStatement(plan, localStatement, node, blockNode);
 						
-						node.View.CopyReferences((TableNode)planNode);
+						node.View.CopyReferences(plan, (TableNode)planNode);
 						if (planNode is TableVarNode)
 							node.View.InheritMetaData(((TableNode)planNode).TableVar.MetaData);
 						else
@@ -4813,7 +4813,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 									#endif
 									localPlan.CheckCompiled();
 									planNode = EnsureTableNode(localPlan, planNode);
-									view.CopyReferences((TableNode)planNode);
+									view.CopyReferences(localPlan, (TableNode)planNode);
 									view.ShouldReinferReferences = false;
 								}
 								finally

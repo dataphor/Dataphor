@@ -91,14 +91,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					TableVar.Keys.Add(key);
 				}
 				else
-					CopyKeys(SourceTableVar.Keys);
+					CopyKeys(plan, SourceTableVar.Keys);
 			}
 			else
-				CopyKeys(SourceTableVar.Keys);
+				CopyKeys(plan, SourceTableVar.Keys);
 			
-			CopyOrders(SourceTableVar.Orders);
+			CopyOrders(plan, SourceTableVar.Orders);
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -207,7 +207,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				);
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}

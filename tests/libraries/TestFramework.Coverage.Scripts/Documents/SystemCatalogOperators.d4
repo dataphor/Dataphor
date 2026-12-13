@@ -12,3 +12,56 @@ select EventHandlers(TableVars);
 select References(TableVars);
 select References(TableVars join BaseTableVars);
 select ReferenceColumns(TableVars);
+
+// The operators above report the keys, orders and references of whatever table variable they are given, and each
+// identifies its own result by the identifier of the thing it reports. Asked about a derived table variable - a
+// restriction, a projection, an extension, a view - those carried no identifier, so every row of the result carried
+// the same one and the second insert raised "Internal Index Error: Duplicate key violation." instead of answering.
+// Row counts rather than bare selects, so that an operator answering something other than one row per key, order or
+// reference column still fails.
+create table SCOKeys in System.Temp { A : Byte, B : Byte, U : Byte, key { A, B }, key { U }, order { B }, order { A, B } };
+
+if Count(Keys(SCOKeys) over { ID }) <> 2 then
+	raise Error('Keys of the table did not answer its two keys.');
+
+if Count(Keys(SCOKeys where A > 0) over { ID }) <> 2 then
+	raise Error('Keys of a restriction did not answer the two inherited keys.');
+
+if Count(Keys(SCOKeys over { A, B }) over { ID }) <> 1 then
+	raise Error('Keys of a projection did not answer the one preserved key.');
+
+if Count(Keys(SCOKeys add { 1 X }) over { ID }) <> 2 then
+	raise Error('Keys of an extension did not answer the two inherited keys.');
+
+// Three: A and B of the two-column key, and U of the one-column key. A derived table variable's columns carry no
+// identifier, so this result is keyed by { Key_ID, Column_Name } and not by { Key_ID, Column_ID }.
+if Count(KeyColumns(SCOKeys where A > 0) over { Key_ID, Column_Name }) <> 3 then
+	raise Error('KeyColumns of a restriction did not answer the three key columns.');
+
+if Count(Orders(SCOKeys where A > 0) over { ID }) <> 2 then
+	raise Error('Orders of a restriction did not answer the two inherited orders.');
+
+// Three: B of the one-column order, and A and B of the two-column one.
+if Count(OrderColumns(SCOKeys where A > 0) over { Order_ID, Sequence }) <> 3 then
+	raise Error('OrderColumns of a restriction did not answer the three order columns.');
+
+drop table SCOKeys;
+
+// A view's references are inferred from its expression when it is compiled, which is a different path from the one
+// a relational operator's result takes, so it needs a stored parent and child rather than System.Temp ones.
+create table SCOParent { K : Byte, key { K } };
+create table SCOChild { K : Byte, P1 : Byte, P2 : Byte, key { K }, reference SCOChild_P1 { P1 } references SCOParent { K }, reference SCOChild_P2 { P2 } references SCOParent { K } };
+create view SCOView SCOChild where K > 0;
+
+if Count(References(SCOChild) over { ID }) <> 2 then
+	raise Error('References of the child table did not answer its two references.');
+
+if Count(References(SCOView) over { ID }) <> 2 then
+	raise Error('References of a view did not answer the two inherited references.');
+
+if Count(ReferenceColumns(SCOView) over { Reference_ID, Sequence }) <> 2 then
+	raise Error('ReferenceColumns of a view did not answer the two reference columns.');
+
+drop view SCOView;
+drop table SCOChild;
+drop table SCOParent;

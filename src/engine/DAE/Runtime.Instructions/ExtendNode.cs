@@ -167,9 +167,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			foreach (Schema.Key key in SourceTableVar.Keys)
 			{
-				// Seed the result key set with the empty set. These keys go onto this node's own result table variable,
-				// which is an artefact of the compile and never enters the catalog, so none of them carries an
-				// identifier - as with TableNode.CopyKey. See Schema.Object.UnassignedID.
+				// Seed the result key set with the empty set.
 				Schema.Keys resultKeys = new Schema.Keys();
 				resultKeys.Add(new Schema.Key(Schema.Object.UnassignedID));
 				
@@ -178,16 +176,23 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					
 				foreach (Schema.Key resultKey in resultKeys)
 				{
-					resultKey.IsSparse = key.IsSparse;
-					resultKey.IsInherited = true;
-					resultKey.MergeMetaData(key.MetaData);
-					TableVar.Keys.Add(resultKey);
+					// The keys that land here are reported by the Keys and KeyColumns operators, which identify their
+					// result by the key identifier, so each one is numbered from the plan - as with TableNode.CopyKey.
+					// The identifier is spent here rather than in KeyProduct because that builds one intermediate
+					// product per column of the source key and discards all but the last. Schema.Key.ID has no setter,
+					// so the key that lands is constructed rather than renumbered.
+					Schema.Key newKey = new Schema.Key(plan.GetNextObjectID());
+					newKey.Columns.AddRange(resultKey.Columns);
+					newKey.IsSparse = key.IsSparse;
+					newKey.IsInherited = true;
+					newKey.MergeMetaData(key.MetaData);
+					TableVar.Keys.Add(newKey);
 				}
 			}
 			
-			CopyOrders(SourceTableVar.Orders);
+			CopyOrders(plan, SourceTableVar.Orders);
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -197,8 +202,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			#endif
 		}
 		
-		// The products go straight onto the caller's result table variable, so they carry no identifier for the
-		// reason given there; there is no plan here to number them from in any case.
+		// The products are intermediate: the caller builds one per column of the source key, keeps the last and
+		// discards the rest, then constructs the keys that land with identifiers of their own. So these carry none.
 		protected Schema.Keys KeyProduct(Schema.Keys keys, Schema.Key key)
 		{
 			Schema.Keys result = new Schema.Keys();
@@ -261,7 +266,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
 
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}

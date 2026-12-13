@@ -255,12 +255,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
-		// NOTE: CopyKey and CopyOrder populate this node's own result table variable, which is an artefact of the
-		// compile and never enters the catalog, and no plan is in reach here - so the copies carry no identifier.
-		// engine-object-id-transient-tablevars does the same for the result table variable itself.
-		protected Schema.Key CopyKey(Schema.Key key, bool isSparse)	  
+		// These copies go onto this node's own result table variable, which is an artefact of the compile and never
+		// enters the catalog - but the Keys, KeyColumns, Orders and OrderColumns operators report them and identify
+		// their result by the identifier, so two keys of one table variable carrying the same number collide there.
+		// So they are numbered from the plan, as every other node that builds a key or an order for its own result
+		// already does. The result table variable itself is numbered too (Schema.ResultTableVar); its columns are
+		// not (Schema.TableVarColumn.Inherit), which is why KeyColumnsNode cannot key its result on Column_ID.
+		protected Schema.Key CopyKey(Plan plan, Schema.Key key, bool isSparse)	  
 		{
-			Schema.Key localKey = new Schema.Key(Schema.Object.UnassignedID);
+			Schema.Key localKey = new Schema.Key(plan.GetNextObjectID());
 			localKey.InheritMetaData(key.MetaData);
 			localKey.IsInherited = true;
 			localKey.IsSparse = key.IsSparse || isSparse;
@@ -269,24 +272,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return localKey;
 		}
         
-		protected Schema.Key CopyKey(Schema.Key key)
+		protected Schema.Key CopyKey(Plan plan, Schema.Key key)
 		{
-			return CopyKey(key, false);
+			return CopyKey(plan, key, false);
 		}
 		
-        protected void CopyKeys(Schema.Keys keys, bool isSparse)
+        protected void CopyKeys(Plan plan, Schema.Keys keys, bool isSparse)
         {
             foreach (Schema.Key key in keys)
 				if (!(TableVar.Keys.Contains(key)))
-					TableVar.Keys.Add(CopyKey(key, isSparse));
+					TableVar.Keys.Add(CopyKey(plan, key, isSparse));
         }
         
-        protected void CopyKeys(Schema.Keys keys)
+        protected void CopyKeys(Plan plan, Schema.Keys keys)
         {
-			CopyKeys(keys, false);
+			CopyKeys(plan, keys, false);
         }
         
-        protected void CopyPreservedKeys(Schema.Keys keys, bool isSparse, bool preserveSparse)
+        protected void CopyPreservedKeys(Plan plan, Schema.Keys keys, bool isSparse, bool preserveSparse)
         {
 			bool addKey;
 			foreach (Schema.Key key in keys)
@@ -301,14 +304,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							break;
 					}
 					if (addKey && !TableVar.Keys.Contains(key))
-						TableVar.Keys.Add(CopyKey(key, isSparse));
+						TableVar.Keys.Add(CopyKey(plan, key, isSparse));
 				}
 			}
         }
         
-        protected void CopyPreservedKeys(Schema.Keys keys)
+        protected void CopyPreservedKeys(Plan plan, Schema.Keys keys)
         {
-			CopyPreservedKeys(keys, false, true);
+			CopyPreservedKeys(plan, keys, false, true);
         }
         
         protected void RemoveSuperKeys()
@@ -360,9 +363,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			#endif
         }
         
-        protected Schema.Order CopyOrder(Schema.Order order)
+        protected Schema.Order CopyOrder(Plan plan, Schema.Order order)
         {
-			Schema.Order localOrder = new Schema.Order(Schema.Object.UnassignedID);
+			return CopyOrder(plan.GetNextObjectID(), order);
+        }
+        
+        private Schema.Order CopyOrder(int iD, Schema.Order order)
+        {
+			Schema.Order localOrder = new Schema.Order(iD);
 			localOrder.InheritMetaData(order.MetaData);
 			localOrder.IsInherited = true;
 			Schema.OrderColumn newOrderColumn;
@@ -379,13 +387,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return localOrder;
 		}
 		
-        protected void CopyOrders(Schema.Orders orders)
+        protected void CopyOrders(Plan plan, Schema.Orders orders)
         {
 			foreach (Schema.Order order in orders)
-				TableVar.Orders.Add(CopyOrder(order));
+				TableVar.Orders.Add(CopyOrder(plan, order));
         }
         
-        protected void CopyPreservedOrders(Schema.Orders orders)
+        protected void CopyPreservedOrders(Plan plan, Schema.Orders orders)
         {
 			bool addOrder;
 			foreach (Schema.Order order in orders)
@@ -400,7 +408,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						break;
 				}
 				if (addOrder && !TableVar.Orders.Contains(order))
-					TableVar.Orders.Add(CopyOrder(order));
+					TableVar.Orders.Add(CopyOrder(plan, order));
 			}
         }
         
@@ -619,7 +627,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			newTableNode.ShouldSupportModify = ShouldSupportModify;
 			if (_order != null)
 			{
-				newTableNode._order = newTableNode.CopyOrder(_order);
+				// The only CopyOrder caller with no plan in reach, and the only one whose copy is not numbered: a
+				// clone happens while a plan is being rearranged rather than while one is compiling, and the order
+				// goes on the cloned node alone and never into TableVar.Orders, so nothing reports its identifier.
+				newTableNode._order = newTableNode.CopyOrder(Schema.Object.UnassignedID, _order);
 			}
 		}
 		

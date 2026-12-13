@@ -583,7 +583,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			DetermineSargability(plan);
 			
-			CopyKeys(SourceTableVar.Keys);
+			CopyKeys(plan, SourceTableVar.Keys);
 
 			int columnIndex;				
 			foreach (ColumnConditions condition in _conditions)
@@ -604,7 +604,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						
 			RemoveSuperKeys();
 						
-			CopyOrders(SourceTableVar.Orders);
+			CopyOrders(plan, SourceTableVar.Orders);
 
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -614,7 +614,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			#endif
 
 			if ((Order == null) && (SourceNode.Order != null))
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 		}
 		
 		protected override void InternalBindingTraversal(Plan plan, PlanNodeVisitor visitor)
@@ -760,7 +760,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// The condition contains only equal comparisons against all the columns of some key
 					Schema.Order seekOrder = FindSeekOrder(plan);
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, SourceNode, seekOrder);
-					Order = CopyOrder(SourceNode.Order);
+					Order = CopyOrder(plan, SourceNode.Order);
 					_restrictionAlgorithm = typeof(SeekTable);
 					_firstKeyNodes = new Condition[Order.Columns.Count];
 					for (int index = 0; index < _firstKeyNodes.Length; index++)
@@ -771,14 +771,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// The condition contains range comparisons against the columns of some order
 					Schema.Order scanOrder = FindScanOrder(plan);
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, SourceNode, scanOrder);
-					Order = CopyOrder(SourceNode.Order);
+					Order = CopyOrder(plan, SourceNode.Order);
 					_restrictionAlgorithm = typeof(ScanTable);
 				}
 			}
 			else
 			{
 				if ((Order == null) && (SourceNode.Order != null))
-					Order = CopyOrder(SourceNode.Order);
+					Order = CopyOrder(plan, SourceNode.Order);
 			}
 		}
 

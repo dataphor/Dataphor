@@ -475,7 +475,9 @@ namespace Alphora.Dataphor.DAE.Schema
 		/// <remarks>
 		/// A column's identifier is written into the creation script of the table variable that holds it, so a copy
 		/// landing on a table or a view needs one of its own; the no-argument overloads leave the copy unnumbered,
-		/// which is what the relational operators want for the columns of an intermediate result.
+		/// which is what the relational operators want for the columns of an intermediate result. One thing reads
+		/// that consequence: <c>KeyColumnsNode</c> identifies its result by the column's name rather than by its
+		/// identifier, because over an intermediate result the identifier is zero for every column.
 		/// </remarks>
         public TableVarColumn Inherit(int iD)
         {
@@ -1146,8 +1148,10 @@ namespace Alphora.Dataphor.DAE.Schema
 		// rather than allocate one: only the engine that owns the catalog can number its objects, and an order is
 		// also built where there is no engine at all - by the Windows client and the data access components, as a
 		// description of how a list is sorted, and by the parts of the run time that reach no plan, such as a
-		// native table's in-memory indexes. Construct an order that belongs to a catalog through the overload
-		// taking an identifier, from plan.GetNextObjectID(). See Schema.Object.UnassignedID.
+		// native table's in-memory indexes. Construct an order through the overload taking an identifier, from
+		// plan.GetNextObjectID(), wherever a plan is in reach - including for a result table variable that never
+		// enters a catalog, since the Orders and OrderColumns operators report those and identify their result by
+		// the identifier. See Schema.Object.UnassignedID.
 		public Order() : base(UnassignedID, String.Empty) {}
 		public Order(int iD) : base(iD, String.Empty) {}
 
@@ -1453,9 +1457,10 @@ namespace Alphora.Dataphor.DAE.Schema
 		// NOTE: a key is a catalog object, so the constructors that take no identifier leave it unassigned rather
 		// than allocate one: only the engine that owns the catalog can number its objects, and a key is also built
 		// where there is no engine at all - by the Windows client and the data access components, as a description
-		// of what identifies a row, and by the parts of the run time that reach no plan. Construct a key that
-		// belongs to a catalog through the overload taking an identifier, from plan.GetNextObjectID(). See
-		// Schema.Object.UnassignedID.
+		// of what identifies a row, and by the parts of the run time that reach no plan. Construct a key through
+		// the overload taking an identifier, from plan.GetNextObjectID(), wherever a plan is in reach - including
+		// for a result table variable that never enters a catalog, since the Keys and KeyColumns operators report
+		// those and identify their result by the identifier. See Schema.Object.UnassignedID.
 		public Key() : this(UnassignedID) {}
 		
 		public Key(int iD) : base(iD, String.Empty)
@@ -3153,7 +3158,7 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _invocationExpression = value; }
 		}
 
-		public void CopyReferences(TableNode sourceNode)
+		public void CopyReferences(Plan plan, TableNode sourceNode)
 		{
 			if (sourceNode.TableVar.HasReferences())
 				foreach (Schema.ReferenceBase reference in sourceNode.TableVar.References)
@@ -3161,9 +3166,10 @@ namespace Alphora.Dataphor.DAE.Schema
 					if (reference.SourceTable.Equals(sourceNode.TableVar))
 					{
 						// A derived reference is inferred from the view's expression and recomputed whenever the view is
-						// recompiled, so it is never persisted and Schema.Catalog does not accept one. Its name is the
-						// parent's rather than a generated one, so it needs no identifier to make it unique either.
-						Schema.DerivedReference newReference = new Schema.DerivedReference(Schema.Object.UnassignedID, reference.Name, reference);
+						// recompiled, so it is never persisted and Schema.Catalog does not accept one. It is still
+						// numbered: the References and ReferenceColumns operators report it and identify their result
+						// by the identifier, so two of a view's references carrying the same number collide there.
+						Schema.DerivedReference newReference = new Schema.DerivedReference(plan.GetNextObjectID(), reference.Name, reference);
 						newReference.IsExcluded = reference.IsExcluded;
 						newReference.InheritMetaData(reference.MetaData);
 						//newReference.UpdateReferenceAction = reference.UpdateReferenceAction;
@@ -3180,9 +3186,10 @@ namespace Alphora.Dataphor.DAE.Schema
 					else if (reference.TargetTable.Equals(sourceNode.TableVar) && !References.Contains(reference.Name))
 					{
 						// A derived reference is inferred from the view's expression and recomputed whenever the view is
-						// recompiled, so it is never persisted and Schema.Catalog does not accept one. Its name is the
-						// parent's rather than a generated one, so it needs no identifier to make it unique either.
-						Schema.DerivedReference newReference = new Schema.DerivedReference(Schema.Object.UnassignedID, reference.Name, reference);
+						// recompiled, so it is never persisted and Schema.Catalog does not accept one. It is still
+						// numbered: the References and ReferenceColumns operators report it and identify their result
+						// by the identifier, so two of a view's references carrying the same number collide there.
+						Schema.DerivedReference newReference = new Schema.DerivedReference(plan.GetNextObjectID(), reference.Name, reference);
 						newReference.IsExcluded = reference.IsExcluded;
 						newReference.InheritMetaData(reference.MetaData);
 						//newReference.UpdateReferenceAction = reference.UpdateReferenceAction;

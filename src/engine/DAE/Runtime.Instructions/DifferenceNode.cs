@@ -70,10 +70,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			DetermineRemotable(plan);
 
-			CopyKeys(LeftTableVar.Keys);
-			CopyOrders(LeftTableVar.Orders);
+			CopyKeys(plan, LeftTableVar.Keys);
+			CopyOrders(plan, LeftTableVar.Orders);
 			if (LeftNode.Order != null)
-				Order = CopyOrder(LeftNode.Order);
+				Order = CopyOrder(plan, LeftNode.Order);
 
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -182,7 +182,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
 			
 			if (LeftNode.Order != null)
-				Order = CopyOrder(LeftNode.Order);
+				Order = CopyOrder(plan, LeftNode.Order);
 			else
 				Order = null;
 		}

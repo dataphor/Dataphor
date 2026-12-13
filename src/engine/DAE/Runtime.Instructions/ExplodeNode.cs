@@ -110,7 +110,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			DetermineRemotable(plan);
 
-			//CopyKeys(SourceTableVar.Keys);
+			//CopyKeys(plan, SourceTableVar.Keys);
 			if (_sequenceColumnIndex >= 0)
 			{
 				Schema.Key sequenceKey = new Schema.Key(plan.GetNextObjectID());
@@ -118,7 +118,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				sequenceKey.Columns.Add(TableVar.Columns[_sequenceColumnIndex]);
 				TableVar.Keys.Add(sequenceKey);
 			}
-			CopyOrders(SourceTableVar.Orders);
+			CopyOrders(plan, SourceTableVar.Orders);
 			Order = Compiler.OrderFromKey(plan, Compiler.FindClusteringKey(plan, TableVar));
 
 			#if UseReferenceDerivation

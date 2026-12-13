@@ -85,13 +85,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			DetermineRemotable(plan);
 
 			// copy all non-sparse keys with all fields preserved in the projection
-			CopyPreservedKeys(SourceTableVar.Keys, false, false);
+			CopyPreservedKeys(plan, SourceTableVar.Keys, false, false);
 
 			// if at least one non-sparse key is preserved, then we are free to copy preserved sparse keys as well			
 			if (TableVar.Keys.Count > 0)
-				CopyPreservedKeys(SourceTableVar.Keys, false, true);
+				CopyPreservedKeys(plan, SourceTableVar.Keys, false, true);
 			
-			CopyPreservedOrders(SourceTableVar.Orders);
+			CopyPreservedOrders(plan, SourceTableVar.Orders);
 
 			_distinctRequired = (TableVar.Keys.Count == 0);
 			if (_distinctRequired)
@@ -186,7 +186,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			else
 			{
 				if ((SourceNode.Order != null) && SourceNode.Order.Columns.IsSubsetOf(TableVar.Columns))
-					Order = CopyOrder(SourceNode.Order);
+					Order = CopyOrder(plan, SourceNode.Order);
 			}
 			
 			if ((Order != null) && !TableVar.Orders.Contains(Order))
@@ -263,7 +263,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 			// If this node has no determined order, it is because the projection did not affect cardinality, and we may therefore assume the order of the source, as long as it's columns have been preserved by the projection
 			if (!DistinctRequired && (SourceNode.Order != null) && SourceNode.Order.Columns.IsSubsetOf(TableVar.Columns))
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}

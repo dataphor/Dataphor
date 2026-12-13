@@ -2117,7 +2117,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				_cursorCapabilities |= CursorCapability.Updateable;
 			_cursorIsolation = SourceNode.CursorIsolation;
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}
@@ -2509,8 +2509,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			_tableVar.Owner = plan.User;
 			_tableVar.InheritMetaData(tableVar.MetaData);
 			CopyTableVarColumns(tableVar.Columns);
-			CopyKeys(tableVar.Keys);
-			CopyOrders(tableVar.Orders);
+			CopyKeys(plan, tableVar.Keys);
+			CopyOrders(plan, tableVar.Orders);
 			_tableVar.IsRemotable = false;
 		}
 		

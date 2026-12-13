@@ -92,10 +92,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			DetermineOrder(plan);
 
 			// Determine orders
-			CopyOrders(LeftTableVar.Orders);
+			CopyOrders(plan, LeftTableVar.Orders);
 			foreach (Schema.Order order in RightTableVar.Orders)
 				if (!TableVar.Orders.Contains(order))
-					TableVar.Orders.Add(CopyOrder(order));
+					TableVar.Orders.Add(CopyOrder(plan, order));
 			
 			#if UseReferenceDerivation		
 			// NOTE: This isn't exactly the same, as the previous logic would copy source references from both tables, then target references from both tables. Shouldn't be an issue but....

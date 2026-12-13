@@ -1116,7 +1116,7 @@ namespace Alphora.Dataphor.DAE.Server
 				viewNode = Compiler.EmitAdornNode(plan, viewNode, adornExpression);
 
 				tableVar.CopyTableVar(plan, (TableNode)viewNode);
-				tableVar.CopyReferences((TableNode)viewNode);
+				tableVar.CopyReferences(plan, (TableNode)viewNode);
 				tableVar.InheritMetaData(((TableNode)viewNode).TableVar.MetaData);
 				#if USEORIGINALEXPRESSION
 				ATableVar.OriginalExpression = (Expression)viewNode.EmitStatement(EmitMode.ForRemote);

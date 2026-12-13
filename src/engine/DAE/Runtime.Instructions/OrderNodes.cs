@@ -72,8 +72,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			DetermineRemotable(plan);
 
-			CopyKeys(SourceTableVar.Keys);
-			CopyOrders(SourceTableVar.Orders);
+			CopyKeys(plan, SourceTableVar.Keys);
+			CopyOrders(plan, SourceTableVar.Orders);
 
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -1131,8 +1131,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			
 			DetermineRemotable(plan);
 
-			CopyKeys(SourceTableVar.Keys);
-			CopyOrders(SourceTableVar.Orders);
+			CopyKeys(plan, SourceTableVar.Keys);
+			CopyOrders(plan, SourceTableVar.Orders);
 
 			#if UseReferenceDerivation
 			#if UseElaborable

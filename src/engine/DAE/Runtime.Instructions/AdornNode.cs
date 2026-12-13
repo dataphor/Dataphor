@@ -263,7 +263,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 			
 			// Keys
-			CopyKeys(SourceTableVar.Keys);
+			CopyKeys(plan, SourceTableVar.Keys);
 			foreach (DropKeyDefinition keyDefinition in _dropKeys)
 			{
 				Schema.Key oldKey = Compiler.FindKey(plan, TableVar, keyDefinition);
@@ -283,7 +283,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			Compiler.CompileTableVarKeys(plan, _tableVar, _keys, false);
 
 			// Orders
-			CopyOrders(SourceTableVar.Orders);
+			CopyOrders(plan, SourceTableVar.Orders);
 				
 			foreach (DropOrderDefinition orderDefinition in _dropOrders)
 			{
@@ -298,7 +298,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			Compiler.CompileTableVarOrders(plan, _tableVar, _orders);
 
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 
 			// Constraints
 			Compiler.CompileTableVarConstraints(plan, _tableVar, _constraints);
@@ -520,7 +520,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				);
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
 			if (SourceNode.Order != null)
-				Order = CopyOrder(SourceNode.Order);
+				Order = CopyOrder(plan, SourceNode.Order);
 			else
 				Order = null;
 		}

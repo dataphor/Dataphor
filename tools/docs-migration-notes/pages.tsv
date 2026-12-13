@@ -10,11 +10,9 @@ docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row
 docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
 docs/migration-notes/d4-language.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
-docs/migration-notes/d4-language.md	a724d0cb8c41	A table created by `create table ... from`
 docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "X" }`
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
 docs/migration-notes/d4-language.md	d97ea9fab185	Six operator declarations get the characteristic they have always
-docs/migration-notes/d4-language.md	5fb1cbeb167e	A `key` clause tagged `DAE.Enforced = "false"` -
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
@@ -338,7 +336,11 @@ docs/migration-notes/devices-and-connections.md	a5ab42ff076e	**A statement no lo
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed
 docs/migration-notes/extensions-engine.md	ec454585c603	`IValueManager` has a new member, `Schema.Key FindClusteringKey(Schema.TableVar)`, beside
 docs/migration-notes/extensions-engine.md	ff21ef4d00d0	`Compiler.IsOrderUnique(Plan, Schema.TableVar, Schema.Order)` no longer answers true for
+docs/migration-notes/extensions-engine.md	cc0f0bdb1678	The protected `TableNode` helpers that copy a
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	28612ab81578	**Asking where one piece of text occurs inside
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	e38b794ff5a6	**`SubString`, `Insert` and `Remove` over a `String` column
 docs/migration-notes/catalog-and-libraries.md	5ef99551e893	An apostrophe in an account's login name or
 docs/migration-notes/d4-language/tables-in-memory.md	125de586df46	A table on the in-memory device (`System.Temp`, or
+docs/migration-notes/d4-language/keys.md	a724d0cb8c41	A table created by `create table ... from`
+docs/migration-notes/d4-language/keys.md	5fb1cbeb167e	A `key` clause tagged `DAE.Enforced = "false"` -
+docs/migration-notes/d4-language/keys.md	a49b68ee054f	`KeyColumns` identifies its result by `{ Key_ID,

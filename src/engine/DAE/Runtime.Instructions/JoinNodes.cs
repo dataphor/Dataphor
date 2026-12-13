@@ -625,15 +625,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			DetermineRemotable(plan);
 
 			// Determine the keys
-			CopyPreservedKeys(LeftTableVar.Keys);
+			CopyPreservedKeys(plan, LeftTableVar.Keys);
 			
 			// Determine modifiers
 			DetermineSemiTableModifiers(plan);
 			
 			// Determine orders			
-			CopyPreservedOrders(LeftTableVar.Orders);
+			CopyPreservedOrders(plan, LeftTableVar.Orders);
 			if (LeftNode.Order != null)
-				Order = CopyOrder(LeftNode.Order);
+				Order = CopyOrder(plan, LeftNode.Order);
 			
 			#if UseReferenceDerivation
 			#if UseElaborable
@@ -1206,17 +1206,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					if (_leftKey.IsUnique && _rightKey.IsUnique)
 					{
 						_joinAlgorithm = typeof(UniqueMergeJoinTable);
-						Order = CopyOrder(LeftNode.Order);
+						Order = CopyOrder(plan, LeftNode.Order);
 					}
 					else if (_leftKey.IsUnique)
 					{
 						_joinAlgorithm = typeof(LeftUniqueMergeJoinTable);
-						Order = CopyOrder(RightNode.Order);
+						Order = CopyOrder(plan, RightNode.Order);
 					}
 					else
 					{
 						_joinAlgorithm = typeof(RightUniqueMergeJoinTable);
-						Order = CopyOrder(LeftNode.Order);
+						Order = CopyOrder(plan, LeftNode.Order);
 					}
 				}
 				else if (IsJoinOrder(plan, _leftKey, LeftNode))
@@ -1229,7 +1229,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						_joinAlgorithm = typeof(NonUniqueLeftSearchedJoinTable);
 
 					if (RightNode.Order != null)
-						Order = CopyOrder(RightNode.Order);
+						Order = CopyOrder(plan, RightNode.Order);
 				}
 				else if (IsJoinOrder(plan, _rightKey, RightNode))
 				{
@@ -1239,7 +1239,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						_joinAlgorithm = typeof(NonUniqueRightSearchedJoinTable);
 						
 					if (LeftNode.Order != null)
-						Order = CopyOrder(LeftNode.Order);
+						Order = CopyOrder(plan, LeftNode.Order);
 				}
 				else
 				{
@@ -1543,7 +1543,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						// copy the key with all correlated columns replaced with the left join key columns (a no-op for natural joins)
 				foreach (Schema.Key leftKey in LeftTableVar.Keys)
 				{
-					Schema.Key newKey = CopyKey(leftKey);
+					Schema.Key newKey = CopyKey(plan, leftKey);
 					if (!TableVar.Keys.Contains(newKey))
 						TableVar.Keys.Add(newKey);
 
@@ -1568,7 +1568,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				
 				foreach (Schema.Key rightKey in RightTableVar.Keys)
 				{
-					Schema.Key newKey = CopyKey(rightKey);
+					Schema.Key newKey = CopyKey(plan, rightKey);
 					if (!TableVar.Keys.Contains(newKey))
 						TableVar.Keys.Add(newKey);
 
@@ -1691,13 +1691,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			if (_leftKey.IsUnique && _rightKey.IsUnique)
 			{
-				CopyPreservedOrders(LeftTableVar.Orders);
-				CopyPreservedOrders(RightTableVar.Orders);
+				CopyPreservedOrders(plan, LeftTableVar.Orders);
+				CopyPreservedOrders(plan, RightTableVar.Orders);
 			}
 			else if (_leftKey.IsUnique)
-				CopyPreservedOrders(RightTableVar.Orders);
+				CopyPreservedOrders(plan, RightTableVar.Orders);
 			else if (_rightKey.IsUnique)
-				CopyPreservedOrders(LeftTableVar.Orders);
+				CopyPreservedOrders(plan, LeftTableVar.Orders);
 		}
 		
 		protected override void DetermineModifiers(Plan plan)
@@ -3194,7 +3194,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						// copy the key, if it is not a proper subset of the join key, with all correlated columns replaced with the left key columns (a no-op for natural joins), inferred as sparse if the right join key is not a superset of the key
 				foreach (Schema.Key leftKey in LeftTableVar.Keys)
 				{
-					Schema.Key newKey = CopyKey(leftKey);
+					Schema.Key newKey = CopyKey(plan, leftKey);
 					if (!TableVar.Keys.Contains(newKey))
 						TableVar.Keys.Add(newKey);
 
@@ -3221,7 +3221,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				{
 					if (!rightKey.Columns.IsProperSubsetOf(RightKey.Columns))
 					{
-						Schema.Key newKey = CopyKey(rightKey, !LeftKey.Columns.IsSupersetOf(rightKey.Columns));
+						Schema.Key newKey = CopyKey(plan, rightKey, !LeftKey.Columns.IsSupersetOf(rightKey.Columns));
 						if (!TableVar.Keys.Contains(newKey))
 							TableVar.Keys.Add(newKey);
 
@@ -3388,7 +3388,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						// use a merge join algorithm
 					_joinAlgorithm = typeof(MergeLeftJoinTable);
 					
-					Order = CopyOrder(LeftNode.Order);
+					Order = CopyOrder(plan, LeftNode.Order);
 				}
 				else if (IsJoinOrder(plan, _rightKey, RightNode))
 				{
@@ -3400,7 +3400,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						_joinAlgorithm = typeof(NonUniqueSearchedLeftJoinTable);
 						
 					if (LeftNode.Order != null)
-						Order = CopyOrder(LeftNode.Order);
+						Order = CopyOrder(plan, LeftNode.Order);
 				}
 				else
 				{
@@ -4040,7 +4040,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						// copy the key, if it is not a proper subset of the join key, with all correlated columns replaced with the right key columns (a no-op for natural joins), inferred as sparse if the left join key is not a superset of the key
 				foreach (Schema.Key rightKey in RightTableVar.Keys)
 				{
-					Schema.Key newKey = CopyKey(rightKey);
+					Schema.Key newKey = CopyKey(plan, rightKey);
 					if (!TableVar.Keys.Contains(newKey))
 						TableVar.Keys.Add(newKey);
 
@@ -4067,7 +4067,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				{
 					if (!leftKey.Columns.IsProperSubsetOf(LeftKey.Columns))
 					{
-						Schema.Key newKey = CopyKey(leftKey, !RightKey.Columns.IsSupersetOf(leftKey.Columns));
+						Schema.Key newKey = CopyKey(plan, leftKey, !RightKey.Columns.IsSupersetOf(leftKey.Columns));
 						if (!TableVar.Keys.Contains(newKey))
 							TableVar.Keys.Add(newKey);
 
@@ -4214,7 +4214,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// use a merge join algorithm
 					_joinAlgorithm = typeof(MergeRightJoinTable);
 					
-					Order = CopyOrder(RightNode.Order);
+					Order = CopyOrder(plan, RightNode.Order);
 				}
 				// else if the left input is ordered by join keys
 					// use a searched join algorithm
@@ -4226,7 +4226,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						_joinAlgorithm = typeof(NonUniqueSearchedRightJoinTable);
 						
 					if (RightNode.Order != null)
-						Order = CopyOrder(RightNode.Order);
+						Order = CopyOrder(plan, RightNode.Order);
 				}
 				else
 				{
