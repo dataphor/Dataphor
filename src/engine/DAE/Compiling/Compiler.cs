@@ -3625,7 +3625,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// this reads key.Enforced again and this remark goes with it. Compiler.GetEnforced is the wrong reader here even
 				// though it understands the deprecated Storage.Enforced spelling: it rewrites the metadata it is handed, and a
 				// predicate the compiler asks repeatedly of live catalog keys must not edit them. CompileKeyDefinition has
-				// already translated the deprecated spelling by the time any key exists, so a plain read is enough.
+				// already translated the deprecated spelling by the time any key exists, so a plain read is enough. Neither record
+				// of the fact is reliable in every case: alter table ... alter key ... alter tags writes the tag and acts on nothing,
+				// so after one of those the tag can say policed where no constraint polices it, which brings this defect back - filed
+				// as bug-altering-whether-a-key-is-checked-is-not-acted-on, measured, and reachable no other way.
 				if (!key.IsSparse && Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.Enforced", "true")) && OrderIncludesKey(plan, order, key))
 					return true;
 			return false;
