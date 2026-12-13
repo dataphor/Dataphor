@@ -197,6 +197,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// without regard to case because the corpus writes both "out of range" and "Negative Overflow". That
 				// ticket's own table names the ToInteger pair of those eight; the ToLong pair is the same semantic and
 				// was measured on this device.
+				// Case 509 - Insert with an index out of range - fits that description only since
+				// bug-a-device-text-position-outside-the-value-answers-wrongly. Before it the device answered nil there,
+				// T-SQL's STUFF refusing a start one past the last character, the engine answered a string and the corpus
+				// asked for a refusal, so all three disagreed rather than two of the three agreeing. The map clamps the
+				// position and concatenates now, so the device answers the engine's string, and the check still fails here
+				// for the one reason the other thirteen do: the refusal the corpus records is one nobody raises.
 				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"failed to throw on ", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			),
@@ -877,6 +883,14 @@ end;
 		/// T-SQL refuse the query where the engine answers the empty string. Each reaches it on a different row - SubString
 		/// at 1 and Remove on row 4, the empty value, and SubString at 3 on row 9 over the single-byte column, where "ab"
 		/// is two bytes rather than four.
+		/// The four expressions after them are a third defect, and the one the position clamp was added for
+		/// (bug-a-device-text-position-outside-the-value-answers-wrongly): the engine pulls the position a caller gives a
+		/// string operator back inside the value before using it, so a position below zero means the start and one past the
+		/// end means the end, and these maps handed it to T-SQL, which has neither rule. The appending
+		/// <c>Insert({0}, Length({0}), "XY")</c> is the one worth the most: it is how D4 says "put this on the end" and it
+		/// needs no unusual input, and T-SQL's STUFF answered null for every row, that position plus one being one past the
+		/// last character. No row was added for the four - row 1 reaches all of them, and row 4, the empty value, reaches
+		/// the appending Insert by a second path.
 		/// </remarks>
 		private static IEnumerable<string> CharacterCountExpressions(string suffix, string prefix, string needle)
 		{
@@ -890,6 +904,10 @@ end;
 			yield return "SubString({0}, 1)";
 			yield return "SubString({0}, 3)";
 			yield return "Remove({0}, 0, 1)";
+			yield return "SubString({0}, -1, 3)";
+			yield return "Insert({0}, Length({0}), \"XY\")";
+			yield return "Insert({0}, -1, \"XY\")";
+			yield return "Remove({0}, -1, 1)";
 			yield return String.Format("EndsWith({{0}}, \"{0}\")", suffix);
 			yield return String.Format("StartsWith({{0}}, \"{0}\")", prefix);
 			yield return String.Format("LastIndexOf({{0}}, \"{0}\")", needle);

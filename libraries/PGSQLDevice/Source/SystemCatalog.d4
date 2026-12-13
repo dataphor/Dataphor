@@ -668,12 +668,28 @@ begin
 			// map gives and not the difference the engine gives.
 			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when lower({{0}}) = lower({{1}}) then 0 when lower({{0}}) < lower({{1}}) then -1 when lower({{0}}) > lower({{1}}) then 1 else null end)", DAE.IsSystem = "true" }},
 			create operator System.Length(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "char_length" }} static tags {{ DAE.IsSystem = "true" }}, // Doesn't exclude trailing blanks
-			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})", DAE.IsSystem = "true" }}, 
+			// The clamp in the three maps below is what makes them agree with the engine where the caller's position falls
+			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using it -
+			// StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a position below
+			// zero means the start, one past the end means the end, and nothing raises. Without the clamp a negative position
+			// asked substring() for a negative length, which PostgreSQL refuses outright (negative substring length not allowed)
+			// and which the engine reports as a transaction failure on the device. Written as a case and not as greatest(), which
+			// ignores nulls (greatest(null::int, 0) is 0), so a clamp written that way would stop a nil position propagating. Only
+			// the lower bound is written out: substring() already answers the empty string for a start past the end of the value,
+			// and the concatenation shape of the Insert and Remove maps turns a position past the end into an append, which is
+			// what the engine's clamp to the value's length produces - so no map here needs a character count. Measured
+			// 2026-12-13 on PostgreSQL 16.2, as raw SQL and through a live device.
+			// NOTE: the clamp names {{1}} twice, and the two concatenations below name {{0}} twice and {{1}} four times, so what
+			// the device emits for one of these calls over a nested expression contains that expression several times over. Fine
+			// at the sizes anything here produces, and the server reaches no map in this family through an index either way. If an
+			// application is ever found pushing a large nested expression through one of these three operators, the shape to reach
+			// for is a scalar subquery that names the position once.
+			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1, {{2}})", DAE.IsSystem = "true" }}, 
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1)" }},
 			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
-			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(SubString({{0}}, 1, {{1}}) || {{2}} || SubString({{0}}, {{1}} + 1))" }},
+			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) || {{2}} || SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1))" }},
 			//create operator System.Pos(System.String, System.String) class "PostgreSQLDevice.PostgreSQLPos" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, {{1}}) || SubString({{0}}, {{1}} + {{2}} + 1))", DAE.IsSystem = "true" }},
+			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) || SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + {{2}} + 1))", DAE.IsSystem = "true" }},
 			//create operator System.IndexOf(System.String, System.String) class "PostgreSQLDevice.PostgreSQLIndexOf" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Upper(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Upper" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Lower(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Lower" }} static tags {{ DAE.IsSystem = "true" }}, 

@@ -1052,11 +1052,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// NOTE: these eleven rows are, today, the same eleven values as LiveDeviceTest.CharacterCountRows, so the NOTE on
 		// EveryRenderingMapReturnsTheTextTheEngineReturns above - that two fixtures keep their own rows because the two
 		// servers accept different values - does not yet argue for the duplication here. It is kept rather than shared
-		// because the reasons each row is here differ per server (row 9 is a blank-padded comparison in the sibling and a
-		// pattern one character longer than the value here) and because this list is meant to grow for this device:
-		// bug-a-device-text-position-outside-the-value-answers-wrongly's PostgreSQL arm adds the rows that reach
-		// SubString, Insert and Remove. If that arm lands and the two lists are still identical afterwards, share them -
-		// one list on DeviceMapComparison beside the probe - rather than letting a third copy appear.
+		// because the reasons each row is here differ per server: row 9 is a blank-padded comparison in the sibling and a
+		// pattern one character longer than the value here.
+		// bug-a-device-text-position-outside-the-value-answers-wrongly has landed, and it is what this NOTE used to expect
+		// to grow the list: it added SubString, Insert and Remove to CharacterCountExpressions below and needed no row of
+		// its own, row 1 reaching every out-of-range arm and row 4, the empty value, reaching the appending Insert by a
+		// second path. So the condition this NOTE set is settled, and not by sharing: the two lists are the same eleven
+		// values but not the same list, the sibling's rows carrying a sixth NeedsUnicode field for the single-byte column
+		// that fixture holds and this one has no use for. Should a third copy ever be wanted, share the values rather than
+		// the tuple.
 		private static readonly (int Id, string Value, string Suffix, string Prefix, string Needle)[] CharacterCountRows =
 		[
 			(1, "Alphora", "ora", "Alp", "pho"),
@@ -1088,12 +1092,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// LastIndexOf and LastPos are asked of every row but the two whose pattern is empty, which the comment in the
 		/// body explains. IndexOf and Pos are not here at all: this device maps neither - both lines are commented out in its own
 		/// SystemCatalog.d4 - so asking for one would make the engine answer both sides of the comparison and the case
-		/// would record a pass that says nothing about the device. SubString, Insert and Remove are not here either,
-		/// although this device does map all three: they have a defect of their own, which
-		/// bug-a-device-text-position-outside-the-value-answers-wrongly owns - the engine clamps a position to the value
-		/// and these maps do not - so rows that reach it would fail for that defect rather than this one and rows that do
-		/// not reach it would prove nothing. That ticket's PostgreSQL arm should add those operators and the rows that
-		/// reach them here rather than build a second case, which is why the rows and this list are named members.
+		/// would record a pass that says nothing about the device.
+		/// </para>
+		/// <para>
+		/// SubString, Insert and Remove were left out while they had a defect of their own - the engine pulls the position a
+		/// caller gives a string operator back inside the value before using it, so a position below zero means the start and
+		/// one past the end means the end, and these maps handed it to the server untouched. They are here now, that defect
+		/// being fixed (bug-a-device-text-position-outside-the-value-answers-wrongly), in the four out-of-range shapes the
+		/// sibling also asks: a negative position into each of the three, and the appending
+		/// <c>Insert({0}, Length({0}), "XY")</c>, which is how D4 says "put this on the end" and which needs no unusual
+		/// input. A negative position made this device's Insert and Remove ask substring() for a negative length, which
+		/// PostgreSQL refuses outright and which reaches the engine as a transaction failure on the device, so two of the
+		/// four failed the query rather than answering wrongly.
 		/// </para>
 		/// </remarks>
 		private static IEnumerable<string> CharacterCountExpressions(string suffix, string prefix, string needle)
@@ -1107,6 +1117,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			yield return "PadRight({0}, 2)";
 			yield return String.Format("EndsWith({{0}}, \"{0}\")", suffix);
 			yield return String.Format("StartsWith({{0}}, \"{0}\")", prefix);
+			yield return "SubString({0}, -1, 3)";
+			yield return "Insert({0}, Length({0}), \"XY\")";
+			yield return "Insert({0}, -1, \"XY\")";
+			yield return "Remove({0}, -1, 1)";
 
 			// LastIndexOf and LastPos are left out where the pattern is empty, and only there, for the reason the sibling
 			// leaves IndexOf and Pos out at the same point: the engine answers -1 for an empty pattern deliberately

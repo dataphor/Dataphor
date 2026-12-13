@@ -528,7 +528,15 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			// out), and this corpus is shared, so a case naming them would be a case that cannot be translated on one of the two
 			// devices. The SQL Server device changed both, and what stands in for a golden there is the live fixture's record of
 			// what each answered before and after.
-			new TranslationCase("Query.Extend.OperatorTranslation", TranslationCaseKind.Query, "Employee add { Length(Name) NameLength, Upper(Name) UpperName, PadLeft(Name, 10) Padded, PadRight(Name, 10) PaddedRight, PadLeft(Name, 10, \"x\") PaddedWith, PadRight(Name, 10, \"x\") PaddedRightWith, EndsWith(Name, \"a\") Ends, StartsWith(Name, \"A\") Starts, LastIndexOf(Name, \"a\") LastIndex, LastPos(\"a\", Name) LastPosition }"),
+			// SubString, Insert and Remove ride in this case for a second defect rather than for the character count:
+			// bug-a-device-text-position-outside-the-value-answers-wrongly. Both devices handed the caller's position straight to
+			// the server's own function, which has neither of the engine's two rules - a position below zero means the start of
+			// the value and one past the end means the end, and nothing raises - so a position outside the value answered
+			// something the engine does not, or failed the query. Each map clamps the position now, and what the golden holds is
+			// the clamp in the SQL the device really sends: the live fixtures' EveryCharacterCountingMapReturnsWhatTheEngineReturns
+			// reads its expectation from the engine, so a device that quietly left one of the three to the engine would pass there
+			// against itself. Both devices map all three, so the shared corpus can carry them - unlike IndexOf and Pos above.
+			new TranslationCase("Query.Extend.OperatorTranslation", TranslationCaseKind.Query, "Employee add { Length(Name) NameLength, Upper(Name) UpperName, PadLeft(Name, 10) Padded, PadRight(Name, 10) PaddedRight, PadLeft(Name, 10, \"x\") PaddedWith, PadRight(Name, 10, \"x\") PaddedRightWith, EndsWith(Name, \"a\") Ends, StartsWith(Name, \"A\") Starts, LastIndexOf(Name, \"a\") LastIndex, LastPos(\"a\", Name) LastPosition, SubString(Name, 1, 3) Middle, Insert(Name, 1, \"XY\") Inserted, Remove(Name, 1, 2) Removed }"),
 			new TranslationCase("Query.Join.Inner", TranslationCaseKind.Query, "Employee join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Left", TranslationCaseKind.Query, "Employee left join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Right", TranslationCaseKind.Query, "Employee right join (Department rename { ID Department_ID, Name DepartmentName })"),

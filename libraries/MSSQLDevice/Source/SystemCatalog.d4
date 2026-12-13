@@ -709,7 +709,24 @@ begin
 			// that needs a character count writes this expression out again - a translation string is catalog data and cannot
 			// be factored out of this script - so keep them identical.
 			create operator System.Length(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }}, 
-			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})", DAE.IsSystem = "true" }}, 
+			// The clamp in the three maps below is what makes them agree with the engine where the caller's position falls
+			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using it -
+			// StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a position below
+			// zero means the start, one past the end means the end, and nothing raises. Written as a case and not as GREATEST,
+			// which SQL Server has only since 2022 and which ignores nulls anyway (greatest(null, 0) is 0), so a clamp written
+			// that way would stop a nil position propagating. Only the lower bound is written out: SUBSTRING already answers the
+			// empty string for a start past the end of the value, and the concatenation shape of the Insert and Remove maps turns
+			// a position past the end into an append, which is what the engine's clamp to the value's length produces - so no map
+			// here needs a character count. Measured 2026-12-13 on SQL Server 2016 LocalDB.
+			// The System.IString block further down carries the same three maps and is deliberately not changed with them: that
+			// block is commented out and the type does not exist, as the NOTE above it says, so whatever restores the type has
+			// the whole block to settle.
+			// NOTE: the clamp names {{1}} twice, and the two concatenations below name {{0}} twice and {{1}} four times, so what
+			// the device emits for one of these calls over a nested expression contains that expression several times over. Fine
+			// at the sizes anything here produces, and the server reaches no map in this family through an index either way. If an
+			// application is ever found pushing a large nested expression through one of these three operators, the shape to reach
+			// for is a scalar subquery that names the position once, as the PadLeft and PadRight maps below do.
+			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1, {{2}})", DAE.IsSystem = "true" }}, 
 			// The length argument below, and in the System.Remove map further down, is T-SQL's int maximum, which says "the rest
 			// of the value": SUBSTRING clamps a length longer than what remains. Computing it by subtracting the caller's
 			// position from DataLength went negative whenever the position reached the end of the value - an empty column, or
@@ -718,9 +735,20 @@ begin
 			// character count: a length larger than what is left is exactly what makes T-SQL return the rest of the value.
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 2147483647)" }}, 
 			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
-			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "stuff({{0}},{{1}} + 1, 0, {{2}})" }},
+			// A concatenation rather than T-SQL's STUFF, which no clamp rescues: STUFF returns null for a start position
+			// outside the value at either end, and D4's position plus one is exactly one past the last character when the
+			// caller means "at the end" - stuff(N'abcdef', 7, 0, N'XY') is NULL - so this map could not append at all, and
+			// the ordinary Insert(Col, Length(Col), Suffix) answered nil for every row. Measured 2026-12-13.
+			// NOTE: the concatenation inherits the cap the PadLeft NOTE below records - T-SQL silently caps the result of
+			// concatenating bounded nvarchar values at 4,000 characters - so inserting into a String column whose
+			// Storage.Length is near 4,000 returns 4,000 characters where the engine returns more. STUFF capped the same
+			// case to the same 4,000, its result taking the type of its first argument, so this is not new: measured
+			// 2026-12-13 on a value filling an nvarchar(4000), both shapes answer 4,000 and the nvarchar(max) an unbounded
+			// String column is answers 4,002. If a deployment is ever found inserting into values that long, cast {{0}} to
+			// nvarchar(max) here - which gives up being able to use the result as an index key.
+			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) + {{2}} + SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1, 2147483647))" }},
 			create operator System.Pos(System.String, System.String) class "MSSQLDevice.MSSQLPos" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, {{1}} ) + SubString({{0}}, {{1}} + {{2}} + 1, 2147483647))", DAE.IsSystem = "true" }}, 
+			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) + SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + {{2}} + 1, 2147483647))", DAE.IsSystem = "true" }}, 
 			create operator System.IndexOf(System.String, System.String) class "MSSQLDevice.MSSQLIndexOf" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Upper(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Upper" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Lower(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Lower" }} static tags {{ DAE.IsSystem = "true" }}, 
