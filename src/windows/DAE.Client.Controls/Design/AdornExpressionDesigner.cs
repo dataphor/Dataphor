@@ -97,6 +97,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_buttonCancel.DialogResult = DialogResult.Cancel;
 			_buttonCancel.Click += new EventHandler(DoButtonCancelClick);
 			_buttonOK.Click += new EventHandler(DoButtonOKClick);
+			AcceptButton = _buttonOK;
+			CancelButton = _buttonCancel;
 			ResumeLayout(false);
 		}
 
@@ -287,6 +289,8 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 			_buttonDelete.Click += new EventHandler(DoButtonDeleteClick);
 			_radioButtonMetadata.Click += new EventHandler(DoRadioButtonMetadataClick);
 			_radioButtonNone.Click += new EventHandler(DoRadioButtonNoneClick);
+			AcceptButton = _buttonOK;
+			CancelButton = _buttonCancel;
 
 			_metaData = tempValue;
 			if ( tempValue != null	)
