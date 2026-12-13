@@ -77,8 +77,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// <para>
 		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 900 pass and 62 fail (5 Type,
-		/// 57 Operator)</b>, in 1 minute 52 seconds, and afterwards the database holds only the corpus library's own five
+		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 899 pass and 63 fail (5 Type,
+		/// 58 Operator)</b>, in 1 minute 39 seconds, and afterwards the database holds only the corpus library's own five
 		/// tables and not one of the test tables the checks create. The 752 operator cases are coverage nothing had before
 		/// December 2026: the corpus's applicability query joined on the engine's generated operator name, which carries an
 		/// object id, so it matched no operator case on either SQL device until
@@ -90,16 +90,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <see cref="ARefusedQueryDoesNotBreakTheNextStatement"/> is what holds the device to it now.
 		/// </para>
 		/// <para>
-		/// <b>Every one of the 62 is attributed below, and not one of them is a wrong translation any longer.</b> That is
+		/// <b>Every one of the 63 is attributed below, and not one of them is a wrong translation any longer.</b> That is
 		/// the result of the five tickets the SQL Server operator arm was split into, and the arithmetic from the 253 is
 		/// worth having in one place. Of the 253, 198 were the cursor defect: 186 of those pass now and the other 12 turned
-		/// out to be a defect of their own, the first family below. Of the 55 that were not, eight were the device's: six
+		/// out to be the doomed-transaction defect, the first family below - which
+		/// bug-a-doomed-sql-server-transaction-goes-unnoticed has since fixed without making those twelve pass, for the
+		/// reason that family's own comment gives. Of the 55 that were not, eight were the device's: six
 		/// character-counting maps (bug-mssql-device-counts-bytes-where-d4-counts-characters - checks 614, 718 to 721 and
 		/// 198), the Guid read accessor (227, bug-mssql-device-renders-values-as-text-the-engine-does-not) and the
 		/// subtraction of two far-apart DateTimes (590, the last map corrected, held by
-		/// <see cref="TheDeviceSubtractsTwoFarApartDateTimes"/>). Three checks started failing in exchange, each on its own
-		/// recorded expectation rather than on the device - 717, 988 and 996, which a paragraph below names - which is how
-		/// 253 less 186 less 8 plus 3 comes to 62.
+		/// <see cref="TheDeviceSubtractsTwoFarApartDateTimes"/>). Four checks started failing in exchange, each on its own
+		/// recorded expectation rather than on the device - 717, 988, 992 and 996, which a paragraph below names - which is
+		/// how 253 less 186 less 8 plus 4 comes to 63.
 		/// </para>
 		/// <para>
 		/// The CompareText defect (bug-mssql-device-comparetext-does-not-ignore-case) moved none of them, and that is the
@@ -109,25 +111,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// database of its own.
 		/// </para>
 		/// <para>
-		/// So what is left divides into a ruling and two pieces of work. <b>Forty-nine of the 62 wait on a ruling, not on
-		/// code.</b> Thirty-nine are tickets/blocked/device-corpus-expectations-the-engine-contradicts: twenty-seven where
-		/// the device and the engine agree and the recorded expectation disagrees with both, and twelve whose own text cannot
-		/// compile or names a table or an operator that is not there. Ten are
-		/// tickets/blocked/device-pushdown-comparison-and-order-semantics, where what a comparison or an ordering pushed into
-		/// a database ought to answer is itself the open question. The remaining thirteen are work with a ticket each:
-		/// twelve are bug-a-doomed-sql-server-transaction-goes-unnoticed - SQL Server dooms a transaction on a conversion
-		/// error without saying so, the device does not notice, and the corpus's own finally-drop then finds that the table
-		/// it created has been rolled back under it - and one is
-		/// feat-let-a-sql-device-key-a-binary-column, a keyless table of Binary whose inferred key has no columns because
-		/// this device compares no Binary column.
+		/// So what is left is almost all ruling. <b>Sixty-two of the 63 wait on a ruling, not on code.</b> Fifty-two are
+		/// tickets/blocked/device-corpus-expectations-the-engine-contradicts, in three arms: twenty-eight where the device
+		/// and the engine agree and the recorded expectation disagrees with both, twelve whose own text cannot compile or
+		/// names a table or an operator that is not there, and twelve whose cleanup a doomed transaction destroys - the arm
+		/// that ticket gained on 2026-12-12, when bug-a-doomed-sql-server-transaction-goes-unnoticed fixed the device half of
+		/// it and left the corpus half. Ten are tickets/blocked/device-pushdown-comparison-and-order-semantics, where what a
+		/// comparison or an ordering pushed into a database ought to answer is itself the open question. <b>The one that is
+		/// work rather than ruling</b> is feat-let-a-sql-device-key-a-binary-column, a keyless table of Binary whose inferred
+		/// key has no columns because this device compares no Binary column.
 		/// </para>
 		/// <para>
-		/// Three of the twenty-seven are the clearest statement of why that ruling is wanted, because correcting the device
-		/// is what made them fail: 717 (NameFromGuid), 988 (ToString(Boolean)) and 996 (ToString(Money)) each record the
-		/// text this device gave <em>before</em> bug-mssql-device-renders-values-as-text-the-engine-does-not, and each of
-		/// those three texts contradicts what the engine answers for the same call. A fourth of the same kind is coming and
-		/// is not here yet: 994 (ToString(Decimal)) passes today against an answer the engine contradicts, and
-		/// tickets/fix/bug-sql-devices-render-a-decimal-with-trailing-zeros owns correcting the map that makes it so.
+		/// Four of the twenty-eight are the clearest statement of why that ruling is wanted, because correcting the device
+		/// is what made them fail: 717 (NameFromGuid), 988 (ToString(Boolean)), 992 (ToString(Decimal)) and 996
+		/// (ToString(Money)) each record the text this device gave <em>before</em> the ticket that corrected its map -
+		/// bug-mssql-device-renders-values-as-text-the-engine-does-not for three of them and
+		/// bug-sql-devices-render-a-decimal-with-trailing-zeros for 992 - and each of those four texts contradicts what the
+		/// engine answers for the same call.
 		/// </para>
 		/// <para>
 		/// Two things the SQL Server set is not. It is not the PostgreSQL set with the server's name changed: Avg(Integer)
@@ -165,19 +165,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// </remarks>
 		// Ordered by owning ticket, and within an owner by the arm of it the family belongs to, so that the list reads as
-		// the partition the remarks above describe. Each pattern is written against the message the roll-up prints for the
-		// check rather than against the check's id: the ids the corpus assigns are generator-assigned and drift, so a
-		// pattern over an id would go stale silently where one over a message does not.
+		// the partition the remarks above describe - with one exception kept deliberately: the doomed-transaction family
+		// below is its owner's third arm and stays at the head of that owner's families, where it has been since it was
+		// recorded, rather than moving to the end of a long list. Each pattern is written against the message the roll-up
+		// prints for the check rather than against the check's id: the ids the corpus assigns are generator-assigned and
+		// drift, so a pattern over an id would go stale silently where one over a message does not.
 		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
 		[
 			(
-				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert: SQL Server dooms the
-				// transaction on the conversion error without saying so, the device reports no transaction failure, and the
-				// corpus's own finally-drop then finds that the table it created has been rolled back under it. 893, 894, 915,
-				// 916, 936, 937, 953, 954, 959, 960, 978 and 979. These are the 12 that recorded "Object reference not set to
-				// an instance of an object." while the cursor defect was in place - that defect's other face - so this is what
-				// they say now that it is fixed.
-				"bug-a-doomed-sql-server-transaction-goes-unnoticed",
+				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert - 893, 894, 915, 916, 936,
+				// 937, 953, 954, 959, 960, 978 and 979 - and the one family here that is nobody's defect. SQL Server throws the
+				// whole transaction away when the conversion fails, so the table the check created in that transaction is gone,
+				// and the check's own finally-drop then cannot drop it: CheckDeviceItemFromTable runs a whole check and the drop
+				// of its finally in one statement, and so in one transaction. No device and no engine can make these pass against
+				// a server that dooms transactions - what would have to change is the shape of the check, which is why this family
+				// is now the third arm of the corpus ruling (appended there 2026-12-12).
+				// bug-a-doomed-sql-server-transaction-goes-unnoticed owned this family until that ticket landed, and the fix is
+				// visible here rather than absent: these twelve used to report the drop's SQL failure alone and now report the
+				// device's transaction failure over it, which is the engine being told the transaction is gone - the defect was
+				// that nobody was told. The pattern is still the innermost message, which is the one the roll-up prints first.
+				"device-corpus-expectations-the-engine-contradicts",
 				new Regex(@"Cannot drop the table '[^']*TestTable', because it does not exist", RegexOptions.CultureInvariant)
 			),
 			(
@@ -1312,6 +1319,114 @@ end;
 				{
 					// The table is already gone, which is the ordinary case.
 				}
+			}
+		}
+
+		/// <summary>The unqualified name of the table the doomed-transaction case creates, which is also its name on the server.</summary>
+		private const string DoomedTransactionTableShortName = "DoomedTransactionTest";
+
+		/// <summary>The same table qualified: a script run here is run on a session with no default library.</summary>
+		private const string DoomedTransactionTableName = DeviceLibraryName + "." + DoomedTransactionTableShortName;
+
+		/// <summary>Creates that table on the device under test and writes the one row that is there before the doomed statement runs.</summary>
+		private static readonly string DoomedTransactionTableCreation =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n" +
+					"create table {1} in {2} {{ ID : Integer, S : String, key {{ ID }} }};\r\n" +
+					"insert table {{ row {{ 1 ID, 'abc' S }} }} into {1};\r\n",
+				DeviceLibraryName,
+				DoomedTransactionTableShortName,
+				DeviceUnderTestName
+			);
+
+		/// <summary>
+		/// One statement, and so one transaction: it writes a row, asks the device for a conversion this server cannot make -
+		/// which is what dooms the transaction - and catches that error, the way defensive D4 is written.
+		/// </summary>
+		private static readonly string DoomedTransaction =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n" +
+					"begin\r\n" +
+					"\tinsert table {{ row {{ 2 ID, 'def' S }} }} into {1};\r\n" +
+					"\ttry\r\n" +
+					"\t\tvar LBad : String := ScriptData('{2} add {{ ToInteger(S) Q }}');\r\n" +
+					"\texcept on LError : Error do\r\n" +
+					"\t\tvar LSwallowed : Boolean := true;\r\n" +
+					"\tend;\r\n" +
+					"end;\r\n",
+				DeviceLibraryName,
+				DoomedTransactionTableShortName,
+				DoomedTransactionTableName
+			);
+
+		/// <summary>
+		/// A statement whose transaction the server has thrown away does not report success. The reproduction of
+		/// bug-a-doomed-sql-server-transaction-goes-unnoticed: SQL Server dooms a transaction when one statement in it fails in
+		/// certain ways - a string that will not convert to a number is one - and then keeps answering, so nothing says what has
+		/// happened unless the client asks. The SQL Server connection class did not ask at the point of failure, so the engine
+		/// went on believing it had a transaction, the application carried on, and the statement was reported as successful with
+		/// its work discarded.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Two things about the shape. <b>One statement</b>, because the engine gives each statement a transaction of its own and
+		/// the write has to be in the same transaction the conversion dooms. And <b>the error is caught in D4</b>, which is what
+		/// makes the defect ordinary rather than contrived: a try block around a device call is how defensive D4 is written, it is
+		/// what TestFramework.Coverage.Base's own NegativeTest operator is built out of, and any operator with an error handler in
+		/// it has the same effect.
+		/// </para>
+		/// <para>
+		/// <b>Why this asserts from C# on the statement and not on a D4 variable inside the handler.</b> The handler catches the
+		/// error either way - measured 2026-12-12 on both builds, with a handler that set a flag and a trailing raise that
+		/// reported it, and the flag was set on both. What the fix changes is that the device reports a transaction failure, so
+		/// Device.WrapException sets the process's stop error and ServerProcess.EndTransactionalCall rolls every transaction level
+		/// back and fails the statement as a whole. A case written in D4 around a D4 variable would see no difference between the
+		/// two builds, which is the trap worth recording here.
+		/// </para>
+		/// <para>
+		/// What it asserts is the two things an application sees: the statement <em>raises</em> rather than reporting success, and
+		/// the error is the device's transaction failure (DeviceException 114112, which is also what tells the engine to roll
+		/// back) rather than the server's own conversion error; and the row the statement wrote is not in the table while the row
+		/// that was there before it still is. Measured 2026-12-12 against SQL Server 2016 LocalDB, the statement reports
+		/// <em>Transaction failure on device ""TestFramework.Coverage.Base.TestDevice"". All active transactions have been rolled
+		/// back.</em> over <em>Exceptions occurred while executing SQL command.</em> over error 127125, which is the commit arm
+		/// saying the server discarded the transaction before the commit reached it.
+		/// </para>
+		/// <para>
+		/// A live case rather than a coverage script because no script the coverage runner finds may need a database server, and
+		/// this needs one: it is a real SQL Server's own doomed-transaction behaviour that is being caught. The corpus meets the
+		/// same defect twelve times over, in the To&lt;numeric&gt;(String) checks whose string cannot convert, which is why the
+		/// failure families above change with this fix.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ADoomedTransactionIsNotReportedAsSuccessful()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("doom a transaction on a SQL Server device and see what the statement reports"));
+
+			_instance.ExecuteScript(DoomedTransactionTableCreation);
+			try
+			{
+				string reported = FrontendFixture.FlattenMessages(Assert.Catch(() => _instance.ExecuteScript(DoomedTransaction)));
+				Assert.That
+				(
+					reported,
+					Does.Contain("Transaction failure on device"),
+					"the statement whose transaction the server discarded did not report a transaction failure. It raised: " + reported
+				);
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("Count({0})", DoomedTransactionTableName)),
+					Is.EqualTo(1),
+					"the table does not hold exactly the row that was there before the doomed statement: either the row that statement wrote survived, or the one before it did not."
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, DoomedTransactionTableShortName));
 			}
 		}
 

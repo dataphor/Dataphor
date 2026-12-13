@@ -127,18 +127,46 @@ namespace Alphora.Dataphor.DAE.Connection
 			return (bool)_isZombiedProperty.GetValue(transaction, null);
 		}
 
+		/// <remarks>
+		/// <para>
+		/// A transaction the server has doomed cannot be committed, and - the point of this arm - must not be reported as
+		/// committed. SQL Server discarded the transaction's work when the statement that doomed it failed, and nothing later
+		/// in the transaction says so: measured 2026-12-12, an insert run inside an already-doomed transaction succeeds and is
+		/// then thrown away with the rest, there being no equivalent of PostgreSQL's "current transaction is aborted, commands
+		/// ignored". So skipping the commit silently, which is what this method used to do, told the engine and through it the
+		/// application that the work had been kept. That is the shape of the PostgreSQL defect
+		/// bug-pgsql-connection-discards-the-error-code: there the connection reported nothing, the engine issued COMMIT on a
+		/// doomed transaction, the server turned it into a rollback and answered without an error, and the application was told
+		/// it had committed.
+		/// </para>
+		/// <para>
+		/// Raising here is enough to recover: SQLConnection.CommitTransaction routes this through WrapException, which throws
+		/// before _inTransaction is cleared, so the engine's own rollback finds InTransaction true, rolls back - a no-op on a
+		/// doomed transaction, which is why the arm below leaves its guard in place - and disposes the connection out of the
+		/// execute pool.
+		/// </para>
+		/// <para>
+		/// NOTE: this path leaves _transaction holding the completed transaction object, because base.InternalCommitTransaction
+		/// - the one site that clears the field - is never reached, and the rollback arm below leaves it the same way. Measured
+		/// 2026-12-12: a command given that completed object still executes, and a fresh BeginTransaction on the same
+		/// connection succeeds and overwrites the field, so nothing is broken by it today. If that ever stops being true,
+		/// clear the field on these paths rather than relying on the next BeginTransaction.
+		/// </para>
+		/// </remarks>
 		protected override void InternalCommitTransaction()
 		{
-			// If it's zombied, don't do anything, otherwise, commit
-			if (!IsZombied(_transaction))
-			{
-				base.InternalCommitTransaction();
-			}
+			if (IsZombied(_transaction))
+				throw new ConnectionException(ConnectionException.Codes.TransactionDoomed);
+
+			base.InternalCommitTransaction();
 		}
 
 		protected override void InternalRollbackTransaction()
 		{
-			// If it's zombied, don't do anything, otherwise, rollback
+			// If it's zombied, don't do anything, otherwise, rollback. Belt and braces rather than measured necessity: measured
+			// 2026-12-12 on SQL Server 2016 LocalDB through Microsoft.Data.SqlClient 7.1.2, Rollback() on a doomed transaction
+			// returns without throwing, so on that client and that server this guard changes nothing. It is one client and one
+			// server, the guard costs nothing, and removing it would turn a recovery path into a possible error, so it stays.
 			if (!IsZombied(_transaction))
 			{
 				base.InternalRollbackTransaction();
@@ -158,7 +186,21 @@ namespace Alphora.Dataphor.DAE.Connection
 		// maybe they have some undocumented way of getting that information.
 		// I've tried listening to the InfoMessage for 3998 too, which is the message the server is supposed to send back whenever it does this, but it doesn't work, don't know why.
 		// So... the solution is to test the IsZombied flag of the transaction prior to a commit or rollback. On a commit, that should produce a failure, on a rollback, it should just ignore it.
+		//
+		// That much is settled, and the flag is asked at the point of *failure* as well now, in IsTransactionFailure below -
+		// because asking it only at the commit is asking it where nothing can be told any more: by then the statement that
+		// doomed the transaction has been reported as successful and the application has carried on
+		// (bug-a-doomed-sql-server-transaction-goes-unnoticed). The measurement that settles it, taken 2026-12-12 through
+		// Microsoft.Data.SqlClient 7.1.2 against SQL Server 2016 LocalDB over ten different statement failures: the client's
+		// IsZombied flag was true for exactly the one failure that doomed the transaction and agreed with the server's own
+		// XACT_STATE() in every one of the ten, and a doomed transaction's Connection was null in exactly the same case. So
+		// the flag answers reliably what the error-number list cannot, and costs no round trip at all - the objection the
+		// paragraph above raises against XACT_STATE() does not apply to it.
 
+		/// <remarks>
+		/// The error-number list below cannot answer this on its own and no list can, which is why this also asks the client's
+		/// own flag for the transaction the failure happened in; the measurement is in the region comment above.
+		/// </remarks>
 		protected override bool IsTransactionFailure(Exception exception)
 		{
 			SqlException localException = exception as SqlException;
@@ -167,9 +209,22 @@ namespace Alphora.Dataphor.DAE.Connection
 					if (IsTransactionFailure(error.Number))
 						return true;
 
-			return false;
+			// The null guard is required rather than defensive. SQLConnection.WrapException asks this whenever InTransaction is
+			// true, and there is one window where InTransaction is true and _transaction is already null:
+			// DotNetConnection.InternalRollbackTransaction clears the field in a finally, so a Rollback() that throws reaches
+			// WrapException with the field gone and _inTransaction not yet false. Without the guard, IsZombied's own check would
+			// then raise its "cannot tell whether a transaction has been doomed" message over an ordinary rollback failure.
+			return (_transaction != null) && IsZombied(_transaction);
 		}
 
+		/// <remarks>
+		/// <b>Do not add an error number to this list to make a doomed transaction be noticed.</b> Whether a failure dooms the
+		/// transaction is not a property of its error number: measured 2026-12-12, 245 (a string that will not convert to int)
+		/// dooms it and 220 (a value that overflows a tinyint) does not, and both are severity 16 - and the same conversion
+		/// driven through sp_cursoropen came back as 16955 then 16945 and doomed nothing, so the path the statement took decides
+		/// it as well as the failure. The numbers below are the ones whose own documented effect is to roll the transaction
+		/// back; the doomed case is the caller's business, through the flag.
+		/// </remarks>
 		protected bool IsTransactionFailure(int errorCode)
 		{
 			switch (errorCode)

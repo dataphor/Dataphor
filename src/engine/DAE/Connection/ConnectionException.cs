@@ -63,6 +63,13 @@ namespace Alphora.Dataphor.DAE.Connection
 			
 			/// <summary>Error code 127124: "Provider invariant name must be specified for the generic connection."</summary>
 			ProviderInvariantNameRequired = 127124,
+
+			/// <summary>Error code 127125: "The server discarded this transaction before the commit reached it: a statement in it failed in a way that dooms the transaction, so none of the work in it was kept."</summary>
+			/// <remarks>
+			/// Raised by MSSQLConnection.InternalCommitTransaction, which used to skip the commit of a doomed transaction and say
+			/// nothing - so the engine, and through it the application, was told the work had been kept.
+			/// </remarks>
+			TransactionDoomed = 127125,
 		}
 		
 		// Resource manager for this exception class.
