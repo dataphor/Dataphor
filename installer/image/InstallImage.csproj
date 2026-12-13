@@ -180,8 +180,9 @@
   </Target>
 
   <!--
-    Builds every program with the publish settings and collects the file list the image is made of, without letting any of
-    them write the image folder: GetDataphorImageItems (in the root Directory.Build.targets) returns the files a
+    Builds every program with the publish settings and collects what the image is made of - the file list, and where the
+    SDK resolved each shared framework to - without letting any of them write the image folder: GetDataphorImageItems (in
+    the root Directory.Build.targets) returns the files a
     self-contained publish of that program would produce, and _DataphorComputeImage below merges the seven lists and copies
     them. Publishing the seven into one folder also works - it is what was first measured - but each publish then overwrites
     what the one before it put there, and of the files two shared frameworks both ship (see _DataphorComputeImage) the image
@@ -200,7 +201,7 @@
     self-contained build needs - the other half is that every executable declares win-x64 in RuntimeIdentifiers, which the
     root Directory.Build.targets does for the reason recorded there.
 
-    The call is sequential. The seven programs are built with RuntimeIdentifier set, which an ordinary build of the
+    The calls are sequential. The seven programs are built with RuntimeIdentifier set, which an ordinary build of the
     repository does not have, so each of them builds the projects it references again under those properties - and the WPF
     markup compiler builds a referenced UseWPF project through a generated temp project (Frontend.Client.Windows_*_wpftmp)
     whose intermediate folder is the referenced project's own. Two programs reaching Frontend.Client.Windows at the same
@@ -224,6 +225,23 @@
              BuildInParallel="false"
              Properties="$(_DataphorImagePublishProperties);PublishDir=$(_DataphorImageBinDir)">
       <Output TaskParameter="TargetOutputs" ItemName="_DataphorImagePublishedFile" />
+    </MSBuild>
+
+    <!--
+      Where the SDK resolved each shared framework to, which is where _DataphorComputeImage reads the runtime packs' own
+      notice files from. ResolveFrameworkReferences is the SDK's own target and needs nothing declared here: it returns one
+      item per framework reference, carrying RuntimePackName, RuntimePackVersion and RuntimePackPath - an absolute path to
+      the pack root, which is where a pack's THIRD-PARTY-NOTICES.TXT sits.
+
+      The Properties string has to stay character-for-character the one above. Identical global properties are what make
+      both calls share one evaluation of each program, so this call finds everything the first already built and only hands
+      items back; a string differing by one character would build all seven programs a second time.
+    -->
+    <MSBuild Projects="@(DataphorImageProgram)"
+             Targets="ResolveFrameworkReferences"
+             BuildInParallel="false"
+             Properties="$(_DataphorImagePublishProperties);PublishDir=$(_DataphorImageBinDir)">
+      <Output TaskParameter="TargetOutputs" ItemName="_DataphorImageFrameworkReference" />
     </MSBuild>
   </Target>
 
@@ -317,6 +335,7 @@
       <_DataphorImageRuntimePackFolder Include="@(_DataphorImageRuntimePackFile->'%(NuGetPackageId)\%(NuGetPackageVersion)'->Distinct())" />
       <_DataphorImageRuntimePackUnexpected Include="@(_DataphorImageRuntimePackId)" Exclude="@(DataphorImageRuntimePack)" />
       <_DataphorImageRuntimePackMissing Include="@(DataphorImageRuntimePack)" Exclude="@(_DataphorImageRuntimePackId)" />
+      <!-- The <id>\<version> of the two packs that carry a notice, as the files that contributed give it: what the version check below holds the SDK's answer against. -->
       <_DataphorImageDotnetRuntimePackFolder Include="@(_DataphorImageRuntimePackFolder)"
                                              Condition="$([System.String]::Copy('%(_DataphorImageRuntimePackFolder.Identity)').ToLowerInvariant().StartsWith('microsoft.netcore.app.runtime.win-x64\'))" />
       <_DataphorImageAspNetRuntimePackFolder Include="@(_DataphorImageRuntimePackFolder)"
@@ -328,17 +347,54 @@
     <Error Condition="'@(_DataphorImageRuntimePackMissing)' != ''"
            Text="The install image's bin\ carries no file from the .NET runtime pack(s) @(_DataphorImageRuntimePackMissing, '; '), which this project expects it to. Either no shipped program needs that shared framework any more - remove the pack from the DataphorImageRuntimePack list in this file, and its notice from _DataphorComputeImage - or the rule that recognises a runtime-pack asset no longer holds, which the NOTE beside it describes." />
 
+    <!--
+      Where the two packs that carry a notice are - a different question from which packs must have one, which is
+      answered above from the files that actually reached bin\. This one is answered by the SDK: it resolved each
+      shared framework to a folder and says which through RuntimePackPath, collected in _DataphorGetImagePrograms. The
+      two are kept apart because a program can resolve a framework and publish none of its files - D4Runner resolves
+      Windows Desktop through a referenced project and ships nothing from it (measured 2026-12-12).
+
+      Selected into a list of its own and transformed afterwards, rather than in one step: a transform in Include
+      together with a %(...) condition on the source item batches the whole ItemGroup, and ->Distinct() on top of that
+      does not collapse what it looks like it collapses. Collapsing is needed - there is one returned item per
+      framework reference per program, so each pack arrives up to seven times.
+    -->
+    <ItemGroup>
+      <_DataphorImageDotnetRuntimePackReference Include="@(_DataphorImageFrameworkReference)" Condition="'%(_DataphorImageFrameworkReference.RuntimePackName)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
+      <_DataphorImageAspNetRuntimePackReference Include="@(_DataphorImageFrameworkReference)" Condition="'%(_DataphorImageFrameworkReference.RuntimePackName)' == 'Microsoft.AspNetCore.App.Runtime.win-x64'" />
+      <_DataphorImageDotnetRuntimePackPath Include="@(_DataphorImageDotnetRuntimePackReference->'%(RuntimePackPath)'->Distinct())" />
+      <_DataphorImageAspNetRuntimePackPath Include="@(_DataphorImageAspNetRuntimePackReference->'%(RuntimePackPath)'->Distinct())" />
+      <_DataphorImageResolvedRuntimePackFolder Include="@(_DataphorImageDotnetRuntimePackReference->'%(RuntimePackName)\%(RuntimePackVersion)'->Distinct());@(_DataphorImageAspNetRuntimePackReference->'%(RuntimePackName)\%(RuntimePackVersion)'->Distinct())" />
+      <_DataphorImageNoticeRuntimePackFolder Include="@(_DataphorImageDotnetRuntimePackFolder);@(_DataphorImageAspNetRuntimePackFolder)" />
+      <_DataphorImageRuntimePackVersionMismatch Include="@(_DataphorImageResolvedRuntimePackFolder)" Exclude="@(_DataphorImageNoticeRuntimePackFolder)" />
+    </ItemGroup>
+
+    <!--
+      The notice comes from the pack the SDK resolved and the runtime files come from the publish, so the two have to
+      be the same version of the same pack or the image would carry one runtime's files beside another runtime's
+      notice. Central package management makes a difference impossible today - the whole repository is one framework
+      version - which is why it is an error here rather than a choice between the two answers.
+    -->
+    <Error Condition="'@(_DataphorImageRuntimePackVersionMismatch)' != ''"
+           Text="The .NET SDK resolved the runtime pack(s) @(_DataphorImageRuntimePackVersionMismatch, '; ') for the shipped programs, but the runtime files in the install image's bin\ came from @(_DataphorImageNoticeRuntimePackFolder, '; '). The notices this image installs for those runtimes are read from the pack the SDK resolved, so the two have to be the same pack: find which shipped program builds against another framework version, rather than taking either of the two answers here." />
+
     <PropertyGroup>
       <!-- Two versions of one pack contributing at once would make either of these a semicolon-joined pair of paths, which Exists() refuses: the error below then names both. -->
-      <_DataphorImageDotnetRuntimeNoticesSource>@(_DataphorImageDotnetRuntimePackFolder->'$(NuGetPackageRoot)%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageDotnetRuntimeNoticesSource>
-      <_DataphorImageAspNetRuntimeNoticesSource>@(_DataphorImageAspNetRuntimePackFolder->'$(NuGetPackageRoot)%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageAspNetRuntimeNoticesSource>
+      <_DataphorImageDotnetRuntimeNoticesSource>@(_DataphorImageDotnetRuntimePackPath->'%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageDotnetRuntimeNoticesSource>
+      <_DataphorImageAspNetRuntimeNoticesSource>@(_DataphorImageAspNetRuntimePackPath->'%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageAspNetRuntimeNoticesSource>
     </PropertyGroup>
 
     <!--
-      $(NuGetPackageRoot) is where these packs are today - all three restore into the NuGet packages folder and none
-      is under dotnet\packs (checked 2026-12-12) - but it is a derived path, and a future SDK resolving a pack
-      somewhere else would leave the product installing a runtime with no notice for it. So the path is checked
-      rather than assumed, and the message names the path it looked at.
+      The folder these two paths start from is the SDK's own answer - RuntimePackPath, where it resolved the shared
+      framework to - so nothing here depends on where runtime packs happen to live, and an SDK that resolves one
+      somewhere else is followed rather than guessed at. What is still an assumption is the notice's name and place
+      inside the pack (THIRD-PARTY-NOTICES.TXT at its root), so the path is checked rather than assumed, and the
+      message names the path it looked at.
+
+      These paths used to be assembled from $(NuGetPackageRoot) and the pack's id and version instead, which was wrong
+      twice over: that property is defined only by a file a restore writes, so it was empty whenever this project was
+      evaluated before its own restore was visible - which is every CI run, and was eleven red Installer runs - and it
+      named a location rather than asking for one (bug-installer-build-cannot-find-the-runtime-notice-in-ci).
     -->
     <Error Condition="!Exists('$(_DataphorImageDotnetRuntimeNoticesSource)')"
            Text="The .NET runtime's own third-party notice is not at '$(_DataphorImageDotnetRuntimeNoticesSource)'. The product installs that runtime, so its notice is installed beside the product's: find the file in the runtime pack this publish used and correct the path in installer\image\InstallImage.csproj." />
