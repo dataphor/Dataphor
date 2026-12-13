@@ -41,3 +41,13 @@ What would confirm it end to end is one evaluation through either live device fi
 It was found while fixing the PostgreSQL device's `StartsWith` and `EndsWith` (`bug-pgsql-device-prefix-and-suffix-tests-answer-wrongly`), and that fix neither causes it nor cures it - the replacement translation answers 0 for an absent value exactly as the old one did, measured. Two more reasons to keep it separate: it is the same hole in up to eighteen places across two devices, so fixing it one map at a time would file the same finding over and over; and the fix may well belong in the shared SQL layer that builds these expressions rather than in the maps, which is a design question the maps' own tickets are in no position to settle.
 
 A related note already on the board is worth reading first: the appended section of `tickets/blocked/device-corpus-expectations-the-engine-contradicts` records the same hole in the SQL Server device's `Pos` and `IndexOf` maps, where it is one line of a ruling that is already pending rather than a defect of its own. Those two are deliberately out of scope here.
+
+## Appended 2026-12-13, from the fix stage of bug-a-device-text-position-outside-the-value-answers-wrongly
+
+Two measurements that bear on the section above, taken while measuring a different defect in the same two maps.
+
+**Two more of the eleven are confirmed, not inferred.** `IsUpper(System.String, System.Integer)` and `IsLower(System.String, System.Integer)` answer D4 false for an absent value, and for an absent index, on both devices - run as the SQL each map emits, against SQL Server 2016 LocalDB and PostgreSQL 16.2. So the dialect half of this ticket is now measured on SQL Server as well as on PostgreSQL, for these two maps rather than for `StartsWith` and `EndsWith`.
+
+**Writing the reproduction this ticket asks for has an obstacle worth knowing before planning it.** A table variable created the ordinary way on a SQL device - `create table T in <device> { ID : Integer, S : String, key { ID } }` - refuses a row with nothing in the `String` column: the insert fails in the engine with *Value required for column "S"* before any SQL is sent, a D4 column being required unless something says otherwise. So the one-column table described above cannot just be created and half-filled; the case needs a column the compiler will accept an absent value in, and finding the spelling for that is part of the work rather than a detail. Measured through a live `PostgreSQLDevice.PostgreSQLDevice` on PostgreSQL 16.2.
+
+The three ways `IsUpper` and `IsLower` disagree with the engine about a value that is *present* are `bug-a-sql-device-case-test-disagrees-with-the-engine`, filed the same day; that ticket leaves the absent-value arm here.
