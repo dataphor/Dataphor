@@ -8,6 +8,7 @@ using System;
 using NUnit.Framework;
 
 using Alphora.Dataphor.DAE.Connection;
+using Alphora.Dataphor.DAE.Contracts;
 
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
@@ -95,6 +96,33 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.That(failed.Statement, Is.EqualTo("select 1 from Foo"));
 			Assert.That(failed.GetDetails(), Does.Contain("select 1 from Foo"));
+		}
+
+		/// <summary>
+		/// Why that constructor is kept at all: an error raised against a remote server reaches the client as a
+		/// <see cref="DataphorFault"/>, and the statement crosses in a field of its own rather than inside the message,
+		/// to be rebuilt through the constructor that takes the whole fault. Nothing else held that round trip -
+		/// <c>DataphorFaultChainTest</c> drives the same utility over the levels of a chain and never over a
+		/// <see cref="ConnectionException"/> - so either half of the crossing could be dropped and only a reader of the
+		/// error on a client would find out.
+		/// </summary>
+		[Test]
+		public void AStatementSurvivesTheCrossingToAClient()
+		{
+			var raised =
+				new ConnectionException
+				(
+					ConnectionException.Codes.SQLException,
+					ErrorSeverity.Application,
+					new InvalidOperationException("the provider failed"),
+					"select 1 from Foo"
+				);
+
+			var received = DataphorFaultUtility.FaultToException(DataphorFaultUtility.ExceptionToFault(raised)) as ConnectionException;
+
+			Assert.That(received, Is.Not.Null, "the fault came back as something other than a ConnectionException");
+			Assert.That(received.Statement, Is.EqualTo("select 1 from Foo"));
+			Assert.That(received.GetDetails(), Does.Contain("select 1 from Foo"));
 		}
 	}
 }
