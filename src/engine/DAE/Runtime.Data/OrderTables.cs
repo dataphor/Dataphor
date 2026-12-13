@@ -159,6 +159,23 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         
         protected abstract void PopulateTable();
 
+		/// <summary>Materializes the node's source into a private buffer kept in the node's order, and opens a scan over it.</summary>
+		/// <remarks>
+		/// <para>
+		/// This depends on an invariant nothing here can check: the order a plan node carries is a total order over that node's
+		/// table variable - it tells any two rows apart. Compiler.EnsureOrderUnique is what establishes it, by completing a
+		/// partial order with the clustering key; Compiler.IsOrderUnique is what decides whether completing is needed.
+		/// </para>
+		/// <para>
+		/// The buffer below is built with the node's columns and that one order and <b>no keys</b>, so NativeTable keys its
+		/// clustered tree on the order alone (Compiler.FindClusteringOrder falls back to the first order where there is no key).
+		/// A tree's entries are keyed, so an order that arrives partial surfaces here as the tree refusing the second of two rows
+		/// that tie, with its own <c>Duplicate key violation</c> naming no table, no column and no statement. That is what
+		/// bug-sorting-by-an-unenforced-key-column-fails was: IsOrderUnique counted a key the engine does not police. No guard is
+		/// added here on purpose - re-deriving the compile-time answer would mean asking IsOrderUnique, and so GetUniqueSort,
+		/// once per cursor open, for a condition that now has no known way to arise.
+		/// </para>
+		/// </remarks>
 		protected override void InternalOpen()
 		{
 			// TODO: Rewrite this...

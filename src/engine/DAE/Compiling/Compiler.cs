@@ -3607,10 +3607,26 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>Whether the given order tells any two rows of the given table variable apart on its own.</summary>
+		/// <remarks>
+		/// Only a key the engine actually polices answers this. An unenforced key (DAE.Enforced = "false") is a promise the
+		/// application makes that nothing checks, so two rows may share its values however the promise was meant; an order over
+		/// its columns is then not total, and EnsureOrderUnique has to complete it like any other partial order, or the sort
+		/// buffer built on it refuses the second of those rows (SortTableBase.InternalOpen). NativeTable.AccessPaths holds the
+		/// same of an unenforced key, for the same reason. Filed as bug-sorting-by-an-unenforced-key-column-fails.
+		/// </remarks>
 		public static bool IsOrderUnique(Plan plan, Schema.TableVar tableVar, Schema.Order order)
 		{
 			foreach (Schema.Key key in tableVar.Keys)
-				if (!key.IsSparse && OrderIncludesKey(plan, order, key))
+				// The tag and not Schema.Key.Enforced, deliberately, and the asymmetry with IsSparse beside it is not an
+				// oversight: key inference carries IsSparse and the key's metadata to an inherited key but drops Enforced,
+				// which then reads true on every key of a restrict, a project or a join over an unenforced one (TableNode.CopyKey,
+				// Schema.TableVar.CopyTableVar). debt-key-inference-drops-whether-a-key-is-policed owns that gap; when it lands,
+				// this reads key.Enforced again and this remark goes with it. Compiler.GetEnforced is the wrong reader here even
+				// though it understands the deprecated Storage.Enforced spelling: it rewrites the metadata it is handed, and a
+				// predicate the compiler asks repeatedly of live catalog keys must not edit them. CompileKeyDefinition has
+				// already translated the deprecated spelling by the time any key exists, so a plain read is enough.
+				if (!key.IsSparse && Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.Enforced", "true")) && OrderIncludesKey(plan, order, key))
 					return true;
 			return false;
 		}

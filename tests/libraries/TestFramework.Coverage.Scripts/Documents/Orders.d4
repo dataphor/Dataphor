@@ -113,6 +113,56 @@ TestSearchable('TestUnenforcedKey order by { U }', 'TestUnenforcedKey browse by 
 
 drop table TestUnenforcedKey;
 
+// The same declaration with the promise broken - two rows share a value in the unenforced key's columns - which is the
+// reproduction of bug-sorting-by-an-unenforced-key-column-fails. The compiler counted a key the engine does not police as
+// making an order unique (Compiler.IsOrderUnique), so a partial order over that key's columns was never completed with the
+// clustering key, and the buffer every engine-side sort materializes into - which carries that one order and no keys, so
+// its clustered tree is keyed on the order alone - refused the second of the two rows with the tree's own "Duplicate key
+// violation", naming no table, no column and no statement.
+create table TestUnenforcedKeyDuplicates in System.Temp { A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = "false" } };
+
+TestUnenforcedKeyDuplicates := table { row { 1 A, 10 U }, row { 2, 20 }, row { 3, 20 }, row { 4, 30 } };
+
+// The restriction is what takes the device's own tree out of the picture: the engine has to sort, and the sort is what
+// failed. The browse reaches the same sort for the same reason, so before the fix this comparison raised on whichever side
+// it opened first; after it both complete the order to { U asc, A asc } and agree.
+TestSearchable('(TestUnenforcedKeyDuplicates where A > 0) order by { U }', 'TestUnenforcedKeyDuplicates browse by { U }');
+
+// The plain order is served from the device's own tree, which is keyed on the order completed with the table's key, so it
+// succeeded before the fix as well and must go on succeeding.
+CheckSupported('System.Temp', 'select TestUnenforcedKeyDuplicates order by { U }');
+TestSearchable('TestUnenforcedKeyDuplicates order by { U }', 'TestUnenforcedKeyDuplicates browse by { U }');
+
+// The sequence of each arm stated outright: the tie between the two rows sharing a U value is broken by the clustering key,
+// ascending, which is what the engine says a partial order means. This is also what rules out a sort that agreed with the
+// browse by dropping the duplicate row from both - four characters, in a stated sequence. It is written out rather than
+// given to CheckCount because Count's argument grammar does not accept an order by or browse by clause.
+begin
+	var LOrder : String := '';
+	var LCursor : cursor(typeof(TestUnenforcedKeyDuplicates)) := cursor((TestUnenforcedKeyDuplicates where A > 0) order by { U });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + (A from LCursor.Select()).ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '1234' then
+		raise Error("(TestUnenforcedKeyDuplicates where A > 0) order by { U } gave the rows in the sequence " + LOrder + ", not 1234.");
+
+	LOrder := '';
+	LCursor := cursor(TestUnenforcedKeyDuplicates browse by { U });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + (A from LCursor.Select()).ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '1234' then
+		raise Error("TestUnenforcedKeyDuplicates browse by { U } gave the rows in the sequence " + LOrder + ", not 1234.");
+end;
+
+drop table TestUnenforcedKeyDuplicates;
+
 // The blocks below are the reproduction of bug-memory-device-offers-an-index-it-does-not-keep. A table in the in-memory
 // device may name the key or the declared order its rows are physically kept in, with the tag DAE.IsClustered. Where what
 // the tag named spanned more than one column, or sorted a column under a comparison other than the default, the table

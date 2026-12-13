@@ -14,6 +14,7 @@ docs/migration-notes/d4-language.md	a724d0cb8c41	A table created by `create tabl
 docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "X" }`
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
 docs/migration-notes/d4-language.md	d97ea9fab185	Six operator declarations get the characteristic they have always
+docs/migration-notes/d4-language.md	5fb1cbeb167e	A `key` clause tagged `DAE.Enforced = "false"` -
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
@@ -336,6 +337,7 @@ docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer th
 docs/migration-notes/devices-and-connections.md	a5ab42ff076e	**A statement no longer fails because the connection
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed
 docs/migration-notes/extensions-engine.md	ec454585c603	`IValueManager` has a new member, `Schema.Key FindClusteringKey(Schema.TableVar)`, beside
+docs/migration-notes/extensions-engine.md	ff21ef4d00d0	`Compiler.IsOrderUnique(Plan, Schema.TableVar, Schema.Order)` no longer answers true for
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	28612ab81578	**Asking where one piece of text occurs inside
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	e38b794ff5a6	**`SubString`, `Insert` and `Remove` over a `String` column
 docs/migration-notes/catalog-and-libraries.md	5ef99551e893	An apostrophe in an account's login name or
