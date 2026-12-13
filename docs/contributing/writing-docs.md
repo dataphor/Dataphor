@@ -53,7 +53,7 @@ The first checks every link and image reference under `docs/` and reports the on
 
 The second is the word-count cap above. The expected result is **0 over the limit**.
 
-[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs both on every push and pull request that touches `docs/`, either checker or the installed-set list below — along with a third, `tools/docs-migration-notes/check_notes.py`, which gates the shape of the migration-notes entries rather than anything about a page's links or length. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
+[`.github/workflows/docs.yml`](../../.github/workflows/docs.yml) runs both on every push and pull request that touches `docs/`, any of the three checkers it runs, or the installed-set list below. The third is `tools/docs-migration-notes/check_notes.py`, which gates the shape of the migration-notes entries rather than anything about a page's links or length; [its README](../../tools/docs-migration-notes/README.md) is where that rule lives, and it is not one of the two commands above because it checks the entries rather than the pages. It is a separate workflow from the main build, which ignores `docs/**` on purpose.
 
 Run the link check after moving, renaming or linking a page. It is also the completeness test for a documentation change: a page you added but linked from nowhere is not reported, but a link you repointed at the wrong place is.
 

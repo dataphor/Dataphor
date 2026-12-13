@@ -56,10 +56,10 @@ jobs:
       # by bare name (`import check_paths`), which works only when that folder is on sys.path - which is
       # what `discover -s <folder>` does. One run rooted at tools/ would fail on the imports.
       #
-      # `find` rather than a shell glob, deliberately: the glob form ends its loop with a `[ -e ]` test,
-      # so with no match the command substitution exits non-zero and `set -e` aborts at the assignment -
-      # the step fails, but the diagnostic below never prints. `find` exits 0 when it matches nothing,
-      # which lets the guard do its job. Do not re-derive this.
+      # `find` rather than a shell glob, deliberately: a glob that matches nothing makes the command
+      # substitution exit non-zero, so `set -e` aborts at the assignment and the `::error::` line below -
+      # the one that says what went wrong - never prints. `find` exits 0 when it matches nothing, which
+      # is what lets the guard report instead of the shell aborting.
       #
       # NOTE: a test file holding no test case is caught by the interpreter, not by this script -
       # `unittest discover` exits 5 ("NO TESTS RAN") on Python 3.12 and later, which the Ubuntu image
@@ -69,6 +69,10 @@ jobs:
       # -mindepth/-maxdepth 2 matches only a test file beside its module, which is what the bare-name
       # imports require. The fix for such a tool is to move its tests beside the module, not to widen
       # the depth.
+      # NOTE: the `test_*.py` pattern here is narrower than `unittest discover`'s own default pattern
+      # (`test*.py`), so a tool whose test file is named without the underscore - `testthing.py` - is
+      # skipped with no output at all. Name test files `test_*.py` - the rule AGENTS.md states - rather
+      # than widening this pattern, which would leave the step finding more than the documented rule.
       # NOTE: all of these tools are standard-library-only and platform-neutral, which is why this
       # Ubuntu job needs no setup step. The first tool whose tests need an installed package or Windows
       # breaks this step; give it what it needs then, not now.
@@ -84,6 +88,6 @@ jobs:
           status=0
           for folder in $folders; do
             echo "--- $folder"
-            python3 -m unittest discover -s "$folder" || status=1
+            python3 -m unittest discover -s "$folder" || { echo "::error::Tool tests failed in $folder"; status=1; }
           done
           exit $status
