@@ -3382,12 +3382,28 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// whether or not a catalog is loading, so a copied key has to be the table's own there too.
 		/// </para>
 		/// <para>
-		/// NOTE: IsSparse is left as CopyTableVar set it - the source key's flag - and that flag is not part of what the catalog
-		/// stores, because Schema.Key.EmitStatement writes a key's columns and its metadata and nothing else. So a key arriving
-		/// here sparse without a DAE.IsSparse tag would be enforced sparsely in the creating session and strictly from the next
-		/// server start on. No such key was produced by the shapes probed on 2026-12-12 (an outer join's inferred key came
-		/// through non-sparse), so this is recorded rather than handled; if one turns up, the fix is to make the sparseness part
-		/// of what is stored, not to stop compiling the constraint.
+		/// NOTE: the copied <i>orders</i> are deliberately left inherited, so what alter table will do to an order of a copied
+		/// table is the one thing such a table still answers two ways. Measured 2026-12-12 for a copy of a source declaring
+		/// order { Payload }: dropping that order is refused in the session that made the copy, with the inherited-object error
+		/// AlterTableVarNode.DropOrders raises, and succeeds after a server restart; Orders(..) reports IsInherited to match. No failure
+		/// follows, because the orders reach the stored definition either way - EmitTableVarStatement emits every order of a
+		/// create table statement, inherited or not - and the sorts they need are recorded by AttachCopiedOrderSortDependencies
+		/// below. Flipping the flag here would be one line, and it would widen what alter table accepts, which is a compatibility
+		/// surface: do it when something needs an order of a copied table to read the same before and after a restart, with a
+		/// migration-notes entry.
+		/// </para>
+		/// <para>
+		/// IsSparse goes the other way - written into the metadata rather than read from it - because the catalog stores no flag:
+		/// Schema.Key.EmitStatement writes a key's columns and its metadata and nothing else. CopyTableVar carries the source
+		/// key's flag across with no tag to match it, and the non-natural arm of an outer join infers a sparse key
+		/// (Runtime.Instructions/JoinNodes.cs, in LeftOuterJoinNode and RightOuterJoinNode), so without the tag such a key is
+		/// enforced sparsely here and strictly from the next server start on - this method's own divergence, pointing the other
+		/// way. Measured 2026-12-12 without it: create table ST from (SA left join SB by ID = BID) over two left rows that match
+		/// nothing copies both, which only a sparse key permits, and after a restart a second row with a nil BID is refused with
+		/// "The table ST already has a row with BID (&lt;no value&gt;)." A key that is not sparse has the tag removed rather than
+		/// written false, so the ordinary case stores what it always did and GetIsSparse's own default answers for it. Writing the
+		/// tag cannot make a stored table unloadable: a table every one of whose keys is sparse has no clustering key and so
+		/// cannot be created in the first place (FindClusteringOrder).
 		/// </para>
 		/// </remarks>
 		private static void MakeCopiedKeysTheTablesOwn(Plan plan, Schema.BaseTableVar tableVar)
@@ -3396,6 +3412,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 			{
 				key.IsInherited = false;
 				key.Enforced = GetEnforced(plan, key.MetaData);
+				if (key.IsSparse)
+					key.AddMetaDataTag("DAE.IsSparse", "true", false);
+				else
+					key.RemoveMetaDataTag("DAE.IsSparse");
 			}
 		}
 		

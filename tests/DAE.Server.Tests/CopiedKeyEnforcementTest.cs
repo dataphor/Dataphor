@@ -33,19 +33,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// failure, not the absence of one.
 	/// </para>
 	/// <para>
-	/// Server-free and device-free: the default in-memory device shows all three, because the omission was the engine's and had
+	/// Server-free and device-free: the default in-memory device shows all four, because the omission was the engine's and had
 	/// nothing to do with any device. What the same omission looks like on a real database - a table of one picture column,
 	/// which a SQL device identifies by no columns at all and builds no unique index for, so that it holds two identical rows
 	/// where it should hold one - is LivePGSQLDeviceTest.ACopiedKeyOfNoColumnsStillHoldsTheTableToOneRow, which needs a
 	/// PostgreSQL server.
 	/// </para>
 	/// </remarks>
-	// Not [Parallelizable]: it starts a server, and restarts it in one of the cases (see the note on TestServerInstance about
+	// Not [Parallelizable]: it starts a server, and restarts it in two of the cases (see the note on TestServerInstance about
 	// two engines in one process).
 	[TestFixture]
 	public class CopiedKeyEnforcementTest
 	{
-		/// <summary>One server for the fixture. Each case creates tables of its own, and the restart below costs the others
+		/// <summary>One server for the fixture. Each case creates tables of its own, and the restarts below cost the others
 		/// nothing: TestServerInstance connects a session per call, and what a restart loses - the rows in the in-memory
 		/// device - no case reads across another.</summary>
 		private TestServerInstance _instance;
@@ -126,17 +126,53 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// The invariant both halves above reduce to: a table created by copying an expression records the same dependencies as
 		/// the same table written out column by column. A dependency is what the loader brings in before recompiling a stored
 		/// definition, so a missing one is what the restart case dies of, and this case is the one that names the gap instead
-		/// of the symptom. The source is its own declared equivalent here - same columns, same key, same order - and the order
-		/// is in it because the sort a copied order needs is recorded by its own line of the fix.
+		/// of the symptom. The source is its own declared equivalent here - same columns, same key, same orders - and the orders
+		/// are in it because the sort a copied order needs is recorded by its own line of the fix: one order takes the type's
+		/// default sort and one carries a sort of its own, which that line records differently (the sort itself against what the
+		/// sort's own definition is built from), so one case covers both of its branches.
 		/// </summary>
 		[Test]
 		public void ACopiedTableRecordsTheSameDependenciesAsADeclaredOne()
 		{
-			_instance.ExecuteScript("create table DependencyDeclared { PID : Integer, Payload : String, key { PID }, order { Payload } };");
+			_instance.ExecuteScript("create table DependencyDeclared { PID : Integer, Payload : String, Label : String, key { PID }, order { Payload }, order { Label sort CompareText(left.value, right.value) } };");
 			_instance.ExecuteScript("create table DependencyCopied from (DependencyDeclared);");
 
 			AssertNoDependencyTheOtherLacks("General.DependencyDeclared", "General.DependencyCopied");
 			AssertNoDependencyTheOtherLacks("General.DependencyCopied", "General.DependencyDeclared");
+		}
+
+		/// <summary>
+		/// A copied key that is sparse is still sparse after a restart. A sparse key ignores the rows that carry a nil in its
+		/// columns, so any number of them may share that nil, and a strict key treats two nils as equal and permits one such row.
+		/// Schema.TableVar.CopyTableVar copies the source key's sparseness as a flag and Schema.Key.EmitStatement stores no flag,
+		/// so the statement has to write the sparseness into the key's metadata or the next server start reads the key as strict
+		/// and refuses rows the session that copied the table accepted. The source is an outer join whose join columns are named
+		/// differently, which is where a sparse key is inferred: the left rows that match nothing carry a nil in the right key's
+		/// column, and two of them are copied here - which only a sparse key permits.
+		/// </summary>
+		[Test]
+		public void ACopiedSparseKeyIsStillSparseAfterARestart()
+		{
+			_instance.ExecuteScript
+			(
+				"create table SparseKeyLeft { ID : Integer, Name : String, key { ID } };"
+					+ " create table SparseKeyRight { RID : Integer, Note : String, key { RID } };"
+					+ " insert row { 1 ID, 'a' Name } into SparseKeyLeft;"
+					+ " insert row { 2 ID, 'b' Name } into SparseKeyLeft;"
+					+ " create table SparseKeyCopy from (SparseKeyLeft left join SparseKeyRight by ID = RID);"
+			);
+			Assert.That(_instance.Evaluate("Count(SparseKeyCopy)"), Is.EqualTo(2), "the copy did not take both of the rows only its sparse key permits");
+
+			_instance.Server.Stop();
+			_instance.Server.Start();
+
+			_instance.ExecuteScript("insert row { 1 ID, 'a' Name, nil RID, nil Note } into SparseKeyCopy;");
+			Assert.That
+			(
+				() => _instance.ExecuteScript("insert row { 2 ID, 'b' Name, nil RID, nil Note } into SparseKeyCopy;"),
+				Throws.Nothing,
+				"a second row sharing the nil in the copied key's column was refused after the restart, so the key was read as strict"
+			);
 		}
 
 		/// <summary>Fails naming the dependencies <paramref name="left"/> records and <paramref name="right"/> does not.</summary>
