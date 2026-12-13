@@ -829,8 +829,31 @@ begin
 			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})" }},
 			// T-SQL's int maximum for "the rest of the value", as System.SubString(System.String, System.Integer) above.
 			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 2147483647)" }},
-			create operator SQLDevice.Pos(System.String, SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "PatIndex('%' + {{0}} + '%', {{1}}) - 1" }},
-			create operator SQLDevice.IndexOf(SQLDevice.SQLText, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "PatIndex('%' + {{1}} + '%', {{0}}) - 1" }},
+			// A literal search, not a pattern match. These two used to be PatIndex('%' + <pattern> + '%', <value>), and PATINDEX
+			// takes a pattern: inside it % means any run of characters, _ any one character and [..] any one of these, so a
+			// pattern carrying one of the three searched for something else. Measured 2026-12-13 on SQL Server 2016 LocalDB over
+			// an ntext column holding 'orderXid here': PatIndex answered 0 - a match at the start - for each of 'order_id', '%'
+			// and '[o]rder', where the engine's plain substring search answers -1, and both forms answer 9 for 'here'. CharIndex
+			// is a literal search, takes no pattern, and is what this device's System.String maps already use through MSSQLPos
+			// and MSSQLIndexOf.
+			// The cast to nvarchar(max) is required and buys silence: CharIndex does accept an ntext argument, but SQL Server
+			// converts it to nvarchar(4000) first and says nothing. Measured on a 5,006-character value whose needle starts at
+			// character 5,001: uncast CharIndex answered 0 - not found - and over the cast it answered 5001, which is what
+			// PATINDEX answered uncast. So without the cast this would trade a wrong answer for long patterns for a wrong answer
+			// on long values. Same spelling as SQLDevice.SQLText.ReadValue and SQLDevice.Length above; keep the three identical.
+			// The empty-pattern arm keeps today's answer rather than deciding it. CharIndex('', x) is 0, so without the arm these
+			// maps would answer -1 for an empty pattern where they answer 0 today; which of the two is the specification is the
+			// ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for - the engine's -1 is deliberate
+			// and the device-coverage corpus's check 722 records 0 - so this leaves it where it is and lets that ruling move it.
+			// The test is DataLength(...) = 0 and not = '' because T-SQL compares character strings blank-padded, so a pattern of
+			// nothing but blanks compares equal to '': that is the defect MSSQLPos's own NOTE records. Measured with this arm, a
+			// pattern of one blank answers 8 over the value above, which is the engine's answer.
+			// The cast is not materially slower than the pattern match it replaces, so escaping %, _ and [ inside the pattern was
+			// not worth its complexity: on 2,000 rows of 20,006-character values with the needle at the end - the worst case for
+			// both, both scanning the whole value - PATINDEX took 6,857 ms and 6,930 ms over two runs and CharIndex over the cast
+			// took 7,461 ms and 7,066 ms.
+			create operator SQLDevice.Pos(System.String, SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when DataLength({{0}}) = 0 then 1 else CharIndex({{0}}, cast({{1}} as nvarchar(max))) end - 1)" }},
+			create operator SQLDevice.IndexOf(SQLDevice.SQLText, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when DataLength({{1}}) = 0 then 1 else CharIndex({{1}}, cast({{0}} as nvarchar(max))) end - 1)" }},
            	
             create type System.UserID static tags {{ DAE.IsSystem = "true" }},
 		    create operator System.UserID(System.String) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 

@@ -1033,6 +1033,174 @@ end;
 			}
 		}
 
+		/// <summary>The table the text-search case below writes, on the device under test.</summary>
+		private const string TextSearchTableName = "TextSearchTest";
+
+		/// <summary>
+		/// Its unbounded text column - a D4 SQLDevice.SQLText, which this device declares as an ntext. The type matters to
+		/// the case: the two operators asked below are mapped over SQLDevice.SQLText and not over String, so a String
+		/// column would reach different maps entirely.
+		/// </summary>
+		private const string TextSearchColumnName = "Note";
+
+		/// <summary>The name the case gives the computed column it reads back.</summary>
+		private const string TextSearchResultColumnName = "R";
+
+		/// <summary>The values the text-search case searches in, each with the patterns asked of it.</summary>
+		/// <remarks>
+		/// <para>
+		/// Row 1 is the reproduction: its patterns are the three characters PATINDEX reads as wildcards - an underscore
+		/// inside a word and alone, a bare percent sign, and a bracketed character class - beside a plain word that was
+		/// always found correctly and a single blank. The blank is what tells a DataLength test from an = '' test: T-SQL
+		/// compares character strings blank-padded, so a pattern of nothing but blanks compares equal to '', and an
+		/// empty-pattern arm written that way would answer 0 for it instead of finding the blank.
+		/// </para>
+		/// <para>
+		/// Row 2 is the long value, and it is here for the cast to nvarchar(max) in both maps: CharIndex accepts an ntext
+		/// argument but SQL Server silently converts it to nvarchar(4000) first, so over an uncast column the needle at
+		/// character 5,001 of this value is not found at all.
+		/// </para>
+		/// <para>
+		/// The empty pattern is deliberately absent. These two answer 0 for it on this device and -1 in the engine, and
+		/// which of the two is the specification is the ruling
+		/// tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for - the engine's -1 is deliberate and
+		/// the corpus's check 722 records 0 - so a case comparing the two would decide it. The maps keep that answer as it
+		/// was; the same omission is in <see cref="CharacterCountExpressions"/> above, for the same reason.
+		/// </para>
+		/// </remarks>
+		private static readonly (int Id, string Value, string[] Patterns)[] TextSearchRows =
+		[
+			(1, "orderXid here", ["order_id", "_", "%", "[o]rder", "here", " "]),
+			(2, new String('a', 5000) + "needle", ["needle"])
+		];
+
+		/// <summary>
+		/// The two expressions the text-search case asks of one value and pattern, as format strings whose {0} is either the
+		/// column name - which makes the answer the device's - or the value written as a literal, which makes it the
+		/// engine's.
+		/// </summary>
+		/// <remarks>
+		/// Both names are library-qualified, and that is what makes this case reach the maps it is about. Unqualified, in a
+		/// session whose current library does not require SQLDevice, Pos and IndexOf resolve to the System signatures over
+		/// String and the compiler inserts the narrowing conversion - the plan reads .System.Pos('..',
+		/// .SQLDevice.SQLText.ReadValue(.Note)) - so the device translates the String maps over the read accessor instead,
+		/// and those were never wrong. Measured 2026-12-13 with ShowPlan over this very table. SQLDevice.Pos(String,
+		/// SQLText) and SQLDevice.IndexOf(SQLText, String) are the signatures the device maps and the ones the golden
+		/// corpus records, its own library requiring SQLDevice; naming them here asks for the same two.
+		/// </remarks>
+		private static IEnumerable<string> TextSearchExpressions(string pattern)
+		{
+			yield return String.Format("SQLDevice.Pos(\"{0}\", {{0}})", pattern);
+			yield return String.Format("SQLDevice.IndexOf({{0}}, \"{0}\")", pattern);
+		}
+
+		/// <summary>Creates the text-search table, one unbounded text column, and writes its rows.</summary>
+		private static string TextSearchTableCreation()
+		{
+			var rows = new List<string>();
+			foreach (var row in TextSearchRows)
+				rows.Add(String.Format("row {{ {0} ID, SQLDevice.SQLText(\"{1}\") {2} }}", row.Id, row.Value, TextSearchColumnName));
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : SQLDevice.SQLText, key {{ ID }} }};\r\n" +
+						"insert table {{ {4} }} into {1};\r\n",
+					DeviceLibraryName,
+					TextSearchTableName,
+					DeviceUnderTestName,
+					TextSearchColumnName,
+					String.Join(", ", rows)
+				);
+		}
+
+		/// <summary>
+		/// Asking where one piece of text occurs inside an unbounded text column returns, from the server, what the engine
+		/// returns for the same pattern and the same value: both Pos and IndexOf over a SQLDevice.SQLText column.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reproduction of bug-mssql-device-text-search-matches-wildcards. These two maps were written around T-SQL's
+		/// PATINDEX, which takes a pattern rather than a piece of text, and the caller's text went into that pattern
+		/// unescaped: a search for anything containing %, _ or [ searched for something else and reported a match at
+		/// position 0 where the engine's plain substring search answers -1. They use CharIndex over a cast to
+		/// nvarchar(max) now - the same cast SQLDevice.SQLText.ReadValue and SQLDevice.Length carry, and for the same
+		/// reason, which row 2 of <see cref="TextSearchRows"/> is here to show.
+		/// </para>
+		/// <para>
+		/// It asserts nothing of its own about what the answers should be, so it is not a second oracle beside the corpus:
+		/// each expectation is read from the engine at run time by applying the same operator to the same value written as
+		/// a literal, which a literal makes the engine evaluate. The corpus has no check over either of these two
+		/// signatures - its Pos and IndexOf checks are over String and IString - so no recorded expectation is at stake.
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, and the pair is the guard rather than either half, as for
+		/// Query.Extend.Guid and Query.Extend.Time: the Query.Extend.TextSearch case of
+		/// <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that the device really does push both operators into the
+		/// server, without which a device that quietly left one to the engine would pass this case against itself.
+		/// </para>
+		/// <para>
+		/// The projection in the shape is load-bearing, not tidiness: a row extractor over a table that still carries the
+		/// SQLDevice.SQLText column makes the device refuse the plan outright - it supports no equality comparison for
+		/// that type - and the plan then splits, with the restriction left to the engine, which is a case that would prove
+		/// nothing about the device. Projecting onto the key and the computed column drops the text column before the row
+		/// is picked, so what the device is asked for is a plan it supports.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryTextSearchOverAnUnboundedColumnReturnsWhatTheEngineReturns()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("search inside an unbounded text column through a SQL Server device"));
+
+			_instance.ExecuteScript(TextSearchTableCreation());
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var row in TextSearchRows)
+					foreach (string pattern in row.Patterns)
+						foreach (string expression in TextSearchExpressions(pattern))
+						{
+							object fromDevice =
+								_instance.Evaluate
+								(
+									String.Format
+									(
+										"({1}.{2} add {{ {4} {0} }} over {{ ID, {0} }})[{3} by {{ ID }}].{0}",
+										TextSearchResultColumnName,
+										DeviceLibraryName,
+										TextSearchTableName,
+										row.Id,
+										String.Format(expression, TextSearchColumnName)
+									)
+								);
+							object fromEngine = _instance.Evaluate(String.Format(expression, "\"" + row.Value + "\""));
+							if (!Equals(fromDevice, fromEngine))
+								disagreements.Add
+								(
+									String.Format
+									(
+										"{0} over row {1}: the device returned \"{2}\" where the engine returns \"{3}\".",
+										String.Format(expression, TextSearchColumnName),
+										row.Id,
+										fromDevice,
+										fromEngine
+									)
+								);
+						}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a search inside an unbounded text column returned something the engine does not return for the same pattern"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, TextSearchTableName));
+			}
+		}
+
 		/// <summary>
 		/// The second database this pass puts a device's tables in: the same server, created with a case-sensitive collation.
 		/// </summary>

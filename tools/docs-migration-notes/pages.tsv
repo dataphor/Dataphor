@@ -329,3 +329,4 @@ docs/migration-notes/devices-and-connections.md	d3939fa9b464	**A statement whose
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going
 docs/migration-notes/devices-and-connections.md	a5ab42ff076e	**A statement no longer fails because the connection
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	28612ab81578	**Asking where one piece of text occurs inside

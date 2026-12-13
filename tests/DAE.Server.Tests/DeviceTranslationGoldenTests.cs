@@ -586,6 +586,17 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			// has to cast first - an arm of bug-mssql-device-counts-bytes-where-d4-counts-characters that the live fixture
 			// cannot reach, a row extractor over a table holding such a column being a plan no SQL device supports.
 			new TranslationCase("Query.Extend.TextRead", TranslationCaseKind.Query, "TextColumn add { (Note).ReadValue() S, SQLDevice.Length(Note) L }"),
+			// Asking where one piece of text occurs inside an unbounded text column, both ways round: the two operators a SQL
+			// device maps over that type rather than over a String. What this case can pin is only that the device really does
+			// push both of them into the server - it cannot say the answer is right, the corpus being shared with the
+			// PostgreSQL device, which maps these two onto position() where the SQL Server device maps them onto CharIndex. That
+			// is the pairing Query.Extend.Time and Query.Extend.Guid already rely on: the live fixture's
+			// EveryTextSearchOverAnUnboundedColumnReturnsWhatTheEngineReturns says the pushed-down expression answers what the
+			// engine answers, and without this half a device that quietly left either operator to the engine would pass that case
+			// against itself. The pattern carries an underscore because that is the defect it was added for
+			// (bug-mssql-device-text-search-matches-wildcards): the SQL Server device used PATINDEX, to which _ means any one
+			// character, so this file records whether a pattern reaches the server as a literal or as a pattern.
+			new TranslationCase("Query.Extend.TextSearch", TranslationCaseKind.Query, "TextColumn add { Pos(\"x_y\", Note) P, IndexOf(Note, \"x_y\") I }"),
 			// All six maps a SQL device registers over a D4 Guid, in the one shape that reaches every one of them: the
 			// three that render a Guid as text and the three that make a Guid out of text. The pair this makes with the
 			// live fixture's EveryGuidMapAnswersWhatTheEngineAnswers is the guard rather than either half, for the reason
