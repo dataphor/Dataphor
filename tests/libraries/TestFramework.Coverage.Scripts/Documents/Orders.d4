@@ -320,3 +320,34 @@ CheckCount('TestAlterDropOrder', 3);
 TestSearchable('TestAlterDropOrder order by { B }', 'TestAlterDropOrder browse by { B }');
 
 drop table TestAlterDropOrder;
+
+// Both of those alterations over a column the engine does not carry as a plain value. A row-valued column is handed out of a
+// row as a value object rather than as the thing stored, so reading one out of the table and putting it back travels a
+// different path through the copy than every column above does - Row's indexer, and the branch of CopyTo that takes a value
+// object. The four blocks above would all pass with that path broken, which is what this one is here for; it is a
+// characterization of that path rather than the reproduction of anything found wrong in it.
+create table TestAlterRowValuedColumn in System.Temp { A : Byte, B : Byte, C : Byte, R : row { X : Integer, Y : String }, key { A } };
+
+insert table { row { 1 A, 30 B, 3 C, row { 10 X, 'ten' Y } R } } into TestAlterRowValuedColumn;
+insert table { row { 2 A, 10 B, 1 C, row { 20 X, 'twenty' Y } R } } into TestAlterRowValuedColumn;
+insert table { row { 3 A, 20 B, 2 C, row { 30 X, 'thirty' Y } R } } into TestAlterRowValuedColumn;
+
+// A tree built and filled for an added order reads every row of the table out to fill it.
+alter table TestAlterRowValuedColumn { create order { B } };
+
+CheckCount('TestAlterRowValuedColumn', 3);
+CheckSupported('System.Temp', 'select TestAlterRowValuedColumn order by { B }');
+TestSearchable('TestAlterRowValuedColumn order by { B }', 'TestAlterRowValuedColumn browse by { B }');
+if (X from TestAlterRowValuedColumn[2].R) <> 20 then
+	raise Error('Adding an order to a table in memory did not keep the value of a row-valued column.');
+
+// And the rebuild, which reads every row out, drops every tree - the one just built among them - and puts the rows back.
+alter table TestAlterRowValuedColumn { create order { C } tags { DAE.IsClustered = "true" } };
+
+CheckCount('TestAlterRowValuedColumn', 3);
+CheckSupported('System.Temp', 'select TestAlterRowValuedColumn order by { B }');
+TestSearchable('TestAlterRowValuedColumn order by { B }', 'TestAlterRowValuedColumn browse by { B }');
+if (Y from TestAlterRowValuedColumn[3].R) <> 'thirty' then
+	raise Error('Rebuilding a table in memory did not keep the value of a row-valued column.');
+
+drop table TestAlterRowValuedColumn;

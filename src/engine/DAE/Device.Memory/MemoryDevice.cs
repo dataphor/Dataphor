@@ -552,6 +552,12 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				// and orders, then created ones - and only the last of those calls comes after the catalog has both the drops
 				// and the creates, so the reconciliation is asked for on each of them rather than gated on what this group
 				// carries. The earlier calls derive the orders, find them the ones the trees were built from, and do nothing.
+				// NOTE: a table variable tagged Storage.Scope = "Session" or "Process" has a native table per session or per
+				// process while the variable itself is one catalog object any of them can alter, so this brings only the
+				// executing one's copy into step and another's goes on keeping the trees it was built with. Measured 2026-12-13
+				// over two processes of one session: the process that ran the alteration read in the added order and the other
+				// failed with "keeps no access path that can be read in". The DropTableNode arm below reaches no further, and
+				// no shipped library or sample carries the tag; filed as bug-altering-a-memory-table-reaches-one-process.
 				Schema.TableVar tableVar = ((AlterTableNode)planNode).TableVar;
 				NativeTables tables = GetTables(tableVar.Scope);
 				lock (tables)
