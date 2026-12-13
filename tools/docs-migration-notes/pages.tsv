@@ -327,3 +327,4 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	a
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	2628c547042d	Writing to a table a PostgreSQL device adopted from
 docs/migration-notes/devices-and-connections.md	d3939fa9b464	**A statement whose transaction a SQL Server has
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going
+docs/migration-notes/extensions-engine.md	8a1aeccd8b72	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` that

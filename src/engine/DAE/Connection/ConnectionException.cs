@@ -85,48 +85,25 @@ namespace Alphora.Dataphor.DAE.Connection
 		public ConnectionException(Codes errorCode, ErrorSeverity severity, Exception innerException) : base(_resourceManager, (int)errorCode, severity, innerException, null) {}
 		public ConnectionException(Codes errorCode, ErrorSeverity severity, Exception innerException, params object[] paramsValue) : base(_resourceManager, (int)errorCode, severity, innerException, paramsValue) {}
 
-		public ConnectionException(Codes errorCode, string statement) : base(_resourceManager, (int)errorCode, ErrorSeverity.Application, null, null) 
-		{
-			_statement = statement;
-		}
-
-		public ConnectionException(Codes errorCode, string statement, params object[] paramsValue) : base(_resourceManager, (int)errorCode, ErrorSeverity.Application, null, paramsValue) 
-		{
-			_statement = statement;
-		}
-		
-		public ConnectionException(Codes errorCode, Exception innerException, string statement) : base(_resourceManager, (int)errorCode, ErrorSeverity.Application, innerException, null) 
-		{
-			_statement = statement;
-		}
-		
-		public ConnectionException(Codes errorCode, Exception innerException, string statement, params object[] paramsValue) : base(_resourceManager, (int)errorCode, ErrorSeverity.Application, innerException, paramsValue) 
-		{
-			_statement = statement;
-		}
-		
-		public ConnectionException(Codes errorCode, ErrorSeverity severity, string statement) : base(_resourceManager, (int)errorCode, severity, null, null) 
-		{
-			_statement = statement;
-		}
-		
-		public ConnectionException(Codes errorCode, ErrorSeverity severity, string statement, params object[] paramsValue) : base(_resourceManager, (int)errorCode, severity, null, paramsValue) 
-		{
-			_statement = statement;
-		}
-		
+		// NOTE: this is the one statement-taking constructor left; the other seven were removed because each was
+		// ambiguous with the message-parameter constructor beside it, so a call passing a bare string filed it away
+		// as the failed SQL statement and rendered the message with its placeholder still in it. This one is kept
+		// because a custom connection class carries a statement by overriding InternalWrapException, which calls
+		// exactly this overload; removing it would not fail to compile, it would silently re-bind to the params
+		// overload and drop the statement. It is still ambiguous with (Codes, ErrorSeverity, Exception,
+		// params object[]) - a caller meaning a single message parameter gets the statement instead - but that
+		// needs a severity, an inner exception and a one-parameter message together, a combination nothing raises.
 		public ConnectionException(Codes errorCode, ErrorSeverity severity, Exception innerException, string statement) : base(_resourceManager, (int)errorCode, severity, innerException, null) 
-		{
-			_statement = statement;
-		}
-		
-		public ConnectionException(Codes errorCode, ErrorSeverity severity, Exception innerException, string statement, params object[] paramsValue) : base(_resourceManager, (int)errorCode, severity, innerException, paramsValue) 
 		{
 			_statement = statement;
 		}
 		
 		protected ConnectionException(ResourceManager resourceManager, int errorCode, ErrorSeverity severity, Exception innerException, params object[] paramsValue) : base(resourceManager, errorCode, severity, innerException, paramsValue) {}
 		
+		// NOTE: nothing reads this Statement value back - this class has no (SerializationInfo, StreamingContext)
+		// constructor, unlike its sibling exception classes, and .NET 10 has no BinaryFormatter, so the write is
+		// unreachable rather than wrong. The live path across the client protocol is DataphorFaultUtility, which
+		// carries the statement through the seven-argument constructor below.
 		public override void GetObjectData(System.Runtime.Serialization.SerializationInfo info, System.Runtime.Serialization.StreamingContext context)
 		{
 			base.GetObjectData(info, context);
@@ -138,7 +115,7 @@ namespace Alphora.Dataphor.DAE.Connection
 		
 		public override string GetDetails()
 		{
-			if (_statement != String.Empty)
+			if (!String.IsNullOrEmpty(_statement))
 				return String.Format(@"Exceptions occurred while executing SQL command: ""{0}""", _statement);
 				
 			return base.GetDetails();
