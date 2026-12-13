@@ -542,7 +542,26 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			}
 			else if (planNode is AlterTableNode)
 			{
-				// TODO: Memory device alter table support
+				// An alteration that adds or drops a key or an order changes which orders the table variable offers, and so
+				// which trees a table of it keeps (NativeTable.AccessPaths). The catalog half of the alteration is already in
+				// the table variable by the time it reaches the device, so the table is asked to derive its trees again and
+				// bring itself back into step, keeping its rows. Without this the device went on offering what the variable
+				// says while the table kept what it said before, and a read in an added order found no tree for the access
+				// path its plan claimed.
+				// AlterTableNode.InternalExecute calls the device once per group of alterations - columns, then dropped keys
+				// and orders, then created ones - and only the last of those calls comes after the catalog has both the drops
+				// and the creates, so the reconciliation is asked for on each of them rather than gated on what this group
+				// carries. The earlier calls derive the orders, find them the ones the trees were built from, and do nothing.
+				Schema.TableVar tableVar = ((AlterTableNode)planNode).TableVar;
+				NativeTables tables = GetTables(tableVar.Scope);
+				lock (tables)
+				{
+					// Nothing to bring into step where the table has not been touched yet: there is no NativeTable, and the one
+					// built when it is first touched is built from the altered table variable.
+					int tableIndex = tables.IndexOf(tableVar);
+					if (tableIndex >= 0)
+						tables[tableIndex].Reconcile(program.ValueManager);
+				}
 				return null;
 			}
 			else if (planNode is DropTableNode)

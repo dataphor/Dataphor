@@ -243,3 +243,80 @@ TestSearchable('TestOrderOnTheKey order by { A }', 'TestOrderOnTheKey browse by 
 CheckCount('TestOrderOnTheKey where A = 1', 1);
 
 drop table TestOrderOnTheKey;
+
+// The blocks below are the reproduction of bug-altering-a-memory-table-leaves-its-indexes-behind. A table in the in-memory
+// device keeps one tree per order it can be read in, and those trees are derived from the table variable when the table is
+// first touched. An `alter table` that added a key or an order afterwards changed the variable and left the trees as they
+// were: the device went on offering what the variable now said, and a read in the added order stopped with "Index was
+// outside the bounds of the array" - naming no table, no order and nothing a reader could act on - for the life of the
+// server process. The alteration now brings the trees back into step with the variable, keeping the rows.
+//
+// Each read below has to be compiled after the alteration to reach any of this: one compiled before it was planned against
+// the table variable as it then was, so the engine sorts for the order itself and nothing goes wrong. CheckSupported,
+// TestSearchable and CheckCount each compile the expression they are handed, so every read here is one compiled after the
+// alteration by construction.
+
+// An order added to a table that already holds rows.
+create table TestAlterCreateOrder in System.Temp { A : Byte, B : Byte, key { A } };
+
+TestAlterCreateOrder := table { row { 1 A, 30 B }, row { 2, 10 }, row { 3, 20 } };
+
+alter table TestAlterCreateOrder { create order { B } };
+
+// The rows survived the alteration, and the tree built for the added order holds every one of them.
+CheckCount('TestAlterCreateOrder', 3);
+CheckSupported('System.Temp', 'select TestAlterCreateOrder order by { B }');
+TestSearchable('TestAlterCreateOrder order by { B }', 'TestAlterCreateOrder browse by { B }');
+
+// A row inserted afterwards reaches the new tree too, which is the other half of a tree built from the rows a table
+// already held: from here on it is maintained like every other tree of the table.
+insert table { row { 4 A, 15 B } } into TestAlterCreateOrder;
+TestSearchable('TestAlterCreateOrder order by { B }', 'TestAlterCreateOrder browse by { B }');
+
+drop table TestAlterCreateOrder;
+
+// A key added to a table that already holds rows. A key is an access path of the table as a declared order is, and reaches
+// the device through the same node.
+create table TestAlterCreateKey in System.Temp { A : Byte, B : Byte, key { A } };
+
+TestAlterCreateKey := table { row { 1 A, 30 B }, row { 2, 10 }, row { 3, 20 } };
+
+alter table TestAlterCreateKey { create key { B } };
+
+CheckCount('TestAlterCreateKey', 3);
+CheckSupported('System.Temp', 'select TestAlterCreateKey order by { B }');
+TestSearchable('TestAlterCreateKey order by { B }', 'TestAlterCreateKey browse by { B }');
+
+drop table TestAlterCreateKey;
+
+// An order added as the one the table's rows are physically kept in, with DAE.IsClustered. The clustered tree holds the
+// rows and its two row types are derived from its key, so this is not a tree added beside the others but every tree of the
+// table rebuilt from the rows it holds.
+create table TestAlterCreateClusteredOrder in System.Temp { A : Byte, B : Byte, key { A } };
+
+TestAlterCreateClusteredOrder := table { row { 1 A, 30 B }, row { 2, 10 }, row { 3, 20 } };
+
+alter table TestAlterCreateClusteredOrder { create order { B } tags { DAE.IsClustered = "true" } };
+
+CheckCount('TestAlterCreateClusteredOrder', 3);
+// The table's own key still finds a row, which is the rebuilt clustered tree answering rather than the one it replaced.
+CheckCount('TestAlterCreateClusteredOrder where A = 2', 1);
+CheckSupported('System.Temp', 'select TestAlterCreateClusteredOrder order by { B }');
+TestSearchable('TestAlterCreateClusteredOrder order by { B }', 'TestAlterCreateClusteredOrder browse by { B }');
+
+drop table TestAlterCreateClusteredOrder;
+
+// An order dropped from a table that already holds rows - the mirror of the three above, and the half this could silently
+// get wrong, by dropping a tree the table is still read through. The table can still be read in that order, from the
+// engine's own sort now rather than from a tree, so there is no CheckSupported beside it: the device is no longer expected
+// to offer that access path.
+create table TestAlterDropOrder in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+
+TestAlterDropOrder := table { row { 1 A, 30 B }, row { 2, 10 }, row { 3, 20 } };
+
+alter table TestAlterDropOrder { drop order { B } };
+
+CheckCount('TestAlterDropOrder', 3);
+TestSearchable('TestAlterDropOrder order by { B }', 'TestAlterDropOrder browse by { B }');
+
+drop table TestAlterDropOrder;

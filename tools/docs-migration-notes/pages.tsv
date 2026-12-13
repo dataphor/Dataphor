@@ -339,3 +339,4 @@ docs/migration-notes/extensions-engine.md	ec454585c603	`IValueManager` has a new
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	28612ab81578	**Asking where one piece of text occurs inside
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	e38b794ff5a6	**`SubString`, `Insert` and `Remove` over a `String` column
 docs/migration-notes/catalog-and-libraries.md	5ef99551e893	An apostrophe in an account's login name or
+docs/migration-notes/d4-language/tables-in-memory.md	125de586df46	A table on the in-memory device (`System.Temp`, or

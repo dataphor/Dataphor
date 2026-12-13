@@ -709,8 +709,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// </para>
 		/// <para>
 		/// Columns are the one part of the definition that cannot have moved - the memory device refuses an alteration that
-		/// creates or drops one (MemoryDevice.InternalPrepare) - which is why <see cref="TableType"/> and <see cref="RowType"/>
-		/// are left alone except where the whole table is rebuilt.
+		/// creates or drops one (MemoryDevice.InternalPrepare), and the engine refuses one that changes a column's type for
+		/// any device (AlterTableVarNode.AlterColumns) - which is why <see cref="TableType"/> and <see cref="RowType"/> are
+		/// left alone except where the whole table is rebuilt.
 		/// </para>
 		/// </remarks>
 		// NOTE: the memory device's own rollback is a no-op - the engine's undo log drives it, see the accepted-tradeoff NOTE
@@ -762,8 +763,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 		/// <summary>Reads the rows out, builds every tree afresh from the table variable, and puts the rows back.</summary>
 		/// <remarks>
-		/// The rows are copied rather than read in place, because the trees that own the values they read are the trees being
-		/// dropped. Call with the write lock held.
+		/// Every row is read out before anything is dropped, because <see cref="ForEachRow"/> disposes each row once its call
+		/// returns and reads it from the very trees this drops. Call with the write lock held.
 		/// </remarks>
 		private void InternalRebuild(IValueManager manager)
 		{
@@ -792,8 +793,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		}
 
 		/// <summary>
-		/// Calls back for each row of the table, read out of the clustered tree as a row that does not own its values - they
-		/// belong to that tree, and the row is disposed after the call. Call with the lock held.
+		/// Calls back for each row of the table, read out of the clustered tree. The row is disposed once the call returns, so a
+		/// caller that keeps a row past it keeps a copy of its own. Call with the lock held.
 		/// </summary>
 		/// <remarks>
 		/// The rows are read from the clustered tree's own chain of data nodes rather than through a <see cref="Scan"/>, because
@@ -807,11 +808,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				NativeRowTreeDataNode dataNode = (NativeRowTreeDataNode)node;
 				for (int entryNumber = 0; entryNumber < dataNode.EntryCount; entryNumber++)
 				{
+					// The clustered tree holds each row as a key and a data row and owns the values of both; the wrappers over
+					// them here do not, because the NativeRow constructor of Row leaves them unowned. Copying out of them gives
+					// this row values of its own - CopyTo copies, whoever owns the source - which its Dispose then frees.
 					Row row = new Row(manager, RowType);
 					try
 					{
-						// The clustered tree holds each row as a key and a data row, and owns the values of both
-						row.ValuesOwned = false;
 						using (Row key = new Row(manager, ClusteredIndex.KeyRowType, dataNode.Keys[entryNumber]))
 							key.CopyTo(row);
 						using (Row data = new Row(manager, ClusteredIndex.DataRowType, dataNode.Rows[entryNumber]))
