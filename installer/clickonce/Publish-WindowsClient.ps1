@@ -339,10 +339,16 @@ function Copy-LicenceFilesToPayload
 		carries - the client needs no catalog store and no server-side library. That is deliberate and harmless: it
 		tells a reader about components this deployment does not carry, which is better than leaving out one it does.
 
-		NOTE: the install image derives the two runtime-pack notices the same way, in MSBuild, in
-		installer\image\InstallImage.csproj - the same rule in two languages, because the two deployments are built by
-		different machinery and neither can call the other. If a third consumer ever needs it, move the rule somewhere
-		all of them can read rather than writing it a third time.
+		NOTE: the install image publishes the same two notices, in MSBuild, in installer\image\InstallImage.csproj -
+		the same rule in two languages, because the two deployments are built by different machinery and neither can
+		call the other. The two halves no longer find the pack the same way, and deliberately: since
+		bug-installer-build-cannot-find-the-runtime-notice-in-ci the image asks the SDK where it resolved each shared
+		framework to, because an MSBuild evaluation there cannot count on knowing the packages folder at all. This
+		script can know it - it reads NuGetPackageRoot out of a restored project in a process of its own, and throws
+		naming the path when that comes back empty - so joining the folder to the pack's id and version is still sound
+		here. What it is not is future-proof: an SDK that resolved a runtime pack outside the packages folder would
+		break this half and not that one, and the image project's way is then the one to copy. If a third consumer ever
+		needs the rule, move it somewhere all of them can read rather than writing it a third time.
 	#>
 	param ([string] $PayloadPath)
 

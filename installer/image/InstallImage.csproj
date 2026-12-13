@@ -174,19 +174,18 @@
            Text="DataphorImageDir '$(DataphorImageDir)' must be a folder inside '$(_DataphorImageRoot)'; the image step deletes files there and refuses to work anywhere else." />
     <PropertyGroup>
       <_DataphorImageBinDir>$(_DataphorImageDirFull)bin\</_DataphorImageBinDir>
-      <!-- The global properties the build of every shipped program carries; _DataphorGetImagePrograms says what each is for. -->
-      <_DataphorImagePublishProperties>Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=true;SatelliteResourceLanguages=en</_DataphorImagePublishProperties>
+      <!-- The global properties the build of every shipped program carries, PublishDir among them. Written once because both calls in _DataphorGetImagePrograms have to pass the identical set; that target says what each property is for, and why identical. -->
+      <_DataphorImagePublishProperties>Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=true;SatelliteResourceLanguages=en;PublishDir=$(_DataphorImageBinDir)</_DataphorImagePublishProperties>
     </PropertyGroup>
   </Target>
 
   <!--
     Builds every program with the publish settings and collects what the image is made of - the file list, and where the
     SDK resolved each shared framework to - without letting any of them write the image folder: GetDataphorImageItems (in
-    the root Directory.Build.targets) returns the files a
-    self-contained publish of that program would produce, and _DataphorComputeImage below merges the seven lists and copies
-    them. Publishing the seven into one folder also works - it is what was first measured - but each publish then overwrites
-    what the one before it put there, and of the files two shared frameworks both ship (see _DataphorComputeImage) the image
-    would keep whichever copy ran last. Merging the lists before anything is copied makes the result independent of the order
+    the root Directory.Build.targets) returns the files a self-contained publish of that program would produce, and
+    _DataphorComputeImage below merges the seven lists and copies them. Publishing the seven into one folder also works - it
+    is what was first measured - but each publish then overwrites what the one before it put there, and of the files two
+    shared frameworks both ship (see _DataphorComputeImage) the image would keep whichever copy ran last. Merging the lists before anything is copied makes the result independent of the order
     the programs are listed in, which the publish route could only have been checked for after the fact.
 
     All seven share one bin\ because each keeps its own .deps.json and .runtimeconfig.json and they share one set of framework
@@ -223,7 +222,7 @@
     <MSBuild Projects="@(DataphorImageProgram)"
              Targets="GetDataphorImageItems"
              BuildInParallel="false"
-             Properties="$(_DataphorImagePublishProperties);PublishDir=$(_DataphorImageBinDir)">
+             Properties="$(_DataphorImagePublishProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="_DataphorImagePublishedFile" />
     </MSBuild>
 
@@ -233,14 +232,16 @@
       item per framework reference, carrying RuntimePackName, RuntimePackVersion and RuntimePackPath - an absolute path to
       the pack root, which is where a pack's THIRD-PARTY-NOTICES.TXT sits.
 
-      The Properties string has to stay character-for-character the one above. Identical global properties are what make
-      both calls share one evaluation of each program, so this call finds everything the first already built and only hands
-      items back; a string differing by one character would build all seven programs a second time.
+      Both calls pass $(_DataphorImagePublishProperties) and nothing besides, which is why that is one property rather
+      than two spelled-out strings: identical global properties are what make the two calls share one evaluation of each
+      program, so this call finds everything the first already built and only hands items back. A set differing by one
+      character would build all seven programs a second time; as it is, this call costs nothing measurable - 16.6 s for the
+      first call alone against 16.7 s for both, from the same never-restored state (measured 2026-12-12).
     -->
     <MSBuild Projects="@(DataphorImageProgram)"
              Targets="ResolveFrameworkReferences"
              BuildInParallel="false"
-             Properties="$(_DataphorImagePublishProperties);PublishDir=$(_DataphorImageBinDir)">
+             Properties="$(_DataphorImagePublishProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="_DataphorImageFrameworkReference" />
     </MSBuild>
   </Target>
@@ -358,6 +359,11 @@
       together with a %(...) condition on the source item batches the whole ItemGroup, and ->Distinct() on top of that
       does not collapse what it looks like it collapses. Collapsing is needed - there is one returned item per
       framework reference per program, so each pack arrives up to seven times.
+
+      The two answers are then differenced both ways round, because the sides are not alike: the SDK resolves exactly one
+      pack per shared framework, while the files that reached bin\ can carry two versions of one pack at once, and only
+      the second direction sees that. Taking only the first would leave the notice read from the version the SDK resolved
+      and installed beside files from both.
     -->
     <ItemGroup>
       <_DataphorImageDotnetRuntimePackReference Include="@(_DataphorImageFrameworkReference)" Condition="'%(_DataphorImageFrameworkReference.RuntimePackName)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
@@ -366,7 +372,8 @@
       <_DataphorImageAspNetRuntimePackPath Include="@(_DataphorImageAspNetRuntimePackReference->'%(RuntimePackPath)'->Distinct())" />
       <_DataphorImageResolvedRuntimePackFolder Include="@(_DataphorImageDotnetRuntimePackReference->'%(RuntimePackName)\%(RuntimePackVersion)'->Distinct());@(_DataphorImageAspNetRuntimePackReference->'%(RuntimePackName)\%(RuntimePackVersion)'->Distinct())" />
       <_DataphorImageNoticeRuntimePackFolder Include="@(_DataphorImageDotnetRuntimePackFolder);@(_DataphorImageAspNetRuntimePackFolder)" />
-      <_DataphorImageRuntimePackVersionMismatch Include="@(_DataphorImageResolvedRuntimePackFolder)" Exclude="@(_DataphorImageNoticeRuntimePackFolder)" />
+      <_DataphorImageRuntimePackFolderDifference Include="@(_DataphorImageResolvedRuntimePackFolder)" Exclude="@(_DataphorImageNoticeRuntimePackFolder)" />
+      <_DataphorImageRuntimePackFolderDifference Include="@(_DataphorImageNoticeRuntimePackFolder)" Exclude="@(_DataphorImageResolvedRuntimePackFolder)" />
     </ItemGroup>
 
     <!--
@@ -375,11 +382,11 @@
       notice. Central package management makes a difference impossible today - the whole repository is one framework
       version - which is why it is an error here rather than a choice between the two answers.
     -->
-    <Error Condition="'@(_DataphorImageRuntimePackVersionMismatch)' != ''"
-           Text="The .NET SDK resolved the runtime pack(s) @(_DataphorImageRuntimePackVersionMismatch, '; ') for the shipped programs, but the runtime files in the install image's bin\ came from @(_DataphorImageNoticeRuntimePackFolder, '; '). The notices this image installs for those runtimes are read from the pack the SDK resolved, so the two have to be the same pack: find which shipped program builds against another framework version, rather than taking either of the two answers here." />
+    <Error Condition="'@(_DataphorImageRuntimePackFolderDifference)' != ''"
+           Text="The .NET SDK resolved the runtime pack(s) @(_DataphorImageResolvedRuntimePackFolder, '; ') for the shipped programs, but the runtime files in the install image's bin\ came from @(_DataphorImageNoticeRuntimePackFolder, '; '). The notices this image installs for those runtimes are read from the pack the SDK resolved, so the two have to be the same pack: find which shipped program builds against another framework version, rather than taking either of the two answers here." />
 
     <PropertyGroup>
-      <!-- Two versions of one pack contributing at once would make either of these a semicolon-joined pair of paths, which Exists() refuses: the error below then names both. -->
+      <!-- One path each, because the SDK resolves one pack per shared framework and the check above holds it to that. Were either ever two, the property would be a semicolon-joined pair of paths that Exists() refuses, and the error below names what it looked at. -->
       <_DataphorImageDotnetRuntimeNoticesSource>@(_DataphorImageDotnetRuntimePackPath->'%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageDotnetRuntimeNoticesSource>
       <_DataphorImageAspNetRuntimeNoticesSource>@(_DataphorImageAspNetRuntimePackPath->'%(Identity)\THIRD-PARTY-NOTICES.TXT')</_DataphorImageAspNetRuntimeNoticesSource>
     </PropertyGroup>

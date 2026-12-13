@@ -176,17 +176,16 @@
     Passing the `no-restore` switch to `dotnet build` on this project does not suppress it: nothing here reads a
     property that would, and at a third of a second it is not worth one.
 
-    NOTE: two calls are still one evaluation. Both pass the same global properties, so MSBuild hands them one
-    evaluation of the image project - the one made for the Restore call, before that restore has written anything.
-    Any property the restore itself writes is therefore empty during the Build call on a checkout that has never
-    restored the image project, which is every CI run: that is everything in
-    artifacts\obj\InstallImage\InstallImage.csproj.nuget.g.props, $(NuGetPackageRoot) among it. The image project
-    read exactly that property until bug-installer-build-cannot-find-the-runtime-notice-in-ci (eleven red Installer
-    runs) and reads no restore-written property now, which is the only reason this is a note and not a defect. If one
-    is ever needed again, the remedy is to give the Restore call a global property the Build call does not pass:
-    MSBuild then evaluates the project a second time and the Build call sees the restore's output (measured
-    2026-12-12). Say so at the property's own site if that is ever done - an extra global property here would
-    otherwise read as noise and be tidied away.
+    NOTE: two calls are nonetheless one evaluation, because both pass the same global properties - so the shared
+    evaluation above is not only about imports. Any *property* the restore writes is empty during the Build call too,
+    on a checkout that has never restored the image project, which is every CI run: that is everything in
+    artifacts\obj\InstallImage\InstallImage.csproj.nuget.g.props, $(NuGetPackageRoot) among it. The image project read
+    exactly that property until bug-installer-build-cannot-find-the-runtime-notice-in-ci (eleven red Installer runs)
+    and reads no restore-written property now, which is the only reason this is a note and not a defect. If one is
+    ever needed again, the remedy is to give the Restore call a global property the Build call does not pass: MSBuild
+    then evaluates the project a second time and the Build call sees the restore's output (measured 2026-12-12). Say
+    so at that property's own site if it is ever done - an extra global property here would otherwise read as noise
+    and be tidied away.
   -->
   <Target Name="DataphorBuildInstallImage" BeforeTargets="CoreCompile">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\image\InstallImage.csproj"
