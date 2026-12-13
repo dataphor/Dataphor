@@ -59,6 +59,24 @@ namespace Alphora.Dataphor.TestFixtures
 		/// <summary>The layout folder every program and assembly is in: the folder a program in the layout runs out of.</summary>
 		public static string BinDirectory => Path.Combine(LayoutDirectory, "bin");
 
+		/// <summary>The manifest the layout writes beside itself, naming the package each file it placed in a library folder came from.</summary>
+		/// <remarks>
+		/// Beside the layout folder rather than in it, because the layout is mirrored and a file in it that the build did not
+		/// place is deleted. <c>tools/notices-check/README.md</c> has the format; <c>tools/layout/Layout.csproj</c> writes it and
+		/// <c>ThirdPartyResourceTest</c> reads the owner of each line to tell this repository's own library-folder files from a
+		/// package's.
+		/// </remarks>
+		public static string ShippedPackagesManifestPath
+		{
+			get
+			{
+				// LayoutDirectory comes from $(DataphorLayoutDir) through [MSBuild]::NormalizeDirectory, so it ends with a
+				// separator: the leaf name has to be trimmed off before the suffix is appended.
+				string layout = Path.TrimEndingDirectorySeparator(Path.GetFullPath(LayoutDirectory));
+				return Path.Combine(Path.GetDirectoryName(layout), Path.GetFileName(layout) + "-shipped-packages.txt");
+			}
+		}
+
 		/// <summary>What the project file recorded under <paramref name="key"/>, or null.</summary>
 		private static string Metadata(string key)
 		{
