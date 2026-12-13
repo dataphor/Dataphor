@@ -1061,17 +1061,27 @@ end;
 		/// character 5,001 of this value is not found at all.
 		/// </para>
 		/// <para>
-		/// The empty pattern is deliberately absent. These two answer 0 for it on this device and -1 in the engine, and
-		/// which of the two is the specification is the ruling
+		/// Row 3 is nil, and it is the one row whose patterns include the empty one. Both maps answer an empty pattern
+		/// from an arm of their own rather than from CharIndex, and an arm that fires on the pattern alone answers 0 over
+		/// a nil value, where CharIndex, the engine's own StringPosNode behind these two signatures and the PostgreSQL
+		/// device's position() all answer nil - so this row is what holds that arm to nil propagation. Its other pattern
+		/// is an ordinary word, which reaches CharIndex and asks the same of the path that has no arm.
+		/// </para>
+		/// <para>
+		/// The empty pattern is deliberately absent from every row that is not nil. These two answer 0 for it on this
+		/// device and -1 in the engine, and which of the two is the specification is the ruling
 		/// tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for - the engine's -1 is deliberate and
-		/// the corpus's check 722 records 0 - so a case comparing the two would decide it. The maps keep that answer as it
-		/// was; the same omission is in <see cref="CharacterCountExpressions"/> above, for the same reason.
+		/// the corpus's check 722 records 0 - so a case comparing the two over a value would decide it. Over a nil value
+		/// it decides nothing: both answers are nil whichever way that ruling goes, because the arm either keeps its nil
+		/// guard or stops existing. The same omission, with the same boundary, is in
+		/// <see cref="CharacterCountExpressions"/> above.
 		/// </para>
 		/// </remarks>
 		private static readonly (int Id, string Value, string[] Patterns)[] TextSearchRows =
 		[
 			(1, "orderXid here", ["order_id", "_", "%", "[o]rder", "here", " "]),
-			(2, new String('a', 5000) + "needle", ["needle"])
+			(2, new String('a', 5000) + "needle", ["needle"]),
+			(3, null, ["", "needle"])
 		];
 
 		/// <summary>
@@ -1094,17 +1104,27 @@ end;
 			yield return String.Format("SQLDevice.IndexOf({{0}}, \"{0}\")", pattern);
 		}
 
-		/// <summary>Creates the text-search table, one unbounded text column, and writes its rows.</summary>
+		/// <summary>
+		/// One of <see cref="TextSearchRows"/>' values as a D4 literal of the column's own type, which is the spelling
+		/// both the insert and the engine's side of the comparison need. A nil value is written as a typed nil, the form
+		/// the device-coverage corpus uses, because an untyped one resolves neither operator's unbounded-text argument.
+		/// </summary>
+		private static string TextSearchValueLiteral(string value)
+		{
+			return value == null ? "nil as SQLDevice.SQLText" : String.Format("SQLDevice.SQLText(\"{0}\")", value);
+		}
+
+		/// <summary>Creates the text-search table, one unbounded text column that admits nil, and writes its rows.</summary>
 		private static string TextSearchTableCreation()
 		{
 			var rows = new List<string>();
 			foreach (var row in TextSearchRows)
-				rows.Add(String.Format("row {{ {0} ID, SQLDevice.SQLText(\"{1}\") {2} }}", row.Id, row.Value, TextSearchColumnName));
+				rows.Add(String.Format("row {{ {0} ID, {1} {2} }}", row.Id, TextSearchValueLiteral(row.Value), TextSearchColumnName));
 			return
 				String.Format
 				(
 					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, {3} : SQLDevice.SQLText, key {{ ID }} }};\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : SQLDevice.SQLText {{ nil }}, key {{ ID }} }};\r\n" +
 						"insert table {{ {4} }} into {1};\r\n",
 					DeviceLibraryName,
 					TextSearchTableName,
@@ -1172,9 +1192,10 @@ end;
 										TextSearchTableName,
 										row.Id,
 										String.Format(expression, TextSearchColumnName)
-									)
+									),
+									allowNil: true
 								);
-							object fromEngine = _instance.Evaluate(String.Format(expression, "\"" + row.Value + "\""));
+							object fromEngine = _instance.Evaluate(String.Format(expression, TextSearchValueLiteral(row.Value)), allowNil: true);
 							if (!Equals(fromDevice, fromEngine))
 								disagreements.Add
 								(
@@ -1183,8 +1204,8 @@ end;
 										"{0} over row {1}: the device returned \"{2}\" where the engine returns \"{3}\".",
 										String.Format(expression, TextSearchColumnName),
 										row.Id,
-										fromDevice,
-										fromEngine
+										fromDevice ?? "nil",
+										fromEngine ?? "nil"
 									)
 								);
 						}

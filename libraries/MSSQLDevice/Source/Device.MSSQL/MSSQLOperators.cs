@@ -152,6 +152,15 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	// Measured 2026-12-12: changing this arm to 0, which makes the operator answer -1, makes that check fail. Which record
 	// wins is the ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for, where this is an
 	// arm-one entry; until it is made, the corpus's answer stands and this stays as it is.
+	//
+	// NOTE: the arm as written does not propagate nil, which that ruling also now carries. It fires on the pattern alone,
+	// so an empty pattern over a nil column answers 0 where this engine's own StringPosNode, CharIndex and the PostgreSQL
+	// device's position() all answer nil. The guard is "and <the value> is not null" in the when clause - measured
+	// 2026-12-13 on SQL Server 2016 LocalDB, with every other answer of the arm unchanged - and the equivalent guard is
+	// in the SQLDevice.Pos and SQLDevice.IndexOf translation strings of libraries/MSSQLDevice/Source/SystemCatalog.d4,
+	// which carry this same arm over an unbounded text column. It is not applied here because this arm's whole existence
+	// is what that ruling decides: answer the engine's -1 and the arm goes away, taking the hole with it, so the guard
+	// lands with the ruling rather than before it.
 	public class MSSQLPos : SQLDeviceOperator
 	{
 		public MSSQLPos(int iD, string name)

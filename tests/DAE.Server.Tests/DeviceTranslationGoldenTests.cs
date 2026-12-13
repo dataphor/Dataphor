@@ -595,8 +595,11 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			// engine answers, and without this half a device that quietly left either operator to the engine would pass that case
 			// against itself. The pattern carries an underscore because that is the defect it was added for
 			// (bug-mssql-device-text-search-matches-wildcards): the SQL Server device used PATINDEX, to which _ means any one
-			// character, so this file records whether a pattern reaches the server as a literal or as a pattern.
-			new TranslationCase("Query.Extend.TextSearch", TranslationCaseKind.Query, "TextColumn add { Pos(\"x_y\", Note) P, IndexOf(Note, \"x_y\") I }"),
+			// character, so this file records whether a pattern reaches the server as a literal or as a pattern. Both names are
+			// library-qualified, as SQLDevice.Length is on the case above: unqualified they would resolve to the System
+			// signatures over String in any library that does not require SQLDevice, and the two signatures this case is about
+			// would go unrecorded here while the live fixture, which qualifies them, went on measuring them.
+			new TranslationCase("Query.Extend.TextSearch", TranslationCaseKind.Query, "TextColumn add { SQLDevice.Pos(\"x_y\", Note) P, SQLDevice.IndexOf(Note, \"x_y\") I }"),
 			// All six maps a SQL device registers over a D4 Guid, in the one shape that reaches every one of them: the
 			// three that render a Guid as text and the three that make a Guid out of text. The pair this makes with the
 			// live fixture's EveryGuidMapAnswersWhatTheEngineAnswers is the guard rather than either half, for the reason

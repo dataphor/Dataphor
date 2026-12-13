@@ -184,8 +184,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		/// <summary>Evaluates a D4 expression on a session and process of its own and returns its native value.</summary>
-		public object Evaluate(string expression)
+		/// <summary>
+		/// Evaluates a D4 expression on a session and process of its own and returns its native value. A nil answer has no
+		/// native value, so by default this raises <em>A nil was encountered where a value was expected</em> - which is what
+		/// a case wants where nil can only be a failure. Pass <paramref name="allowNil"/> to be given null instead, for a
+		/// case whose expression may legitimately answer nil: nil propagating through an operator pushed into a device, say.
+		/// </summary>
+		public object Evaluate(string expression, bool allowNil = false)
 		{
 			IServerSession session = Connect();
 			try
@@ -193,7 +198,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 				try
 				{
-					return ((ServerProcess)process).Evaluate(expression, null).AsNative;
+					var value = ((ServerProcess)process).Evaluate(expression, null);
+					return allowNil && value.IsNil ? null : value.AsNative;
 				}
 				finally
 				{
