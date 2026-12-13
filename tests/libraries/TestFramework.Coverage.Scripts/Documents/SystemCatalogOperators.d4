@@ -19,7 +19,8 @@ select ReferenceColumns(TableVars);
 // the same one and the second insert raised "Internal Index Error: Duplicate key violation." instead of answering.
 // Row counts rather than bare selects, so that an operator answering something other than one row per key, order or
 // reference column still fails.
-create table SCOKeys in System.Temp { A : Byte, B : Byte, U : Byte, key { A, B }, key { U }, order { B }, order { A, B } };
+// V is in the heading only so that a projection can drop a column and still preserve both keys.
+create table SCOKeys in System.Temp { A : Byte, B : Byte, U : Byte, V : Byte, key { A, B }, key { U }, order { B }, order { A, B } };
 
 if Count(Keys(SCOKeys) over { ID }) <> 2 then
 	raise Error('Keys of the table did not answer its two keys.');
@@ -27,11 +28,19 @@ if Count(Keys(SCOKeys) over { ID }) <> 2 then
 if Count(Keys(SCOKeys where A > 0) over { ID }) <> 2 then
 	raise Error('Keys of a restriction did not answer the two inherited keys.');
 
-if Count(Keys(SCOKeys over { A, B }) over { ID }) <> 1 then
-	raise Error('Keys of a projection did not answer the one preserved key.');
+// Two projections, because only the first reproduces the defect: one preserving both keys has a second row to
+// insert and so meets the duplicate identifier, while one preserving a single key never can.
+if Count(Keys(SCOKeys over { A, B, U }) over { ID }) <> 2 then
+	raise Error('Keys of a projection did not answer the two preserved keys.');
 
-if Count(Keys(SCOKeys add { 1 X }) over { ID }) <> 2 then
-	raise Error('Keys of an extension did not answer the two inherited keys.');
+if Count(Keys(SCOKeys over { A, B }) over { ID }) <> 1 then
+	raise Error('Keys of a projection dropping a key column did not answer the one key that survived.');
+
+// An extension whose new column is a copy of a key column, so that the two-column key yields two keys of the
+// result and not one: with { A, B } yielding { A, B } and { X, B }, and { U } yielding { U }, three in all. A
+// constant extension would yield one key per source key and so would not pin that each product is numbered.
+if Count(Keys(SCOKeys add { A X }) over { ID }) <> 3 then
+	raise Error('Keys of an extension did not answer the three inherited keys.');
 
 // Three: A and B of the two-column key, and U of the one-column key. A derived table variable's columns carry no
 // identifier, so this result is keyed by { Key_ID, Column_Name } and not by { Key_ID, Column_ID }.
