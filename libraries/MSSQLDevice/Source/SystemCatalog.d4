@@ -710,11 +710,17 @@ begin
 			// be factored out of this script - so keep them identical.
 			create operator System.Length(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }}, 
 			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})", DAE.IsSystem = "true" }}, 
-			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, DataLength({{0}}) - {{1}})" }}, 
+			// The length argument below, and in the System.Remove map further down, is T-SQL's int maximum, which says "the rest
+			// of the value": SUBSTRING clamps a length longer than what remains. Computing it by subtracting the caller's
+			// position from DataLength went negative whenever the position reached the end of the value - an empty column, or
+			// a position at or past the end - and T-SQL refuses a negative length outright (Invalid length parameter passed to
+			// the LEFT or SUBSTRING function), where the engine answers the empty string. Do not narrow this to a true
+			// character count: a length larger than what is left is exactly what makes T-SQL return the rest of the value.
+			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 2147483647)" }}, 
 			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
 			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "stuff({{0}},{{1}} + 1, 0, {{2}})" }},
 			create operator System.Pos(System.String, System.String) class "MSSQLDevice.MSSQLPos" static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, {{1}} ) + SubString({{0}}, {{1}} + {{2}} + 1, DataLength({{0}} ) - {{1}} - {{2}}))", DAE.IsSystem = "true" }}, 
+			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, {{1}} ) + SubString({{0}}, {{1}} + {{2}} + 1, 2147483647))", DAE.IsSystem = "true" }}, 
 			create operator System.IndexOf(System.String, System.String) class "MSSQLDevice.MSSQLIndexOf" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Upper(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Upper" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Lower(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Lower" }} static tags {{ DAE.IsSystem = "true" }}, 
@@ -821,7 +827,8 @@ begin
 			// column is an ntext (MSSQLText), which LEN refuses outright and which cannot be concatenated at all.
 			create operator SQLDevice.Length(SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }},
 			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, {{2}})" }},
-			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, DataLength({{0}}) - {{1}})" }},
+			// T-SQL's int maximum for "the rest of the value", as System.SubString(System.String, System.Integer) above.
+			create operator SQLDevice.SubString(SQLDevice.SQLText, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 2147483647)" }},
 			create operator SQLDevice.Pos(System.String, SQLDevice.SQLText) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "PatIndex('%' + {{0}} + '%', {{1}}) - 1" }},
 			create operator SQLDevice.IndexOf(SQLDevice.SQLText, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "PatIndex('%' + {{1}} + '%', {{0}}) - 1" }},
            	

@@ -861,9 +861,15 @@ end;
 		/// name - which makes it the device's answer - or the value written as a literal, which makes it the engine's.
 		/// </summary>
 		/// <remarks>
-		/// The two pad widths are deliberate: 10 is wider than every value here and so reaches the padding arm, and 2 is
-		/// narrower than most and so reaches the arm that returns the value unchanged - the arm that compares the caller's
-		/// width with the value's length, which is where a byte count was being compared with a character count.
+		/// Not every expression here counts characters - the list is the maps whose translation does arithmetic over a
+		/// value's length, which is the shape that has gone wrong twice. The two pad widths are deliberate: 10 is wider than
+		/// every value here and so reaches the padding arm, and 2 is narrower than most and so reaches the arm that returns
+		/// the value unchanged - the arm that compares the caller's width with the value's length, which is where a byte
+		/// count was being compared with a character count. The three substring and removal expressions are there for the
+		/// opposite defect: those maps computed a length by subtracting the caller's position, which went negative and made
+		/// T-SQL refuse the query where the engine answers the empty string. Each reaches it on a different row - SubString
+		/// at 1 and Remove on row 4, the empty value, and SubString at 3 on row 9 over the single-byte column, where "ab"
+		/// is two bytes rather than four.
 		/// </remarks>
 		private static IEnumerable<string> CharacterCountExpressions(string suffix, string prefix, string needle)
 		{
@@ -874,6 +880,9 @@ end;
 			yield return "PadRight({0}, 10, \"x\")";
 			yield return "PadLeft({0}, 2)";
 			yield return "PadRight({0}, 2)";
+			yield return "SubString({0}, 1)";
+			yield return "SubString({0}, 3)";
+			yield return "Remove({0}, 0, 1)";
 			yield return String.Format("EndsWith({{0}}, \"{0}\")", suffix);
 			yield return String.Format("StartsWith({{0}}, \"{0}\")", prefix);
 			yield return String.Format("LastIndexOf({{0}}, \"{0}\")", needle);
