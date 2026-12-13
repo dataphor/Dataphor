@@ -1396,9 +1396,10 @@ end;
 		/// </para>
 		/// <para>
 		/// A live case rather than a coverage script because no script the coverage runner finds may need a database server, and
-		/// this needs one: it is a real SQL Server's own doomed-transaction behaviour that is being caught. The corpus meets the
-		/// same defect twelve times over, in the To&lt;numeric&gt;(String) checks whose string cannot convert, which is why the
-		/// failure families above change with this fix.
+		/// this needs one: it is a real SQL Server's own doomed-transaction behaviour that is being caught. The corpus meets that
+		/// same behaviour twelve times over, in the To&lt;numeric&gt;(String) checks whose string cannot convert, and what it costs
+		/// them there is their own cleanup rather than a report of success - which is why the first failure family above changed
+		/// owner with this fix while keeping every one of its twelve cases.
 		/// </para>
 		/// </remarks>
 		[Test]

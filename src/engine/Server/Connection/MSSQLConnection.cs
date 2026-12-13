@@ -101,6 +101,17 @@ namespace Alphora.Dataphor.DAE.Connection
 		private static readonly PropertyInfo _isZombiedProperty =
 			typeof(SqlTransaction).GetProperty(IsZombiedPropertyName, BindingFlags.Instance | BindingFlags.NonPublic);
 
+		/// <summary>Whether <see cref="IsZombied"/> can answer for the given transaction at all, rather than raising because it cannot read the flag.</summary>
+		/// <remarks>
+		/// Asked separately because one caller cannot afford the raise: IsTransactionFailure runs inside a catch block, so an
+		/// exception thrown from there replaces the failure the caller was reporting. The two questions must stay one
+		/// expression, or a caller that checks this and a check inside IsZombied could disagree.
+		/// </remarks>
+		private static bool CanReadIsZombied(IDbTransaction transaction)
+		{
+			return (_isZombiedProperty != null) && (transaction is SqlTransaction);
+		}
+
 		/// <remarks>
 		/// The argument is the base class's transaction field, so its static type is IDbTransaction; it is a SqlTransaction
 		/// because this connection's CreateDbConnection makes a SqlConnection. Both ways that can stop being true - a missing
@@ -109,7 +120,7 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// </remarks>
 		protected bool IsZombied(IDbTransaction transaction)
 		{
-			if ((_isZombiedProperty == null) || !(transaction is SqlTransaction))
+			if (!CanReadIsZombied(transaction))
 				throw new DataphorException
 				(
 					ErrorSeverity.System,
@@ -209,12 +220,17 @@ namespace Alphora.Dataphor.DAE.Connection
 					if (IsTransactionFailure(error.Number))
 						return true;
 
-			// The null guard is required rather than defensive. SQLConnection.WrapException asks this whenever InTransaction is
-			// true, and there is one window where InTransaction is true and _transaction is already null:
-			// DotNetConnection.InternalRollbackTransaction clears the field in a finally, so a Rollback() that throws reaches
-			// WrapException with the field gone and _inTransaction not yet false. Without the guard, IsZombied's own check would
-			// then raise its "cannot tell whether a transaction has been doomed" message over an ordinary rollback failure.
-			return (_transaction != null) && IsZombied(_transaction);
+			// The guard is required rather than defensive, and both halves of it matter here where they do not at the commit and
+			// the rollback: this method runs inside a catch block, so anything it raises replaces the failure the caller was
+			// reporting with a complaint of its own. A null _transaction is reachable - SQLConnection.WrapException asks this
+			// whenever InTransaction is true, and DotNetConnection.InternalRollbackTransaction clears the field in a finally, so
+			// a Rollback() that throws reaches WrapException with the field gone and _inTransaction not yet false - and a client
+			// release that renamed or dropped the flag would otherwise put IsZombied's "cannot tell whether a transaction has
+			// been doomed" message over every statement failure made inside a transaction, hiding all of them. Answering "not a
+			// transaction failure" where the flag cannot be read loses nothing that is not reported elsewhere: the next commit
+			// or rollback on the connection reads the same flag where its raise is the primary error, and every transaction ends
+			// in one of the two.
+			return CanReadIsZombied(_transaction) && IsZombied(_transaction);
 		}
 
 		/// <remarks>
