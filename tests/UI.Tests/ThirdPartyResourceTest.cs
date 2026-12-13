@@ -93,12 +93,15 @@ namespace Alphora.Dataphor.UI.Tests
 		/// tree's own cases were answered.
 		/// </para>
 		/// <para>
-		/// The worked example of what a row would have said is the measurement table on
-		/// <c>docs/architecture/third-party-code.md</c>, taken while the vendored docking library and the Ascend
-		/// navigation pane were still here. The docking library's 23 button images would have been 23 rows reading
-		/// <c>WeifenLuo.WinFormsUI.Docking.dll | Resources | DockPane_Close | NotSupportedException</c> and so on, and the
-		/// pane's three <c>Ascend.Windows.Forms.dll | Properties.Resources | NavigationPaneChevron |
-		/// NotSupportedException</c>.
+		/// The worked example is not hypothetical: the two binaries this guard exists for were taken out of history
+		/// (<c>git show d6507254^:external/&lt;name&gt;.dll</c>, the commit before <c>ui-docking-replace</c> deleted them),
+		/// dropped into a folder of the layout's <c>bin/</c> and swept, on 2026-12-12. That run produced 26 rows - the
+		/// docking library's 23 button images, from <c>WeifenLuo.WinFormsUI.Docking.dll |
+		/// WeifenLuo.WinFormsUI.Docking.Resources | DockPane_Close | NotSupportedException</c> through its twenty-two
+		/// siblings, and the pane's three, <c>Ascend.Windows.Forms.dll | Ascend.Windows.Forms.Properties.Resources |
+		/// NavigationPaneChevron | NotSupportedException</c> and the two <c>MenuViewPan*</c> beside it - which is the same
+		/// 23 and 3 the by-hand measurement table on <c>docs/architecture/third-party-code.md</c> records. Note that the
+		/// set component of a key is the <em>manifest</em> base name and not the short <c>.resx</c> name that table uses.
 		/// </para>
 		/// </remarks>
 		private static readonly Dictionary<string, string> _recordedFailures =
@@ -162,7 +165,9 @@ namespace Alphora.Dataphor.UI.Tests
 
 			public int OurFiles;
 			public int NativeFiles;
-			public int ManagedSubjects;
+
+			/// <summary>Managed third-party <em>files</em> read, which is not <see cref="Subjects"/>' count: each culture's copy of a satellite assembly, and each architecture's copy of an assembly under <c>bin/runtimes/</c>, is a file of its own and the same subject.</summary>
+			public int ManagedFiles;
 			public int ResourceSets;
 			public int RawResources;
 			public int Entries;
@@ -204,7 +209,7 @@ namespace Alphora.Dataphor.UI.Tests
 					continue;
 				}
 
-				result.ManagedSubjects++;
+				result.ManagedFiles++;
 				string directory = Path.GetDirectoryName(path);
 				AssemblyLoadContext context;
 				if (!contexts.TryGetValue(directory, out context))
@@ -218,17 +223,19 @@ namespace Alphora.Dataphor.UI.Tests
 			result.Milliseconds = watch.ElapsedMilliseconds;
 			TestContext.Progress.WriteLine
 			(
-				"Third-party resource sweep: {0} managed assemblies, {1} native files skipped, {2} of this repository's own files skipped, {3} resource sets, {4} raw resources skipped, {5} entries ({6} non-null values), {7} failures, {8} ms.",
-				result.ManagedSubjects, result.NativeFiles, result.OurFiles, result.ResourceSets, result.RawResources, result.Entries, result.Values, result.Failures.Count, result.Milliseconds
+				"Third-party resource sweep: {0} managed assembly files ({1} distinct assemblies), {2} native files skipped, {3} of this repository's own files skipped, {4} resource sets, {5} raw resources skipped, {6} entries ({7} non-null values), {8} failures, {9} ms.",
+				result.ManagedFiles, result.Subjects.Count, result.NativeFiles, result.OurFiles, result.ResourceSets, result.RawResources, result.Entries, result.Values, result.Failures.Count, result.Milliseconds
 			);
 			return result;
 		}
 
 		/// <summary>Every <c>.dll</c> and <c>.exe</c> the runtime layout ships, in <c>bin/</c> and in the library folders, at any depth.</summary>
 		/// <remarks>
-		/// The install image needs no sweep of its own: it is a self-contained flattened publish of these same
-		/// assemblies, with no satellite assemblies and no <c>runtimes/&lt;rid&gt;/</c> subtrees, so its third-party set
-		/// is a subset of this one.
+		/// The install image needs no sweep of its own. It is a flattened self-contained publish of the same programs, so
+		/// every third-party file in it is one of these: the <c>runtimes/&lt;rid&gt;/</c> subtrees resolved to the
+		/// <c>win-x64</c> copy this sweep reads anyway, and the satellite assemblies dropped
+		/// (<c>SatelliteResourceLanguages=en</c>). What it adds rather than shares is the .NET runtime itself, which is
+		/// the shared framework this test process is already running on.
 		/// </remarks>
 		private static IEnumerable<string> ShippedAssemblyFiles()
 		{
@@ -438,12 +445,12 @@ namespace Alphora.Dataphor.UI.Tests
 				string baseName = manifestResourceName.Substring(0, manifestResourceName.Length - ResourceSetSuffix.Length);
 				result.ResourceSets++;
 				subject.ResourceSets++;
-				ReadResourceSet(assembly, fileName, baseName, subject, result);
+				ReadResourceSet(assembly, baseName, subject, result);
 			}
 		}
 
 		/// <summary>Reads every entry of one resource set, recording what fails.</summary>
-		private static void ReadResourceSet(Assembly assembly, string fileName, string baseName, Subject subject, Sweep result)
+		private static void ReadResourceSet(Assembly assembly, string baseName, Subject subject, Sweep result)
 		{
 			// Through ResourceManager and never a ResourceReader of this fixture's own: a .NET Framework assembly's set
 			// is read by System.Resources.ResourceReader, while an SDK-built assembly's names
@@ -458,45 +465,67 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 			catch (Exception exception)
 			{
-				Record(result, fileName, baseName, WholeSet, exception);
+				Record(result, subject.FileName, baseName, WholeSet, exception);
 				return;
 			}
 
 			if (set == null)
 			{
 				// Reported rather than skipped silently: this fixture asked for a set the assembly's own manifest names.
-				result.MissingSets.Add(fileName + " / " + baseName);
+				result.MissingSets.Add(subject.FileName + " / " + baseName);
 				return;
 			}
 
 			using (set)
 			{
+				List<string> entryNames;
 				try
 				{
-					foreach (DictionaryEntry entry in set)
-					{
-						result.Entries++;
-						subject.Entries++;
-						try
-						{
-							// Touching the value is what deserializes it, and deserializing is what fails: enumerating a
-							// set's names alone would leave a lazy reader's payload unread, which is the whole subject here.
-							object value = entry.Value;
-							if (value != null)
-								result.Values++;
-						}
-						catch (Exception exception)
-						{
-							Record(result, fileName, baseName, Convert.ToString(entry.Key), exception);
-						}
-					}
+					entryNames = EntryNames(set);
 				}
 				catch (Exception exception)
 				{
-					// The enumeration itself did not get past whatever it was reading, so there is no one entry to name.
-					Record(result, fileName, baseName, WholeSet, exception);
+					// Reading the names did not get past whatever it was reading, so there is no one entry to name.
+					Record(result, subject.FileName, baseName, WholeSet, exception);
+					return;
+				}
+
+				foreach (string entryName in entryNames)
+				{
+					result.Entries++;
+					subject.Entries++;
+					try
+					{
+						// Reading the value is what deserializes it, and deserializing is what fails: the names alone
+						// would leave a lazy reader's payload unread, which is the whole subject here.
+						if (set.GetObject(entryName) != null)
+							result.Values++;
+					}
+					catch (Exception exception)
+					{
+						Record(result, subject.FileName, baseName, entryName, exception);
+					}
 				}
 			}
+		}
+
+		/// <summary>The names of one resource set's entries, read without reading a value.</summary>
+		/// <remarks>
+		/// Why the names first and the values one at a time after, rather than a <c>foreach</c> over the set: a resource
+		/// enumerator's <c>Current</c> materializes the value, so one unreadable entry throws out of the <c>foreach</c>
+		/// itself and the rest of that set is never read. Measured 2026-12-12 against the binary this guard exists for,
+		/// the pre-replacement WeifenLuo 2.2 docking assembly taken out of history and dropped into the layout: that way
+		/// its whole <c>Resources</c> set came back as one <c>(the set)</c> row, this way as its 23 unreadable images one
+		/// by one. The enumerator's <c>Key</c> reads the name alone and <c>GetObject</c> then reads one value, so a
+		/// failure is one row naming its entry and the set is still read to the end.
+		/// </remarks>
+		private static List<string> EntryNames(ResourceSet set)
+		{
+			List<string> result = new List<string>();
+			IDictionaryEnumerator entries = set.GetEnumerator();
+			while (entries.MoveNext())
+				result.Add(Convert.ToString(entries.Key));
+			return result;
 		}
 
 		/// <summary>Records one failure row; see <see cref="_recordedFailures"/> for the key's shape and why it is keyed on the file name.</summary>
