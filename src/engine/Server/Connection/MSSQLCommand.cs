@@ -322,9 +322,11 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// <param name="valueLength">The value's own length, or zero where the parameter carries no value to read a length from.</param>
 		// NOTE: a widened declaration is keyed on the value's own length, so a back end that keys its plan cache on parameter
 		// type gets an entry per distinct length - the same churn the NOTE on SQLStoreConnection.NativeToParameter measured for
-		// the store (five distinct lengths left 6 cached plans where one fixed length left 2). It is reached for every string
-		// restriction whose value is longer than 20 characters, because that is the width a pushed-down expression's parameter
-		// carries, so it is not a rare case. Taken deliberately: comparing the whole value is the point, and a shortened
+		// the store (five distinct lengths left 6 cached plans where one fixed length left 2). It is reached by every comparison
+		// whose string value is longer than 20 characters and reaches the server as a parameter rather than as a literal -
+		// SQLDevice.FromScalar writes a deterministic literal into the query instead, so what reaches here is the key lookup,
+		// the join condition and the value from an enclosing query or a plan argument, which is most of what a derived form
+		// does, so it is not a rare case. Taken deliberately: comparing the whole value is the point, and a shortened
 		// comparison is a wrong answer where a crowded plan cache is a cost that can be seen and acted on. If a deployment
 		// reports that cost, the fix is to give a pushed-down expression's parameter the *column's* width rather than to narrow
 		// the declaration again - which is the same "carry the column's type down to its parameter" work the accepted tradeoff

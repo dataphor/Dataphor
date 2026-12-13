@@ -86,26 +86,46 @@ namespace Alphora.Dataphor.DAE.Connection
 						else
 						{
 							// TODO: Better story for the length of string parameters.  This usage prevents the use of prepared commands in general
-							// NOTE: this growth is what stands between an over-long value and a silently shortened write: a provider trims a
-							// value to the bound it was given and lets the statement succeed, where an honest bound lets the database refuse
-							// it. Nothing above here caps a value at the width the parameter declares - Storage.Length is a storage hint the
-							// device reads, not a D4 constraint - and a value longer than its declaration does reach here in ordinary use: an
-							// insert, update or delete declares the column's own width (GetSQLParameterType(column)), but a parameter of a
-							// pushed-down expression - a restriction, a join, a key lookup - is built from the scalar type with no column to
-							// read (SQLDevice.FromScalar), so it carries that type's default width whatever the column is. The bound is grown
-							// rather than cleared so that a value that fits keeps the declaration it had: the plan-cache cost of a length that
-							// varies per value is measured in the NOTE on SQLStoreConnection.NativeToParameter, which is where it arises. The
-							// SQL Server server-side cursor path has a second declaration of its own, which MSSQLCommand.DescribedLength grows
-							// the same way; the two have to agree.
 							IDbDataParameter dataParameter = (IDbDataParameter)ParameterByIndex(index);
-							if ((parameter.Value is string) && (dataParameter.Size < ((string)parameter.Value).Length))
-								dataParameter.Size = ((string)parameter.Value).Length;
-							else if ((parameter.Value is byte[]) && (dataParameter.Size < ((byte[])parameter.Value).Length))
-								dataParameter.Size = ((byte[])parameter.Value).Length;
+							GrowDeclaredSizeToValue(dataParameter, parameter.Value);
 							dataParameter.Value = parameter.Value;
 						}
 				}
 			}
+		}
+
+		/// <summary>Widens a parameter's declared size to the length of the value it is about to carry, where the value overruns it.</summary>
+		/// <remarks>
+		/// <para>
+		/// This growth is what stands between an over-long value and a silently shortened write: a provider trims a value to the
+		/// bound it was given and lets the statement succeed, where an honest bound lets the database refuse it. Nothing above
+		/// here caps a value at the width the parameter declares - Storage.Length is a storage hint the device reads, not a D4
+		/// constraint - and a value longer than its declaration does reach here in ordinary use: an insert, update or delete
+		/// declares the column's own width (GetSQLParameterType(column)), but a parameter of a pushed-down expression - a
+		/// restriction, a join, a key lookup - is built from the scalar type with no column to read (SQLDevice.FromScalar), so
+		/// it carries that type's default width whatever the column is.
+		/// </para>
+		/// <para>
+		/// The bound is grown rather than cleared so that a value that fits keeps the declaration it had: the plan-cache cost of
+		/// a length that varies per value is measured in the NOTE on SQLStoreConnection.NativeToParameter, which is where it
+		/// arises. The SQL Server server-side cursor path has a second declaration of its own, which
+		/// MSSQLCommand.DescribedLength grows the same way; the two have to agree.
+		/// </para>
+		/// </remarks>
+		/// <param name="dataParameter">The provider's own parameter, whose Size the provider reads as the bound to trim to.</param>
+		/// <param name="value">The value the parameter will carry. One with no length of its own - anything but a string or a byte array - leaves the declared size alone.</param>
+		private static void GrowDeclaredSizeToValue(IDbDataParameter dataParameter, object value)
+		{
+			int valueLength;
+			if (value is string)
+				valueLength = ((string)value).Length;
+			else if (value is byte[])
+				valueLength = ((byte[])value).Length;
+			else
+				return;
+
+			if (dataParameter.Size < valueLength)
+				dataParameter.Size = valueLength;
 		}
 
 		protected virtual void GetParameters()

@@ -132,7 +132,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// (SQLDevice.FromScalar), so every string parameter of a translated expression is declared at SQLString's default width of
 		/// 20 characters whatever the column is, and a device read is a statement beginning with "select", which is the path this
 		/// case takes. So a comparison against a name, a title or a description longer than 20 characters compared the first 20 -
-		/// which can miss the row it names, and can match a different row whose value is exactly that prefix.
+		/// which can miss the row it names, and can match a different row whose value is exactly that prefix. What was affected is
+		/// the comparison whose value arrives as a parameter, not every restriction: the same method writes a deterministic literal
+		/// straight into the query instead, and no scalar type of either device that ships sets UseParametersForLiterals for a
+		/// string, so what took this path is the key lookup, the join condition and the value from an enclosing query or a plan
+		/// argument.
 		/// </summary>
 		[Test]
 		public void AStringParameterLongerThanItsDeclaredLengthReachesTheServerIntact()
@@ -155,6 +159,37 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					Assert.That(cursor.Next(), Is.True, "the cursor returned no row at all, so the statement rather than the parameter is what went wrong.");
 					Assert.That(cursor[0], Is.EqualTo(probe), "the string parameter was shortened to the length its type declares.");
+				}
+			}
+		}
+
+		/// <summary>
+		/// A string longer than nvarchar(n) can name still reaches the server whole. The case above has the descriptor name the
+		/// value's own length in place of a narrower declared one; where that length is past nvarchar's 4,000 characters it cannot
+		/// be named at all, so the max escape has to be reached by the value and not only by the declaration - which is all the
+		/// case above it pins, its own value being short. This is the string counterpart of
+		/// MSSQLBinaryParameterTest.AByteArrayParameterPastWhatBinaryCanNameReachesTheServerIntact, and the declared width is the
+		/// 20 characters a pushed-down expression's string parameter actually carries.
+		/// </summary>
+		[Test]
+		public void AStringParameterPastWhatNVarCharCanNameReachesTheServerIntact()
+		{
+			const int declaredLength = 20;
+			string probe = new string('x', 5000);
+
+			using (MSSQLConnection connection = new MSSQLConnection(ServerConnectionString))
+			using (SQLCommand command = connection.CreateCommand(true))
+			{
+				command.CursorLocation = SQLCursorLocation.Server;
+				command.CommandType = SQLCommandType.Statement;
+				command.LockType = SQLLockType.ReadOnly;
+				command.Statement = "select @P1 as \"V\" from (select 0 as \"dummy1\") as \"dummy1\"";
+				command.Parameters.Add(new SQLParameter("P1", new SQLStringType(declaredLength), probe));
+
+				using (SQLCursor cursor = command.Open(SQLCursorType.Dynamic, SQLIsolationLevel.ReadUncommitted))
+				{
+					Assert.That(cursor.Next(), Is.True, "the cursor returned no row at all, so the statement rather than the parameter is what went wrong.");
+					Assert.That(cursor[0], Is.EqualTo(probe), "the string parameter did not reach the server intact.");
 				}
 			}
 		}

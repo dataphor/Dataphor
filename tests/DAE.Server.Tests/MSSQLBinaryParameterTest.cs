@@ -113,7 +113,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(ParameterDefinitionOf(new SQLParameter("P1", new SQLByteArrayType(declaredLength), Probe(valueLength))), Is.EqualTo(expected), "the type descriptor sp_cursoropen was given is not the one this pair of lengths should produce.");
 		}
 
-		/// <summary>A value of <paramref name="length"/> bytes, no two of them the same over any run this fixture asks for.</summary>
+		/// <summary>
+		/// A value of <paramref name="length"/> bytes: the low byte of each index, counting from one, so the bytes are distinct
+		/// over the first 256 and the pattern repeats every 256 after that. Distinctness is what the over-long case asks of this,
+		/// and its value is 40 bytes, within the first run. The 9,000-byte value does repeat, which costs it nothing: it is
+		/// compared whole against a value of its own length, so a shortening shows up as a length that disagrees.
+		/// </summary>
 		private static byte[] Probe(int length)
 		{
 			byte[] result = new byte[length];
