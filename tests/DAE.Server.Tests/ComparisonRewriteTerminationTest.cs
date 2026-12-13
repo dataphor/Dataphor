@@ -7,11 +7,14 @@ using System;
 
 using NUnit.Framework;
 
+using Alphora.Dataphor.DAE.Compiling;
+
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// A comparison the engine has no way of making is refused with an error, and a comparison it can make only by rewriting
-	/// it in terms of iCompare more than once is still compiled.
+	/// A comparison the engine has no way of making is refused with an error instead of killing the process, a comparison it
+	/// can make only by rewriting it in terms of iCompare more than once is still compiled, and a rewrite the engine cannot
+	/// even name a signature for is still refused by the compiler's own argument check.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -115,6 +118,35 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(_instance.Evaluate("RewriteStep(5) < 6"), Is.True, "a two-step rewrite of < did not answer that the lesser value is less");
 			Assert.That(_instance.Evaluate("RewriteStep(5) > 6"), Is.False, "a two-step rewrite of > did not answer that the lesser value is not greater");
 			Assert.That(_instance.Evaluate("RewriteStep(5) = 5 and RewriteStep(6) = 6"), Is.True, "two rewrites in one expression did not both compile");
+		}
+
+		/// <summary>
+		/// An iCompare declared with no return value at all leaves the rewrite a comparison with no type, which is not a
+		/// comparison the engine can make either - but it is refused by the compiler's own argument check rather than by the
+		/// re-entry guard, and the two must not be confused. Found in the review of
+		/// debt-a-keyless-table-variable-crashes-the-engine: the guard keyed the rewrite on the operand types before anything
+		/// had checked that each operand had one, so this case answered an internal null reference where it had answered
+		/// "Expression expected." before.
+		/// </summary>
+		[Test]
+		public void AComparisonWhoseRewriteHasNoTypeIsRefusedByTheCompiler()
+		{
+			_instance.ExecuteScript
+			(
+				"create type RewriteVoid { representation RewriteVoid { Value : Integer } };"
+					+ " create operator iCompare(const AL : RewriteVoid, const AR : Integer) begin end;"
+			);
+
+			foreach (string expression in new string[]{"RewriteVoid(1) = 1", "RewriteVoid(1) <> 1", "RewriteVoid(1) < 1", "RewriteVoid(1) <= 1", "RewriteVoid(1) > 1", "RewriteVoid(1) >= 1"})
+			{
+				Exception refusal = Assert.Catch(() => _instance.Evaluate(expression));
+				Assert.That
+				(
+					InProcessTestFixture.FindError(refusal, (int)CompilerException.Codes.ExpressionExpected),
+					Is.Not.Null,
+					String.Format("{0} was not refused as an expression with no type. {1}", expression, FrontendFixture.FlattenMessages(refusal))
+				);
+			}
 		}
 
 		/// <summary>

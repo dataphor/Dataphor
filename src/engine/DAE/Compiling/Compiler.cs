@@ -11684,6 +11684,14 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// </remarks>
 		private static PlanNode EmitComparisonRewrite(Plan plan, Statement statement, PlanNode comparisonNode, string instruction, PlanNode zeroNode)
 		{
+			// Where the rewritten comparison has no type there is no signature to key on, so it is handed on unkeyed and the
+			// emitter's own argument check reports Codes.ExpressionExpected, as it did before there was a key. An iCompare
+			// declared with no return value at all is that case - measured both ways 2026-12-13, "Expression expected." before
+			// this helper existed and an internal null reference from Schema.Signature.ToString() after. Unkeyed is safe here:
+			// that check raises on the emitter's direct attempt, before it can reach a rewrite of its own.
+			if (comparisonNode.DataType == null)
+				return EmitBinaryNode(plan, statement, comparisonNode, instruction, zeroNode);
+				
 			PlanNode[] arguments = new PlanNode[]{comparisonNode, zeroNode};
 			string key = String.Concat(instruction, SignatureFromArguments(arguments).ToString());
 			if (plan.InComparisonRewrite(key))

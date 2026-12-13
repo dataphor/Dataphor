@@ -346,7 +346,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 		// ComparisonRewriteContext
 		// The comparison rewrites in progress on this plan, each keyed by the instruction and the operand types of the
 		// comparison it is about to emit. Left null until a rewrite actually happens: the rewrite is reached only where the
-		// direct operator did not resolve, and every = in every statement passes the emitter that pushes this.
+		// direct operator did not resolve, and every = in every statement passes through the emitter that pushes this.
 		// See Compiler.EmitComparisonRewrite for why re-entry on that key is what must be refused.
 		protected List<string> _comparisonRewrites;
 		
