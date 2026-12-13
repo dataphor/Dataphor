@@ -709,10 +709,12 @@ begin
 			// that needs a character count writes this expression out again - a translation string is catalog data and cannot
 			// be factored out of this script - so keep them identical.
 			create operator System.Length(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(Len(cast({{0}} as nvarchar(max)) + '.') - 1)" }}, 
-			// The clamp in the three maps below is what makes them agree with the engine where the caller's position falls
-			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using it -
-			// StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a position below
-			// zero means the start, one past the end means the end, and nothing raises. Written as a case and not as GREATEST,
+			// The clamp in three of the maps below - System.SubString(String, Integer, Integer), System.Insert and
+			// System.Remove, and not the two-argument SubString or iIndexer between them, which carry no clamp on purpose
+			// and say why at their own site - is what makes them agree with the engine where the caller's position falls
+			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using
+			// it - StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a
+			// position below zero means the start, one past the end means the end, and nothing raises. Written as a case and not as GREATEST,
 			// which SQL Server has only since 2022 and which ignores nulls anyway (greatest(null, 0) is 0), so a clamp written
 			// that way would stop a nil position propagating. Only the lower bound is written out: SUBSTRING already answers the
 			// empty string for a start past the end of the value, and the concatenation shape of the Insert and Remove maps turns
@@ -734,7 +736,14 @@ begin
 			// the LEFT or SUBSTRING function), where the engine answers the empty string. Do not narrow this to a true
 			// character count: a length larger than what is left is exactly what makes T-SQL return the rest of the value.
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 2147483647)" }}, 
-			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
+			// Neither this map nor the two-argument SubString above it carries the position clamp the three maps around
+			// them do, and neither should. The two-argument SubString needs none: T-SQL answers the whole value for a
+			// start at or below 1, which is what the engine's clamp to zero produces. And System.iIndexer must not have
+			// one - the engine answers the empty string for an index outside the value rather than pulling it inside
+			// (StringIndexerNode in src/engine/DAE/Runtime.Instructions/StringNodes.cs), so a clamp here would make
+			// v[-1] answer the first character where the engine answers nothing. Measured 2026-12-13: with both maps as
+			// they stand, v[-5], v[-1] and v[10] over "abcdef" are the empty string and v[2] is "c", as in the engine.
+			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }},
 			// A concatenation rather than T-SQL's STUFF, which no clamp rescues: STUFF returns null for a start position
 			// outside the value at either end, and D4's position plus one is exactly one past the last character when the
 			// caller means "at the end" - stuff(N'abcdef', 7, 0, N'XY') is NULL - so this map could not append at all, and

@@ -668,10 +668,12 @@ begin
 			// map gives and not the difference the engine gives.
 			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when lower({{0}}) = lower({{1}}) then 0 when lower({{0}}) < lower({{1}}) then -1 when lower({{0}}) > lower({{1}}) then 1 else null end)", DAE.IsSystem = "true" }},
 			create operator System.Length(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "char_length" }} static tags {{ DAE.IsSystem = "true" }}, // Doesn't exclude trailing blanks
-			// The clamp in the three maps below is what makes them agree with the engine where the caller's position falls
-			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using it -
-			// StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a position below
-			// zero means the start, one past the end means the end, and nothing raises. Without the clamp a negative position
+			// The clamp in three of the maps below - System.SubString(String, Integer, Integer), System.Insert and
+			// System.Remove, and not the two-argument SubString or iIndexer between them, which carry no clamp on purpose
+			// and say why at their own site - is what makes them agree with the engine where the caller's position falls
+			// outside the value. Every one of the engine's own nodes pulls the position back inside the value before using
+			// it - StringSubStringNode and its relatives in src/engine/DAE/Runtime.Instructions/StringNodes.cs - so a
+			// position below zero means the start, one past the end means the end, and nothing raises. Without the clamp a negative position
 			// asked substring() for a negative length, which PostgreSQL refuses outright (negative substring length not allowed)
 			// and which the engine reports as a transaction failure on the device. Written as a case and not as greatest(), which
 			// ignores nulls (greatest(null::int, 0) is 0), so a clamp written that way would stop a nil position propagating. Only
@@ -686,7 +688,14 @@ begin
 			// for is a scalar subquery that names the position once.
 			create operator System.SubString(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1, {{2}})", DAE.IsSystem = "true" }}, 
 			create operator System.SubString(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1)" }},
-			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }}, 
+			// Neither this map nor the two-argument SubString above it carries the position clamp the three maps around
+			// them do, and neither should. The two-argument SubString needs none: substring() answers the whole value for
+			// a start at or below 1, which is what the engine's clamp to zero produces. And System.iIndexer must not have
+			// one - the engine answers the empty string for an index outside the value rather than pulling it inside
+			// (StringIndexerNode in src/engine/DAE/Runtime.Instructions/StringNodes.cs), so a clamp here would make
+			// v[-1] answer the first character where the engine answers nothing. Measured 2026-12-13: with both maps as
+			// they stand, v[-5], v[-1] and v[10] over "abcdef" are the empty string and v[2] is "c", as in the engine.
+			create operator System.iIndexer(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "SubString({{0}}, {{1}} + 1, 1)" }},
 			create operator System.Insert(System.String, System.Integer, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) || {{2}} || SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + 1))" }},
 			//create operator System.Pos(System.String, System.String) class "PostgreSQLDevice.PostgreSQLPos" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Remove(System.String, System.Integer, System.Integer) static tags {{ Storage.TranslationString = "(SubString({{0}}, 1, (case when {{1}} < 0 then 0 else {{1}} end)) || SubString({{0}}, (case when {{1}} < 0 then 0 else {{1}} end) + {{2}} + 1))", DAE.IsSystem = "true" }},

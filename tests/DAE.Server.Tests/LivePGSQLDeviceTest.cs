@@ -325,6 +325,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// numbers here are not asserted - see the last paragraph.
 		/// </para>
 		/// <para>
+		/// Re-measured 2026-12-13 against PostgreSQL 16.2, after bug-sql-devices-render-a-decimal-with-trailing-zeros
+		/// corrected the ToString(Decimal) map to the engine's own rendering: <b>769 pass and 167 fail (3 Type, 164
+		/// Operator), 145 of them with a pattern here and 22 without</b>. One check changed side - 992, which passed
+		/// against the eight decimal places a decimal(28, 8) column stores, that being what the corpus records, and
+		/// fails against the trimmed text the engine answers. It joins the 22 of the triage above whose recorded
+		/// expectation contradicts the engine, making those 23, the corpus's own side 35 and the remainder 60; the
+		/// 104-case transaction family is unchanged. That ticket measured this same 167 and left AGENTS.md and the
+		/// user's guide saying 166, which the review of
+		/// bug-a-device-text-position-outside-the-value-answers-wrongly corrected along with this paragraph.
+		/// </para>
+		/// <para>
 		/// Eighteen of the checks that fail on the corpus's own side have a pattern below - fourteen of the 34, the
 		/// three whose device defect has been fixed and whose expectation is the corpus's as well, and 988, which joined
 		/// them when the shared Boolean rendering was corrected - every one of them

@@ -4,7 +4,7 @@ The bugs the port has found, each naming the workstream that fixes it. Cited by 
 
 Part of the [modernization plan](../modernization-plan.md); that page says how the register is used.
 
-NOTE: one asymmetry in what is here is observed rather than decided. The WS7 tickets that corrected a SQL device's *operator translation maps* - the five of the SQL Server operator arm and their PostgreSQL siblings - recorded each correction as an entry in [operators-pushed-into-a-device.md](../migration-notes/devices-and-connections/operators-pushed-into-a-device.md) and took no row here, while K51, a PostgreSQL *column-type* read accessor that truncated a value, took one. Nobody has ruled on where the line is; if a reader decides those maps belong here too, it is a batch of rows to add at once rather than a row the next such ticket owes.
+NOTE: one asymmetry in what is here is observed rather than decided. The WS7 tickets that corrected a SQL device's *operator translation maps* - the five of the SQL Server operator arm and their PostgreSQL siblings - recorded each correction as a migration-note entry and took no row here - on [operators-pushed-into-a-device.md](../migration-notes/devices-and-connections/operators-pushed-into-a-device.md), or, for the ones about what a value reads back as text, on [values-rendered-as-text.md](../migration-notes/devices-and-connections/values-rendered-as-text.md), which was split off it when it reached its word cap - while K51, a PostgreSQL *column-type* read accessor that truncated a value, took one. Nobody has ruled on where the line is; if a reader decides those maps belong here too, it is a batch of rows to add at once rather than a row the next such ticket owes.
 
 | # | Defect | Where | Status | Fix in |
 |---|---|---|---|---|
