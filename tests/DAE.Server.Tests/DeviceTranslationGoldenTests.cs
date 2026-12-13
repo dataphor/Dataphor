@@ -129,6 +129,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// MSSQLDeviceTranslationGoldenTests and PGSQLDeviceTranslationGoldenTests, and the corpus is deliberately shared: a
 	/// case one device covers and the other does not is how a device quietly ends up with less of a net than its sibling.
 	/// </para>
+	/// <para>
+	/// <b>Two cases here are about behaviour rather than translation</b>, and are here because both subclasses then hold the
+	/// shared SQLDevice code to it on each device: the read the recorder refuses, above, and how a device session hands one
+	/// connection from a query that is still reading to a statement that needs it
+	/// (<see cref="TakingAConnectionBackFromAFailingReadDoesNotFailTheStatementThatWantedIt"/>). Connection management
+	/// needs no database server to go wrong, and the recorder can choose which fetch fails, which a real server cannot be
+	/// asked for.
+	/// </para>
 	/// </remarks>
 	// Not [Parallelizable]: this fixture starts a server, and two engines in one process share the engine's static state
 	// (see the note on TestServerInstance).
@@ -157,6 +165,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>The table outside the golden device that is keyed both over a column the device can compare and over one it cannot.</summary>
 		public const string TwoKeySourceTableName = "TwoKeySource";
+
+		/// <summary>The table in the golden device the cursor-switch case reads and writes; see <see cref="TakingAConnectionBackFromAFailingReadDoesNotFailTheStatementThatWantedIt"/>.</summary>
+		public const string CursorSwitchTableName = "CursorSwitchRepro";
+
+		/// <summary>
+		/// SQLException.Codes.CursorFailed: a cursor the target system refused a fetch on cannot be read again. Written as
+		/// the number because this project does not reference the SQLDevice library, and an error code is a compatibility
+		/// surface, so the number is what a case should be asserting anyway.
+		/// </summary>
+		public const int CursorFailedErrorCode = 126127;
 
 		/// <summary>The table in the golden device copied from <see cref="TwoKeySourceTableName"/>.</summary>
 		public const string CopiedFromTwoKeysTableName = "CopiedFromTwoKeys";
@@ -1056,6 +1074,104 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 				Recorded(),
 				Does.Contain(TranslateQuery(tableRead)),
 				"The statement the device handed the connection for a real read is not the text D4ToSQL emits, so the query goldens pin text no database server is sent. Read both before touching a golden."
+			);
+		}
+
+		/// <summary>
+		/// A device session holds one connection for the statements of the transaction it is in, so a statement issued while
+		/// a query is still reading makes the session take the connection back - and taking it back must never fail the
+		/// statement that wanted it. The query being set aside here is read through a static cursor, whose remaining rows the
+		/// device buffers before it gives the connection up, and the fetch that buffering needs is refused: the statement
+		/// being served has nothing to do with that, and the failure belongs to the query that was set aside, where the next
+		/// read of it finds it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This is the cursor switch at SQLDeviceSession.RequestConnection in libraries/SQLDevice/Source/SQLDevice.cs.
+		/// Before bug-freeing-a-connection-destroys-the-statement-that-needed-it the refused fetch came out of the switch and
+		/// landed on the inner statement, which had not reached the database at all - so the recording is the sharper half of
+		/// what is asserted here: the statement reported a key-constraint failure while the connection had been asked to run
+		/// nothing whatever on its behalf. bug-a-failed-device-query-breaks-the-next-statement closed the other way of
+		/// failing, where the query holding the connection had already been refused.
+		/// </para>
+		/// <para>
+		/// A static cursor needs no one to write <c>type static</c> in ordinary use - an insert, an update, a delete and a
+		/// <c>var</c> operand all push a static cursor context over their target - but a cursor definition that does not say
+		/// which type it wants is dynamic, so this one says it. Twelve rows against a buffer of ten
+		/// (SQLDeviceCursor.DefaultBufferSize) put the refused fetch past the first buffer fill, which is what makes the
+		/// switch read at all.
+		/// </para>
+		/// <para>
+		/// The key check is armed on its where clause rather than on the <c>case when not(exists(</c> shape the corpus's
+		/// cases use, because an arming outlives the case that made it: a fragment naming this table's own key condition
+		/// cannot answer another case's key check, and the table read falls through it to the refusing arming, which is what
+		/// the order of the two depends on.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TakingAConnectionBackFromAFailingReadDoesNotFailTheStatementThatWantedIt()
+		{
+			// The key check the engine makes before an insert into this table, which has to be answered for the insert to be
+			// issued at all; 1 means "this key is not already there".
+			const string keyCheckFragment = @"where (""T1"".""ID"" = @P1)";
+
+			// Enough rows to outlast the device cursor's first buffer fill, so that the rest of them are still unread when
+			// the connection is taken back.
+			const int rowsBeforeTheRefusal = 12;
+
+			Execute(String.Format("create table {0} in {1} {{ ID : Integer, key {{ ID }} }};", CursorSwitchTableName, DeviceName));
+			Execute("SQLRecorderClear();");
+			// A D4 string is delimited by whichever quote opened it, so the double quotes of the fragment need no escaping.
+			Execute(String.Format("SQLRecorderArmCursor('{0}', 'dummy1', 1);", keyCheckFragment));
+			Execute(String.Format(@"SQLRecorderArmRefusingCursor('""{0}""', 'ID', {1});", CursorSwitchTableName, rowsBeforeTheRefusal));
+
+			Exception failure = Assert.Catch
+			(
+				() => Execute
+				(
+					String.Format
+					(
+						@"foreach var LRow in {0} capabilities {{ navigable }} isolation none type static do
+	insert table {{ row {{ LRow.ID + 100 ID }} }} into {0};",
+						CursorSwitchTableName
+					)
+				)
+			);
+
+			string recorded = Recorded();
+
+			Assert.That
+			(
+				recorded,
+				Does.Contain(keyCheckFragment),
+				String.Format
+				(
+					"The insert's key check never reached the connection. Either taking the connection back from the read failed and that failure was reported as the insert's own, before the insert had asked the connection for anything - which is the defect this case is about - or the device's emitted key check has changed and the arming no longer matches it. What the connection was asked to run was:\n{0}",
+					recorded
+				)
+			);
+
+			Assert.That
+			(
+				recorded,
+				Does.Contain(String.Format(@"insert into ""{0}""", CursorSwitchTableName)),
+				String.Format
+				(
+					"The insert's key check reached the connection and the insert itself did not, so the key check must have been answered as though the key were already there. What the connection was asked to run was:\n{0}",
+					recorded
+				)
+			);
+
+			Assert.That
+			(
+				FindError(failure, CursorFailedErrorCode),
+				Is.Not.Null,
+				String.Format
+				(
+					"The refused fetch must be reported against the query that was set aside, on the next read of it, as error {0} - not against the statement the connection was taken back for. The failure was: {1}",
+					CursorFailedErrorCode,
+					FrontendFixture.FlattenMessages(failure)
+				)
 			);
 		}
 

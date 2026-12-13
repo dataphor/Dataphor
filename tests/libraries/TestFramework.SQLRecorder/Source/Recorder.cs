@@ -104,6 +104,30 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 				_cannedCursors.Add(new CannedCursor(fragment, columnName, value));
 		}
 
+		/// <summary>
+		/// Allows a cursor whose statement contains <paramref name="fragment"/> to be opened, answering
+		/// <paramref name="rowCount"/> rows of one column named <paramref name="columnName"/> - each holding its own
+		/// ordinal - and then refusing the fetch after them, as a database server refuses a row it cannot produce.
+		/// </summary>
+		/// <remarks>
+		/// What a refused fetch is for: a device buffers the rest of a static cursor before it gives its connection up, so
+		/// a read that fails partway through is the only way to reach that buffering's own failure with no server anywhere
+		/// (bug-freeing-a-connection-destroys-the-statement-that-needed-it). Which fetch is refused is the caller's to
+		/// choose, which is what a live server cannot be asked for.
+		/// </remarks>
+		public static void ArmRefusingCursor(string fragment, string columnName, int rowCount)
+		{
+			if (String.IsNullOrEmpty(fragment))
+				throw new ArgumentException("An armed cursor needs a statement fragment to match on.", nameof(fragment));
+			if (String.IsNullOrEmpty(columnName))
+				throw new ArgumentException("An armed cursor needs the name of the column it answers.", nameof(columnName));
+			if (rowCount < 0)
+				throw new ArgumentException("A refusing cursor cannot answer fewer than no rows before it refuses.", nameof(rowCount));
+
+			lock (_lock)
+				_cannedCursors.Add(CannedCursor.Refusing(fragment, columnName, rowCount));
+		}
+
 		/// <summary>The armed answer for <paramref name="statement"/>, or null if none was armed for it.</summary>
 		public static CannedCursor FindCannedCursor(string statement)
 		{
@@ -136,25 +160,63 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 		}
 	}
 
-	/// <summary>One armed cursor answer: the statements it covers, and the single row of one column it returns.</summary>
+	/// <summary>
+	/// One armed cursor answer: the statements it covers, the rows of one column it returns, and whether the fetch after
+	/// those rows is refused rather than answering end of file.
+	/// </summary>
 	public sealed class CannedCursor
 	{
+		/// <summary>An arming that answers one row holding <paramref name="value"/>, and then end of file.</summary>
 		public CannedCursor(string fragment, string columnName, int value)
+			: this(fragment, columnName, value, 1, false)
+		{
+		}
+
+		private CannedCursor(string fragment, string columnName, int value, int rowCount, bool refusesTheFetchAfterItsRows)
 		{
 			Fragment = fragment;
 			ColumnName = columnName;
 			Value = value;
+			RowCount = rowCount;
+			RefusesTheFetchAfterItsRows = refusesTheFetchAfterItsRows;
+		}
+
+		/// <summary>
+		/// An arming that answers <paramref name="rowCount"/> rows, each holding its own ordinal, and then refuses the
+		/// fetch after them; see <see cref="Recorder.ArmRefusingCursor"/>.
+		/// </summary>
+		public static CannedCursor Refusing(string fragment, string columnName, int rowCount)
+		{
+			return new CannedCursor(fragment, columnName, 0, rowCount, true);
 		}
 
 		/// <summary>A cursor whose statement contains this text is answered by this canned row.</summary>
 		public string Fragment { get; }
 
-		/// <summary>The name of the single column the canned row has.</summary>
+		/// <summary>The name of the single column the canned rows have.</summary>
 		public string ColumnName { get; }
 
-		/// <summary>The single column's value.</summary>
+		/// <summary>The single column's value, for an arming whose rows do not carry their own ordinal.</summary>
 		public int Value { get; }
 
-		public override string ToString() => String.Format("\"{0}\" -> {1} = {2}", Fragment, ColumnName, Value);
+		/// <summary>How many rows this arming answers.</summary>
+		public int RowCount { get; }
+
+		/// <summary>Whether the fetch after the last row is refused rather than answering end of file.</summary>
+		public bool RefusesTheFetchAfterItsRows { get; }
+
+		/// <summary>
+		/// The value of the row at <paramref name="ordinal"/>, counting from one. A refusing arming answers the ordinal
+		/// itself, so that a test reading such a cursor can tell how far the read had got.
+		/// </summary>
+		public int ValueAt(int ordinal)
+		{
+			return RefusesTheFetchAfterItsRows ? ordinal : Value;
+		}
+
+		public override string ToString() =>
+			RefusesTheFetchAfterItsRows
+				? String.Format("\"{0}\" -> {1} = 1..{2}, then the next fetch refused", Fragment, ColumnName, RowCount)
+				: String.Format("\"{0}\" -> {1} = {2}", Fragment, ColumnName, Value);
 	}
 }

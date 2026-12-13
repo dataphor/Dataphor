@@ -56,8 +56,8 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 
 	/// <summary>
 	/// Records the statement a device built, with the parameters it bound. An execution records and returns; a cursor open
-	/// records too but is only <i>answered</i> from an armed canned row (<see cref="Recorder.ArmCursor"/>), and is refused
-	/// otherwise.
+	/// records too but is only <i>answered</i> from an armed canned row (<see cref="Recorder.ArmCursor"/>, or
+	/// <see cref="Recorder.ArmRefusingCursor"/> for a read that fails partway through), and is refused otherwise.
 	/// </summary>
 	public class RecordingCommand : SQLCommand
 	{
@@ -179,8 +179,9 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 	}
 
 	/// <summary>
-	/// The single row of one column an armed cursor answers with. Everything a cursor can be asked beyond that one
-	/// column throws, so a read this recorder cannot honestly serve fails rather than returning something made up.
+	/// The rows of one column an armed cursor answers with - one row, or a given number of them followed by a refused
+	/// fetch. Everything a cursor can be asked beyond that one column throws, so a read this recorder cannot honestly
+	/// serve fails rather than returning something made up.
 	/// </summary>
 	public class RecordingCursor : SQLCursor
 	{
@@ -189,8 +190,13 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 			_canned = canned;
 		}
 
+		/// <summary>What a refused fetch's message starts with, so that a failure says plainly that the recorder meant to refuse.</summary>
+		public const string RefusalMessage = "REFUSED FETCH";
+
 		private readonly CannedCursor _canned;
-		private bool _read;
+
+		/// <summary>How many rows have been answered, which is also the ordinal of the row the cursor is on.</summary>
+		private int _rowsRead;
 
 		protected override SQLTableSchema InternalGetSchema()
 		{
@@ -201,10 +207,28 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 
 		protected override bool InternalNext()
 		{
-			if (_read)
-				return false;
-			_read = true;
-			return true;
+			if (_rowsRead < _canned.RowCount)
+			{
+				_rowsRead++;
+				return true;
+			}
+
+			// A refusing arming answers the fetch past its rows the way a server refuses a row it cannot produce: it
+			// raises rather than reporting end of file, which is the only state in which a device's static-cursor
+			// buffering can be made to fail with no database server anywhere.
+			if (_canned.RefusesTheFetchAfterItsRows)
+				throw new InvalidOperationException
+				(
+					String.Format
+					(
+						"{0} after {1} row(s): the SQL recorder was armed to refuse the fetch past them ({2}).",
+						RefusalMessage,
+						_rowsRead,
+						_canned
+					)
+				);
+
+			return false;
 		}
 
 		protected override int InternalGetColumnCount()
@@ -222,7 +246,7 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 		{
 			CheckColumn(index);
 			CheckRead();
-			return _canned.Value;
+			return _canned.ValueAt(_rowsRead);
 		}
 
 		protected override bool InternalIsNull(int index)
@@ -251,8 +275,8 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 
 		private void CheckRead()
 		{
-			if (!_read)
-				throw new InvalidOperationException("The SQL recorder's canned cursor was read before Next() placed it on its one row.");
+			if (_rowsRead == 0)
+				throw new InvalidOperationException("The SQL recorder's canned cursor was read before Next() placed it on a row.");
 		}
 	}
 }

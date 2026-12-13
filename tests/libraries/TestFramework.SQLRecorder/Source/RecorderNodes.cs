@@ -53,4 +53,18 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 			return null;
 		}
 	}
+
+	/// <summary>
+	/// Allows a cursor whose statement contains a fragment to be opened, answering a given number of rows of one named
+	/// column - each holding its own ordinal - and then refusing the fetch after them. See
+	/// <see cref="Recorder.ArmRefusingCursor"/> for what a refused fetch is for.
+	/// </summary>
+	public class SQLRecorderArmRefusingCursorNode : InstructionNode
+	{
+		public override object InternalExecute(Program program, object[] arguments)
+		{
+			Recorder.ArmRefusingCursor((string)arguments[0], (string)arguments[1], (int)arguments[2]);
+			return null;
+		}
+	}
 }

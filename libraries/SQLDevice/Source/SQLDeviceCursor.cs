@@ -170,8 +170,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// NullReferenceException.
 		/// What is impossible is a <em>second</em> failure, not a throw: the connection is always given back, because the
 		/// header's reference is cleared whatever happens, but EnsureStatic buffers the rest of a static cursor here and its
-		/// own fetch can fail - and that error reaches whoever called this, which for a cursor switch is a statement that has
-		/// nothing to do with it. bug-freeing-a-connection-destroys-the-statement-that-needed-it owns that.
+		/// own fetch can fail - the row the cursor had not reached yet being the one the target system refuses, say. So this
+		/// can still raise, and the caller decides what that means: a cursor switch withholds it, because the statement it is
+		/// freeing the connection for has nothing to do with the query being set aside
+		/// (SQLDeviceSession.RequestConnection, bug-freeing-a-connection-destroys-the-statement-that-needed-it).
 		/// </remarks>
 		public void ReleaseConnection(SQLConnectionHeader connectionHeader, bool disposing)		
 		{
