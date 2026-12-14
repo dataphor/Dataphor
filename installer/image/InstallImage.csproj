@@ -106,8 +106,8 @@
     so is any folder added to docs\ later until the list names it: those are this repository's documents, not the product's.
 
     The repository's own docs\README.md is left out for that same reason, although in the repository it is the index of this
-    set. It indexes *every* document under docs\, and 44 of its links point at the repository documents just excluded, so in
-    the image it would be a contents page most of whose entries lead nowhere (measured 2026-12-01 by resolving every relative
+    set. It indexes *every* document under docs\, and 78 of its links point at the repository documents just excluded, so in
+    the image it would be a contents page most of whose entries lead nowhere (measured 2026-12-14 by resolving every relative
     link in the shipped pages against the shipped set). The image gets an index of its own instead - docs-README.md beside
     this file, installed as docs\README.md - which names the three guides, the glossary and the bibliography and nothing that
     is not installed. It is what the MSI's Documentation shortcut opens the folder on.

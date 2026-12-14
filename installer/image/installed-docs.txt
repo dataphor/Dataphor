@@ -9,11 +9,11 @@
 # beside the repository's address, which is its one external link and is the point of carrying it.
 #
 # NOTE: the repository's own docs/README.md is deliberately not listed, and must not be. It indexes
-# every document under docs/, 53 of its links pointing at repository documents the image leaves out,
-# so listing it would make it a shipped page and produce 53 errors (measured 2026-12-09 by listing it;
-# the comment in InstallImage.csproj counted 44 on 2026-12-01, so the figure grows with the project's
-# own documents and is not worth quoting without re-running it). The consequence is that a link
-# from a shipped page to ../README.md is reported although the image does have a file at that path -
+# every document under docs/, 78 of its links pointing at repository documents the image leaves out,
+# so listing it would make it a shipped page and produce 78 errors (measured 2026-12-14 by listing it;
+# it was 53 on 2026-12-09 and 44 on 2026-12-01, so the figure grows with the project's own documents
+# and is not worth quoting without re-running it). The consequence is that a link from a shipped page
+# to ../README.md is reported although the image does have a file at that path -
 # it is a different document, with different anchors. No shipped page has such a link today
 # (measured 2026-12-09, over all 493 shipped pages).
 users-guide/

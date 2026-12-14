@@ -125,6 +125,9 @@ Dataphor Reference is the material for looking something up: the D4 language’s
 - [Architecture](architecture.md): how the parts of Dataphor fit together, what talks to what, and where things live on disk. One page per subsystem, under `architecture/`:
   - [Assemblies and projects](architecture/assemblies.md): which assembly holds what, and which project builds it.
   - [Sessions, processes, plans](architecture/sessions-processes-plans.md): how a connection becomes a session, a process, a plan and a cursor.
+  - [Value lifetime](architecture/value-lifetime.md): which values the garbage collector will not reclaim, who owns each one while it sits in a stack slot, a row or a list, and what releases it.
+  - [Operand ownership](architecture/operand-ownership.md): who owns the value handed to a call's operand, which turns on the operand's modifier and on the node that produced the argument.
+    - [How a node says it is lending](architecture/operand-ownership/lending-a-value.md): how a plan node is asked to hand over the value it already holds rather than a copy, and which nodes can answer yes.
   - [Catalog and the catalog store](architecture/catalog-and-store.md): the schema objects the server keeps, and the SQL database it persists them in.
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
@@ -136,6 +139,13 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [High-resolution displays in the development environment](architecture/high-resolution-dataphoria.md): the same question for the IDE, which answers it by a different convention.
     - [The query plan diagram](architecture/high-resolution-dataphoria/plan-diagram.md): the one surface that computes its own coordinates, and the rule it follows.
   - [Hosting, protocol, discovery](architecture/hosting-protocol-discovery.md): what loads an instance and what it serves, on which addresses.
+  - [Command-line tools](architecture/command-line-tools.md): the programs a deployment runs from a prompt - the five 3.1 executables, kept with their names and switches, and `dataphor`, the one new commands are added to - and the exit codes a script reads.
+    - [How a dataphor command reaches a server](architecture/command-line-tools/connecting.md): the two shapes a command gets a session in, and where the configuration of the engine it starts itself comes from.
+    - [The command groups of the dataphor tool](architecture/command-line-tools/command-groups.md): what each group of commands is for, one page per group.
+      - [`dataphor d4`](architecture/command-line-tools/command-groups/d4-group.md): run a D4 script, evaluate one expression, or type D4 at an interactive prompt, in either output format.
+      - [`dataphor server`](architecture/command-line-tools/command-groups/server-group.md): host an instance in a console session, and register, remove, start and stop the Windows service for one.
+      - [`dataphor catalog`](architecture/command-line-tools/command-groups/catalog-group.md): rebuild a catalog from an application's own scripts, write parts of one out as D4, and check that every object it holds still loads.
+      - [`dataphor library`](architecture/command-line-tools/command-groups/library-group.md): list what an instance has and what is on disk, register a library, check a library folder before a server is given it, and run a library's own D4 documents.
   - [On disk](architecture/on-disk.md): where a deployment's files live.
   - [What is alive](architecture/what-is-alive.md): which projects are in use, which are parked, and what the port removed.
   - [Third-party code in the tree](architecture/third-party-code.md): the third-party libraries and binaries the tree carries.
