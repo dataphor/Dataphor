@@ -77,6 +77,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		public static readonly string[] CorpusFolderNames = ["libraries", "tests/libraries"];
 
+		// NOTE: a library root added outside these two and samples/ would be covered by nothing. A root that moves away
+		// from under this list fails EveryCorpusRootHoldsLibraries, but a library folder arriving in some new top-level
+		// folder fails nothing: that the three roots are the whole tree was read off the tree when this pass was written
+		// (35 of the repository's 56 .d4l descriptors are in them, and the other 21 are in the parked trees under
+		// legacy/), not asserted. Asserting it means a repository-wide walk for a <Name>/<Name>.d4l pair plus a second
+		// list to exclude legacy/. If a fourth root arrives, add it here rather than leaving it to someone noticing the
+		// case count.
+
 		/// <summary>
 		/// The libraries that cannot register on a server carrying only what they require, and are not defects: for each,
 		/// why it cannot, and an ordinal substring of the error its attempt must still fail with.
