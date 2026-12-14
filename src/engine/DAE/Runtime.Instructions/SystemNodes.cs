@@ -928,12 +928,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 			// base.DetermineDataType last rather than first. The const branch of InstructionNodeBase.DetermineDataType is
 			// the only place that asks an argument node to lend the value it already holds rather than copy it
-			// (docs/architecture/operand-ownership.md), and IfNil declares both of its operands const, so the ask has to
-			// reach whichever node sits in the operand slot once the rewrite above has run. Asked first, the loan was
-			// granted to the node underneath a conversion interposed afterwards, and a row conversion is built out of
-			// RowExtendNode (Compiler.ConvertRowNode through EmitRedefineNode), which disposes the source row it is handed -
-			// so IfNil over two rows whose columns differ by a convertible type destroyed the row in the variable it was
-			// lent, and the next read of that variable failed. It is the same shape, and the same move, as the one in
+			// (docs/architecture/operand-ownership/lending-a-value.md), and IfNil declares both of its operands const, so
+			// the ask has to reach whichever node sits in the operand slot once the rewrite above has run. Asked first, the
+			// loan was granted to the node underneath a conversion interposed afterwards, and a row conversion is built out
+			// of RowExtendNode (Compiler.ConvertRowNode through EmitRedefineNode), which disposes the source row it is
+			// handed - so IfNil over two rows whose columns differ by a convertible type destroyed the row in the variable
+			// it was lent, and the next read of that variable failed. It is the same shape, and the same move, as the one in
 			// RowEqualNode (RowComparisonNodes.cs).
 			base.DetermineDataType(plan);
 

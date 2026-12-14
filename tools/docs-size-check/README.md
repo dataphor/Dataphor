@@ -57,13 +57,16 @@ Files are read as UTF-8 with or without a byte-order mark, and CRLF is handled. 
 **Split the page. Do not raise the limit, and do not add an exception.** The shape to split into is the one both sets already have: a parent page beside a folder of the same name holding its children, with the parent keeping the overview and linking to each child. So a `docs/architecture/catalog-and-store.md` that outgrows the limit becomes a shorter `docs/architecture/catalog-and-store.md` beside `docs/architecture/catalog-and-store/` holding one page per part. A migration-notes page splits the same way, and `docs/migration-notes/d4-language.md` has two children already. The point of the limit is that the hierarchy keeps forming on its own; a raised limit or a new exception is the one change that stops it.
 
 ```
-NOTE: the pages nearest their limit, re-measured 2026-12-09. Architecture: operand-ownership.md is *at*
-1,500, then value-lifetime.md (1,493), sessions-processes-plans.md (1,491) and
-libraries-and-class-loading.md (1,489) - four pages with no room for a sentence, so the next ticket with
-text for one of them splits it first. devices.md was the fifth at 1,485 until
-bug-pgsql-device-boolean-column-is-an-integer had a sentence for it and did split it, moving the
-PostgreSQL-device paragraph to devices/postgresql-device.md: the parent is 1,082 and the child 628, which
-is what a split buys and what the four above are each worth doing for. Migration notes, re-measured
+NOTE: the pages nearest their limit, re-measured 2026-12-13. Architecture: third-party-code.md (1,498),
+third-party-code/resource-guard.md (1,496), value-lifetime.md (1,495), sessions-processes-plans.md
+(1,491), devices.md (1,488) and catalog-and-store.md (1,487) - six pages with no room for a sentence, so
+the next ticket with text for one of them splits it first. operand-ownership.md was *at* 1,500 until
+debt-split-the-operand-ownership-architecture-page split it on its own rather than make the next ticket
+with a sentence for it pay, moving the lending section to operand-ownership/lending-a-value.md: the
+parent is 830 and the child 834, which is what a split buys and what the six above are each worth doing
+for. devices.md was split the same way before it (bug-pgsql-device-boolean-column-is-an-integer, the
+PostgreSQL-device paragraph to devices/postgresql-device.md) and has since grown back to within a dozen
+words of the cap, which is why re-measuring beats reading a figure here. Migration notes, re-measured
 2026-12-11: the two pages this NOTE named as nearest their limit have both since been split rather than
 raised - devices-and-connections.md by bug-pgsql-device-renders-dates-and-amounts-as-wrong-text and
 d4-language.md by bug-a-decimal-literal-with-an-exponent-fails-to-compile, whose four prepared-plan

@@ -44,8 +44,8 @@ namespace Alphora.Dataphor.DAE.Runtime
 		/// </para>
 		/// <para>
 		/// The whole picture this rule is one rule of - slots, rows and lists - is in docs/architecture/value-lifetime.md;
-		/// operands of each modifier, and how a plan node says it is lending a value rather than giving it, are in
-		/// docs/architecture/operand-ownership.md.
+		/// operands of each modifier are in docs/architecture/operand-ownership.md, and how a plan node says it is lending
+		/// a value rather than giving it in docs/architecture/operand-ownership/lending-a-value.md.
 		/// </para>
 		/// </remarks>
 		public void PokeOwned(int offset, object value, IValueManager manager)

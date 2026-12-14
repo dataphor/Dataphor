@@ -24,7 +24,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// InstructionNodeBase.CleanupOperand from its own InternalExecute(Program). A node that overrides that entry point
 	/// itself is never reached by it and owes the const-operand rule by hand: release the value an argument node gave
 	/// it, leave alone the value an argument node lent it. The rule, and what each node on the list below does about
-	/// it, are in docs/architecture/operand-ownership.md.
+	/// it, are in docs/architecture/operand-ownership/lending-a-value.md.
 	///
 	/// Nothing used to check the set. It was counted by hand into that page, counted wrong, and the two nodes the
 	/// count missed were leaking a managed stream per stream-backed column per side on every row comparison
@@ -94,7 +94,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							+ ": overriding InternalExecute(Program) puts a node outside InstructionNodeBase.CleanupOperand, so it"
 							+ " owes the const-operand rule by hand - release the value an argument node gave it, leave alone the"
 							+ " value an argument node lent it, and reach base.DetermineDataType so the question is asked at all."
-							+ " The rule is in docs/architecture/operand-ownership.md. Apply it, then add the node to"
+							+ " The rule is in docs/architecture/operand-ownership/lending-a-value.md. Apply it, then add the node to"
 							+ " ReviewedNodes in this fixture and to that page."
 					);
 
@@ -117,7 +117,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						String.Join(", ", stale)
 							+ ": on this fixture's reviewed list but no longer declaring InternalExecute(Program), so the rule now"
 							+ " applies to it through its argument shape rather than by hand. Remove it from ReviewedNodes and from"
-							+ " docs/architecture/operand-ownership.md."
+							+ " docs/architecture/operand-ownership/lending-a-value.md."
 					);
 				}
 			);

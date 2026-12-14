@@ -323,15 +323,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// NOTE: this releases the source row unconditionally, which is right only because nothing asks Nodes[0] to lend
 				// the row it already holds: this node is compiled from an expression rather than resolved as an operator call,
 				// and the const branch of InstructionNodeBase.DetermineDataType is the only place that asks
-				// (docs/architecture/operand-ownership.md), so the source hands over a copy that is this node's to release. A
-				// rewrite that interposes this node above a node that has already been asked releases a row it was only lent -
-				// bug-row-equality-change-breaks-implicitconversions, where RowEqualNode asked its argument node to lend and then
-				// wrapped that same node in an implicit conversion, which reaches this node through Compiler.EmitRedefineNode. The
-				// grant belongs on whichever node ends up in the operand slot, so fix such a case at the node that asks rather
-				// than by gating this release on Nodes[0].ReturnsByReference. That has now happened twice - IfNilNode
-				// (SystemNodes.cs) had the same shape and was fixed the same way while reviewing that ticket - and every node
-				// that rewrites its own arguments now asks after the rewrite, so no live path reaches here over a lending node.
-				// A third such node is the point at which to weigh gating this release as well, as defence rather than as the fix.
+				// (docs/architecture/operand-ownership/lending-a-value.md), so the source hands over a copy that is this node's to
+				// release. A rewrite that interposes this node above a node that has already been asked releases a row it was only
+				// lent - bug-row-equality-change-breaks-implicitconversions, where RowEqualNode asked its argument node to lend
+				// and then wrapped that same node in an implicit conversion, which reaches this node through
+				// Compiler.EmitRedefineNode. The grant belongs on whichever node ends up in the operand slot, so fix such a case
+				// at the node that asks rather than by gating this release on Nodes[0].ReturnsByReference. That has now happened
+				// twice - IfNilNode (SystemNodes.cs) had the same shape and was fixed the same way while reviewing that ticket -
+				// and every node that rewrites its own arguments now asks after the rewrite, so no live path reaches here over a
+				// lending node. A third such node is the point at which to weigh gating this release as well, as defence rather
+				// than as the fix.
 				sourceRow.Dispose();
 			}
 		}

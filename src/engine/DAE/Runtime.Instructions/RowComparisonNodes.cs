@@ -105,15 +105,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 
 			// base.DetermineDataType rather than DetermineModifiers alone, and last rather than first. The const branch of
-			// InstructionNodeBase.DetermineDataType is the only place that asks an argument node to lend the value it
-			// already holds rather than copy it, and iEqual declares both of its operands const
-			// (src/engine/DAE/Schema/SystemCatalog.d4). Asking is half the const-operand rule in
-			// docs/architecture/operand-ownership.md and the release in InternalExecute below is the other half; missing
-			// both held one stream per stream-backed column per side for the life of the session, on every row comparison
-			// (bug-row-equality-leaks-the-rows-it-compares). It is asked here rather than before the rewrite above because
-			// the lend is granted to whichever node sits in the operand slot at the time: ask first, and a conversion
-			// interposed afterwards leaves the grant on the node underneath it, whose innermost consumer - RowExtendNode,
-			// which Compiler.ConvertNode reaches through EmitRedefineNode - disposes the source row it is handed, so
+			// InstructionNodeBase.DetermineDataType is the only place that asks an argument node to lend the value it already holds
+			// rather than copy it, and iEqual declares both of its operands const (src/engine/DAE/Schema/SystemCatalog.d4). Asking
+			// is half the const-operand rule in docs/architecture/operand-ownership/lending-a-value.md and the release in
+			// InternalExecute below is the other half; missing both held one stream per stream-backed column per side for the life
+			// of the session, on every row comparison (bug-row-equality-leaks-the-rows-it-compares). It is asked here rather than
+			// before the rewrite above because the lend is granted to whichever node sits in the operand slot at the time: ask
+			// first, and a conversion interposed afterwards leaves the grant on the node underneath it, whose innermost consumer -
+			// RowExtendNode, which Compiler.ConvertNode reaches through EmitRedefineNode - disposes the source row it is handed, so
 			// comparing two rows whose columns differ by a convertible type destroyed the row in the variable on the side the
 			// conversion wraps (bug-row-equality-change-breaks-implicitconversions). base guards its own body on Operator != null,
 			// which is what the generic-row branch of InternalCompare below relies on, and sets _dataType from
@@ -185,11 +184,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		/// <remarks>
 		/// Overriding this shape of InternalExecute puts the node outside InstructionNodeBase.CleanupOperand, so the
-		/// const-operand rule in docs/architecture/operand-ownership.md is applied here by hand: an argument node that was
-		/// asked to lend answers ReturnsByReference true and the value it handed over belongs to something else, where a
-		/// node that computed one - a literal, a conversion, another call - answers false and the value is this node's to
-		/// release. A row's value is a managed stream per stream-backed column, so releasing none of them held that many
-		/// streams per side for the life of the session, on every comparison.
+		/// const-operand rule in docs/architecture/operand-ownership/lending-a-value.md is applied here by hand: an argument
+		/// node that was asked to lend answers ReturnsByReference true and the value it handed over belongs to something
+		/// else, where a node that computed one - a literal, a conversion, another call - answers false and the value is this
+		/// node's to release. A row's value is a managed stream per stream-backed column, so releasing none of them held that
+		/// many streams per side for the life of the session, on every comparison.
 		/// </remarks>
 		public override object InternalExecute(Program program)
 		{
@@ -444,7 +443,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// <remarks>
 		/// The same const-operand rule by hand as RowEqualNode above, and for the same reason: this shape of
 		/// InternalExecute is outside InstructionNodeBase.CleanupOperand, and the equality generated for a compound
-		/// scalar type declares both of its operands const. See docs/architecture/operand-ownership.md.
+		/// scalar type declares both of its operands const. See docs/architecture/operand-ownership/lending-a-value.md.
 		/// </remarks>
 		public override object InternalExecute(Program program)
 		{
