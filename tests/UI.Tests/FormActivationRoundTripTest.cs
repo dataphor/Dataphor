@@ -47,23 +47,27 @@ namespace Alphora.Dataphor.UI.Tests
 	/// deserialize, serialize, keep that as A; deserialize again, give the tree a host and call <c>host.Open()</c> -
 	/// that is the whole of starting a form, the designer only showing the resulting controls in a pane afterwards -
 	/// serialize as B, and compare. <see cref="FormDocumentComparison"/> is the comparison, shared with the corpus pass.
+	/// <see cref="FormActivationProbes"/> holds the probe documents and the data behind them.
 	/// </para>
 	/// <para>
 	/// <strong>Why the error list is asserted.</strong> An element that throws while the form is activating does not
 	/// fail <c>host.Open()</c>: <c>Node.AfterActivate</c> collects each child's exception and the Windows session hands
 	/// the list to the form, which embeds it. So a case whose element never activated at all would compare two
 	/// identical documents and pass, proving nothing. Asserting that the element reports itself active and that
-	/// <c>FormInterface.ErrorList</c> is empty is what makes every passing case mean something.
+	/// <c>FormInterface.ErrorList</c> is empty is what makes every passing case mean something. Three narrower
+	/// assertions guard the states the error list does <em>not</em> report, where an element is active and still showing
+	/// nothing: the element is of the class the node-type table maps its case's name to, every source that names an
+	/// expression has an open view, and a frame has the document it names loaded inside it. The last two guard states
+	/// the product really does reach: measured on 2026-12-13, a source written <c>enabled="False"</c> opens no view and
+	/// reports nothing, and a frame with no document expression builds no interface and reports nothing, so with either
+	/// of those in a probe and neither of these assertions, the cases that carry it pass over an empty form. The first
+	/// is the state bug-form-designer-save-writes-the-forms-runtime-state used to leave in a saved document.
 	/// </para>
 	/// <para>
-	/// <strong>Which of the four it generalizes.</strong> Two of them a clean probe reaches: the notebook that opened
-	/// on whichever tab was showing (the <c>notebook</c> and <c>notebookpage</c> probes), and the source that was
-	/// latched off before it was ever used (the <c>source</c> probe, which is deliberately a source with no
-	/// expression). Two of them it does not, and no probe written like these ever will: a source whose view could not
-	/// be opened needs a source that fails, and a form's error list written out as screen content needs a form that
-	/// reported errors - and both of those are what every case here asserts the <em>absence</em> of, so they cannot be
-	/// a probe and a precondition at once. <see cref="FormSaveRuntimeStateTest"/> holds those two by name, and that is
-	/// where a third of their kind belongs.
+	/// <strong>What a frame's case covers.</strong> The <c>frame</c> and <c>notebookframepage</c> cases start a form
+	/// inside a form, and the inner one keeps an error list of its own. What those two cases assert is what the frame
+	/// element wrote into the document it is <em>in</em>; the inner document's own round trip belongs to the cases for
+	/// the node types it is made of, which is why the document the frames load is the smallest form there is.
 	/// </para>
 	/// <para>
 	/// <strong>What this check does not see.</strong> <c>host.Open()</c> activates synchronously, and there is no
@@ -85,322 +89,24 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <summary>The class the node-type table has for a form document's root, which the deserializer is handed rather than finding.</summary>
 		private const string RootClassName = "FormInterface";
 
-		/// <summary>The name every probe document gives the element under test.</summary>
-		private const string ElementUnderTest = "Target";
-
-		/// <summary>The table the probes that name a source read, created once in the fixture setup.</summary>
-		private const string ProbeTableName = "ProbeActivationData";
-
-		#region The probe documents
-
-		/// <summary>The root element every probe document that does not test a container element carries.</summary>
-		/// <remarks>
-		/// A form interface holds at most one element node - it refuses a second with "Interfaces can only contain a
-		/// single element node" - so a probe whose element under test is not an element puts this beside it, and a probe
-		/// whose element under test is a container puts the static text inside it.
-		/// </remarks>
-		private const string StaticRoot = "  <statictext bop:name=\"ProbeRoot\" text=\"Probe\" />\r\n";
-
-		/// <summary>A source over the fixture's probe table, for the probes whose element names one.</summary>
-		private const string ProbeSource = "  <source bop:name=\"ProbeSource\" expression=\"" + ProbeTableName + "\" />\r\n";
-
-		/// <summary>An action for the probes whose element has to point at one.</summary>
-		/// <remarks>
-		/// <c>trigger</c>, <c>exposed</c>, <c>menu</c> and <c>callaction</c> each name an action, and an attribute
-		/// naming an element the document does not contain loads with a reported error and leaves the member null -
-		/// a quiet half-activation, which is why every case asserts the load reported nothing.
-		/// </remarks>
-		private const string ProbeAction = "  <blockaction bop:name=\"ProbeAction\" />\r\n";
-
-		/// <summary>A document expression the probes that carry one hold without ever resolving it.</summary>
-		/// <remarks>
-		/// None of the node types probed here resolves its document expression while it activates - they are resolved
-		/// when the action is executed - so this instance needs no library registered. The elements that do load
-		/// another document while they activate (<c>frame</c>, <c>notebookframepage</c>, the lookups) are the second
-		/// tranche's, which gives the instance the Frontend library for exactly that reason.
-		/// </remarks>
-		private const string ProbeDocumentExpression = "Form('Sample.Components', 'Sample01')";
-
-		/// <summary>One node type's probe: the minimal form document holding it, and nothing else.</summary>
-		public sealed class Probe
-		{
-			public Probe(string nodeType, string body)
-			{
-				NodeType = nodeType;
-				Document =
-					"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n"
-						+ body
-						+ "</interface>";
-			}
-
-			/// <summary>The entry of the shipped node-type table this probe covers.</summary>
-			public string NodeType { get; }
-
-			public string Document { get; }
-
-			/// <summary>
-			/// The <c>bop:name</c> of the element under test. Every probe but the <c>forminterface</c> one names it
-			/// <see cref="ElementUnderTest"/>; that one's element under test is the form itself.
-			/// </summary>
-			public string ElementName
-			{
-				get { return NodeType == "forminterface" ? "Probe" : ElementUnderTest; }
-			}
-
-			public override string ToString()
-			{
-				return NodeType;
-			}
-		}
-
-		/// <summary>
-		/// One minimal probe document per covered node type, each a form holding that element with whatever a valid
-		/// parent and a valid child require, modelled on
-		/// <c>tests/libraries/TestFramework.Controls/Documents/ProbeControls.dfd</c> for how a probe document is shaped.
-		/// </summary>
-		/// <remarks>
-		/// <c>forminterface</c> needs no probe of its own beyond the bare form: it is the root of every document here,
-		/// so every case covers it. The entry below exists so that the classification is complete and so that the form
-		/// itself is the element asserted active in at least one case.
-		/// </remarks>
-		// NOTE: these 41 documents are the bulk of this file, and the deferred tranche roughly doubles them
-		// (debt-a-saved-form-is-not-checked-against-the-form-it-read). If that lands here as written, give the probe
-		// documents a file of their own rather than letting the fixture past a thousand lines - the comparison, the
-		// classification and the assertions are what a reader comes here for.
-		private static readonly Probe[] _probes =
-		{
-			// The client-neutral half of the table.
-			// A source with no expression, deliberately: that is the shape activation used to latch off, writing
-			// enabled="False" into the document for good (bug-form-designer-save-writes-the-forms-runtime-state), and it
-			// is the one of the four known instances a clean probe can reach. A source that does carry an expression is
-			// covered too, nine other probes here holding ProbeSource, which both saves write.
-			new Probe("source", "  <source bop:name=\"" + ElementUnderTest + "\" />\r\n" + StaticRoot),
-			new Probe("sourceaction", ProbeSource + "  <sourceaction bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" action=\"Refresh\" />\r\n" + StaticRoot),
-			new Probe("datascriptaction", "  <datascriptaction bop:name=\"" + ElementUnderTest + "\" script=\"select " + ProbeTableName + ";\" />\r\n" + StaticRoot),
-			new Probe
-			(
-				"dataargument",
-				ProbeSource
-					+ "  <datascriptaction bop:name=\"ProbeScript\" script=\"select " + ProbeTableName + ";\">\r\n"
-					+ "    <dataargument bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" columns=\"AID=ID\" />\r\n"
-					+ "  </datascriptaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"userstateargument",
-				"  <datascriptaction bop:name=\"ProbeScript\" script=\"select " + ProbeTableName + ";\">\r\n"
-					+ "    <userstateargument bop:name=\"" + ElementUnderTest + "\" paramname=\"AProbeState\" keyname=\"Probe.Mode\" defaultvalue=\"'unset'\" />\r\n"
-					+ "  </datascriptaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe("setpropertyaction", "  <setpropertyaction bop:name=\"" + ElementUnderTest + "\" node=\"ProbeRoot\" membername=\"Text\" value=\"set\" />\r\n" + StaticRoot),
-			new Probe
-			(
-				"blockaction",
-				"  <blockaction bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <callaction bop:name=\"ProbeCall\" action=\"ProbeAction\" />\r\n"
-					+ "  </blockaction>\r\n"
-					+ ProbeAction
-					+ StaticRoot
-			),
-			new Probe("dataconditionalaction", "  <dataconditionalaction bop:name=\"" + ElementUnderTest + "\" condition=\"1 = 1\" />\r\n" + StaticRoot),
-			new Probe("conditionalaction", "  <conditionalaction bop:name=\"" + ElementUnderTest + "\" condition=\"true\" />\r\n" + StaticRoot),
-			new Probe("formaction", "  <formaction bop:name=\"" + ElementUnderTest + "\" text=\"Close\" />\r\n" + StaticRoot),
-			new Probe("findaction", ProbeSource + "  <findaction bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" columnname=\"Name\" />\r\n" + StaticRoot),
-			new Probe("setnextrequestaction", "  <setnextrequestaction bop:name=\"" + ElementUnderTest + "\" document=\"" + ProbeDocumentExpression + "\" />\r\n" + StaticRoot),
-			new Probe("clearnextrequestaction", "  <clearnextrequestaction bop:name=\"" + ElementUnderTest + "\" />\r\n" + StaticRoot),
-			new Probe("callaction", ProbeAction + "  <callaction bop:name=\"" + ElementUnderTest + "\" action=\"ProbeAction\" />\r\n" + StaticRoot),
-			new Probe("helpaction", "  <helpaction bop:name=\"" + ElementUnderTest + "\" helpstring=\"Probe help.\" />\r\n" + StaticRoot),
-			new Probe("executemoduleaction", "  <executemoduleaction bop:name=\"" + ElementUnderTest + "\" moduleexpression=\"Load('TestFramework.Controls', 'ProbeModule')\" actionname=\"ModuleAction\" />\r\n" + StaticRoot),
-			new Probe("showformaction", "  <showformaction bop:name=\"" + ElementUnderTest + "\" document=\"" + ProbeDocumentExpression + "\" />\r\n" + StaticRoot),
-			new Probe("scriptaction", "  <scriptaction bop:name=\"" + ElementUnderTest + "\" script=\"ProbeRoot.Text = &quot;ran&quot;;\" />\r\n" + StaticRoot),
-			new Probe("timer", ProbeAction + "  <timer bop:name=\"" + ElementUnderTest + "\" interval=\"1000\" onelapsed=\"ProbeAction\" />\r\n" + StaticRoot),
-			new Probe
-			(
-				"datasourcedefault",
-				ProbeSource
-					+ "  <showformaction bop:name=\"ProbeShow\" document=\"" + ProbeDocumentExpression + "\">\r\n"
-					+ "    <datasourcedefault bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" sourcecolumns=\"Name\" targetcolumns=\"Name\" />\r\n"
-					+ "  </showformaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"datavaluedefault",
-				"  <showformaction bop:name=\"ProbeShow\" document=\"" + ProbeDocumentExpression + "\">\r\n"
-					+ "    <datavaluedefault bop:name=\"" + ElementUnderTest + "\" sourcevalues=\"'defaulted'\" targetcolumns=\"Name\" />\r\n"
-					+ "  </showformaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"dataparamdefault",
-				"  <showformaction bop:name=\"ProbeShow\" document=\"" + ProbeDocumentExpression + "\">\r\n"
-					+ "    <dataparamdefault bop:name=\"" + ElementUnderTest + "\" sourceparams=\"AProbe\" targetcolumns=\"Name\" />\r\n"
-					+ "  </showformaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"setargumentsfromparamsaction",
-				ProbeSource
-					+ "  <setargumentsfromparamsaction bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <dataargument bop:name=\"ProbeArgument\" source=\"ProbeSource\" columns=\"AID=ID\" />\r\n"
-					+ "  </setargumentsfromparamsaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"setargumentsfromformmainsourceaction",
-				ProbeSource
-					+ "  <setargumentsfromformmainsourceaction bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <dataargument bop:name=\"ProbeArgument\" source=\"ProbeSource\" columns=\"AID=ID\" />\r\n"
-					+ "  </setargumentsfromformmainsourceaction>\r\n"
-					+ StaticRoot
-			),
-
-			// The Windows client's half.
-			new Probe("forminterface", StaticRoot),
-			new Probe("showlinkaction", "  <showlinkaction bop:name=\"" + ElementUnderTest + "\" url=\"file:///c:/\" />\r\n" + StaticRoot),
-			new Probe("exposed", ProbeAction + "  <exposed bop:name=\"" + ElementUnderTest + "\" action=\"ProbeAction\" text=\"E&amp;xposed\" />\r\n" + StaticRoot),
-			new Probe("menu", ProbeAction + "  <menu bop:name=\"" + ElementUnderTest + "\" action=\"ProbeAction\" text=\"&amp;Menu\" />\r\n" + StaticRoot),
-			new Probe
-			(
-				"trigger",
-				ProbeAction
-					+ "  <column bop:name=\"ProbeRoot\">\r\n"
-					+ "    <trigger bop:name=\"" + ElementUnderTest + "\" action=\"ProbeAction\" text=\"&amp;Go\" />\r\n"
-					+ "  </column>\r\n"
-			),
-			new Probe("group", "  <group bop:name=\"" + ElementUnderTest + "\" title=\"Probe group\">\r\n" + "  " + StaticRoot + "  </group>\r\n"),
-			new Probe("column", "  <column bop:name=\"" + ElementUnderTest + "\">\r\n" + "  " + StaticRoot + "  </column>\r\n"),
-			new Probe("row", "  <row bop:name=\"" + ElementUnderTest + "\">\r\n" + "  " + StaticRoot + "  </row>\r\n"),
-			new Probe
-			(
-				"statictext",
-				"  <column bop:name=\"ProbeRoot\">\r\n"
-					+ "    <statictext bop:name=\"" + ElementUnderTest + "\" text=\"Probe\" width=\"20\" />\r\n"
-					+ "  </column>\r\n"
-			),
-			new Probe
-			(
-				"staticimage",
-				// No image expression: loading one is a document request, which is the second tranche's territory, and
-				// an element with none still builds its control and lays itself out.
-				"  <column bop:name=\"ProbeRoot\">\r\n"
-					+ "    <staticimage bop:name=\"" + ElementUnderTest + "\" imagewidth=\"32\" imageheight=\"32\" />\r\n"
-					+ "  </column>\r\n"
-			),
-			// NOTE: the one probe here whose activation constructs a control over the Internet Explorer shim - a
-			// WinForms WebBrowser, which Activate creates and points at about:blank. It activated in 266 ms with no
-			// message pump on 2026-12-13; if a machine or a runner image ever stops carrying that shim, this is the
-			// case that fails or hangs first, and the answer is to exclude it with what was seen rather than fight it.
-			new Probe
-			(
-				"htmlbox",
-				"  <column bop:name=\"ProbeRoot\">\r\n"
-					+ "    <htmlbox bop:name=\"" + ElementUnderTest + "\" pixelwidth=\"200\" pixelheight=\"80\" />\r\n"
-					+ "  </column>\r\n"
-			),
-			new Probe("editfilteraction", ProbeSource + "  <editfilteraction bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" />\r\n" + StaticRoot),
-			new Probe
-			(
-				"notebook",
-				"  <notebook bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <notebookpage bop:name=\"ProbePage\" title=\"Probe\">\r\n"
-					+ "    " + "  " + StaticRoot
-					+ "    </notebookpage>\r\n"
-					+ "  </notebook>\r\n"
-			),
-			new Probe
-			(
-				"notebookpage",
-				"  <notebook bop:name=\"ProbeNotebook\">\r\n"
-					+ "    <notebookpage bop:name=\"" + ElementUnderTest + "\" title=\"Probe\">\r\n"
-					+ "    " + "  " + StaticRoot
-					+ "    </notebookpage>\r\n"
-					+ "  </notebook>\r\n"
-			),
-			new Probe
-			(
-				"copyaction",
-				ProbeSource
-					+ "  <copyaction bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <dataargument bop:name=\"ProbeArgument\" source=\"ProbeSource\" columns=\"Name\" />\r\n"
-					+ "  </copyaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe
-			(
-				"pasteaction",
-				ProbeSource
-					+ "  <pasteaction bop:name=\"" + ElementUnderTest + "\">\r\n"
-					+ "    <dataargument bop:name=\"ProbeArgument\" source=\"ProbeSource\" columns=\"Name\" modifier=\"Out\" />\r\n"
-					+ "  </pasteaction>\r\n"
-					+ StaticRoot
-			),
-			new Probe("notifyaction", "  <notifyaction bop:name=\"" + ElementUnderTest + "\" tiptitle=\"Probe\" tiptext=\"The probe ran.\" tipicon=\"Info\" />\r\n" + StaticRoot)
-		};
-
-		#endregion
-
 		#region The classification of the shipped table
 
 		/// <summary>
-		/// Every entry of the shipped node-type table this tranche does not probe, each with the reason - never a bare
+		/// Every entry of the shipped node-type table this fixture does not probe, each with the reason - never a bare
 		/// skip. Asserted against the table both ways by
 		/// <see cref="EveryEntryOfTheShippedTableIsProbedOrExcludedWithAReason"/>, so that an entry arriving in or
 		/// leaving the table fails the run, and so that an entry whose reason is answered has to lose its record.
 		/// </summary>
+		/// <remarks>
+		/// Two entries, and neither is a gap: one is not a node and the other is not an element of a form. Everything
+		/// the table carries that can be started on a form is probed.
+		/// </remarks>
 		private static readonly Dictionary<string, string> _exclusions =
 			new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 			{
 				{ "session", "not a node at all - it resolves to the Windows client's Session class, which implements no INode and has no constructor the deserializer could call; NodeTypeRegistrationTest records that at length" },
-				{ "module", "the root of a module document rather than an element of a form - it gets a host of its own, which is a different gesture and a different save" },
-
-				// Needs a source with data: a column of a view bound to a control. debt-a-saved-form-is-not-checked-against-
-				// the-form-it-read covers these, and draining this list is how that ticket finishes the work item. The
-				// probes here name a source where their element does, but none of them binds a column to a control.
-				{ "text", NeedsASourceWithData },
-				{ "image", NeedsASourceWithData },
-				{ "textbox", NeedsASourceWithData },
-				{ "checkbox", NeedsASourceWithData },
-				{ "choice", NeedsASourceWithData },
-				{ "datetimebox", NeedsASourceWithData },
-				{ "numerictextbox", NeedsASourceWithData },
-				{ "texteditor", NeedsASourceWithData },
-				{ "file", NeedsASourceWithData },
-				{ "grid", NeedsASourceWithData },
-				{ "textcolumn", NeedsASourceWithData },
-				{ "triggercolumn", ParentNeedsASourceWithData },
-				{ "imagecolumn", NeedsASourceWithData },
-				{ "checkboxcolumn", NeedsASourceWithData },
-				{ "sequencecolumn", ParentNeedsASourceWithData },
-				{ "search", NeedsASourceWithData },
-				{ "searchcolumn", ParentNeedsASourceWithData },
-				{ "tree", NeedsASourceWithData },
-				{ "scheduleweekgrouped", NeedsASourceWithData },
-				{ "scheduledaygrouped", NeedsASourceWithData },
-				{ "scheduleappointmentverb", ParentNeedsASourceWithData },
-				{ "scheduletimeblockverb", ParentNeedsASourceWithData },
-
-				// Needs another document to exist, which needs a library registered on the instance.
-				{ "quicklookup", NeedsAnotherDocument },
-				{ "fulllookup", NeedsAnotherDocument },
-				{ "lookupaction", NeedsAnotherDocument },
-				{ "frame", NeedsAnotherDocument },
-				{ "notebookframepage", NeedsAnotherDocument }
+				{ "module", "the root of a module document rather than an element of a form - it gets a host of its own, which is a different gesture and a different save" }
 			};
-
-		private const string NeedsASourceWithData =
-			"needs a source with data behind it - the element binds a column of a view to a control; debt-a-saved-form-is-not-checked-against-the-form-it-read";
-
-		private const string ParentNeedsASourceWithData =
-			"needs a parent that needs a source with data - the element itself binds no column, but the grid, search or schedule it has to live inside does; debt-a-saved-form-is-not-checked-against-the-form-it-read";
-
-		private const string NeedsAnotherDocument =
-			"needs another form document to load while it activates, and so a library registered on the fixture's instance; debt-a-saved-form-is-not-checked-against-the-form-it-read";
 
 		#endregion
 
@@ -414,8 +120,8 @@ namespace Alphora.Dataphor.UI.Tests
 		/// outlive its cause and a recorded element does not become a blind spot.
 		/// </summary>
 		/// <remarks>
-		/// Empty, and that is the finding: no element covered by this tranche writes run-time state into a saved
-		/// document. The two notebook members are the ones that used to - bug-form-designer-save-writes-the-forms-runtime-state
+		/// Empty, and that is the finding: no element of the shipped table writes run-time state into a saved document.
+		/// The two notebook members are the ones that used to - bug-form-designer-save-writes-the-forms-runtime-state
 		/// separated <c>Notebook.ActivePage</c> from <c>Notebook.SelectedPage</c> so that activation writes neither -
 		/// and the <c>notebook</c> and <c>notebookpage</c> cases are the generalized form of two of
 		/// <see cref="FormSaveRuntimeStateTest"/>'s cases, so they must stay clean. A difference appearing in either is
@@ -426,15 +132,24 @@ namespace Alphora.Dataphor.UI.Tests
 
 		#endregion
 
+		/// <summary>
+		/// The libraries the fixture's instance carries. Frontend brings SimpleDevice, which its own descriptor requires.
+		/// </summary>
+		/// <remarks>
+		/// Carried, and registered in the set-up below, so that a document expression resolves: the <c>frame</c> and
+		/// <c>notebookframepage</c> cases load a form document while they activate, and the Frontend device is what
+		/// holds one. It costs the fixture one library registration at start-up, once, which is cheaper than excluding
+		/// two of the elements an application is most often built out of.
+		/// </remarks>
+		private static readonly string[] Libraries = new string[] { "Frontend", "SimpleDevice" };
+
 		private NodeTypeTable _nodeTypes;
 
 		/// <summary>One server, one data session and one frontend session for the whole fixture.</summary>
 		/// <remarks>
 		/// Every case here starts a form, so none of them can run without a server and there is nothing to defer - which
 		/// is why this is the one-time setup rather than the lazy start
-		/// <see cref="FormSaveRuntimeStateTest"/> uses, three of whose cases need no server at all. The construction is
-		/// kept in one place so that giving the instance a library, which the second tranche needs, is one line rather
-		/// than a reshaping.
+		/// <see cref="FormSaveRuntimeStateTest"/> uses, three of whose cases need no server at all.
 		/// </remarks>
 		private HostedInstance _instance;
 
@@ -448,10 +163,19 @@ namespace Alphora.Dataphor.UI.Tests
 			_nodeTypes = NodeTypes.Load();
 			try
 			{
-				// No library: nothing probed here resolves a document expression while it activates. No listener: the
-				// alias below is handed the port outright, and a listener would take the machine-wide listener port,
-				// which belongs to this machine's real instances.
-				_instance = new HostedInstance("UIFormActivationRoundTrip", false, 0);
+				// No listener: the alias below is handed the port outright, and a listener would take the machine-wide
+				// listener port, which belongs to this machine's real instances. The product's own native-CLI idle
+				// threshold, nothing here waiting for a reclamation, and the five-argument constructor is the only one
+				// that takes the library list.
+				_instance =
+					new HostedInstance
+					(
+						"UIFormActivationRoundTrip",
+						false,
+						0,
+						DAE.Service.NativeSessionManager.IdleTimeInSeconds,
+						Libraries
+					);
 				_dataSession = new DAE.Client.DataSession();
 				_dataSession.Alias = NewAlias();
 				_dataSession.Open();
@@ -462,7 +186,7 @@ namespace Alphora.Dataphor.UI.Tests
 				// HostNode.Session.NodeTypeTable to build its reference list, and one probe here is a script action.
 				_frontendSession.NodeTypeTable.LoadFromString(NodeTypes.ReadWrappedDocument());
 
-				CreateTheProbeTable();
+				CreateTheProbeData();
 			}
 			catch
 			{
@@ -502,35 +226,19 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// The one piece of shared mutable state this fixture has: a session table with two rows in it, for the probes
-		/// whose element names a source.
+		/// The shared state this fixture has: the session tables the probes read and the one form document the frames
+		/// load. <see cref="FormActivationProbes"/> holds the script and the reasons for its shape.
 		/// </summary>
 		/// <remarks>
-		/// Created here rather than by a per-document <c>beginscript</c>, which is how <c>ProbeControls.dfd</c> does it:
-		/// a <c>beginscript</c> would run once per case against this one shared session and the second case would fail
-		/// on a table that already exists. It is a session table rather than a catalog table because the view each
-		/// source opens runs on this very data session, so the session's own scope is the narrowest one both can see.
-		/// Nothing else is shared and no probe writes to it - NUnit's order is not the source order, so a case that
-		/// changed what later cases read would make the run order part of the result.
+		/// <c>EnsureLibraryRegistered</c> rather than <c>RegisterLibrary</c> so that Frontend's own requisite
+		/// (SimpleDevice) is pulled in, which is what <see cref="WindowsClientSmokeTest"/> and FrontendFixture in
+		/// tests/DAE.Server.Tests both do for the same reason. It is a statement of its own rather than the first line
+		/// of the script because the script goes on to call an operator that exists only once it has run.
 		/// </remarks>
-		private void CreateTheProbeTable()
+		private void CreateTheProbeData()
 		{
-			_dataSession.ExecuteScript
-			(
-				"create session table " + ProbeTableName + "\r\n"
-					+ "{\r\n"
-					+ "\tID : Integer,\r\n"
-					+ "\tName : String,\r\n"
-					+ "\tkey { ID }\r\n"
-					+ "};\r\n"
-					+ "insert\r\n"
-					+ "\ttable\r\n"
-					+ "\t{\r\n"
-					+ "\t\trow { 1 ID, 'probe-one' Name },\r\n"
-					+ "\t\trow { 2 ID, 'probe-two' Name }\r\n"
-					+ "\t}\r\n"
-					+ "\tinto " + ProbeTableName + ";"
-			);
+			_dataSession.Execute("EnsureLibraryRegistered('Frontend');");
+			_dataSession.ExecuteScript(FormActivationProbes.SetUpScript);
 		}
 
 		/// <summary>An alias carrying the instance's host name, instance name and port - never an alias name.</summary>
@@ -548,10 +256,14 @@ namespace Alphora.Dataphor.UI.Tests
 			return alias;
 		}
 
+		/// <remarks>
+		/// The node type's name rather than the probe itself, so that the probe documents can live in an internal class
+		/// of their own: a public test method may not take an internal parameter type.
+		/// </remarks>
 		public static IEnumerable<TestCaseData> Probes()
 		{
-			foreach (Probe probe in _probes)
-				yield return new TestCaseData(probe).SetName(probe.NodeType);
+			foreach (string nodeType in FormActivationProbes.ProbedNodeTypes)
+				yield return new TestCaseData(nodeType).SetName(nodeType);
 		}
 
 		/// <summary>
@@ -559,8 +271,9 @@ namespace Alphora.Dataphor.UI.Tests
 		/// not there before it started.
 		/// </summary>
 		[TestCaseSource(nameof(Probes))]
-		public void StartingAFormAddsNothingToItsDocument(Probe probe)
+		public void StartingAFormAddsNothingToItsDocument(string nodeType)
 		{
+			FormActivationProbes.Probe probe = FormActivationProbes.ForNodeType(nodeType);
 			List<string> differences = new List<string>();
 
 			XElement dormant = SaveOfADormantTree(probe, differences);
@@ -571,7 +284,7 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>A save of the probe's document as a tree nothing but the serializer has touched.</summary>
-		private XElement SaveOfADormantTree(Probe probe, List<string> differences)
+		private XElement SaveOfADormantTree(FormActivationProbes.Probe probe, List<string> differences)
 		{
 			Deserializer deserializer = new Deserializer(_nodeTypes);
 			object root = null;
@@ -595,7 +308,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// One host per case, disposed on every path including the ones an assertion fails on. A started form that is
 		/// not closed is a live window nobody closes, which is a hung job rather than a failed case.
 		/// </remarks>
-		private XElement SaveOfAStartedTree(Probe probe, List<string> differences)
+		private XElement SaveOfAStartedTree(FormActivationProbes.Probe probe, List<string> differences)
 		{
 			IHost host = _frontendSession.CreateHost();
 			try
@@ -624,11 +337,12 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// The element under test is the node type the case claims to cover, is there and reports itself active, and the
-		/// form carries no errors. Without this a case whose element never activated would compare two identical
-		/// documents and pass, proving nothing.
+		/// The element under test is the node type the case claims to cover, is there and reports itself active, the
+		/// form carries no errors, every source that has something to open opened it, and a frame has its document
+		/// loaded. Without this a case whose element never activated would compare two identical documents and pass,
+		/// proving nothing.
 		/// </summary>
-		private void AssertTheElementStarted(Probe probe, INode root)
+		private void AssertTheElementStarted(FormActivationProbes.Probe probe, INode root)
 		{
 			INode element = root.GetNode(probe.ElementName);
 			Assert.That
@@ -664,6 +378,70 @@ namespace Alphora.Dataphor.UI.Tests
 					errors == null ? String.Empty : String.Join(" / ", errors.Select(error => error.ToString()))
 				)
 			);
+			AssertEverySourceOpenedItsView(probe, root);
+			AssertAFrameLoadedItsDocument(probe, element);
+		}
+
+		/// <summary>
+		/// Every source in the started tree that names an expression has an open view. A source whose open failed leaves
+		/// each element bound to it activated against nothing, and a case that compares two documents neither of which
+		/// ever showed a value proves nothing - the data-bound form of the hazard the error-list assertion catches,
+		/// asserted separately because this one names the source rather than quoting the compiler.
+		/// </summary>
+		/// <remarks>
+		/// Read off the tree rather than listed per probe, which is also the rule <c>Source.InternalUpdateView</c>
+		/// applies: a source written with no expression at all - the <c>source</c> probe's, deliberately, that being the
+		/// shape which used to latch itself off - has nothing to open and is exempt by the same test.
+		/// </remarks>
+		private static void AssertEverySourceOpenedItsView(FormActivationProbes.Probe probe, INode root)
+		{
+			foreach (ISource source in Descendants(root).OfType<ISource>().Where(source => source.Expression != String.Empty))
+			{
+				Assert.That
+				(
+					source.DataView, Is.Not.Null,
+					String.Format("the source \"{0}\" of the <{1}> probe has no view, so anything bound to it started against nothing", source.Name, probe.NodeType)
+				);
+				Assert.That
+				(
+					source.DataView.Active, Is.True,
+					String.Format("the view of the source \"{0}\" of the <{1}> probe is not open", source.Name, probe.NodeType)
+				);
+			}
+		}
+
+		/// <summary>
+		/// A frame has the document it names started inside it. <c>Frame.ResetFrameInterfaceNode</c> builds nothing from
+		/// an empty document expression and a notebook frame page builds nothing until its page is selected, so an
+		/// element of either kind that reports itself active is not yet one that started a form inside itself - which is
+		/// the whole of what those two cases are about.
+		/// </summary>
+		private static void AssertAFrameLoadedItsDocument(FormActivationProbes.Probe probe, INode element)
+		{
+			IFrame frame = element as IFrame;
+			if (frame == null)
+				return;
+			Assert.That
+			(
+				frame.FrameInterfaceNode, Is.Not.Null,
+				String.Format("the <{0}> element did not load the document it names, so this case covers an empty frame", probe.NodeType)
+			);
+			Assert.That
+			(
+				frame.FrameInterfaceNode.Active, Is.True,
+				String.Format("the document the <{0}> element loaded did not start", probe.NodeType)
+			);
+		}
+
+		/// <summary>Every node under one, depth first.</summary>
+		private static IEnumerable<INode> Descendants(INode node)
+		{
+			foreach (INode child in node.Children)
+			{
+				yield return child;
+				foreach (INode descendant in Descendants(child))
+					yield return descendant;
+			}
 		}
 
 		/// <summary>
@@ -672,7 +450,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// the case prove nothing. <see cref="FormDocumentRoundTripTest.ASaveGivesBackWhatTheLoadCouldNotRead"/> is the
 		/// case that asserts the other way round, over a probe written to load lossily.
 		/// </summary>
-		private static void AssertTheLoadReportedNothing(Probe probe, Deserializer deserializer)
+		private static void AssertTheLoadReportedNothing(FormActivationProbes.Probe probe, Deserializer deserializer)
 		{
 			Assert.That
 			(
@@ -704,7 +482,7 @@ namespace Alphora.Dataphor.UI.Tests
 			return saved.Root;
 		}
 
-		private static void AssertTheDifferencesAreRecorded(Probe probe, List<string> differences, XElement dormant, XElement started)
+		private static void AssertTheDifferencesAreRecorded(FormActivationProbes.Probe probe, List<string> differences, XElement dormant, XElement started)
 		{
 			// The recorded lines are matched against the differences alone, and the two documents go only into the
 			// message: a recorded fragment short enough to occur in the saved XML as well would otherwise be found
@@ -761,7 +539,7 @@ namespace Alphora.Dataphor.UI.Tests
 		public void EveryEntryOfTheShippedTableIsProbedOrExcludedWithAReason()
 		{
 			List<string> table = _nodeTypes.Keys.Cast<string>().ToList();
-			List<string> probed = _probes.Select(probe => probe.NodeType).ToList();
+			List<string> probed = FormActivationProbes.ProbedNodeTypes.ToList();
 
 			Assert.That(probed, Is.Unique);
 			Assert.That(probed.Intersect(_exclusions.Keys, StringComparer.OrdinalIgnoreCase), Is.Empty, "a node type that is both probed and excluded");
@@ -781,7 +559,7 @@ namespace Alphora.Dataphor.UI.Tests
 		[Test]
 		public void TheRecordedDifferencesNameNodeTypesThatAreStillProbed()
 		{
-			Assert.That(_differences.Keys, Is.SubsetOf(_probes.Select(probe => probe.NodeType).ToList()));
+			Assert.That(_differences.Keys, Is.SubsetOf(FormActivationProbes.ProbedNodeTypes.ToList()));
 		}
 	}
 }
