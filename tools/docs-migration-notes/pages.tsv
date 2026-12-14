@@ -198,6 +198,7 @@ docs/migration-notes/extensions-user-interface.md	6c12bbe0c48e	Five Windows Form
 docs/migration-notes/extensions-user-interface.md	809eba0278a7	The development environment's debugger no longer holds a
 docs/migration-notes/extensions-user-interface.md	93108f524eb6	A subclass of `DBFile` declared in another assembly
 docs/migration-notes/extensions-user-interface.md	97b3fd0ffdcc	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
+docs/migration-notes/extensions-user-interface.md	e99b183fc90b	Two new public members in assembly `Alphora.Dataphor.Frontend.Client`: the
 docs/migration-notes/extensions-user-interface.md	4521c70e00ac	A subclass of `BaseForm` (assembly `Alphora.Dataphor.Frontend.Client.Windows`) declared in
 docs/migration-notes/extensions-user-interface.md	75377a0d9a76	`Frame.Filter` and `NotebookFramePage.Filter` (same assembly) show the multi-line
 docs/migration-notes/extensions-user-interface.md	2686bd777be1	The development environment's **Help** and **About** menu items

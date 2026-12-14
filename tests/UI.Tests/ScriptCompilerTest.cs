@@ -32,8 +32,10 @@ namespace Alphora.Dataphor.UI.Tests
 	/// reference lists as well as their text while still telling two equal ones together.
 	/// </para>
 	/// <para>
-	/// Nothing here covers the node-field walk or the preprocessor beyond what the first case exercises: those need a
-	/// node tree, which needs a host.
+	/// The node-field walk and the preprocessor are covered beyond what the first case exercises by
+	/// <see cref="FormDocumentScriptTest"/>, which composes the declarations from each shipped form document's own node
+	/// tree and compiles every snippet in it. The declarations in the last case here are still written out rather than
+	/// walked for, because what it reproduces is about one node class and not about a document.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -259,9 +261,10 @@ Result = number.ToString() & text.Substring(1)
 		/// </summary>
 		/// <remarks>
 		/// Composed and compiled the way a form's own script is, because that is where the error came out; the field
-		/// declaration is built here rather than by the walk because the walk needs a host and a node tree, which is
-		/// the boundary this fixture's remarks already draw. Reverting <see cref="ScriptAction.ScriptVisibleType"/> to
-		/// the node's own type fails this case and no other.
+		/// declaration is written out here rather than walked for, because what this reproduces is about one node class
+		/// and holding it needs no document. Reverting <see cref="ScriptAction.ScriptVisibleType"/> to the node's own
+		/// type fails this case, and in <see cref="FormDocumentScriptTest"/> the one shipped document that carries both
+		/// a <c>texteditor</c> and a script.
 		/// </remarks>
 		[Test]
 		public void AScriptCompilesOnAFormCarryingANodeWhoseClassIsNotPublic()

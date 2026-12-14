@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml;
+using System.Xml.Linq;
 
 using Alphora.Dataphor.Frontend.Client;
 
@@ -124,11 +126,12 @@ namespace Alphora.Dataphor.UI.Tests
 	}
 
 	/// <summary>
-	/// The form documents the repository ships, as repository-relative paths. Two fixtures walk them and this is the
-	/// walk: <see cref="FormDocumentNodeTreeTest"/> turns each document into a node tree, and
-	/// <see cref="FormDocumentRoundTripTest"/> puts each tree back through the serializer the form designer saves with.
-	/// The counts stay in the node-tree fixture, so that there is still exactly one place which notices a document
-	/// arriving or leaving.
+	/// The form documents the repository ships, as repository-relative paths. Three fixtures walk them and this is the
+	/// walk: <see cref="FormDocumentNodeTreeTest"/> turns each document into a node tree,
+	/// <see cref="FormDocumentRoundTripTest"/> puts each tree back through the serializer the form designer saves with,
+	/// and <see cref="FormDocumentScriptTest"/> compiles the C# every scripted document carries. The corpus counts stay
+	/// in the node-tree fixture, so that there is still exactly one place which notices a document arriving or leaving;
+	/// the scripted counts are the script fixture's own, being a different question about the same walk.
 	/// </summary>
 	/// <remarks>
 	/// The same walk as <c>FormDocumentCorpusTest.EnumerateFormDocuments</c> in <c>DAE.Server.Tests</c>, duplicated
@@ -187,6 +190,51 @@ namespace Alphora.Dataphor.UI.Tests
 		public static List<string> EnumerateForms()
 		{
 			return Enumerate().Where(path => !IsCustomization(path)).ToList();
+		}
+
+		/// <summary>
+		/// The element names a document carries a client-compiled script under. A <c>datascriptaction</c> and a
+		/// <c>dataconditionalaction</c> carry <strong>D4</strong>, which a server process prepares and the client never
+		/// compiles, so neither is here - and neither can be looked for with a substring search, <c>dataconditionalaction</c>
+		/// ending in <c>conditionalaction</c>.
+		/// </summary>
+		public static readonly string[] ScriptElementNames = new[] { "scriptaction", "conditionalaction" };
+
+		/// <summary>
+		/// The elements of a document that carry a script the client compiles, found by matching element
+		/// <em>local</em> names against <see cref="ScriptElementNames"/>.
+		/// </summary>
+		/// <remarks>
+		/// Read as text rather than through an XML reader over the path, for the reason
+		/// <see cref="FormDocumentNodeTreeTest"/> records: all but two documents in the tree declare
+		/// <c>encoding="utf-16"</c> while holding single-byte text, so a reader that honours the declaration refuses
+		/// the file. A document this cannot parse is reported as carrying none; <c>FormDocumentCorpusTest</c> in
+		/// <c>DAE.Server.Tests</c> is the pass that holds every document to parsing at all.
+		/// </remarks>
+		public static List<XElement> ScriptElements(string relativePath)
+		{
+			XDocument document;
+			try
+			{
+				document = XDocument.Parse(File.ReadAllText(TestRepository.Resolve(relativePath)));
+			}
+			catch (XmlException)
+			{
+				return new List<XElement>();
+			}
+			return document.Descendants().Where(element => ScriptElementNames.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)).ToList();
+		}
+
+		/// <summary>Whether a document in the corpus carries a script the client compiles.</summary>
+		public static bool CarriesScript(string relativePath)
+		{
+			return CountScripts(relativePath) > 0;
+		}
+
+		/// <summary>How many client-compiled scripts a document carries.</summary>
+		public static int CountScripts(string relativePath)
+		{
+			return ScriptElements(relativePath).Count;
 		}
 	}
 }

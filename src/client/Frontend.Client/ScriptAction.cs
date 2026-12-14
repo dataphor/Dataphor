@@ -291,12 +291,12 @@ namespace Alphora.Dataphor.Frontend.Client
 			return (ScriptBase)Activator.CreateInstance(assembly.GetType("Script", true, false), new object[]{this});
 		}
 		
-		private string GetValidName(string name)
+		private static string GetValidName(string name)
 		{
 			return name.Replace(".", "_");
 		}
 		
-		private bool IsValidName(string name)
+		private static bool IsValidName(string name)
 		{
 			if ((name == null) || (name == String.Empty) || (name == "Action") || (name == "Host") || (name == "Interface") || (name == "Form"))
 				return false;
@@ -342,18 +342,54 @@ namespace Alphora.Dataphor.Frontend.Client
 		
 		private string BuildNodeReferences(List<string> assemblies)
 		{
+			List<Assembly> nodeAssemblies = new List<Assembly>();
+			string declarations = ComposeNodeFieldDeclarations(_language, HostNode, nodeAssemblies);
+			// One call per declared node, in walk order and with the repeats the walk produced: AddReferencedAssemblies
+			// appends to a list the compiler de-duplicates by simple assembly name with the earlier entry winning, so
+			// the reference list is only what it was if the sequence of calls is.
+			foreach (Assembly nodeAssembly in nodeAssemblies)
+				AddReferencedAssemblies(assemblies, nodeAssembly);
+			return declarations;
+		}
+
+		/// <summary>
+		/// The field declaration per named node under <paramref name="root"/> - what lets a script name the form's
+		/// elements - with each declared node's assembly added to <paramref name="nodeAssemblies"/> as the walk reaches
+		/// it, in walk order and including repeats.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The declarations are what the generated class carries as public fields, which
+		/// <see cref="SetNodeReferences(ScriptBase)"/> fills in after the class is instantiated; the field type is the
+		/// node's own class where a script's assembly can name it (see <see cref="ScriptVisibleType"/>), so a script
+		/// reaches a member the interface does not carry. A node whose name a script could not spell -
+		/// <c>IsValidName</c> decides, and rejects the four names the template already declares - gets no field.
+		/// </para>
+		/// <para>
+		/// The walk starts at the node given rather than at the host, so that it can run with no session: a form's own
+		/// compile passes its host node, and <c>FormDocumentScriptTest</c> passes the deserialized form root, which for
+		/// the documents this repository ships declares the same fields because a host's only child is the form root
+		/// and no shipped document names its root element.
+		/// </para>
+		/// <para>
+		/// Public for the same reason <see cref="ComposeSource"/> is: a compile is exercised without a running form,
+		/// and a test composing the declarations itself would be a second spelling of this walk.
+		/// </para>
+		/// </remarks>
+		public static string ComposeNodeFieldDeclarations(ScriptLanguages language, INode root, IList<Assembly> nodeAssemblies)
+		{
 			StringBuilder script = new StringBuilder();
-			BuildNodeReferences(assemblies, script, HostNode);
+			BuildNodeReferences(language, nodeAssemblies, script, root);
 			return script.ToString();
 		}
 		
-		private void BuildNodeReferences(List<string> assemblies, StringBuilder script, INode node)
+		private static void BuildNodeReferences(ScriptLanguages language, IList<Assembly> nodeAssemblies, StringBuilder script, INode node)
 		{
 			foreach (INode localNode in node.Children)
 			{
 				if (IsValidName(localNode.Name))
-					BuildNodeReference(assemblies, script, localNode);
-				BuildNodeReferences(assemblies, script, localNode);
+					BuildNodeReference(language, nodeAssemblies, script, localNode);
+				BuildNodeReferences(language, nodeAssemblies, script, localNode);
 			}
 		}
 		
@@ -380,15 +416,15 @@ namespace Alphora.Dataphor.Frontend.Client
 			return type == typeof(object) ? typeof(INode) : type;
 		}
 
-		private void BuildNodeReference(List<string> assemblies, StringBuilder script, INode node)
+		private static void BuildNodeReference(ScriptLanguages language, IList<Assembly> nodeAssemblies, StringBuilder script, INode node)
 		{
-			AddReferencedAssemblies(assemblies, node.GetType().Assembly);
+			nodeAssemblies.Add(node.GetType().Assembly);
 			string typeName = ScriptVisibleType(node.GetType()).FullName;
-			switch (_language)
+			switch (language)
 			{
 				case ScriptLanguages.CSharp : script.AppendFormat("public {0} {1};\r\n", typeName, GetValidName(node.Name)); break;
 				case ScriptLanguages.VisualBasic : script.AppendFormat("Public {0} As {1}\r\n", GetValidName(node.Name), typeName); break;
-				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, _language);
+				default : throw new ClientException(ClientException.Codes.UnsupportedScriptLanguage, language);
 			}
 		}
 		
@@ -469,15 +505,33 @@ namespace Alphora.Dataphor.Frontend.Client
 			return typeof(IAction).IsAssignableFrom(childType) && Children.Count < 1;	 			
 		}	
 
+		/// <summary> The script a condition is compiled as: the condition wrapped in one of this class's two templates. </summary>
+		/// <remarks>
+		/// <para>
+		/// Either template assigns a handler to this node's own <see cref="Evaluate"/> event, so the script names the
+		/// conditional action by <paramref name="name"/> - which is the field the node-field walk declared for it.
+		/// Which template is used is decided by the condition carrying <c>return </c>: with it the condition is a
+		/// compound statement that returns the result itself, and without it a single expression.
+		/// </para>
+		/// <para>
+		/// Public for the same reason <see cref="ScriptAction.ComposeSource"/> is: a compile is exercised without a
+		/// running form, and a test choosing the template itself would be a second spelling of that one branch.
+		/// </para>
+		/// </remarks>
+		public static string ComposeConditionScript(string name, string condition)
+		{
+			string template = condition.IndexOf("return ") > -1 ? MultiStatementExpressionTemplate : SingleExpressionTemplate;
+			return String.Format(template, name, condition);
+		}
+
 		private bool _settingOwner;
 		protected override bool EvaluateCondition()
 		{
 			if (String.IsNullOrEmpty(Condition))
 				return false;
 			
-			string template = Condition.IndexOf("return ") > -1 ? MultiStatementExpressionTemplate : SingleExpressionTemplate; 
 			// temporarily set Owner to provide Execute dependencies, but immediately remove to prevent ScriptAction from appearing as a dependent.
-			ScriptAction.Script = String.Format(template, Name, Condition);
+			ScriptAction.Script = ComposeConditionScript(Name, Condition);
 			
 			_settingOwner = true;
 			ScriptAction.Owner = this;
