@@ -48,3 +48,9 @@ Forms keep saving as they do today: three settings' worth of difference, one of 
 ## Where this was found
 
 `FormDocumentRoundTripTest` records all three in its difference table, with the verdict and the reason at each entry — `AddedUnmatchedDefaultVerdict` and `DroppedWrongDefaultVerdict` name this ticket. Those entries are asserted both ways, so correcting an instance fails its entry until the entry is removed, which is how the table drains.
+
+## The walk this needs is already being built (added 2026-12-13)
+
+`debt-the-settings-a-form-document-can-carry-are-unpinned` builds exactly the walk this ticket asks for: over every element in the shipped node-type table, every setting the save mechanism publishes, generated into a checked-in file (`tests/goldens/form-document-settings.txt`) that a case compares against. It asks the registration question — *which settings does this element accept?* — and leaves the row shape open at the end for the question this ticket asks: *does each setting's declared default agree with the value a fresh element really has?* That is a column in that file, not a second fixture, and whoever takes this ticket should add it there rather than writing a second walk.
+
+That changes nothing about the decision this ticket still needs — each disagreement is resolved either by correcting the claim or by correcting the element, and the two are not equivalent. It only means the measuring is done and what is left is the judgement, one instance at a time, with the file's diff showing which.
