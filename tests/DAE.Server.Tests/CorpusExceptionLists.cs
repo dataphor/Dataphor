@@ -67,7 +67,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <param name="subjects">The plural of it: "samples", "libraries".</param>
 		/// <param name="rootsDescription">Where the pass looked, as its messages should print it - a quoted absolute path for one root, the root names joined with " or " for several.</param>
 		/// <param name="discovered">What the walk found, which every list is held against.</param>
-		/// <param name="lists">The pass's lists, in the order its cases read them.</param>
+		/// <param name="lists">The pass's lists, in the order the fixture declares them, which is the order their per-list failures are reported in. The order a case reads them in is the case's own and need not be this one, since no library may be in two lists.</param>
+		// NOTE: discovered is a CorpusLibrary list although only its Name is read, because both passes and the WS13 one
+		// walk a corpus with CorpusLibrary. Two other fixtures hold a hand-written list against the tree the same way
+		// over things that are not library corpora (ParserRoundTripCorpusTest over files, FormCustomizationTest over
+		// customizations); if one of them ever wants these two corpus-independent checks, take the names rather than
+		// the libraries.
 		public CorpusExceptionLists(string subject, string subjects, string rootsDescription, IReadOnlyList<CorpusLibrary> discovered, params CorpusExceptionList[] lists)
 		{
 			_subject = subject;
@@ -194,7 +199,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			string problem = WhatIsWrongWithTheRecordedFailure(name, listName, nowSucceeds, recorded, error);
 			if (problem != null)
+			{
+				// Returning rather than falling through: Assert.Fail throws outside Assert.Multiple and inside one it only
+				// records, so without this a caller inside a multiple-assert block would report the same case as both a
+				// failure and a warning.
 				Assert.Fail(problem);
+				return;
+			}
 			Assert.Warn(String.Format("{0} {1} It was attempted and failed as recorded: {2}", name, recorded.Reason, error));
 		}
 	}
