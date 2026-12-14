@@ -220,6 +220,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </remarks>
 		private static void CollectTranslatedOperatorMaps(Statement statement, List<DeviceOperatorMap> maps)
 		{
+			// NOTE: a map inside a compound statement of a kind this walk does not descend into - a loop, a try, a case -
+			// would go unprobed and nothing would report it: the "no map matched at all" rule only fires at zero. Neither
+			// script has such a statement today (both are one block of alter device statements and version tests). If
+			// either grows one, descend into it here rather than leaving the derived set short.
 			// Block covers DelimitedBlock, which is what a "begin ... end" of either script parses as.
 			if (statement is Block block)
 				foreach (Statement child in block.Statements)
@@ -288,7 +292,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				// Every mapped operator has to exist for the device to have registered the map at all, so a specifier the
 				// server will not resolve is a defect rather than a map to pass over.
-				disagreements.Add(String.Format("{0}: the server would not say what that operator returns - \"{1}\".", specifier, exception.Message));
+				disagreements.Add(String.Format("{0}: the server would not say what that operator returns - \"{1}\".", specifier, FrontendFixture.FlattenMessages(exception)));
 				return false;
 			}
 
@@ -324,6 +328,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </remarks>
 		private static void Probe(TestServerInstance instance, List<string> disagreements, string libraryName, string deviceName, OperatorSpecifier map)
 		{
+			string specifier = Specifier(map);
 			for (int absent = 0; absent < map.FormalParameterSpecifiers.Count; absent++)
 			{
 				var columns = new string[map.FormalParameterSpecifiers.Count];
@@ -339,7 +344,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							String.Format
 							(
 								"{0}: the probe holds no value of type {1}, so it cannot ask that map about an absent one; add the type to DeviceNilTruthMapProbe.OperandTypes.",
-								Specifier(map),
+								specifier,
 								typeName
 							)
 						);
@@ -359,7 +364,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						String.Join(", ", columns),
 						AnswerColumnName
 					);
-				string what = String.Format("{0} with operand {1} absent", Specifier(map), absent + 1);
+				string what = String.Format("{0} with operand {1} absent", specifier, absent + 1);
 				if (!IsSupported(instance, disagreements, deviceName, what, throughTheDevice))
 					continue;
 
@@ -390,15 +395,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 			catch (Exception exception)
 			{
-				disagreements.Add(String.Format("{0}: asking whether the device supports the probe raised \"{1}\".", what, exception.Message));
+				disagreements.Add(String.Format("{0}: asking whether the device supports the probe raised \"{1}\".", what, FrontendFixture.FlattenMessages(exception)));
 				return false;
 			}
-			if (!Equals(supported, true))
+			bool isSupported = Equals(supported, true);
+			if (!isSupported)
 				disagreements.Add
 				(
 					String.Format("{0}: the device does not support \"{1}\", so the engine would answer both sides and the probe would prove nothing.", what, throughTheDevice)
 				);
-			return Equals(supported, true);
+			return isSupported;
 		}
 
 		/// <summary>The entry of <see cref="OperandTypes"/> for the given D4 type name, or -1 where there is none.</summary>

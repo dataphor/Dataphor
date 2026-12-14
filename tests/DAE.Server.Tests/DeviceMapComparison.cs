@@ -35,9 +35,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// An expression the device refuses is recorded rather than allowed to end the case, so that one map the server will
-		/// not run does not hide what the others did. <see cref="TestServerInstance.Evaluate"/> gives each probe its own
-		/// session and process, so a device transaction rolled back by one does not reach the next.
+		/// An expression the device or the engine refuses is recorded rather than allowed to end the case, so that one map
+		/// neither of them will run does not hide what the others did. <see cref="TestServerInstance.Evaluate"/> gives each
+		/// probe its own session and process, so a device transaction rolled back by one does not reach the next.
 		/// </para>
 		/// <para>
 		/// <paramref name="allowNil"/> is for a probe over a value that is itself absent, where nil is the answer rather
@@ -70,7 +70,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, FrontendFixture.FlattenMessages(exception)));
 				return;
 			}
-			object fromEngine = instance.Evaluate(throughTheEngine, allowNil);
+			object fromEngine;
+			try
+			{
+				fromEngine = instance.Evaluate(throughTheEngine, allowNil);
+			}
+			catch (Exception exception)
+			{
+				// Recorded rather than allowed to end the case, for the same reason the device side above is: a probe the
+				// engine itself will not answer is one line of the report rather than the loss of every other map's. Named
+				// as the engine's so a reader can tell which side of the comparison broke.
+				disagreements.Add(String.Format("{0}: the engine raised \"{1}\".", what, FrontendFixture.FlattenMessages(exception)));
+				return;
+			}
 			if (!Equals(fromDevice, fromEngine))
 				disagreements.Add
 				(
