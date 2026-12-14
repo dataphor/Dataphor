@@ -46,7 +46,7 @@ UnregisterLibrary("Lib");
 DropLibrary("Lib");
 ```
 
-```d4
+```text
 Object_Name                                Sequence Level
 ------------------------------------------ -------- -----
 System.iEqual_System_String_System_String_ 1        1
@@ -55,7 +55,7 @@ System.iRetrieve__                         3        1
 System.iRestrict_table_System_Boolean_     4        1
 ```
 
-```d4
+```text
 Object_Name                                Sequence Level
 ------------------------------------------ -------- -----
 System.iEqual_System_String_System_String_ 1        1

@@ -182,7 +182,7 @@ select table { LoadIfNecessary("Script('Users')", 841367), key {} } ;
 select table { LoadIfNecessary("Script('Users')", 172836843), key {} } ;
 ```
 
-```d4
+```text
 CRCMatches Value                     ActualCRC32
 ---------- ------------------------- -----------
 False

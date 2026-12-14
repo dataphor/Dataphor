@@ -118,7 +118,7 @@ UnregisterLibrary("Lib");
 DropLibrary("Lib");
 ```
 
-```d4
+```text
 ** Change operator **
 ID Price  Quantity Total
 -- ------ -------- -------

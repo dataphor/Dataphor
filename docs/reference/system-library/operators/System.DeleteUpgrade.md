@@ -52,7 +52,7 @@ UnregisterLibrary("Lib");
 DropLibrary("Lib");
 ```
 
-```d4
+```text
 0.1.1.*
 
 Version

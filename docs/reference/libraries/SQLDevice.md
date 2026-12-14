@@ -402,14 +402,14 @@ UnregisterLibrary("Lib");
 DropLibrary("Lib");
 ```
 
-```d4
+```sql
 select
  "T1"."ID" as "ID", "T1"."Name" as "Name"
  from "Table" as "T1" (fastfirstrow)
 order by "ID" asc;
 ```
 
-```d4
+```text
 Name           StorageName
 -------------- ------------
 Lib.Table      Table

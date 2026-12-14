@@ -50,13 +50,13 @@ UnregisterLibrary("Lib");
 DropLibrary("Lib");
 ```
 
-```d4
+```text
 Object_Description              Sequence Level
 ------------------------------- -------- -----
 Base table variable "Lib.Table" 1        1
 ```
 
-```d4
+```text
 Object_Description                Sequence Level
 --------------------------------- -------- -----
 Base table variable "Lib.Table"   1        1

@@ -1,10 +1,11 @@
-# Gates the documentation under docs/. Four checks: no gated page may grow past its set's word limit in
+# Gates the documentation under docs/. Five checks: no gated page may grow past its set's word limit in
 # tools/docs-size-check/check_size.py - the architecture pages, so that the architecture documentation
 # stays a short root page plus one page per subsystem (the rule is in AGENTS.md, under "Rules that are
 # easy to break"), and the migration-notes pages, so that the record stays an index plus one page per
 # kind of thing an application contains; every migration-notes entry keeps its table row and its
-# `Look for` cell; no link or image reference under docs/ may point at nothing; and every plug-in class a
-# D4 example names must be a class the product registers.
+# `Look for` cell; no link or image reference under docs/ may point at nothing; every plug-in class a
+# D4 example names must be a class the product registers; and every documentation block that quotes one
+# of the product's own source files word for word must still say what that file says.
 # A separate workflow from build.yml because that one ignores docs/** on purpose, so a docs job in it
 # would be skipped for exactly the changes it checks.
 name: Docs
@@ -23,6 +24,7 @@ on:
       - 'tools/docs-migration-notes/**'
       - 'tools/docs-d4-check/**'
       - 'tests/goldens/registered-classes.txt'
+      - 'src/engine/DAE/Schema/DataTypes.d4'
       - 'installer/image/installed-docs.txt'
       - '.github/workflows/docs.yml'
   pull_request:
@@ -34,6 +36,7 @@ on:
       - 'tools/docs-migration-notes/**'
       - 'tools/docs-d4-check/**'
       - 'tests/goldens/registered-classes.txt'
+      - 'src/engine/DAE/Schema/DataTypes.d4'
       - 'installer/image/installed-docs.txt'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
@@ -90,3 +93,14 @@ jobs:
       # a class, which is the half build.yml cannot cover (it ignores docs/** on purpose).
       - name: D4 examples
         run: python3 tools/docs-d4-check/check_d4.py docs --classes tests/goldens/registered-classes.txt
+
+      # Two sections of the Developer's Guide show a real scalar type, copied word for word out of
+      # src/engine/DAE/Schema/DataTypes.d4, and nothing else can see such a copy drift: every name in it
+      # is spelled correctly and the block parses, so neither the step above nor a parser reports it. The
+      # Date block published a width of 10 where the engine has had 11 since 2008. That source file is in
+      # the paths filter above for the same reason tests/goldens/registered-classes.txt is: without it the
+      # gate only works in one direction, catching a documentation edit but not an engine change that
+      # moves the published value away from the page. Keeping the filter in step with the manifest is
+      # asserted by the tool's own tests.
+      - name: Quoted source blocks
+        run: python3 tools/docs-d4-check/check_quotes.py

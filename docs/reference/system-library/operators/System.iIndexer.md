@@ -93,7 +93,7 @@ select ExtractorExample["Triangle", "Red and White" by { Shape, Colors } ].Sign;
 drop table ExtractorExample;
 ```
 
-```d4
+```text
 Yield signs are Red and White.
 
 Octagon shaped signs are Stop signs.
