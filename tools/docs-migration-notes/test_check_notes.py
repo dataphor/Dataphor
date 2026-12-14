@@ -2,10 +2,9 @@
 
 Everything else in the tool reads a file and prints it, and is checked by running
 it over the real record. These are not: a row's cell count is read through an
-escape rule that two rows of the record shipped on the wrong side of, an entry's
-identity is a hash whose whole purpose is to notice an edit that a positional key
-would have swallowed, and a page nothing links to is the one way a page drops out
-of a reader's pass over an application without the link check seeing it.
+escape rule that two rows of the record shipped on the wrong side of, and an
+entry's identity is a hash whose whole purpose is to notice an edit that a
+positional key would have swallowed.
 
 Each case points the tool at a temporary folder with --root, so the real
 configuration (the declared pages, the column names) is what gets exercised and
@@ -48,12 +47,12 @@ def assignment(change, page_path=PAGE, key=None):
 
 class CheckNotesTest(unittest.TestCase):
     def tree(self, files):
-        """A temporary tree: the index, the documentation index, `files` over them.
+        """A temporary tree: the index, then `files` over it.
 
-        Both indexes have to link every page or each case would also report the
-        page it is about as unreachable.
+        The index is seeded because every case reads it - a table row on it is a
+        finding of its own - and a case that needs other text on it passes its own.
         """
-        seeded = {check_notes.INDEX: "# Migration notes\n\n" + LINK, check_notes.README: "# Docs\n\n" + LINK}
+        seeded = {check_notes.INDEX: "# Migration notes\n\n" + LINK}
         seeded.update(files)
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root, True)
@@ -180,26 +179,6 @@ class CheckNotesTest(unittest.TestCase):
         })
         self.assertEqual(code, 1, output)
         self.assertIn("empty Look for cell", output)
-
-    # -- reachability --------------------------------------------------------
-
-    def test_a_page_no_index_links_is_an_error(self):
-        """The one failure the link check cannot see.
-
-        It reports a link that points at nothing; a page that nothing points at
-        is reported by nothing, and a reader picking pages off the index never
-        learns it exists.
-        """
-        change = "An entry on a page nothing links to"
-        code, output = self.run_main({
-            PAGE: page(row(change)),
-            check_notes.PAGES_TSV: pages(assignment(change)),
-            check_notes.INDEX: "# Migration notes\n\nNo links at all.\n",
-            check_notes.README: "# Docs\n\nNo links at all.\n",
-        })
-        self.assertEqual(code, 1, output)
-        self.assertIn("no link to it from docs/migration-notes.md", output)
-        self.assertIn("no link to it from docs/README.md", output)
 
     def test_a_table_row_on_the_index_is_an_error(self):
         """An entry appended to the index is an entry no page holds."""

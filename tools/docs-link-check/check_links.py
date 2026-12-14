@@ -8,6 +8,7 @@ did so has been deleted along with its sources.
 """
 
 import argparse
+import collections
 import csv
 import html
 import os
@@ -37,6 +38,23 @@ EXTERNAL_SCHEMES = ("http", "https", "mailto", "ftp")
 # writes an address that way today; if that convention loosens, teach extract_links GitHub's
 # bare-address autolinks rather than special-casing these hosts.
 RETIRED_HOSTS = ("alphora.com",)
+
+# The page sets whose index promises, in prose, to list every one of them, checked by
+# --index-coverage. Each names the folder the pages live in and the index or indexes that make
+# the promise. Declared here rather than passed on the command line because which sets those are
+# is a property of this repository's documentation, like RETIRED_HOSTS above. The architecture
+# set names one index: docs/README.md promises the whole set ("One page per subsystem, under
+# architecture/"), while docs/architecture.md by its own convention links the parent pages only
+# and never a child, so requiring it would report every child page of every split. The migration
+# notes name two because both their own index and the documentation index list them, and a reader
+# arrives through either. Ten architecture pages were missing from docs/README.md for weeks
+# because nothing measured either promise.
+IndexedSet = collections.namedtuple("IndexedSet", "name page_root indexes")
+
+INDEXED = (
+    IndexedSet("architecture pages", "docs/architecture", ("docs/README.md",)),
+    IndexedSet("migration notes", "docs/migration-notes", ("docs/migration-notes.md", "docs/README.md")),
+)
 
 
 def retired_host(dest):
@@ -465,7 +483,7 @@ def _is_within(path, folder):
 
 
 class _Checker:
-    def __init__(self, roots, pending, repo_root, installed=None):
+    def __init__(self, roots, pending, repo_root, installed=None, indexed=()):
         # realpath gives each root its on-disk letter case on Windows; a root typed as `Docs`
         # would otherwise make every relative link below it a wrong-case error.
         self.roots = [os.path.realpath(root) for root in roots]
@@ -475,6 +493,7 @@ class _Checker:
         self.installed_shown = self.display(os.path.realpath(installed.path)) if installed else None
         self.installed_files = set()
         self.installed_folders = []
+        self.indexed = indexed
         self.listings = {}
         self.anchors = {}
         self.report = Report()
@@ -544,9 +563,73 @@ class _Checker:
     def is_installed(self, path):
         return path in self.installed_files or any(_is_within(path, folder) for folder in self.installed_folders)
 
+    def index_targets(self, index, text):
+        """The repository-relative paths an index's own internal links resolve to."""
+        folder = posixpath.dirname(index)
+        targets = set()
+        for _line, dest, _kind in extract_links(text)[0]:
+            if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", dest):
+                continue
+            target = unquote(dest.partition("#")[0].partition("?")[0])
+            if not target:
+                continue
+            relative = target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target)
+            targets.add(posixpath.normpath(relative))
+        return targets
+
+    def check_index_coverage(self):
+        """Every page of a declared set must be linked from each index that claims to list it.
+
+        The links are resolved rather than matched as a path prefix, so that `architecture/x.md`
+        from docs/README.md, `/docs/architecture/x.md` from anywhere and a link carrying a
+        fragment all count as listing the page - and a wrong-case link does not, which is why a
+        page linked in the wrong case draws this finding as well as the wrong-case one.
+
+        This runs once over the repository rather than once per root: the declarations are
+        repository-relative, so a second root would otherwise report every page twice.
+        """
+        root = self.repo_root or self.roots[0]
+        for declared in self.indexed:
+            folder = os.path.join(root, *declared.page_root.split("/"))
+            if not os.path.isdir(folder):
+                self.report.findings.append(Finding(
+                    declared.page_root, 0, "error",
+                    "not a folder: the %s are declared to live here" % declared.name))
+                continue
+            pages = []
+            for where, subfolders, files in os.walk(folder):
+                subfolders.sort()
+                for name in sorted(files):
+                    if name.lower().endswith(".md"):
+                        relative = os.path.relpath(os.path.join(where, name), folder)
+                        pages.append(posixpath.join(declared.page_root, relative.replace(os.sep, "/")))
+            if not pages:
+                # A set whose folder was renamed or emptied must fail loudly rather than pass by
+                # checking nothing, the same guard the installed set has for a listed path.
+                self.report.findings.append(Finding(
+                    declared.page_root, 0, "error",
+                    "holds no page: the %s are declared to live here" % declared.name))
+                continue
+            for index in declared.indexes:
+                index_path = os.path.join(root, *index.split("/"))
+                text = _read_or_none(index_path)
+                if text is None:
+                    reason = "no such file" if not os.path.exists(index_path) else "cannot read as UTF-8"
+                    self.report.findings.append(Finding(
+                        index, 0, "error",
+                        "%s: declared as an index of the %s" % (reason, declared.name)))
+                    continue
+                targets = self.index_targets(index, text)
+                for page in pages:
+                    if page not in targets:
+                        self.report.findings.append(Finding(
+                            page, 0, "error", "not indexed: no link to it from %s" % index))
+
     def run(self):
         if self.installed:
             self.resolve_installed_set()
+        if self.indexed:
+            self.check_index_coverage()
         for root in self.roots:
             boundary = self.repo_root if self.repo_root and _is_within(root, self.repo_root) else root
             for folder, subfolders, files in os.walk(root):
@@ -632,9 +715,9 @@ def _read_or_none(path):
         return None
 
 
-def check(roots, pending=(), repo_root=None, installed=None):
+def check(roots, pending=(), repo_root=None, installed=None, indexed=()):
     """Check every *.md under roots; pending is a list of root-relative targets."""
-    return _Checker(roots, pending, repo_root, installed).run()
+    return _Checker(roots, pending, repo_root, installed, indexed).run()
 
 
 def main(argv=None):
@@ -642,6 +725,7 @@ def main(argv=None):
     parser.add_argument("roots", nargs="*", default=["docs"], metavar="ROOT", help="folders to scan (default: docs)")
     parser.add_argument("--pending", metavar="FILE", help="tab-separated file whose 'target' column lists links allowed to be missing")
     parser.add_argument("--installed-set", metavar="FILE", help="file listing the folders and files the installer ships, as paths under the root; a link from one of those pages to anything else is an error")
+    parser.add_argument("--index-coverage", action="store_true", help="check that every page of the sets declared in INDEXED is linked from each index that claims to list it")
     parser.add_argument("--list-external", action="store_true", help="print each external link")
     args = parser.parse_args(argv)
     for root in args.roots:
@@ -652,7 +736,7 @@ def main(argv=None):
         installed = read_installed_set(args.installed_set) if args.installed_set else None
     except (PendingFileError, InstalledSetError) as error:
         parser.error(str(error))
-    report = check(args.roots, pending, installed=installed)
+    report = check(args.roots, pending, installed=installed, indexed=INDEXED if args.index_coverage else ())
     for finding in report.findings:
         if finding.kind != "external" or args.list_external:
             print(finding)

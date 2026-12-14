@@ -24,7 +24,7 @@ It replaces the old *Authoring Documentation* appendix, which described editing 
 
 **There is no `admin/` folder.** Installing, configuring and running a deployment is in the User's Guide - [administration.md](../users-guide/administration.md), [installing-dataphor.md](../users-guide/installing-dataphor.md), [dataphor-service.md](../users-guide/dataphor-service.md), [command-line-tools.md](../users-guide/command-line-tools.md) and [troubleshooting.md](../users-guide/troubleshooting.md) - for two reasons WS8 of the plan records: there is no administrator guide in this suite, and the installer takes `users-guide/`, `developers-guide/`, `reference/` and `images/` by folder - `installer/image/installed-docs.txt` is where that is declared, and [the section on it](#what-the-installer-ships-is-a-smaller-set-and-a-stricter-one) has the rule it puts on their links - so a page added to one of those is installed with the product where a new folder under `docs/` would not be.
 
-Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/` with the [migration guide](../migrating-to-4.0.md) that orders them, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one.
+Some documents sit at the top of `docs/` because they belong to no book: the [modernization plan](../modernization-plan.md) and the records beside it under `modernization-plan/`, [architecture.md](../architecture.md), the [migration notes](../migration-notes.md) and the pages under `migration-notes/` with the [migration guide](../migrating-to-4.0.md) that orders them, the measured [coverage](../coverage-report.md) and [performance](../perf-baseline.md) records, and the books' shared [glossary](../glossary.md) and [bibliography](../bibliography.md). [docs/README.md](../README.md) indexes everything; add a new page to it, and to its folder's own `README.md` where there is one. For the two sets whose index promises to list them in full that is checked rather than trusted: the link check below reports an architecture page or a migration-notes page that `docs/README.md` does not link, and a migration-notes page that [the migration notes' own index](../migration-notes.md) does not link.
 
 ## One folder is generated, and must not be edited by hand
 
@@ -45,13 +45,13 @@ The migration-notes pages are capped too, at 4,000 words, as the checker's secon
 All four are standard-library Python 3 — no packages, no network — and all four run in about a second:
 
 ```
-python tools/docs-link-check/check_links.py docs --installed-set installer/image/installed-docs.txt
+python tools/docs-link-check/check_links.py docs --installed-set installer/image/installed-docs.txt --index-coverage
 python tools/docs-size-check/check_size.py
 python tools/docs-d4-check/check_d4.py docs --classes tests/goldens/registered-classes.txt
 python tools/docs-d4-check/check_quotes.py
 ```
 
-The first checks every link and image reference under `docs/` and reports the ones that point at nothing: a missing file, a file name with the wrong letter case, a heading anchor that no heading produces, a path that leaves the repository. The expected result is **0 errors**: every link under `docs/` must resolve, with no exemptions. Its [README](../../tools/docs-link-check/README.md) documents the options and exactly what counts as a link. `--installed-set` adds the one rule that is not about whether a link resolves here, and the section after this one explains it.
+The first checks every link and image reference under `docs/` and reports the ones that point at nothing: a missing file, a file name with the wrong letter case, a heading anchor that no heading produces, a path that leaves the repository. The expected result is **0 errors**: every link under `docs/` must resolve, with no exemptions. Its [README](../../tools/docs-link-check/README.md) documents the options and exactly what counts as a link. `--installed-set` adds the one rule that is not about whether a link resolves here, and the section after this one explains it. `--index-coverage` adds the one rule that is not about a link at all but about a page an index leaves out: every page under `architecture/` must be linked from `docs/README.md`, and every page under `migration-notes/` from `docs/README.md` and from the migration notes' own index, so a page added to either set and left out of the index is reported instead of being a page a reader never finds.
 
 The second is the word-count cap above. The expected result is **0 over the limit**.
 

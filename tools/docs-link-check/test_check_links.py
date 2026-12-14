@@ -1,4 +1,4 @@
-"""Tests for check_links: the heading-slug rule and one fixture tree.
+"""Tests for check_links: the heading-slug rule and the fixture trees.
 
 Run with: python -m unittest discover -s tools/docs-link-check
 """
@@ -245,6 +245,92 @@ class InstalledSetTest(unittest.TestCase):
         missing = findings[("installed-docs-renamed.txt", 3)]
         self.assertEqual(missing.kind, "error")
         self.assertIn("listed folder does not exist", missing.message)
+
+
+# --index-coverage asks a different question from every other rule here: not whether a link points
+# at something, but whether every page of a declared set is linked from the index that claims to
+# list all of them. COVERED is a tree of that shape - docs/pages/ holds three pages, of which
+# docs/README.md lists two - plus docs/blank/, a declared folder with no page in it. The sets are
+# declared in the tests rather than read from the module, so that these cases stand whatever
+# docs/ grows next.
+COVERED = {
+    "docs/README.md": (
+        "# Docs\n"
+        "\n"
+        "- [listed plainly](pages/listed.md)\n"
+        "- [listed with a fragment](pages/fragment.md#a-heading)\n"
+    ),
+    "docs/pages/listed.md": "# Listed\n",
+    "docs/pages/fragment.md": "# Fragment\n\n## A heading\n",
+    "docs/pages/unlisted.md": "# Unlisted\n",
+    "docs/blank/not-a-page.txt": "Not a page, so docs/blank/ holds none.\n",
+}
+
+PAGES_SET = (check_links.IndexedSet("test pages", "docs/pages", ("docs/README.md",)),)
+
+
+class IndexCoverageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tree = tempfile.mkdtemp()
+        os.mkdir(os.path.join(cls.tree, ".git"))
+        for path, text in COVERED.items():
+            full = os.path.join(cls.tree, *path.split("/"))
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8", newline="") as stream:
+                stream.write(text)
+        cls.docs = os.path.join(cls.tree, "docs")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tree)
+
+    def check(self, indexed):
+        report = check_links.check([self.docs], indexed=indexed)
+        return report, {(f.path, f.line): f for f in report.findings}
+
+    def test_a_page_no_index_links_is_an_error(self):
+        # The failure the link rules cannot see: the page resolves, every link to it resolves, and
+        # the index that promises to list the whole set simply does not name it.
+        report, findings = self.check(PAGES_SET)
+        unlisted = findings[("docs/pages/unlisted.md", 0)]
+        self.assertEqual(unlisted.kind, "error")
+        self.assertIn("not indexed", unlisted.message)
+        self.assertIn("docs/README.md", unlisted.message)
+        self.assertEqual(report.count("error"), 1)
+
+    def test_a_page_the_index_links_is_clean(self):
+        # Both forms count, because the link is resolved rather than matched: written plainly, and
+        # written with a fragment on the end, which is how an index links into a long page.
+        _report, findings = self.check(PAGES_SET)
+        self.assertIsNone(findings.get(("docs/pages/listed.md", 0)))
+        self.assertIsNone(findings.get(("docs/pages/fragment.md", 0)))
+
+    def test_without_the_option_an_unindexed_page_is_not_reported(self):
+        # The install-image run passes no sets and must behave exactly as it did before the option.
+        report, findings = self.check(())
+        self.assertEqual(report.count("error"), 0, [str(f) for f in findings.values()])
+
+    def test_a_declaration_naming_a_missing_folder_or_index_is_an_error(self):
+        # A set whose folder was renamed would otherwise hold no page and check nothing, and an
+        # index that moved would be read as listing nothing: both have to fail against the
+        # declaration instead.
+        _report, findings = self.check((
+            check_links.IndexedSet("ghost pages", "docs/ghost", ("docs/README.md",)),
+            check_links.IndexedSet("test pages", "docs/pages", ("docs/ghost.md",)),
+        ))
+        folder = findings[("docs/ghost", 0)]
+        self.assertEqual(folder.kind, "error")
+        self.assertIn("not a folder", folder.message)
+        index = findings[("docs/ghost.md", 0)]
+        self.assertEqual(index.kind, "error")
+        self.assertIn("no such file", index.message)
+
+    def test_a_declared_folder_holding_no_pages_is_an_error(self):
+        _report, findings = self.check((check_links.IndexedSet("blank pages", "docs/blank", ("docs/README.md",)),))
+        blank = findings[("docs/blank", 0)]
+        self.assertEqual(blank.kind, "error")
+        self.assertIn("holds no page", blank.message)
 
 
 if __name__ == "__main__":

@@ -8,8 +8,12 @@ the things that would otherwise break it silently - a row whose cell count has
 drifted from its table's header (which breaks the whole table's rendering, and
 which neither the link check nor the size check looks at), a bare pipe inside a
 code span (which is how such a drift happens), an entry that landed with no
-`Look for` cell, a page assignment in pages.tsv that no longer matches the text it
-was made for, and a page that no index links to.
+`Look for` cell, and a page assignment in pages.tsv that no longer matches the
+text it was made for.
+
+Which index links a page is checked elsewhere: `--index-coverage` of
+tools/docs-link-check/check_links.py holds this set and the architecture pages to
+the indexes that promise to list them, declared once there rather than twice here.
 
 Python 3 standard library only, no network. See README.md in this folder for the
 cell format, the page set and the word limit (which `tools/docs-size-check`
@@ -31,12 +35,6 @@ from pathlib import Path
 INDEX = "docs/migration-notes.md"
 PAGE_ROOT = "docs/migration-notes"
 PAGES_TSV = "tools/docs-migration-notes/pages.tsv"
-
-# The documentation index, which lists the pages beside the architecture pages. A
-# page linked from neither it nor the index is a page a reader cannot reach, and
-# the link check cannot see that: it reports a link that points at nothing, never
-# a file that nothing points at.
-README = "docs/README.md"
 
 # The first-level pages. The taxonomy is what an application *contains*, not which
 # subsystem changed, because the reader this record serves walks an application's
@@ -75,7 +73,6 @@ FIRST_WORDS = 8
 
 _BACKSLASH = "\\"
 _SEPARATOR_ROW = re.compile(r"^\|(?:\s*:?-{3,}:?\s*\|)+$")
-_LINK = re.compile(r"\]\(([^)]+)\)")
 
 # ---------------------------------------------------------------------------
 # Reading a table
@@ -255,12 +252,6 @@ def _normalise(text):
         text = text[1:]
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
-
-def links(text):
-    """The link targets of a Markdown text, in order, with any anchor removed."""
-    return [target.split("#", 1)[0] for target in _LINK.findall(_normalise(text))]
-
-
 # ---------------------------------------------------------------------------
 # Reading the page assignment
 
@@ -320,7 +311,7 @@ def page_is_declared(page, pages=PAGES, page_root=PAGE_ROOT):
 # The finding kinds that fail the check. `form` is the one that is only reported:
 # a cell a reader should look at rather than a rule the tool can settle.
 ERROR_KINDS = ("pipe", "cells", "header", "unfilled", "duplicate", "unkeyed", "stray", "changed",
-               "malformed", "page", "unreadable", "index", "unlinked", "unlisted", "empty")
+               "malformed", "page", "unreadable", "index", "empty")
 
 
 class Finding:
@@ -375,13 +366,13 @@ def find_pages(root, page_root=PAGE_ROOT):
     """Every page under `page_root`, repository-relative, in page order.
 
     The pages are found on disk rather than read from PAGES, so that a page added
-    without being declared, linked or assigned is reported rather than ignored.
+    without being declared or assigned is reported rather than ignored.
     """
     folder = root.joinpath(*page_root.split("/"))
     return sorted(path.relative_to(root).as_posix() for path in folder.glob("**/*.md"))
 
 
-def check(root=None, index=INDEX, pages_tsv=PAGES_TSV, readme=README, pages=PAGES, page_root=PAGE_ROOT):
+def check(root=None, index=INDEX, pages_tsv=PAGES_TSV, pages=PAGES, page_root=PAGE_ROOT):
     """Check the record below `root`; returns a Report of the findings."""
     root = Path(root) if root is not None else repo_root()
     report = Report()
@@ -402,25 +393,6 @@ def check(root=None, index=INDEX, pages_tsv=PAGES_TSV, readme=README, pages=PAGE
     for number, raw in enumerate(_normalise(index_text).split("\n"), 1):
         if raw.startswith("|"):
             report.findings.append(Finding(index, number, "index", "the index holds a table row; entries belong on a page"))
-
-    # Every page must be reachable. The link check reports a link that points at
-    # nothing and says nothing about a page nothing links to, which is the way a
-    # page goes missing from a reader's pass over an application.
-    index_links = set(links(index_text))
-    readme_path = root.joinpath(*readme.split("/"))
-    readme_text = read_text(readme_path)
-    if readme_text is None:
-        report.findings.append(Finding(readme, 0, "unreadable", unreadable_reason(readme_path)))
-        readme_links = set()
-    else:
-        readme_links = set(links(readme_text))
-    prefix = page_root.rsplit("/", 1)[-1] + "/"
-    for page in page_paths:
-        relative = prefix + page[len(page_root) + 1:]
-        if relative not in index_links:
-            report.findings.append(Finding(page, 0, "unlinked", "no link to it from %s" % index))
-        if relative not in readme_links:
-            report.findings.append(Finding(page, 0, "unlisted", "no link to it from %s" % readme))
 
     entries = []
     for page in page_paths:

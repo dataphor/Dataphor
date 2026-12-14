@@ -88,7 +88,7 @@ The key is a hash rather than a position because each page is appended to: a pos
 
 ### The declared pages
 
-`PAGES` in `check_notes.py`, under `docs/migration-notes/`. An entry that fits none of them is a finding to raise in a handoff, not a page to add quietly; `check_notes.py` reports a page on disk that the list does not declare, and a page that neither the index nor `docs/README.md` links.
+`PAGES` in `check_notes.py`, under `docs/migration-notes/`. An entry that fits none of them is a finding to raise in a handoff, not a page to add quietly; `check_notes.py` reports a page on disk that the list does not declare, and [`tools/docs-link-check`](../docs-link-check/README.md) reports a page that an index does not link.
 
 | Page | The artifacts it covers |
 |---|---|
@@ -165,17 +165,15 @@ It exits 1 on anything that would silently break the record, and 0 otherwise.
 | `stray` | yes | a `pages.tsv` key that matches no entry of the record |
 | `malformed` | yes | a `pages.tsv` line that is not three tab-separated fields, or a duplicate key |
 | `page` | yes | a `page` value that is not a declared page or a child of one |
-| `unreadable` | yes | the index, `docs/README.md`, a page or `pages.tsv` is missing, or is not valid UTF-8 |
+| `unreadable` | yes | the index, a page or `pages.tsv` is missing, or is not valid UTF-8 |
 | `unfilled` | yes | an entry that landed with no `Look for` cell |
 | `index` | yes | a table row on the index, where entries do not belong |
-| `unlinked` | yes | a page the index does not link |
-| `unlisted` | yes | a page `docs/README.md` does not link |
 | `empty` | yes | no pages at all under `docs/migration-notes/` |
 | `form` | no | a filled cell that is neither backtick-quoted terms nor the `nothing literal` form |
 
 **An empty `Look for` cell is an error now.** It was a report while the back-fill ran, because the list of them was how each back-fill ticket found its work. All 247 entries are filled, so an empty cell is a new entry that skipped the project's rule — an entry no `grep` of an application will ever find, which is the whole point of the column. An entry with an empty cell is also not expected in `pages.tsv` — one read decides both — so a missing assignment is only an error for an entry whose cell is filled.
 
-**`unlinked` and `unlisted` are the checks the link check cannot make.** It reports a link that points at nothing and says nothing about a page that nothing points at, which is how a page drops out of a reader's pass over an application: they pick pages off the index, so a page the index does not name does not exist to them.
+**Which index links a page is not checked here.** It was, as the `unlinked` and `unlisted` findings, until the architecture pages needed the same rule and a third copy of it was the wrong answer. It is now `--index-coverage` of [`tools/docs-link-check`](../docs-link-check/README.md), declared there once for both sets: a page of this record must be linked from `docs/migration-notes.md` and from `docs/README.md`, and an architecture page from `docs/README.md`. `.github/workflows/docs.yml` passes the option on its *Documentation links* step, so the rule still runs on every push that touches `docs/`. What stays here is what is specific to this record: the entries, their `Look for` cells, the page taxonomy, and the index holding no rows.
 
 **An entry refers to another entry by name, never by position.** `the entry below` and `see the next section` named something a reader could follow while the record was one file; across pages they name nothing. So name the target - a symbol, a setting, an error code - and link the page holding it where that is another page. The split rewrote the thirteen references that broke this way and left the positional ones whose target is on the same page, where order is preserved and `above` still means above.
 
