@@ -78,8 +78,9 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				// what this claims; it used to open the clustered tree whatever the claim was, and for a table whose
 				// clustering order is a declared order the two are different trees. The claim stays a key order rather than
 				// becoming the clustered tree's key because the engine performs a seek directly on a scan that already
-				// claims the search order (Compiler.EnsureSearchableNode) and RestrictNode then expects a condition for
-				// every column of that claim.
+				// claims the search order (Compiler.EnsureSearchableNode), and RestrictNode takes that seek only where the
+				// claim is the search order and nothing more - a longer claim is answered by a scan of the matching range
+				// instead, which costs a pass over that range rather than one lookup.
 				node.Order = Compiler.OrderFromKey(plan.Plan, Compiler.FindClusteringKey(plan.Plan, node.TableVar));
 				return new DevicePlanNode(node);
 			}
@@ -187,7 +188,8 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				// The fewest columns of any path that can give the order asked for, so that the node claims the least it can:
 				// a longer path gives the order too, but every column of it beyond the ones the expression named is a column of
 				// the claim that nothing downstream has a condition for - and a seek the engine performs directly on a scan that
-				// already claims the search order needs one per column (RestrictNode.DetermineRestrictionAlgorithm).
+				// already claims the search order needs one per column, so a longer claim costs the restriction its seek and
+				// gets a scan of the matching range instead (RestrictNode.DetermineRestrictionAlgorithm).
 				if ((chosen != null) && (accessPath.Columns.Count >= chosen.Columns.Count))
 					continue;
 

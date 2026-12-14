@@ -761,10 +761,54 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					Schema.Order seekOrder = FindSeekOrder(plan);
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, SourceNode, seekOrder);
 					Order = CopyOrder(plan, SourceNode.Order);
-					_restrictionAlgorithm = typeof(SeekTable);
-					_firstKeyNodes = new Condition[Order.Columns.Count];
-					for (int index = 0; index < _firstKeyNodes.Length; index++)
-						_firstKeyNodes[index] = new Condition(_conditions[Order.Columns[index].Column][0].Argument, false);
+
+					// A seek needs a condition for every column of the claim, because its search row spans the whole of that claim
+					// (SeekTable.InternalOpen), and EnsureSearchableNode guarantees only that the seek order is a *leading part* of what
+					// the source claims - that is the test Schema.Order.Equivalent makes, deliberately loose so that a source already
+					// arriving in a usable sequence is not re-sorted. The claim is longer wherever the order emitted for it had to be
+					// completed to tell two rows apart (Compiler.EnsureOrderUnique), and the loop below would then ask _conditions for a
+					// column no condition mentions - which its indexer answers by creating an empty entry, so indexing that entry threw
+					// "Index was outside the bounds of the array" from the compiler, naming no table, no column and no statement. So the
+					// seek is taken only where the claim is the seek order and nothing more. Equals is "same count and equivalent", which
+					// is stronger than a count test on purpose: a claim of the same length that is not equivalent would seek with a row
+					// whose columns sit in the wrong places, which is a silent wrong answer where the scan below is correct whatever the
+					// claim's leading columns are.
+					//
+					// Narrowing the search row instead - a partial-key lookup over the seek order's columns alone - is not available, and
+					// would replace a loud failure with a silent one: only RowTreeScan.EnsureKeyRow tolerates a row narrower than its
+					// order, while the base Table.EnsureKeyRow widens one to the whole order and leaves the added columns with no value,
+					// so a browse over a device's ordered read would compare nils in the columns beyond the key and answer "not found" for
+					// a row that is certainly there. FindKey wants a row that is a superset of its order; FindNearest is the operation
+					// documented to take a partial one, which is what the scan is built on.
+					if (seekOrder.Equals(SourceNode.Order))
+					{
+						_restrictionAlgorithm = typeof(SeekTable);
+						_firstKeyNodes = new Condition[Order.Columns.Count];
+						for (int index = 0; index < _firstKeyNodes.Length; index++)
+							_firstKeyNodes[index] = new Condition(_conditions[Order.Columns[index].Column][0].Argument, false);
+					}
+					else
+					{
+						// One lookup gives way to one pass over the matching range. Each equality sets both ends of a range, which is
+						// exactly what ScanTable answers, and its search row is only as wide as the conditions it has
+						// (ScanTable.CreateKeys), so the columns of the claim beyond them are left alone. Neither FindScanOrder nor a
+						// second EnsureSearchableNode is wanted here: the source has already been made searchable by the seek order and
+						// the claim begins with it, which is all the scan asks of the claim. The ordered read EnsureSearchableNode
+						// inserted therefore stays in Nodes[0] - it is a bound node with a device plan behind it, unwinding one is not
+						// something this method can do safely, and the scan wants it anyway.
+						//
+						// DetermineIsScanable has to run first: it is what rewrites a < or a > into its inclusive form, a no-op for the
+						// equalities here, and DetermineSargability skipped both calls for a seekable restriction, so _closedConditions
+						// would otherwise be null. Where it refuses - an argument that is not functional, deterministic and repeatable,
+						// which a scan would execute once per cursor open - the algorithm stays the FilterTable it was initialized to:
+						// the general algorithm, always correct, at one pass over the source instead of one lookup.
+						_isScanable = DetermineIsScanable(plan);
+						if (_isScanable)
+						{
+							DetermineScanConditions(plan);
+							_restrictionAlgorithm = typeof(ScanTable);
+						}
+					}
 				}
 				else if (_isScanable)
 				{

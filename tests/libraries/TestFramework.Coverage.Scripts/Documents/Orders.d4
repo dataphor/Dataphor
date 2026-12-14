@@ -111,6 +111,25 @@ TestUnenforcedKey := table { row { 1 A, 10 U }, row { 2, 20 }, row { 3, 25 }, ro
 CheckSupported('System.Temp', 'select TestUnenforcedKey order by { U }');
 TestSearchable('TestUnenforcedKey order by { U }', 'TestUnenforcedKey browse by { U }');
 
+// A restriction by that same key's columns, which is where debt-a-seek-needs-a-condition-per-claimed-column was. The
+// composition is the whole of it: the restriction is an equality against every column of a key, so the planner answered it
+// with a seek; { U } does not lead the clustering key's order, so an ordered read by { U } is inserted; a key the server
+// does not police is not counted as making that order tell two rows apart (Compiler.IsOrderUnique), so it is completed to
+// { U, A }; and the source then claims two columns where the restriction holds one condition. The seek built its search
+// value from the claim rather than from the key it was asked to look up, so the statement failed to compile with "Index
+// was outside the bounds of the array", naming no table, no column and no statement - on an empty table too, the data
+// being beside the point. It is answered by a scan of the matching range now. The count is what is pinned and not the
+// algorithm: which algorithm this shape gets is what decide-what-an-unchecked-uniqueness-rule-promises may change, and
+// NodeOptimization already asserts SeekTable for a full-key equality, which is the half of the plan choice that must not
+// move.
+CheckCount('TestUnenforcedKey where U = 20', 1);
+CheckCount('TestUnenforcedKey where U = 25', 1);
+CheckCount('TestUnenforcedKey where U = 15', 0);
+
+// The control beside it: { A } is the clustering key, so nothing is re-ordered, the claim is the seek order, and this
+// restriction is still answered by one lookup.
+CheckRestrictionCount('TestUnenforcedKey where A = 2', 1, 'SeekTable');
+
 drop table TestUnenforcedKey;
 
 // The same declaration with the promise broken - two rows share a value in the unenforced key's columns - which is the
@@ -205,9 +224,12 @@ drop table TestClusteredOrderWithKeys;
 // A key whose order is a leading part of the clustered tree's key needs no tree of its own, because that tree can be read
 // in it - but the device must still offer the key's own order, and not the longer path that serves it. This shape worked
 // before the fix and is here because the fix could have broken it: a plan that claims more columns than the expression
-// named is one the engine cannot build a search key for (RestrictNode.DetermineRestrictionAlgorithm expects a condition
-// per claimed column), so a device that offered the longer path here would turn a restriction by this key into an
-// internal error.
+// named is one the engine cannot build a search key for (RestrictNode.DetermineRestrictionAlgorithm takes a seek only
+// where the claim is the search order and nothing more), so a device that offered the longer path here would cost a
+// restriction by this key its seek. Since debt-a-seek-needs-a-condition-per-claimed-column that costs a pass over the
+// matching range and nothing else - it used to be an internal error naming nothing - so the CheckCounts below no longer
+// catch a device that offers the longer path on their own, and the TestSearchable beside them is what holds the device
+// to the order it claims.
 create table TestClusteredOrderLedByKey in System.Temp { A : Byte, B : Byte, key { A }, key { B }, order { B, A } tags { DAE.IsClustered = "true" } };
 
 insert table { row { 1 A, 20 B } } into TestClusteredOrderLedByKey;

@@ -233,8 +233,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// <remarks>
 		/// Only an exact repeat is dropped - a table whose key is { A } and which also declares the order { A } offers that order
 		/// once. A path that is a leading part of a longer one is kept, because offering the shorter order is what lets the
-		/// engine seek by it: a plan that claims more columns than it has a condition for is one RestrictNode cannot build a
-		/// search key for. Which of these paths needs a tree of its own is <see cref="Create"/>'s question, not this one.
+		/// engine seek by it: a plan that claims more columns than it has a condition for is one RestrictNode answers with a
+		/// scan of the matching range rather than a seek. Which of these paths needs a tree of its own is
+		/// <see cref="Create"/>'s question, not this one.
 		/// </remarks>
 		private static void AddAccessPath(List<Schema.Order> accessPaths, Schema.Order accessPath)
 		{

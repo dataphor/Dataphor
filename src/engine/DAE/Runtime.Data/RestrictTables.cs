@@ -981,6 +981,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		protected bool _rowFound;
 		protected Row _keyRow;
 		
+		/// <summary>Looks the one row up, by a search row spanning the whole of the source's order.</summary>
+		/// <remarks>
+		/// This depends on an invariant nothing here can check: the order the source claims is the restriction's seek order and
+		/// nothing more, so that there is one of Node.FirstKeyNodes per column of the row built below.
+		/// RestrictNode.DetermineRestrictionAlgorithm is what establishes it, by choosing a seek only where the claim and the seek
+		/// order are equal and scanning otherwise; the remark there says why the search row cannot simply be narrowed to the key's
+		/// columns instead. No guard is added here on purpose - the compiler has already answered the question, and a claim longer
+		/// than the conditions leaves FirstKeyNodes shorter than the row, which is the shape this would silently look up by a
+		/// prefix.
+		/// </remarks>
 		protected override void InternalOpen()
 		{
 			base.InternalOpen();
