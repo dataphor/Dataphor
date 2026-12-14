@@ -208,7 +208,9 @@ namespace Alphora.Dataphor.UI.Tests
 		/// Read as text rather than through an XML reader over the path, for the reason
 		/// <see cref="FormDocumentNodeTreeTest"/> records: all but two documents in the tree declare
 		/// <c>encoding="utf-16"</c> while holding single-byte text, so a reader that honours the declaration refuses
-		/// the file. A document this cannot parse is reported as carrying none; <c>FormDocumentCorpusTest</c> in
+		/// the file. A document this cannot parse is reported as carrying none, which would drop it out of
+		/// <see cref="FormDocumentScriptTest"/> silently were that fixture's census not counted and asserted;
+		/// <c>FormDocumentCorpusTest</c> in
 		/// <c>DAE.Server.Tests</c> is the pass that holds every document to parsing at all.
 		/// </remarks>
 		public static List<XElement> ScriptElements(string relativePath)

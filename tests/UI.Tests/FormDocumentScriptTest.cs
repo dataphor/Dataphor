@@ -122,12 +122,13 @@ namespace Alphora.Dataphor.UI.Tests
 				Assert.That(root, Is.InstanceOf<IFormInterface>(), relativePath);
 
 				// Deliberately not asserted here: that the deserializer collected no errors. FormDocumentNodeTreeTest
-				// owns that question for the whole corpus and carries the exclusions for it, and an error cannot make
-				// this pass lenient anyway - a node it dropped is a field the declarations lose, which is a compile
-				// failure here exactly as it is in the client.
+				// owns that question for the whole corpus and carries the exclusions for it. What is asserted instead is
+				// that the tree carries a snippet for every one the document does: a dropped node of any other class
+				// only loses a field, which fails the compile below as it would in the client, but a dropped script
+				// action would leave its own snippet uncompiled and this case green.
 				List<Snippet> snippets = new List<Snippet>();
 				CollectSnippets((INode)root, snippets);
-				Assert.That(snippets, Is.Not.Empty, String.Format("\"{0}\" carries a script element but its node tree has none. A node the deserializer could not build would do this.", relativePath));
+				Assert.That(snippets.Count, Is.EqualTo(CarriedScriptCount(relativePath)), String.Format("\"{0}\" carries more scripts than its node tree does. A script action the deserializer could not build would do this.", relativePath));
 
 				// The same list for every language: the walk order is the same whichever language spells the
 				// declarations, so the repeats this collects cost nothing but a skipped duplicate in ReferencePaths.
@@ -220,6 +221,19 @@ namespace Alphora.Dataphor.UI.Tests
 					.Where(attribute => String.Equals(attribute.Name.LocalName, name, StringComparison.OrdinalIgnoreCase))
 					.Select(attribute => attribute.Value)
 					.FirstOrDefault();
+		}
+
+		/// <summary>
+		/// How many snippets a document's own text carries, which is what <see cref="CollectSnippets"/> must find in its
+		/// tree. An element with nothing in it is not counted, matching the skip that walk makes for the reason recorded
+		/// there; a <c>scriptdocument</c> would be one of those, and <see cref="NoScriptLivesInADocument"/> is what holds
+		/// the corpus to having none.
+		/// </summary>
+		private static int CarriedScriptCount(string relativePath)
+		{
+			return
+				FormDocumentCorpus.ScriptElements(relativePath)
+					.Count(element => !String.IsNullOrEmpty(Setting(element, "script")) || !String.IsNullOrEmpty(Setting(element, "condition")));
 		}
 
 		/// <summary>One snippet a form document carries, as the three composition steps need it.</summary>
