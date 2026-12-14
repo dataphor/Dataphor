@@ -72,3 +72,9 @@ The device-coverage corpus against a live PostgreSQL server (`TheDeviceCoverageC
 `tests/DAE.Server.Tests/DeviceColumnTypeMappingTests.cs` records what a `boolean` column becomes, and this ticket moves it back from excluded to `System.Boolean`.
 
 A PostgreSQL server is reachable on this machine without Docker: `initdb` a trust-authentication cluster from the binaries in `C:\Program Files\PostgreSQL\16\bin` on a spare port.
+
+## Appended 2026-12-14, from the fix stage of bug-a-device-boolean-map-answers-false-over-a-nil-value
+
+**The default text of one of your two hooks is about to change, and the seam you want is being half-built for you.** That ticket - now in `implement/` - makes the condition-to-value conversion three-valued, because the two-arm `case when <condition> then 1 else 0 end` turns SQL's unknown into D4 `false`: measured on PostgreSQL 16.2 and SQL Server 2016, `where IsNil(<a nilable Boolean column>)` over a device-held table finds no rows, and eleven PostgreSQL and seven SQL Server operator maps answer `false` where the engine answers absent. The fix emits `case when <condition> then 1 when not (<condition>) then 0 else null end` instead, from a new `protected virtual` helper on `SQLDevice` that the three `SQLDevice.cs` sites and `SQLBooleanToString` all call.
+
+Two consequences for this ticket. The "condition used as a value" hook it asks for is then already a single overridable method rather than four copies, so that half of the seam is mostly done - re-find the sites by shape, since the line numbers in the section above move again. And the default whose no-op-ness this ticket's mechanical check rests on ("no file under `tests/goldens/devices/MSSQL/` may move") is the *three-arm* text after that lands, so re-read the goldens before using that check. The `<value> = 1` direction, which is the other hook, is untouched by that ticket and its sites are as listed above.
