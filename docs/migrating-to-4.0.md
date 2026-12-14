@@ -38,7 +38,7 @@ Four things belong here rather than there, because they are migration-specific:
 - **Give the 4.0 instance a port of its own.** 3.x and 4.0 both default to 8061 for an instance and 8060 for the machine's listener, so only one of the two can serve a default instance on a machine.
 - **Expect no 4.0 Windows service on a machine that runs a 3.x one.** The 3.x service already holds the name the 4.0 installer would register, and the installer declines to take over a registration it did not make; [the case where the install finishes and no service appears](users-guide/installing-dataphor.md#the-case-where-the-install-finishes-and-no-service-appears) says what to do instead.
 
-Notes pages to run a `grep` pass against for this step: [deployment-and-hosting.md](migration-notes/deployment-and-hosting.md) and its sub-page [installing-and-the-service.md](migration-notes/deployment-and-hosting/installing-and-the-service.md) — the host executables and the service, instance folders and settings, ports; and [command-line-tools.md](migration-notes/command-line-tools.md) — the `dataphor` tool's commands and the five 3.1 executables they replace.
+Notes pages to run a `grep` pass against for this step: [deployment-and-hosting.md](migration-notes/deployment-and-hosting.md) and its sub-page [installing-and-the-service.md](migration-notes/deployment-and-hosting/installing-and-the-service.md) — the host executables and the service, instance folders and settings, ports; and [command-line-tools.md](migration-notes/command-line-tools.md) — the `dataphor` tool's commands and the four 3.1 executables they replace.
 
 ## Move the libraries and the form documents
 

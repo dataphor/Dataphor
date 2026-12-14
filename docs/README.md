@@ -139,7 +139,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [High-resolution displays in the development environment](architecture/high-resolution-dataphoria.md): the same question for the IDE, which answers it by a different convention.
     - [The query plan diagram](architecture/high-resolution-dataphoria/plan-diagram.md): the one surface that computes its own coordinates, and the rule it follows.
   - [Hosting, protocol, discovery](architecture/hosting-protocol-discovery.md): what loads an instance and what it serves, on which addresses.
-  - [Command-line tools](architecture/command-line-tools.md): the programs a deployment runs from a prompt - the five 3.1 executables, kept with their names and switches, and `dataphor`, the one new commands are added to - and the exit codes a script reads.
+  - [Command-line tools](architecture/command-line-tools.md): the programs a deployment runs from a prompt - the four 3.1 executables, kept with their names and switches, and `dataphor`, the one tool new commands are added to - and the exit codes a script reads.
     - [How a dataphor command reaches a server](architecture/command-line-tools/connecting.md): the two shapes a command gets a session in, and where the configuration of the engine it starts itself comes from.
     - [The command groups of the dataphor tool](architecture/command-line-tools/command-groups.md): what each group of commands is for, one page per group.
       - [`dataphor d4`](architecture/command-line-tools/command-groups/d4-group.md): run a D4 script, evaluate one expression, or type D4 at an interactive prompt, in either output format.
@@ -190,7 +190,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Extensions: assemblies and the platform](migration-notes/extensions-platform.md): assembly names and versions, .NET APIs that are gone or throw, package versions.
   - [Deployment and hosting](migration-notes/deployment-and-hosting.md): the host executables and the Windows service, instance folders and settings, ports.
     - [Installing Dataphor and registering the service](migration-notes/deployment-and-hosting/installing-and-the-service.md): what an installation and a Windows service registration contain.
-  - [Command-line tools](migration-notes/command-line-tools.md): the `dataphor` tool's commands and the five 3.1 executables.
+  - [Command-line tools](migration-notes/command-line-tools.md): the `dataphor` tool's commands and the four 3.1 executables.
   - [Building from source](migration-notes/building-from-source.md): the repository layout, the projects, the packages.
 - [Test coverage report](coverage-report.md): what the test suite reaches in the engine and what it does not, measured on one full run with the coverage collector switched on.
 - [Performance baseline](perf-baseline.md): how fast the engine is, recorded by the test suite and by the benchmark program so that a large slowdown is visible, and the procedure for the one-off comparison with 3.1.

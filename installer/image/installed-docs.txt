@@ -13,9 +13,9 @@
 # so listing it would make it a shipped page and produce 78 errors (measured 2026-12-14 by listing it;
 # it was 53 on 2026-12-09 and 44 on 2026-12-01, so the figure grows with the project's own documents
 # and is not worth quoting without re-running it). The consequence is that a link from a shipped page
-# to ../README.md is reported although the image does have a file at that path -
-# it is a different document, with different anchors. No shipped page has such a link today
-# (measured 2026-12-09, over all 493 shipped pages).
+# to ../README.md is reported although the image does have a file at that path - it is a different
+# document, with different anchors. No shipped page has such a link today (measured 2026-12-14, over
+# all 493 shipped pages).
 users-guide/
 developers-guide/
 reference/

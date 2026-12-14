@@ -1,6 +1,6 @@
 # Migration notes: Command-line tools
 
-The `dataphor` tool's commands and the five 3.1 executables.
+The `dataphor` tool's commands and the four 3.1 executables.
 
 Part of the [migration notes](../migration-notes.md); that page is the index and says how to use these.
 
