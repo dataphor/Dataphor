@@ -275,6 +275,9 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <summary>True once this compilation has been executed; a compilation that changes the catalog is good for one execution.</summary>
 		private bool _compilationExecuted;
 		
+		/// <summary>The snapshot <see cref="StatementChangeCheck"/> took of this plan's statement before it was compiled; null unless the check is on.</summary>
+		internal StatementSnapshot StatementSnapshot;
+		
 		/// <summary>True if executing this plan now has to compile its statement afresh first.</summary>
 		/// <remarks>
 		/// Two arms, and either one is enough. A plan with no statement keeps the single-compilation behaviour it has always
@@ -341,6 +344,12 @@ namespace Alphora.Dataphor.DAE.Server
 				// object, and the next execution must not reuse the node that built it.
 				_compilationExecuted = true;
 				_program.Execute(paramsValue);
+				
+				// After the execution and not only after the compilation: a node that holds its statement may write into it
+				// while it runs - AlterDeviceNode holds the parsed "alter device" statement and builds its operator maps from
+				// InternalExecute - and an execution that recompiled above is covered by this same comparison. Off in every
+				// configuration, so this is a read of one null field unless a test run has turned the check on.
+				StatementChangeCheck.Verify(SourceStatement, StatementSnapshot, "executing", SourceContext);
 			}
 			catch (Exception E)
 			{

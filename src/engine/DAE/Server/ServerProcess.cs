@@ -854,12 +854,18 @@ namespace Alphora.Dataphor.DAE.Server
         
 		internal ServerPlan CompileStatement(Statement statement, ParserMessages messages, DataParams paramsValue, SourceContext sourceContext)
 		{
-			ServerPlan plan = new ServerStatementPlan(this);
+			ServerStatementPlan plan = new ServerStatementPlan(this);
 			try
 			{
 				if (messages != null)
 					plan.Plan.Messages.AddRange(messages);
+				// Off in every configuration, so this is a read of one static bool unless a test run has turned it on; the
+				// snapshot is kept on the plan because each execution compares against the statement as the caller wrote it
+				// rather than against whatever the previous execution left (StatementChangeCheck says why).
+				StatementSnapshot snapshot = StatementChangeCheck.Snapshot(statement);
 				Compile(plan.Plan, plan.Program, statement, paramsValue, false, sourceContext);
+				StatementChangeCheck.Verify(statement, snapshot, "compiling", sourceContext);
+				plan.StatementSnapshot = snapshot;
 				plan.SourceStatement = statement;
 				plan.SourceContext = sourceContext;
 				// Stamped at compilation and not only on admission to the shared plan memo (PlanCache.Add, which deliberately

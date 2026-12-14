@@ -402,6 +402,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				Schema.Object schemaObject = Compiler.ResolveCatalogIdentifier(plan, referenceDefinition.ReferencesDefinition.TableVarName, true);
 				if (!(schemaObject is Schema.TableVar))
 					throw new CompilerException(CompilerException.Codes.InvalidReferenceObject, referenceDefinition, referenceDefinition.ReferenceName, referenceDefinition.ReferencesDefinition.TableVarName);
+				// NOTE: this writes into the caller's own expression on purpose, and the write is visible afterwards: a view
+				// defined with "adorn { reference R { X } references T { ID } }" is stored with ".Library.T". StatementChangeCheck -
+				// the guard over the rule that compiling a statement does not change it - exempts a reference definition's target
+				// name for this reason, so do not "fix" the write without reading its remarks first.
 				if (schemaObject.IsATObject)
 					referenceDefinition.ReferencesDefinition.TableVarName = Schema.Object.EnsureRooted(((Schema.TableVar)schemaObject).SourceTableName);
 				else

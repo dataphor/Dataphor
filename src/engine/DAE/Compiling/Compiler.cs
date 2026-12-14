@@ -13060,6 +13060,12 @@ namespace Alphora.Dataphor.DAE.Compiling
 								Schema.Key signatureKey = tableNode.TableVar.Keys[Convert.ToInt32(contexts[signatureIndex].Matches.Match.Signature.Operator.OperatorName)];
 								
 								resolvedKey = new Schema.Key(plan.GetNextObjectID());
+								// NOTE: this writes the resolved key into the caller's own expression on purpose, and that write is
+								// visible afterwards: the plan node keeps this same expression object and re-emits it
+								// (ExtractRowNode.EmitStatement), so a view or operator defined with "T[x]" is stored in the catalog as
+								// "T[x by { ID }]" and a catalog rebuild replays the resolved form. Long-standing, and what the catalog
+								// emits, so it is not to be "fixed" without a ticket that says so. StatementChangeCheck - the guard over
+								// the rule that compiling a statement does not change it - exempts this one clause for the same reason.
 								expression.HasByClause = true;
 								for (int index = 0; index < indexerSignature.Length; index++)
 								{
