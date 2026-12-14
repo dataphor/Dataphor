@@ -768,11 +768,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// arriving in a usable sequence is not re-sorted. The claim is longer wherever the order emitted for it had to be
 					// completed to tell two rows apart (Compiler.EnsureOrderUnique), and the loop below would then ask _conditions for a
 					// column no condition mentions - which its indexer answers by creating an empty entry, so indexing that entry threw
-					// "Index was outside the bounds of the array" from the compiler, naming no table, no column and no statement. So the
-					// seek is taken only where the claim is the seek order and nothing more. Equals is "same count and equivalent", which
-					// is stronger than a count test on purpose: a claim of the same length that is not equivalent would seek with a row
-					// whose columns sit in the wrong places, which is a silent wrong answer where the scan below is correct whatever the
-					// claim's leading columns are.
+					// from the compiler, naming no table, no column and no statement (K61). So the seek is taken only where the claim is
+					// the seek order and nothing more. Equals - "same count and equivalent" - says that outright; every path through
+					// EnsureSearchableNode leaves the equivalence in place, so it is the count that differs in practice, but nothing here
+					// should have to know that.
 					//
 					// Narrowing the search row instead - a partial-key lookup over the seek order's columns alone - is not available, and
 					// would replace a loud failure with a silent one: only RowTreeScan.EnsureKeyRow tolerates a row narrower than its

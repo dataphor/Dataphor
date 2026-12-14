@@ -175,6 +175,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			Program.Stack.Push(null); // var Dummy : Scalar?
 			try
 			{
+				// NOTE: each of the claim's leading ClosedConditions.Count + OpenConditions.Count columns has to carry one of those
+				// conditions, which RestrictNode.DetermineRestrictionAlgorithm establishes by making the source searchable by an order
+				// the claim begins with. Where a claim ever leads with something else, the lookups below ask Conditions for a column it
+				// does not hold, whose indexer answers by creating an empty entry - and then condition[0] throws (K61).
 				for (int index = 0; index < Node.Order.Columns.Count; index++)
 				{
 					ColumnConditions condition;
