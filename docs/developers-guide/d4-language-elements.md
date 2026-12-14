@@ -593,7 +593,7 @@ The following table displays the results of evaluating **not**:
 
 ### Operator Precedence
 
-Because many of the built-in operators in D4 are in-fix or post-fix operators, operator precedence must be used to determine the order of operations. Operators with a higher precedence will take arguments before operators with a lower precedence. For example, the expression 2 + 2 \* 4 is evaluated as 2 + (2 \* 4) because multiplication has a higher precedence than addition. Operators with the same precedence are left-associative, except for exponentiation, which is right-associative. For example, the expression 2 **3** 2 is evaluated as 2 **(3** 2), but 100 / 2 / 10 is evaluated as (100 / 2) / 10. Order of operation and associativity in an expression can always be forced using parentheses and.
+Because many of the built-in operators in D4 are in-fix or post-fix operators, operator precedence must be used to determine the order of operations. Operators with a higher precedence will take arguments before operators with a lower precedence. For example, the expression 2 + 2 \* 4 is evaluated as 2 + (2 \* 4) because multiplication has a higher precedence than addition. Operators with the same precedence are left-associative, except for exponentiation, which is right-associative. For example, the expression 2 \*\* 3 \*\* 2 is evaluated as 2 \*\* (3 \*\* 2), but 100 / 2 / 10 is evaluated as (100 / 2) / 10. Order of operation and associativity in an expression can always be forced using parentheses (( and )).
 
 The following table lists the built-in operators of D4 in order of precedence from highest to lowest:
 
