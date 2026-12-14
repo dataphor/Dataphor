@@ -852,7 +852,8 @@ end;
 		/// value whose suffix also occurs at its start (8, which is what no arithmetic over a found position can answer,
 		/// CharIndex reporting the first occurrence), a pattern that is the whole value plus a trailing blank (9, which
 		/// T-SQL's blank-padded comparison makes equal to the value unless the comparison defeats it), a pattern that is a
-		/// blank in the middle (10), and an empty pattern against a value that is not empty (11).
+		/// blank in the middle (10), an empty pattern against a value that is not empty (11), and the absent value (12,
+		/// whose own remark at the row says what it reaches).
 		/// </remarks>
 		private static readonly (int Id, string Value, string Suffix, string Prefix, string Needle, bool NeedsUnicode)[] CharacterCountRows =
 		[
@@ -866,7 +867,18 @@ end;
 			(8, "abcabc", "abc", "abc", "bc", false),
 			(9, "ab", "ab ", "ab ", "ab ", false),
 			(10, "a b", " b", "a ", " ", false),
-			(11, "xyz", "", "", "", false)
+			(11, "xyz", "", "", "", false),
+			// Row 12 is the absent value, and the one row whose Value is null rather than a piece of text: it writes
+			// nothing at all into both columns (see CharacterCountValueLiteral) and asks every expression of them, so each
+			// map is read over an argument the engine answers nil for. It is the operator half of
+			// bug-a-device-boolean-map-answers-false-over-a-nil-value: all seven of this device's maps that answer 1 or 0 of
+			// their own used to answer D4 false here, because an unknown SQL condition falls to the else of the
+			// `case when ... then 1 else 0 end` each of them is written as. Of the expressions below, EndsWith and
+			// StartsWith are the two in that set; the rest ride along because an absent argument is a thing every map
+			// should answer nothing for, and reading them all over one row is free. NeedsUnicode is false because nothing
+			// is written: both columns hold the absent value as well as each other. Its pattern arguments are row 1's, so
+			// that IndexOf, Pos, LastIndexOf and LastPos are asked as well.
+			(12, null, "ora", "Alp", "pho", false)
 		];
 
 		/// <summary>
@@ -925,7 +937,21 @@ end;
 			}
 		}
 
-		/// <summary>Creates the character-counting table, one Unicode column and one single-byte column, and writes the rows.</summary>
+		/// <summary>
+		/// The D4 that selects a character-counting row's value: the text written as a literal, or <c>nil as String</c>
+		/// for the row whose value is absent.
+		/// </summary>
+		/// <remarks>
+		/// One place, because the same literal has to go into the insert and into the expression the engine is asked -
+		/// if those two ever differed the case would be comparing the device's answer about one value with the engine's
+		/// answer about another.
+		/// </remarks>
+		private static string CharacterCountValueLiteral(string value)
+		{
+			return value == null ? "nil as String" : "\"" + value + "\"";
+		}
+
+		/// <summary>Creates the character-counting table, one Unicode column and one single-byte column, both nilable, and writes the rows.</summary>
 		private static string CharacterCountTableCreation()
 		{
 			var rows = new List<string>();
@@ -934,15 +960,15 @@ end;
 				(
 					String.Format
 					(
-						"row {{ {0} ID, \"{1}\" {2}, \"{3}\" {4} }}",
+						"row {{ {0} ID, {1} {2}, {3} {4} }}",
 						row.Id,
-						row.Value,
+						CharacterCountValueLiteral(row.Value),
 						UnicodeColumnName,
 						// A value the single-byte column cannot hold goes in as the empty string rather than as itself: SQL
 						// Server stores a question mark per character for it, so writing it would make this case compare the
 						// engine's answer about the value with the device's answer about a different value. The row is asked
 						// of the Unicode column only, so what is in this column for it is never read.
-						row.NeedsUnicode ? String.Empty : row.Value,
+						CharacterCountValueLiteral(row.NeedsUnicode ? String.Empty : row.Value),
 						SingleByteColumnName
 					)
 				);
@@ -950,7 +976,7 @@ end;
 				String.Format
 				(
 					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, {3} : String, {4} : String tags {{ Storage.NativeDomainName = \"varchar(30)\" }}, key {{ ID }} }};\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : String {{ nil }}, {4} : String {{ nil }} tags {{ Storage.NativeDomainName = \"varchar(30)\" }}, key {{ ID }} }};\r\n" +
 						"insert table {{ {5} }} into {1};\r\n",
 					DeviceLibraryName,
 					CharacterCountTableName,
@@ -1021,20 +1047,22 @@ end;
 										CharacterCountTableName,
 										String.Format(expression, column),
 										row.Id
-									)
+									),
+									// Row 12's value is absent, so every one of these answers nil on both sides.
+									allowNil: true
 								);
-							object fromEngine = _instance.Evaluate(String.Format(expression, "\"" + row.Value + "\""));
+							object fromEngine = _instance.Evaluate(String.Format(expression, CharacterCountValueLiteral(row.Value)), allowNil: true);
 							if (!Equals(fromDevice, fromEngine))
 								disagreements.Add
 								(
 									String.Format
 									(
 										"{0} over column {1} of row {2}: the device returned \"{3}\" where the engine returns \"{4}\".",
-										String.Format(expression, "\"" + row.Value + "\""),
+										String.Format(expression, CharacterCountValueLiteral(row.Value)),
 										column,
 										row.Id,
-										fromDevice,
-										fromEngine
+										fromDevice ?? "nil",
+										fromEngine ?? "nil"
 									)
 								);
 						}
@@ -1048,6 +1076,93 @@ end;
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CharacterCountTableName));
+			}
+		}
+
+		/// <summary>The table the nilable-Boolean case below writes, on the device under test.</summary>
+		private const string NilBooleanTableName = "NilBooleanTest";
+
+		/// <summary>The three rows that table holds, as the D4 row selectors that write them.</summary>
+		/// <remarks>
+		/// One row per answer a D4 Boolean has, absent included, so that the two restrictions below are each asked of a
+		/// table where the rows they must not find are present. The same text is written into the device's table and
+		/// into the table literal the engine is asked about, which is what makes the comparison one question asked of two
+		/// holders rather than two questions.
+		/// </remarks>
+		private const string NilBooleanRows =
+			"row { 1 ID, true Flag }, row { 2 ID, false Flag }, row { 3 ID, nil as Boolean Flag }";
+
+		/// <summary>
+		/// Asking the device for the rows whose nilable Boolean column holds nothing, and then for the rows where it holds
+		/// something, finds what the engine finds when it is asked the same two questions about the same three rows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The restriction half of bug-a-device-boolean-map-answers-false-over-a-nil-value, and the arm of it that cost
+		/// the most: a query asking for the rows whose Boolean column is absent found <em>none</em> of them, where the
+		/// engine finds all of them, with nothing in the D4 to suggest it. SQL wants a value rather than a test wherever a
+		/// Boolean-typed expression stands in a value position, and the conversion that reads a condition as a value used
+		/// to answer 0 for a condition that is neither true nor false - so the restriction reached the server as
+		/// <c>case when (col = 1) then 1 else 0 end is null</c>, which is <c>0 is null</c> and never true.
+		/// </para>
+		/// <para>
+		/// Both directions are asked because either one alone passes for the wrong reason: a conversion that answered nil
+		/// for every row would satisfy the first and fail the second. Neither asserts a count of its own - each is read
+		/// from the engine at run time over the same three rows written as a table literal, which a literal makes the
+		/// engine evaluate - so this is not a second oracle beside the device-coverage corpus (decision D2).
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, as it does for the cases above: the Query.Restrict.Nil.Boolean
+		/// case of <see cref="MSSQLDeviceTranslationGoldenTests"/> pins that the restriction really is pushed into the
+		/// server, and this case pins that what is pushed finds what the engine finds. Without the golden, a device that
+		/// quietly left the restriction to the engine would pass here against itself.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ARestrictionOverANilableBooleanColumnFindsWhatTheEngineFinds()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("restrict on a nilable Boolean column through a SQL Server device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, Flag : Boolean {{ nil }}, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					NilBooleanTableName,
+					DeviceUnderTestName,
+					NilBooleanRows
+				)
+			);
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var restriction in new[] { "IsNil(Flag)", "not(IsNil(Flag))" })
+				{
+					DeviceMapComparison.CompareWithTheEngine
+					(
+						_instance,
+						disagreements,
+						String.Format("the rows where {0}", restriction),
+						// Projected onto the key before counting: Count does not resolve over a heading with a nilable column, which
+						// the Flag column is and has to be.
+						String.Format("Count(({0}.{1} where {2}) over {{ ID }})", DeviceLibraryName, NilBooleanTableName, restriction),
+						String.Format("Count(((table {{ {0} }}) where {1}) over {{ ID }})", NilBooleanRows, restriction)
+					);
+				}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a restriction over a nilable Boolean column did not find the rows the engine finds"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, NilBooleanTableName));
 			}
 		}
 

@@ -1,7 +1,7 @@
 EXECUTE create table "AllTypes"
 (
 	"ID" integer not null, 
-	"Flag" integer not null, 
+	"Flag" integer null, 
 	"Amount" decimal(28, 8) not null, 
 	"Note" character varying(8000) not null, 
 	"Stamp" timestamp not null, 

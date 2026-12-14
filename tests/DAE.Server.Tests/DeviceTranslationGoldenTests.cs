@@ -302,7 +302,7 @@ create table RefusedDuplicateAgainstNarrowedKey in " + DeviceName + @" from (tab
 	in " + DeviceName + @"
 	{
 		ID : Integer,
-		Flag : Boolean,
+		Flag : Boolean { nil },
 		Amount : Decimal,
 		Note : String tags { Storage.Length = ""8000"" },
 		Stamp : DateTime,
@@ -506,6 +506,17 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			new TranslationCase("Query.Restrict.CompareText", TranslationCaseKind.Query, @"Employee where CompareText(Name, ""alphora"") = 0"),
 			new TranslationCase("Query.Restrict.Precedence", TranslationCaseKind.Query, "Employee where (ID = 1) or ((ID = 2) and (Department_ID = 3))"),
 			new TranslationCase("Query.Restrict.Nil", TranslationCaseKind.Query, "Employee where IsNil(Department_ID)"),
+			// The same restriction over a nilable *Boolean* column, which is a different question and the one
+			// bug-a-device-boolean-map-answers-false-over-a-nil-value was about. IsNil over an Integer column is a
+			// condition the device emits directly, and the case above records that; a Boolean column has to be read as a
+			// value before IsNil can be asked of it, and the conversion that does that used to be two-armed - so the
+			// restriction reached the server as `case when (col = 1) then 1 else 0 end is null`, which is `0 is null` and
+			// never true, and a query asking for the rows whose Boolean column is absent found none of them where the
+			// engine finds all of them. What this golden pins is the third arm, on both devices: the else that answers
+			// SQL null, without which there is nothing for `is null` to be true of. Flag is declared `{ nil }` in
+			// Table.AllTypes above for this case's sake - a D4 column with no nil definition is not nilable, and the
+			// device creates it `not null`.
+			new TranslationCase("Query.Restrict.Nil.Boolean", TranslationCaseKind.Query, "AllTypes where IsNil(Flag)"),
 			// The three current-time operators in one restriction, because what has to be pinned is that neither device
 			// translates any of them: a translation would put the database server's clock into a pushed-down expression,
 			// where D4 says these operators mean the Dataphor server's clock held still for the length of the transaction

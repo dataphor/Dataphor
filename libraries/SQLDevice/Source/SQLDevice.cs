@@ -575,18 +575,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 							if (planNode.DataType.Is(plan.Plan.Catalog.DataTypes.SystemBoolean))
 							{
 								devicePlan.DevicePlanNode.Statement =
-									new CaseExpression
-									(
-										new CaseItemExpression[]
-										{
-											new CaseItemExpression
-											(
-												(Expression)devicePlan.DevicePlanNode.Statement,
-												new ValueExpression(1)
-											)
-										},
-										new CaseElseExpression(new ValueExpression(0))
-									);
+									ConditionAsValue(devicePlan, (Expression)devicePlan.DevicePlanNode.Statement);
 							}
 							
 							// Ensure that the statement is a unary select expression for the device Cursors...
@@ -1007,19 +996,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 
 					if (node.DataType.Is(devicePlan.Plan.Catalog.DataTypes.SystemBoolean))
 						if (!devicePlan.IsBooleanContext())
-							statement =
-								new CaseExpression
-								(
-									new CaseItemExpression[]
-									{
-										new CaseItemExpression
-										(
-											(Expression)statement,
-											new ValueExpression(1)
-										)
-									}, 
-									new CaseElseExpression(new ValueExpression(0))
-								);
+							statement = ConditionAsValue(devicePlan, (Expression)statement);
 						else
 							statement = new BinaryExpression((Expression)statement, "iEqual", new ValueExpression(1));
 				}
@@ -1120,6 +1097,109 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return new CastExpression((Expression)Translate(devicePlan, node.Nodes[0]), ((SQLScalarType)devicePlan.Device.ResolveDeviceScalarType(devicePlan.Plan, (Schema.ScalarType)node.DataType)).ParameterDomainName());
 		}
 
+		/// <summary>
+		/// Reads a SQL condition as a Boolean value: 1 where the condition is true, 0 where it is false, and null where
+		/// it is neither, which is what a condition over a value the database holds as null is.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This is the seam between SQL's two-valued conditions and D4's three-valued logic, and all three arms are load
+		/// bearing. SQL wants a value rather than a test wherever a Boolean-typed expression stands in a select list or
+		/// as the argument of a function, and the obvious conversion - <c>case when &lt;condition&gt; then 1 else 0
+		/// end</c> - answers 0 for a condition that is neither true nor false, unknown falling to the else. D4 answers nil
+		/// there: every operator in the engine returns nil when an argument is nil (the NILPROPOGATION arms of the
+		/// instruction nodes), so a two-armed conversion makes a device-held column disagree with the same expression over
+		/// the same value held by the engine - <c>where IsNil(&lt;a nilable Boolean column&gt;)</c> found no rows at all,
+		/// because <c>0 is null</c> is never true. The middle arm costs the condition's text a second time, which is why
+		/// callers translate the condition once and hand the same expression in rather than translating it twice.
+		/// </para>
+		/// <para>
+		/// Which maps this is responsible for and which answer for themselves: a map whose translation yields a
+		/// <em>condition</em> - every comparison, Like, Matches, IsNil, each of them marked truth-valued - is converted
+		/// here, so these three arms are the whole of its nil handling. A map whose translation string yields a
+		/// <em>value</em> of its own, which is what a Storage.TranslationString spelled <c>case when ... then 1 else 0
+		/// end</c> does, has already flattened the unknown before this is reached and so carries its own
+		/// <c>is null</c> guard; the eighteen such maps in the two devices' catalog scripts are written with one, and an
+		/// application that writes its own translation string over a Boolean-returning operator has to do the same.
+		/// </para>
+		/// <para>
+		/// A condition that provably cannot be unknown keeps the two-arm form, which is what
+		/// <see cref="ConditionIsNeverUnknown"/> decides. That is not a nicety: the key check of every insert into a
+		/// device-held table reads <c>not exists (&lt;a locking select of the row&gt;)</c> as a value, and a third arm
+		/// there would send that whole subquery to the server twice for an answer it can never give.
+		/// </para>
+		/// <para>
+		/// Virtual because the conversion is a device's to make: a device that held a D4 Boolean as a native SQL boolean
+		/// rather than as an integer would return the condition unchanged. The plan is passed for that override's sake and
+		/// because every other translation step in this class takes it, not because the default reads anything from it.
+		/// </para>
+		/// </remarks>
+		protected virtual Expression ConditionAsValue(SQLDevicePlan devicePlan, Expression condition)
+		{
+			if (ConditionIsNeverUnknown(condition))
+			{
+				// case when <condition> then 1 else 0 end
+				return
+					new CaseExpression
+					(
+						new CaseItemExpression[] { new CaseItemExpression(condition, new ValueExpression(1)) },
+						new CaseElseExpression(new ValueExpression(0))
+					);
+			}
+
+			// case when <condition> then 1 when not (<condition>) then 0 else null end
+			return
+				new CaseExpression
+				(
+					new CaseItemExpression[]
+					{
+						new CaseItemExpression(condition, new ValueExpression(1)),
+						new CaseItemExpression(new UnaryExpression("iNot", condition), new ValueExpression(0))
+					},
+					new CaseElseExpression(new ValueExpression(null))
+				);
+		}
+
+		/// <summary>
+		/// Whether a SQL condition can only be true or false, so that <see cref="ConditionAsValue"/> may read it with two
+		/// arms rather than three - and so without writing its text a second time.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Unknown enters a SQL condition through a null operand of a predicate, so the three predicates that answer for a
+		/// whole subquery or for the nullness itself rather than for a value - <c>exists</c>, <c>is null</c> and
+		/// <c>is not null</c> - can only be true or false, and so can a <c>not</c> of one of them. Everything else answers
+		/// false here, which is the safe direction: a condition wrongly called never-unknown silently loses D4's nil,
+		/// where one wrongly called unknown-capable costs only the third arm.
+		/// </para>
+		/// <para>
+		/// This reads the SQL that was built rather than the plan that built it, because the characteristic that looks
+		/// like the right signal is unsound in the unsafe direction: PlanNode.IsNilable is false by default and
+		/// StackColumnReferenceNode.DetermineCharacteristics sets it to false unconditionally, under a TODO saying the
+		/// infrastructure to infer nilability through columns does not exist - so a reference to a nilable column, which
+		/// is the whole shape this conversion is about, claims it cannot be nil.
+		/// </para>
+		/// <para>
+		/// <c>and</c> and <c>or</c> over two never-unknown operands are never-unknown as well, and are deliberately left
+		/// out: no measured statement needs them, and answering conservatively costs one arm.
+		/// </para>
+		/// </remarks>
+		protected virtual bool ConditionIsNeverUnknown(Expression condition)
+		{
+			UnaryExpression unaryExpression = condition as UnaryExpression;
+			if (unaryExpression == null)
+				return false;
+
+			switch (DAE.Schema.Object.Unqualify(unaryExpression.Instruction))
+			{
+				case "iExists":
+				case "iIsNull":
+				case "iIsNotNull": return true;
+				case "iNot": return ConditionIsNeverUnknown(unaryExpression.Expression);
+				default: return false;
+			}
+		}
+
 		public virtual Expression TranslateExpression(SQLDevicePlan devicePlan, PlanNode node, bool isBooleanContext)
 		{
 			devicePlan.EnterContext(isBooleanContext);
@@ -1127,23 +1207,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			{
 				if (!isBooleanContext && node.DataType.Is(devicePlan.Plan.Catalog.DataTypes.SystemBoolean))
 				{	
-					// case when <expression> then 1 else 0 end
 					devicePlan.EnterContext(true);
 					try
 					{
-						return
-							new CaseExpression
-							(
-								new CaseItemExpression[]
-								{
-									new CaseItemExpression
-									(
-										(Expression)Translate(devicePlan, node), 
-										new ValueExpression(1)
-									)
-								}, 
-								new CaseElseExpression(new ValueExpression(0))
-							);
+						return ConditionAsValue(devicePlan, (Expression)Translate(devicePlan, node));
 					}
 					finally
 					{
@@ -1828,6 +1895,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						if (tableNode != null)
 							DetermineCursorBehavior(localDevicePlan.Plan, tableNode);
 						DeviceOperator deviceOperator = ResolveDeviceOperator(devicePlan.Plan, instructionNode.Operator);
+						// NOTE: a map that is not truth-valued answers a value, and reading that value as a condition here, inside a
+						// TranslateExpression that will read the condition back as a value, is a round trip: an operator map written
+						// "case when ... then 1 else 0 end" lands in a select-list column as that case wrapped in "= 1" wrapped in
+						// ConditionAsValue's three arms, with the map's own text written twice. It is correct and it is only text. If the
+						// size of a generated statement ever matters, the fix is the shape bug-a-device-boolean-map-answers-false-over-a-
+						// nil-value weighed and did not take: let a map declare that its translation yields a condition rather than a
+						// value, so the shared layer makes the one conversion and the map carries no case of its own.
 						if (localDevicePlan.IsBooleanContext() && planNode.DataType.Is(devicePlan.Plan.Catalog.DataTypes.SystemBoolean) && !IsTruthValued(deviceOperator))
 							return new BinaryExpression((Expression)deviceOperator.Translate(localDevicePlan, planNode), "iEqual", new ValueExpression(1));
 						else

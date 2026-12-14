@@ -67,3 +67,15 @@ A fix also owes an entry on `docs/migration-notes/devices-and-connections/operat
 The absent-value row of the table above is settled and lands before this ticket: that one is in `implement/` now, and it adds a nil guard as a new first `when` arm to each of the eighteen translation strings, `IsUpper(String, Integer)` and `IsLower(String, Integer)` on both devices included. So the instruction in that row stands with one word changed - **the rewrite here must carry the guard forward**, not leave the absent-value answer as it finds it, because by then it will find a guarded map. Rebase the two map texts onto whatever shape that ticket leaves, and keep the `({0}) is null or ({1}) is null then null` arm in front of whatever condition this ticket writes.
 
 That ticket also measures the page-size figure the paragraph above predicts - `operators-pushed-into-a-device.md` is still at 3,617 words - and may well be the split that frees room, so re-measure rather than planning around 383 words.
+
+## Appended 2026-12-14, from the implement stage of bug-a-device-boolean-map-answers-false-over-a-nil-value
+
+That ticket has landed, and the two maps this one rewrites now read, on both devices (`Lower` for `IsLower`; in the `.d4` file every brace is doubled):
+
+```
+Storage.TranslationString = "(case when ({0}) is null or ({1}) is null then null when (Ascii(SubString({0}, {1} + 1, 1)) = Ascii(Upper(SubString({0}, {1} + 1, 1)))) then 1 else 0 end)"
+```
+
+So the guard is the first `when` arm and the rewrite here goes *after* it: keep `({0}) is null or ({1}) is null then null` exactly as it stands and replace only the condition that follows. A live case covers it now - the absent row (12) of `EveryCharacterCountingMapReturnsWhatTheEngineReturns` in both live device fixtures - so a rewrite that drops the guard fails that case rather than passing quietly.
+
+The page-size figure is re-measured and it did **not** free room: `operators-pushed-into-a-device.md` is 3,974 words of the 4,000-word cap (measured 2026-12-14 with `python tools/docs-size-check/check_size.py --limit 1`), that ticket's own entry having taken the 383 words the paragraph above planned around, and there is no split to inherit. So this ticket's migration-note entry has to split that page first, or find itself another home under `docs/migration-notes/devices-and-connections/`.

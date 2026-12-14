@@ -607,6 +607,14 @@ create or replace function DAE_StringToVersionNumber(AString varchar(43))
 	end;
 	$$ LANGUAGE plpgsql;
 \
+-- DAE_Reverse
+-- STRICT, and it has to be: the body walks the value's length down to 1, and Length(null) is null, so a null
+-- argument made EXIT WHEN LPos < 1 unknown and the loop ran until the command timed out - a PostgreSQL backend
+-- spinning for every row whose text column is absent, which is what LastIndexOf and LastPos over such a column did.
+-- STRICT answers null for a null argument without entering the body, which is also what the engine answers for those
+-- two operators over a nil; the nil row bug-a-device-boolean-map-answers-false-over-a-nil-value added to
+-- LivePGSQLDeviceTest is what met it. CREATE OR REPLACE may change this attribute, so a database the device has
+-- already run against picks it up at the next device start, when EnsureOperators runs this script again.
 create or replace function DAE_Reverse(AString text)
 	RETURNS text
 	AS $$ declare
@@ -623,7 +631,7 @@ create or replace function DAE_Reverse(AString text)
 		END LOOP;
 		RETURN LReturnVal;
 	end;
-	$$ LANGUAGE plpgsql;
+	$$ LANGUAGE plpgsql STRICT;
 \
 -- DAE_TooManyRows
 -- Every row-extractor translation calls this, whether or not the source can have more than one row:

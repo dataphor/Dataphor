@@ -1047,7 +1047,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// The eleven rows of <see cref="LiveDeviceTest.CharacterCountRows"/>, which the SQL Server sibling asks the same
-		/// operators of; four of them are this case's reproductions and the other seven are the family's ordinary cases,
+		/// operators of, and a twelfth of this fixture's own; four of them are this case's reproductions and the other
+		/// seven are the family's ordinary cases,
 		/// which is what makes it a guard over Length, the pads, LastIndexOf and LastPos rather than a two-operator
 		/// reproduction. Row 4 is the empty value with an empty pattern and row 11 an empty pattern against a value that is
 		/// not empty - both answered false on this device where the engine answers true. Row 8's suffix also occurs at its
@@ -1060,7 +1061,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// that is nothing but a blank (6), characters outside Latin-1 (7, which the UTF-8 database holds in the one column
 		/// like any other value) and a blank in the middle (10).
 		/// </remarks>
-		// NOTE: these eleven rows are, today, the same eleven values as LiveDeviceTest.CharacterCountRows, so the NOTE on
+		// NOTE: the first eleven of these rows are, today, the same eleven values as LiveDeviceTest.CharacterCountRows -
+		// as is the absent twelfth - so the NOTE on
 		// EveryRenderingMapReturnsTheTextTheEngineReturns above - that two fixtures keep their own rows because the two
 		// servers accept different values - does not yet argue for the duplication here. It is kept rather than shared
 		// because the reasons each row is here differ per server: row 9 is a blank-padded comparison in the sibling and a
@@ -1084,7 +1086,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			(8, "abcabc", "abc", "abc", "bc"),
 			(9, "ab", "ab ", "ab ", "ab "),
 			(10, "a b", " b", "a ", " "),
-			(11, "xyz", "", "", "")
+			(11, "xyz", "", "", ""),
+			// Row 12 is the absent value, and the one row whose Value is null rather than a piece of text: it writes
+			// nothing at all into the column (see CharacterCountValueLiteral) and asks every expression of it, so each
+			// map is read over an argument the engine answers nil for. It is the operator half of
+			// bug-a-device-boolean-map-answers-false-over-a-nil-value: all eleven of this device's maps that answer 1 or 0
+			// of their own used to answer D4 false here, because an unknown SQL condition falls to the else of the
+			// `case when ... then 1 else 0 end` each of them is written as. Of the expressions below, EndsWith and
+			// StartsWith are the two in that set; the rest ride along because an absent argument is a thing every map
+			// should answer nothing for, and reading them all over one row is free. Its pattern arguments are row 1's, so
+			// that LastIndexOf and LastPos are asked as well.
+			(12, null, "ora", "Alp", "pho")
 		];
 
 		/// <summary>
@@ -1150,17 +1162,31 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		/// <summary>Creates the character-counting table, one String column, and writes the rows.</summary>
+		/// <summary>
+		/// The D4 that selects a character-counting row's value: the text written as a literal, or <c>nil as String</c>
+		/// for the row whose value is absent.
+		/// </summary>
+		/// <remarks>
+		/// One place, because the same literal has to go into the insert and into the expression the engine is asked -
+		/// if those two ever differed the case would be comparing the device's answer about one value with the engine's
+		/// answer about another.
+		/// </remarks>
+		private static string CharacterCountValueLiteral(string value)
+		{
+			return value == null ? "nil as String" : "\"" + value + "\"";
+		}
+
+		/// <summary>Creates the character-counting table, one nilable String column, and writes the rows.</summary>
 		private static string CharacterCountTableCreation()
 		{
 			var rows = new List<string>();
 			foreach (var row in CharacterCountRows)
-				rows.Add(String.Format("row {{ {0} ID, \"{1}\" {2} }}", row.Id, row.Value, CharacterCountColumnName));
+				rows.Add(String.Format("row {{ {0} ID, {1} {2} }}", row.Id, CharacterCountValueLiteral(row.Value), CharacterCountColumnName));
 			return
 				String.Format
 				(
 					"SetLibrary('{0}');\r\n" +
-						"create table {1} in {2} {{ ID : Integer, {3} : String, key {{ ID }} }};\r\n" +
+						"create table {1} in {2} {{ ID : Integer, {3} : String {{ nil }}, key {{ ID }} }};\r\n" +
 						"insert table {{ {4} }} into {1};\r\n",
 					DeviceLibraryName,
 					CharacterCountTableName,
@@ -1201,12 +1227,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// One column rather than the two of <see cref="LiveDeviceTest.EveryCharacterCountingMapReturnsWhatTheEngineReturns"/>,
-		/// for the reason <see cref="CharacterCountColumnName"/> gives, and no nil row: both the old maps and the new ones
-		/// answer D4 false where either argument is nil and the engine answers nil, which is the shape of every
-		/// boolean-returning map on both SQL devices rather than anything these two lines introduce, and which
-		/// bug-a-device-boolean-map-answers-false-over-a-nil-value owns. Whether a comparison this device pushes into the
-		/// server owes the engine's answer about *case* is a third question, and not this case's either: the three defects
-		/// above are wrong under every collation, and the ruling is
+		/// for the reason <see cref="CharacterCountColumnName"/> gives. The nil row (12) is here now: every
+		/// boolean-returning map on both SQL devices used to answer D4 false where an argument is nil and the engine
+		/// answers nil, which this case recorded as an exclusion while
+		/// bug-a-device-boolean-map-answers-false-over-a-nil-value owned it, and which that ticket closed. Whether a
+		/// comparison this device pushes into the server owes the engine's answer about *case* is a third question, and
+		/// not this case's either: the three defects above are wrong under every collation, and the ruling is
 		/// tickets/blocked/device-pushdown-comparison-and-order-semantics.
 		/// </para>
 		/// </remarks>
@@ -1223,7 +1249,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				foreach (var row in CharacterCountRows)
 					foreach (string expression in CharacterCountExpressions(row.Suffix, row.Prefix, row.Needle))
 					{
-						string throughTheEngine = String.Format(expression, "\"" + row.Value + "\"");
+						string throughTheEngine = String.Format(expression, CharacterCountValueLiteral(row.Value));
 						DeviceMapComparison.CompareWithTheEngine
 						(
 							_instance,
@@ -1237,7 +1263,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 								String.Format(expression, CharacterCountColumnName),
 								row.Id
 							),
-							throughTheEngine
+							throughTheEngine,
+							// Row 12's value is absent, so every one of these answers nil on both sides.
+							allowNil: true
 						);
 					}
 				Assert.That
@@ -1250,6 +1278,93 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, CharacterCountTableName));
+			}
+		}
+
+		/// <summary>The table the nilable-Boolean case below writes, on the device under test.</summary>
+		private const string NilBooleanTableName = "NilBooleanTest";
+
+		/// <summary>The three rows that table holds, as the D4 row selectors that write them.</summary>
+		/// <remarks>
+		/// One row per answer a D4 Boolean has, absent included, so that the two restrictions below are each asked of a
+		/// table where the rows they must not find are present. The same text is written into the device's table and
+		/// into the table literal the engine is asked about, which is what makes the comparison one question asked of two
+		/// holders rather than two questions.
+		/// </remarks>
+		private const string NilBooleanRows =
+			"row { 1 ID, true Flag }, row { 2 ID, false Flag }, row { 3 ID, nil as Boolean Flag }";
+
+		/// <summary>
+		/// Asking the device for the rows whose nilable Boolean column holds nothing, and then for the rows where it holds
+		/// something, finds what the engine finds when it is asked the same two questions about the same three rows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The restriction half of bug-a-device-boolean-map-answers-false-over-a-nil-value, and the arm of it that cost
+		/// the most: a query asking for the rows whose Boolean column is absent found <em>none</em> of them, where the
+		/// engine finds all of them, with nothing in the D4 to suggest it. SQL wants a value rather than a test wherever a
+		/// Boolean-typed expression stands in a value position, and the conversion that reads a condition as a value used
+		/// to answer 0 for a condition that is neither true nor false - so the restriction reached the server as
+		/// <c>case when (col = 1) then 1 else 0 end is null</c>, which is <c>0 is null</c> and never true.
+		/// </para>
+		/// <para>
+		/// Both directions are asked because either one alone passes for the wrong reason: a conversion that answered nil
+		/// for every row would satisfy the first and fail the second. Neither asserts a count of its own - each is read
+		/// from the engine at run time over the same three rows written as a table literal, which a literal makes the
+		/// engine evaluate - so this is not a second oracle beside the device-coverage corpus (decision D2).
+		/// </para>
+		/// <para>
+		/// It takes the golden corpus to make this sound, as it does for the cases above: the Query.Restrict.Nil.Boolean
+		/// case of <see cref="PGSQLDeviceTranslationGoldenTests"/> pins that the restriction really is pushed into the
+		/// server, and this case pins that what is pushed finds what the engine finds. Without the golden, a device that
+		/// quietly left the restriction to the engine would pass here against itself.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void ARestrictionOverANilableBooleanColumnFindsWhatTheEngineFinds()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("restrict on a nilable Boolean column through a PostgreSQL device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, Flag : Boolean {{ nil }}, key {{ ID }} }};\r\n" +
+						"insert table {{ {3} }} into {1};\r\n",
+					DeviceLibraryName,
+					NilBooleanTableName,
+					DeviceUnderTestName,
+					NilBooleanRows
+				)
+			);
+			try
+			{
+				var disagreements = new List<string>();
+				foreach (var restriction in new[] { "IsNil(Flag)", "not(IsNil(Flag))" })
+				{
+					DeviceMapComparison.CompareWithTheEngine
+					(
+						_instance,
+						disagreements,
+						String.Format("the rows where {0}", restriction),
+						// Projected onto the key before counting: Count does not resolve over a heading with a nilable column, which
+						// the Flag column is and has to be.
+						String.Format("Count(({0}.{1} where {2}) over {{ ID }})", DeviceLibraryName, NilBooleanTableName, restriction),
+						String.Format("Count(((table {{ {0} }}) where {1}) over {{ ID }})", NilBooleanRows, restriction)
+					);
+				}
+				Assert.That
+				(
+					disagreements,
+					Is.Empty,
+					"a restriction over a nilable Boolean column did not find the rows the engine finds"
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, NilBooleanTableName));
 			}
 		}
 

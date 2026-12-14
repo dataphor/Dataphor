@@ -1549,23 +1549,24 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		public override Statement Translate(DevicePlan devicePlan, PlanNode planNode)
 		{
 			SQLDevicePlan localDevicePlan = (SQLDevicePlan)devicePlan;
+			// Three arms for the reason SQLDevice.ConditionAsValue has three: the text of a Boolean the engine answers nil
+			// for is nothing at all, and a two-armed case renders it as the else, which used to make an absent Boolean read
+			// back as "true". The argument is asked for as a condition rather than as a value, and translated once and
+			// referenced twice: its value form is itself a three-armed case now, and nesting that under both arms below
+			// would write the condition four times to answer one question.
+			// The third arm is unconditional here, where SQLDevice.ConditionAsValue drops it for a condition that cannot be
+			// unknown: the argument of a ToString over a Boolean is a column or a comparison in every shape measured, both of
+			// which can be unknown, so the gate would be dead code at this one site.
+			Expression condition = localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], true);
 			return
 				new CaseExpression
 				(
 					new CaseItemExpression[]
 					{
-						new CaseItemExpression
-						(
-							new BinaryExpression
-							(
-								localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], false),
-								"iEqual",
-								new ValueExpression(0, TokenType.Integer)
-							),
-							new ValueExpression("false", TokenType.String)
-						)
+						new CaseItemExpression(condition, new ValueExpression("true", TokenType.String)),
+						new CaseItemExpression(new UnaryExpression("iNot", condition), new ValueExpression("false", TokenType.String))
 					},
-					new CaseElseExpression(new ValueExpression("true", TokenType.String))
+					new CaseElseExpression(new ValueExpression(null))
 				);
 		}	
 	}
@@ -1695,6 +1696,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			if (localDevicePlan.IsBooleanContext())
 				return new UnaryExpression("iNot", localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], true));
 			else
+				// NOTE: this arm is the two-armed flattening bug-a-device-boolean-map-answers-false-over-a-nil-value removed
+				// everywhere else - an unknown condition falls to the else and reads back as D4 true - and it is left as it is
+				// because nothing measured reaches it: every caller that translates a Boolean-valued node enters truth context
+				// before Translate, so the branch above is the one taken, including for a not in a select-list column (measured
+				// 2026-12-14 through D4ToSQL on a PostgreSQL device, with `AllTypes add { not(Flag) N }`; the path is shared).
+				// Should a path to here ever appear, the fix is SQLDevice.ConditionAsValue over the negated condition, not a third arm written
+				// out again here.
 				return new CaseExpression(new CaseItemExpression[]{new CaseItemExpression(localDevicePlan.Device.TranslateExpression(localDevicePlan, planNode.Nodes[0], true), new ValueExpression(0))}, new CaseElseExpression(new ValueExpression(1)));
 		}
 	}

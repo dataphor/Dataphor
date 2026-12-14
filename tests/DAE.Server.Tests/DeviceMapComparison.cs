@@ -34,9 +34,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// thing; <paramref name="what"/> names the map the line is about.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// An expression the device refuses is recorded rather than allowed to end the case, so that one map the server will
 		/// not run does not hide what the others did. <see cref="TestServerInstance.Evaluate"/> gives each probe its own
 		/// session and process, so a device transaction rolled back by one does not reach the next.
+		/// </para>
+		/// <para>
+		/// <paramref name="allowNil"/> is for a probe over a value that is itself absent, where nil is the answer rather
+		/// than a failure: nil has no native value, so without it the evaluation raises and the line reads as a device
+		/// refusal. It is off by default on purpose - where neither side can legitimately answer nil, two nils are more
+		/// likely to be a probe that is asking the wrong thing than a device and an engine that agree.
+		/// </para>
 		/// </remarks>
 		public static void CompareWithTheEngine
 		(
@@ -44,24 +52,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			List<string> disagreements,
 			string what,
 			string throughTheDevice,
-			string throughTheEngine
+			string throughTheEngine,
+			bool allowNil = false
 		)
 		{
 			object fromDevice;
 			try
 			{
-				fromDevice = instance.Evaluate(throughTheDevice);
+				fromDevice = instance.Evaluate(throughTheDevice, allowNil);
 			}
 			catch (Exception exception)
 			{
 				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, exception.Message));
 				return;
 			}
-			object fromEngine = instance.Evaluate(throughTheEngine);
+			object fromEngine = instance.Evaluate(throughTheEngine, allowNil);
 			if (!Equals(fromDevice, fromEngine))
 				disagreements.Add
 				(
-					String.Format("{0}: the device answered \"{1}\" where the engine answers \"{2}\".", what, fromDevice, fromEngine)
+					String.Format("{0}: the device answered \"{1}\" where the engine answers \"{2}\".", what, fromDevice ?? "nil", fromEngine ?? "nil")
 				);
 		}
 	}

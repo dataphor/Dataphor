@@ -86,6 +86,7 @@ docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connect
 docs/migration-notes/devices-and-connections.md	db3657ef17b6	The `ODBCConnection` library ships again, so the D4
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	d732557a9152	The `PGSQLDevice` library is built and shipped again,
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	1ff3c143d368	What an application can see in the PostgreSQL
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	de64e1265fce	**`LastIndexOf` and `LastPos` over a text column that
 docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
 docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
 docs/migration-notes/devices-and-connections.md	7a7bf9a47cbd	Text written to SQL Server through the SQL
@@ -329,9 +330,11 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	5
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d95831608b3d	**A `CompareText` over two `String` values on a
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	ae226baded3c	**Subtracting one `DateTime` from another on a SQL
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	a78f3bcaa7f5	**`SubString` and `Remove` over a `String` or unbounded-text
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	3fdc4fd0448a	**A truth value a SQL device computed is
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	f8662ac1a4eb	**Text a SQL Server device reads back for
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	c3828e37dbcc	**Text both SQL devices read back for a
+docs/migration-notes/devices-and-connections/values-rendered-as-text.md	526f6f0afd7d	**`ToString` over a `Boolean` a SQL device evaluated
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	2628c547042d	Writing to a table a PostgreSQL device adopted from
 docs/migration-notes/devices-and-connections.md	d3939fa9b464	**A statement whose transaction a SQL Server has
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going

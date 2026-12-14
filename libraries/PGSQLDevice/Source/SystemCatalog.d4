@@ -702,8 +702,8 @@ begin
 			//create operator System.IndexOf(System.String, System.String) class "PostgreSQLDevice.PostgreSQLIndexOf" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Upper(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Upper" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Lower(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "Lower" }} static tags {{ DAE.IsSystem = "true" }}, 
-			create operator System.IsUpper(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when (Ascii(SubString({{0}}, {{1}} + 1, 1)) = Ascii(Upper(SubString({{0}}, {{1}} + 1, 1)))) then 1 else 0 end)" }}, 
-			create operator System.IsLower(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when (Ascii(SubString({{0}}, {{1}} + 1, 1)) = Ascii(Lower(SubString({{0}}, {{1}} + 1, 1)))) then 1 else 0 end)" }}, 
+			create operator System.IsUpper(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when ({{0}}) is null or ({{1}}) is null then null when (Ascii(SubString({{0}}, {{1}} + 1, 1)) = Ascii(Upper(SubString({{0}}, {{1}} + 1, 1)))) then 1 else 0 end)" }}, 
+			create operator System.IsLower(System.String, System.Integer) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when ({{0}}) is null or ({{1}}) is null then null when (Ascii(SubString({{0}}, {{1}} + 1, 1)) = Ascii(Lower(SubString({{0}}, {{1}} + 1, 1)))) then 1 else 0 end)" }}, 
 			create operator System.TrimLeft(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "LTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.TrimRight(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "RTrim" }} static tags {{ DAE.IsSystem = "true" }},
 			create operator System.Trim(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "LTrim(RTrim({{0}} ))" }} ,
@@ -711,7 +711,7 @@ begin
 			create operator System.PadLeft(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(case when char_length({{0}}) >= {{1}} then {{0}} else lpad({{0}}, {{1}}, {{2}}) end)", DAE.IsSystem = "true" }},
 			create operator System.PadRight(System.String,System.Integer) static tags {{ Storage.TranslationString = "(case when char_length({{0}}) >= {{1}} then {{0}} else rpad({{0}}, {{1}}) end)", DAE.IsSystem = "true" }},
 			create operator System.PadRight(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(case when char_length({{0}}) >= {{1}} then {{0}} else rpad({{0}}, {{1}}, {{2}}) end)", DAE.IsSystem = "true" }},
-			create operator System.ToBoolean(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when (({{0}})::bool) then 1 else 0 end" }},
+			create operator System.ToBoolean(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null then null when (({{0}})::bool) then 1 else 0 end" }},
 			create operator System.ToDecimal(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Replace({{0}}, ',', '.')::numeric" }},
 			create operator System.ToInteger(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::int" }},
 			create operator System.ToByte(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::smallint" }},
@@ -914,14 +914,14 @@ begin
 			// on 16.2: "nondeterministic collations are not supported for substring searches"), so over such a column
 			// these operators used to raise and now answer, ignoring case where the engine does not. Under every
 			// deterministic collation, which compares for equality byte for byte, nothing moves.
-			create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when left({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
-			create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when right({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
-			create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (substring({{0}}, {{1}} + 1, 1) ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
-			create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}} ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
-			create operator System.IsLetter(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (upper(substring({{0}}, {{1}} + 1, 1)) ~ '^[A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
-			create operator System.IsLetter(System.String) static tags {{ Storage.TranslationString = "case when (upper({{0}}) ~ '^[A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
-			create operator System.IsLetterOrDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when (upper(substring({{0}}, {{1}} + 1, 1)) ~ '^[0-9A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
-			create operator System.IsLetterOrDigit(System.String) static tags {{ Storage.TranslationString = "case when (upper({{0}}) ~ '^[0-9A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }}
+			create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when left({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
+			create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when right({{0}}, char_length({{1}})) = {{1}} then 1 else 0 end" }},
+			create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when (substring({{0}}, {{1}} + 1, 1) ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
+			create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when ({{0}} ~ '^[0-9]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
+			create operator System.IsLetter(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when (upper(substring({{0}}, {{1}} + 1, 1)) ~ '^[A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
+			create operator System.IsLetter(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when (upper({{0}}) ~ '^[A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
+			create operator System.IsLetterOrDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when (upper(substring({{0}}, {{1}} + 1, 1)) ~ '^[0-9A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }},
+			create operator System.IsLetterOrDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when (upper({{0}}) ~ '^[0-9A-ZÅÄÖ]+$') then 1 else 0 end", DAE.IsSystem = "true" }}
 
 
 		}} ;
