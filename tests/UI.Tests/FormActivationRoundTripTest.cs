@@ -64,6 +64,16 @@ namespace Alphora.Dataphor.UI.Tests
 	/// is the state bug-form-designer-save-writes-the-forms-runtime-state used to leave in a saved document.
 	/// </para>
 	/// <para>
+	/// <strong>Which of the four it generalizes.</strong> Two of the four members
+	/// <see cref="FormSaveRuntimeStateTest"/> holds by name are reachable by a probe written like these:
+	/// <c>Notebook.ActivePage</c>, through the <c>notebook</c> and <c>notebookpage</c> probes, and
+	/// <c>Source.Enabled</c>, through the <c>source</c> probe, which is deliberately a source with no expression -
+	/// the shape activation used to latch off. The other two are out of reach by construction: a form's error list
+	/// reaches a document only from a form that reported errors, which is the very thing every case here asserts the
+	/// absence of, and a source's run-time parameters only from a calling form that supplied them, which a probe
+	/// opened on its own has not got. Those two stay named in that fixture, and so does a fifth of their kind.
+	/// </para>
+	/// <para>
 	/// <strong>What a frame's case covers.</strong> The <c>frame</c> and <c>notebookframepage</c> cases start a form
 	/// inside a form, and the inner one keeps an error list of its own. What those two cases assert is what the frame
 	/// element wrote into the document it is <em>in</em>; the inner document's own round trip belongs to the cases for

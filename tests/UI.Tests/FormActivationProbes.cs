@@ -38,10 +38,10 @@ namespace Alphora.Dataphor.UI.Tests
 	internal static class FormActivationProbes
 	{
 		/// <summary>The name every probe document gives the element under test.</summary>
-		public const string ElementUnderTest = "Target";
+		private const string ElementUnderTest = "Target";
 
 		/// <summary>The table the probes that name a source read.</summary>
-		public const string DataTableName = "ProbeActivationData";
+		private const string DataTableName = "ProbeActivationData";
 
 		/// <summary>The hierarchy the <c>tree</c> probe walks.</summary>
 		private const string TreeTableName = "ProbeActivationTree";
@@ -53,10 +53,10 @@ namespace Alphora.Dataphor.UI.Tests
 		private const string GroupTableName = "ProbeActivationGroups";
 
 		/// <summary>The library the probe document the frames load is created in; see this class's remarks.</summary>
-		public const string FrameDocumentLibrary = "Frontend";
+		private const string FrameDocumentLibrary = "Frontend";
 
 		/// <summary>The document the <c>frame</c> and <c>notebookframepage</c> probes load inside themselves.</summary>
-		public const string FrameDocumentName = "ProbeActivationFrame";
+		private const string FrameDocumentName = "ProbeActivationFrame";
 
 		#region The data
 
@@ -259,11 +259,6 @@ namespace Alphora.Dataphor.UI.Tests
 			{
 				get { return NodeType == "forminterface" ? "Probe" : ElementUnderTest; }
 			}
-
-			public override string ToString()
-			{
-				return NodeType;
-			}
 		}
 
 		/// <remarks>
@@ -276,7 +271,8 @@ namespace Alphora.Dataphor.UI.Tests
 			// The client-neutral half of the table.
 			// A source with no expression, deliberately: that is the shape activation used to latch off, writing
 			// enabled="False" into the document for good (bug-form-designer-save-writes-the-forms-runtime-state), and it
-			// is the one of the four known instances a clean probe can reach. A source that does carry an expression is
+			// is one of the two of those four known instances a clean probe can reach - the notebook pair is the other,
+			// and the fixture's remarks say why the remaining two cannot be. A source that does carry an expression is
 			// covered too, most of the probes here holding ProbeSource, which both saves write.
 			new Probe("source", "  <source bop:name=\"" + ElementUnderTest + "\" />\r\n" + StaticRoot),
 			new Probe("sourceaction", ProbeSource + "  <sourceaction bop:name=\"" + ElementUnderTest + "\" source=\"ProbeSource\" action=\"Refresh\" />\r\n" + StaticRoot),
