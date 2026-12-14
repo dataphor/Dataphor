@@ -72,6 +72,12 @@ begin
 		raise Error('Statement ' + AStatement + ' was expected to fail with error ' + ACode.ToString() + ' and did not fail.');
 	if IndexOf(LCaught, ':' + ACode.ToString() + ' --->') < 0 then
 		raise Error('Statement ' + AStatement + ' failed with something other than error ' + ACode.ToString() + ': ' + LCaught);
+	// An error whose message table entry is missing still carries its code, so the check above passes and the reader is
+	// handed "DataphorException: Message (NNNNNN) not found in ..." in place of the message - which nothing else in a
+	// build notices. DataphorException.GetMessage builds that text for a missing entry and for a missing manifest alike,
+	// both beginning this way, so checking for it here checks the resource string of every code asserted through this.
+	if IndexOf(LCaught, 'DataphorException: Message (') >= 0 then
+		raise Error('Statement ' + AStatement + ' failed with error ' + ACode.ToString() + ', whose message did not resolve: ' + LCaught);
 end;
 
 create operator CheckSupported(const ADeviceName : Name, const AStatement : String)

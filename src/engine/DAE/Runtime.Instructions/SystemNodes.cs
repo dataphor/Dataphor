@@ -1188,11 +1188,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (plan.Messages.HasErrors)
 				throw new ServerException(ServerException.Codes.UncompiledPlan, plan.Messages.ToString(CompilerErrorLevel.NonFatal));
 
-			// NOTE: the walk stops at the first node with more than one child, so the question these operators answer is about
-			// the expression's own outermost node and not about one buried in a branch of it: asked for the restriction
-			// algorithm of a join of two restrictions, both answer that the expression is not a restriction, which it is not.
-			// If a caller ever needs the algorithm of a node inside a branch, that needs an operator that can say which node -
-			// ShowPlan already writes every node's attributes, so the plan text is where such a question is answered today.
+			// NOTE: the walk stops at the first node that does not have exactly one child, so the question these operators
+			// answer is about the expression's own outermost node and not about one buried in a branch of it: asked for the
+			// restriction algorithm of a join of two restrictions, both answer that the expression is not a restriction, which
+			// it is not. If a caller ever needs the algorithm of a node inside a branch, that needs an operator that can say
+			// which node - ShowPlan already writes every node's attributes, so the plan text is where such a question is
+			// answered today.
 			T algorithmNode = node.TryExtractNode<T>();
 			if (algorithmNode == null)
 				throw new ServerException(ServerException.Codes.NoAlgorithmNode, expression, kind);
@@ -1205,6 +1206,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// Both DetermineAccessPath overrides choose an algorithm only on the branch they take when the device did not claim
 		/// the node (RestrictNode.DetermineAccessPath, JoinNode.DetermineAccessPath), so a null algorithm is exactly the
 		/// device-answered case and not a node whose access path was never determined.
+		/// NOTE: true of a plan the optimizer ran. Compiler.OptimizeNode determines devices and access paths only where the
+		/// plan is not a repository engine's (Plan.IsEngine), so on such an engine - a client's catalog cache, which compiles
+		/// no query of its own today - every node would answer DeviceSupported whether a device claimed it or not.
 		/// </remarks>
 		public static string Name(Type algorithm)
 		{
