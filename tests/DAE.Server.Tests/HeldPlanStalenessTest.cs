@@ -175,7 +175,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// compilation read the generated like representation's name as one the caller had written and generated an
 		/// <c>As&lt;liked type&gt;</c> representation beside it, leaving the type with two system-provided representations:
 		/// the execution failed with <c>CompilerException</c> 105236 rather than creating the type. Compiling such a statement
-		/// now writes nothing into it at all, so a later compilation has no earlier output to meet
+		/// now writes none of the definitions it builds into it, so a later compilation has no earlier output to meet
 		/// (<c>Compiler.CompileCreateScalarTypeStatement</c>). This arm reaches it on the plan's *first* execution; K46's
 		/// reaches it on a later one (<c>PreparedPlanRecompileTest</c> is that fixture, and the same fix covers it). The
 		/// emitted create script is the instrument rather than the absence of an error, because the type also has to be the

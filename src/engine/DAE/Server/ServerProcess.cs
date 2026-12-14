@@ -919,9 +919,11 @@ namespace Alphora.Dataphor.DAE.Server
 				// an indexer expression's resolved by-clause - and each one found writes back a value the next compilation computes
 				// the same way, so compiling one statement twice yields the same program (measured for metadata tags on 2026-11-25).
 				// A class type's inherited conveyor was a third until bug-create-type-like-copies-a-stale-picture-of-the-type-it-copies:
-				// Compiler.CompileCreateScalarTypeStatement now writes nothing into the statement at all. A compiler change that wrote
-				// something a recompilation read differently would make a re-executed plan diverge in silence; the answer then is to
-				// compile from a copy of the statement, which needs a deep clone of the D4 syntax tree, and there is none.
+				// Compiler.CompileCreateScalarTypeStatement now writes none of the definitions it builds into the statement, and the
+				// metadata tag above - the object identifier Plan.GetObjectID takes out of a create statement's own metadata - is
+				// all it still changes there. A compiler change that wrote something a recompilation read differently would make a
+				// re-executed plan diverge in silence; the answer then is to compile from a copy of the statement, which needs a
+				// deep clone of the D4 syntax tree, and there is none.
 				Compile(plan, program, serverPlan.SourceStatement, paramsValue, false, serverPlan.SourceContext);
 				plan.CheckCompiled();
 				abandonedPlan = serverPlan.SwapCompilation(plan, program);
@@ -942,7 +944,7 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <para>
 		/// For a plan the caller is holding whose compilation is stale (ServerExpressionPlan.RecompileIfStale says what goes
 		/// wrong without this). Built to the same shape as RecompileStatementPlan above, and its remarks' two notes apply here
-		/// unchanged: compiling writes into the statement it compiles at a few sites, each of them converging, and the
+		/// unchanged: compiling writes into the statement it compiles at the two sites named there, each of them converging, and the
 		/// recompilation binds the execution's context rather than the prepare's. The difference is the equivalence gate: a
 		/// query plan has published the shape of its result, so the new compilation is checked against the old one and refused
 		/// where they disagree (ServerExpressionPlan.CheckRecompilationPublishesTheSameResult, error 106214), leaving the plan
