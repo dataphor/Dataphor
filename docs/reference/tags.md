@@ -41,6 +41,8 @@ Within the Dataphor Server, the clustering key is used to determine an access pa
 
 In translation, the designation indicates that the given key or order is to be used as the clustered index, or physical ordering, for the table variable.
 
+A key that is also sparse (`DAE.IsSparse`) is not made the clustering key by this tag. A sparse key permits any number of rows with no value for one of its columns, so it does not identify a row, which is what the clustering key is used for; the clustering key of such a table variable is the smallest key that is not sparse, and that key is the one used as the clustered index in translation. The tag still gives the physical ordering: the rows are kept in the tagged key's columns followed by that key's, so nothing of the ordering the tag asks for is lost.
+
 By default, the compiler will select a clustering key based on physical considerations.
 
 **Syntax**
@@ -295,6 +297,8 @@ Determines whether the key or order on which it appears is the clustered key for
 Within the Dataphor Server, the clustering key is used to determine an access path when an otherwise arbitrary selection would be made.
 
 In translation, the designation indicates that the given key or order is to be used as the clustered index, or physical ordering, for the table variable.
+
+A key that is also sparse (`DAE.IsSparse`) is not made the clustering key by this tag. A sparse key permits any number of rows with no value for one of its columns, so it does not identify a row, which is what the clustering key is used for; the clustering key of such a table variable is the smallest key that is not sparse, and that key is the one used as the clustered index in translation. The tag still gives the physical ordering: the rows are kept in the tagged key's columns followed by that key's, so nothing of the ordering the tag asks for is lost.
 
 By default, the compiler will select a clustering key based on physical considerations.
 

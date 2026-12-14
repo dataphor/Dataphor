@@ -40,7 +40,7 @@ docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	2f8f35174a
 docs/migration-notes/d4-language/tables-in-memory.md	a584613da971	An `insert`, `update` or `delete` whose target narrows
 docs/migration-notes/d4-language/tables-in-memory.md	98067c1cc4bd	Reading a table on the in-memory device (`System.Temp`,
 docs/migration-notes/d4-language/tables-in-memory.md	1871dd00c7c9	A table on the in-memory device (`System.Temp`, or
-docs/migration-notes/d4-language/tables-in-memory.md	da9f01828d19	A key of a table on the in-memory
+docs/migration-notes/d4-language/tables-in-memory.md	c74ba9a1ca46	A key of a table on the in-memory
 docs/migration-notes/d4-transactions.md	57dcc478884b	Distributed (DTC) transactions are not supported: setting `UseDTC`
 docs/migration-notes/d4-transactions.md	640530eee073	`LeaveApplicationTransaction` (the D4 operator and the `IServerProcess` call)
 docs/migration-notes/d4-transactions.md	1925d78940b4	`CommitApplicationTransaction` and `PrepareApplicationTransaction` work on a process with

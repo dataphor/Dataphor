@@ -3403,7 +3403,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// "The table ST already has a row with BID (&lt;no value&gt;)." A key that is not sparse has the tag removed rather than
 		/// written false, so the ordinary case stores what it always did and GetIsSparse's own default answers for it. Writing the
 		/// tag cannot make a stored table unloadable: a table every one of whose keys is sparse has no clustering key and so
-		/// cannot be created in the first place (FindClusteringOrder).
+		/// cannot be created in the first place (FindClusteringKey, which refuses a sparse key whether or not it carries the
+		/// DAE.IsClustered tag - FindClusteringOrder answers a tagged one).
 		/// </para>
 		/// </remarks>
 		private static void MakeCopiedKeysTheTablesOwn(Plan plan, Schema.BaseTableVar tableVar)
@@ -3483,8 +3484,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return FindKey(plan, tableVar, keyDefinition.Columns);
 		}
 		
-		/// <summary>The key the table variable's rows are physically kept in: the key tagged DAE.IsClustered, or failing that the
-		/// smallest key that is not sparse.</summary>
+		/// <summary>The key the table variable's rows are physically kept in: the key tagged DAE.IsClustered where it is not sparse,
+		/// or failing that the smallest key that is not sparse.</summary>
 		/// <remarks>
 		/// A sparse key is never the answer, tagged or not. It permits any number of rows with a nil in one of its columns, so it
 		/// does not tell two of them apart, and every consumer of this treats the answer as a key that does - the in-memory device
@@ -3498,15 +3499,18 @@ namespace Alphora.Dataphor.DAE.Compiling
 			Schema.Key minimumKey = null;
 			foreach (Schema.Key key in tableVar.Keys)
 			{
-				if (!key.IsSparse && Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
+				// Neither arm below ever sees a sparse key: one is never the answer, and the tag does not exempt it - see the remarks.
+				if (key.IsSparse)
+					continue;
+				
+				if (Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
 					return key;
 				
-				if (!key.IsSparse)
-					if (minimumKey == null)
+				if (minimumKey == null)
+					minimumKey = key;
+				else
+					if (minimumKey.Columns.Count > key.Columns.Count)
 						minimumKey = key;
-					else
-						if (minimumKey.Columns.Count > key.Columns.Count)
-							minimumKey = key;
 			}
 					
 			if (minimumKey != null)
@@ -3769,6 +3773,15 @@ namespace Alphora.Dataphor.DAE.Compiling
 			throw new Schema.SchemaException(Schema.SchemaException.Codes.ObjectNotFound, order.Name);
 		}
 		
+		/// <summary>The order the table variable's rows are physically kept in: the key or the declared order tagged DAE.IsClustered,
+		/// or failing that the smallest key that is not sparse, or failing that the first declared order.</summary>
+		/// <remarks>
+		/// A tagged key is answered here whether or not it is sparse, where <see cref="FindClusteringKey"/> refuses a sparse one, and
+		/// the two are deliberately not made to agree: the clustered tree is keyed on this order completed with the clustering key
+		/// (NativeTable.AccessPaths), so a tagged order that two rows can share - a sparse key, or a declared order - still orders the
+		/// rows while something that tells any two of them apart is appended. Narrowing this to non-sparse keys as well would give the
+		/// tag up rather than honour it.
+		/// </remarks>
 		public static Schema.Order FindClusteringOrder(Plan plan, Schema.TableVar tableVar)
 		{
 			Schema.Key minimumKey = null;

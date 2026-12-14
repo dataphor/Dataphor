@@ -266,11 +266,32 @@ create table TestClusteredSparseKey in System.Temp { A : Integer nil, B : Intege
 
 insert table { row { nil as Integer A, 1 B } } into TestClusteredSparseKey;
 insert table { row { nil as Integer A, 2 B } } into TestClusteredSparseKey;
+insert table { row { 5 as Integer A, 3 B } } into TestClusteredSparseKey;
 
-CheckCount('TestClusteredSparseKey', 2);
+CheckCount('TestClusteredSparseKey', 3);
 CheckCount('TestClusteredSparseKey where B = 2', 1);
+CheckCount('TestClusteredSparseKey where A = 5', 1);
 
 TestSearchable('TestClusteredSparseKey order by { B }', 'TestClusteredSparseKey browse by { B }');
+
+// The sequence an ordered read of the sparse clustered key gives. The order names a column two rows can share - a nil in a
+// sparse key's column is what the key permits any number of - so the engine completes it with the clustering key, which is
+// the other key here and not the sparse one, so a read in the order the tag asked for is determined. The clustering key used
+// to be the sparse key itself, so completing the order with it appended nothing - reachable only now, the insert above having
+// failed first. Not written as a TestSearchable against the browse equivalent: browse by { A } leaves out the rows with a nil
+// A, so the two read different rows by design.
+begin
+	var LOrder : String := '';
+	var LCursor : cursor(typeof(TestClusteredSparseKey)) := cursor(TestClusteredSparseKey order by { A });
+	try
+		while LCursor.Next() do
+			LOrder := LOrder + LCursor.Select().B.ToString();
+	finally
+		LCursor.Close();
+	end;
+	if LOrder <> '123' then
+		raise Error("TestClusteredSparseKey order by { A } gave the rows in the sequence " + LOrder + ", not 123.");
+end;
 
 drop table TestClusteredSparseKey;
 
