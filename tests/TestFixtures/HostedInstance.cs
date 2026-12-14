@@ -152,9 +152,10 @@ namespace Alphora.Dataphor.TestFixtures
 		/// An object, never a name. <see cref="AliasManager"/> resolves a name against
 		/// %ProgramData%\Alphora\Dataphor\&lt;major&gt;\Aliases.config and the user's own copy of that file, and merely
 		/// resolving those paths creates both folders - PathUtility.CommonAppDataPath and UserAppDataPath create what they
-		/// return. That is the machine state that made the deleted client test project unrunnable (known defect K18, which
-		/// named "LocalInstance", an instance that exists only on a machine carrying a 3.1 installation), and nothing here
-		/// may reintroduce it. src/windows/WindowsClient/Start.cs hands DataSession.Alias an alias object in the same way.
+		/// return. That is the machine state that made the deleted client test project unrunnable (known defect K18); the
+		/// provider case deleted with it named "LocalInstance", an instance that exists only on a machine carrying a 3.1
+		/// installation. Nothing here may reintroduce it. src/windows/WindowsClient/Start.cs hands DataSession.Alias an
+		/// alias object in the same way.
 		/// </para>
 		/// <para>
 		/// A fresh object per call rather than one shared, so that nothing one client does to its alias can reach another.
@@ -177,8 +178,8 @@ namespace Alphora.Dataphor.TestFixtures
 			alias.Name = aliasName;
 			alias.InstanceName = instanceName;
 			alias.HostName = hostName;
-			// Given, so that the client builds the service URI from it rather than asking a listener where the instance is;
-			// these instances serve no listener.
+			// Given, so that the client builds the service URI from it rather than asking a listener where the instance is:
+			// the caller already knows it, and an instance here may well serve no listener.
 			alias.OverridePortNumber = portNumber;
 			return alias;
 		}
