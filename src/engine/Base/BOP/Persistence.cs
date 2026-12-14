@@ -70,7 +70,8 @@ namespace Alphora.Dataphor.BOP
 				&& String.Equals(left.NamespaceName, right.NamespaceName);
 		}
 
-		protected bool IsValueType(Type type)
+		/// <remarks> Static so that Serializer.GetPublishMethod, which this decides half of, can be static too. </remarks>
+		protected static bool IsValueType(Type type)
 		{
 			return type.IsValueType || (type == typeof(String));
 		}

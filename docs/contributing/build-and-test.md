@@ -85,7 +85,7 @@ AGENTS.md lists, case by case, exactly what each variable turns on and what each
 
 ### Rewriting the checked-in comparison files
 
-Four passes generate something and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, the System library's own D4 declarations - those three from a running server - and the inventory of plug-in classes the runtime layout's assemblies register, which is read off the assemblies themselves. Each has a variable that **rewrites** its files instead of comparing them - the three that write a folder of them also delete the ones nothing produces any more, and the registered-class inventory is a single file with nothing to delete - and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
+Five passes generate something and compare it, character for character, with a file checked in: the derived forms, the SQL a device would send, the System library's own D4 declarations - those three from a running server - the inventory of plug-in classes the runtime layout's assemblies register, read off the assemblies themselves, and the inventory of settings a form document can carry, read off the Frontend client's own classes. Each has a variable that **rewrites** its files instead of comparing them - the three that write a folder of them also delete the ones nothing produces any more, and the two inventories are a single file each with nothing to delete - and then fails the run anyway, so that an update can never be mistaken for a passing run. Most of those files are under `tests/goldens/`; the system table pages are the exception, because they are documentation.
 
 | Variable | Which files |
 |---|---|
@@ -93,6 +93,7 @@ Four passes generate something and compare it, character for character, with a f
 | `DATAPHOR_UPDATE_DEVICE_GOLDENS=1` | `tests/goldens/devices/` — the SQL each device generates for the shared translation corpus. |
 | `DATAPHOR_UPDATE_REFERENCE_GOLDENS=1` | `tests/goldens/reference/` — the declaration of every System operator and scalar type, and the inventory of operator names. Also `docs/reference/system-library/tables/` — a generated page per system table and the section index, which are their own goldens. |
 | `DATAPHOR_UPDATE_REGISTERED_CLASSES=1` | `tests/goldens/registered-classes.txt` — one row per plug-in class a D4 `class "..."` string can name, with the library and the assembly it comes from. The one file outside a running server where that list exists, so that a check with no .NET can read it. |
+| `DATAPHOR_UPDATE_FORM_DOCUMENT_SETTINGS=1` | `tests/goldens/form-document-settings.txt` — one row per setting each kind of form-document element accepts, with how it is written and the type behind it. Which settings an element accepts is the form document format, and this is the only place it is written down. |
 
 **The diff is the review.** Read it before committing it: these files are the only record of what the product used to produce, and there is no reference runtime to regenerate one from if it is overwritten by mistake.
 

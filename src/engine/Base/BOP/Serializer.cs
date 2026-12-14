@@ -169,7 +169,12 @@ namespace Alphora.Dataphor.BOP
 		}
 
 		/// <summary> Builds a list of names of the specified type's members that are arguments to the constructor. </summary>
-		private List<string> BuildConstructorParamSources(Type type)
+		/// <remarks>
+		/// Public and static so that a check can ask this serializer what it publishes rather than restate the rule:
+		/// FormDocumentSettingsInventoryTest in tests/UI.Tests writes down every setting a form document can carry, and a
+		/// second spelling of the rule would drift from this one invisibly. It uses no instance state.
+		/// </remarks>
+		public static List<string> BuildConstructorParamSources(Type type)
 		{
 			PublishDefaultConstructorAttribute constructorAttribute = (PublishDefaultConstructorAttribute)ReflectionUtility.GetAttribute(type, typeof(PublishDefaultConstructorAttribute));
 			if ((constructorAttribute != null) && (constructorAttribute.ConstructorSignature != String.Empty)) 
@@ -190,7 +195,8 @@ namespace Alphora.Dataphor.BOP
 		}
 
 		/// <summary> Determines what publish method to use for the specified member. </summary>
-		private PublishMethod GetPublishMethod(MemberInfo member, List<string> sources)
+		/// <remarks> Public and static for the reason <see cref="BuildConstructorParamSources"/> is. </remarks>
+		public static PublishMethod GetPublishMethod(MemberInfo member, List<string> sources)
 		{
 			// Check for an explicit publish method
 			PublishAttribute publishAttribute = (PublishAttribute)ReflectionUtility.GetAttribute(member, typeof(PublishAttribute));
