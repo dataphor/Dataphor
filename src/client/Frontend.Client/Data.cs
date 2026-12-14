@@ -1145,7 +1145,7 @@ namespace Alphora.Dataphor.Frontend.Client
 				// NOTE: the one remaining reader of a source's Enabled flag, and it now means only what the author
 				// wrote: a surrogate whose own open failed stays enabled with a null view, so this source shares that
 				// null view where it used to fall through and open its own.  Nothing in the repository can reach it -
-				// measured 2026-12-08, all 39 sourcelinktype attributes in the 54 form documents and their
+				// re-measured 2026-12-13, all 29 sourcelinktype attributes in the 52 form documents and their 24
 				// customizations say Detail.  If a surrogate link is ever used, decide here whether sharing a source
 				// that has no view should mean sharing nothing (this) or opening one of our own (test the view, not
 				// the flag), and write the choice down.

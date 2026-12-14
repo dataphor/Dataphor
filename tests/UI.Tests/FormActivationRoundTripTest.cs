@@ -163,6 +163,10 @@ namespace Alphora.Dataphor.UI.Tests
 		/// so every case covers it. The entry below exists so that the classification is complete and so that the form
 		/// itself is the element asserted active in at least one case.
 		/// </remarks>
+		// NOTE: these 41 documents are the bulk of this file, and the deferred tranche roughly doubles them
+		// (debt-a-saved-form-is-not-checked-against-the-form-it-read). If that lands here as written, give the probe
+		// documents a file of their own rather than letting the fixture past a thousand lines - the comparison, the
+		// classification and the assertions are what a reader comes here for.
 		private static readonly Probe[] _probes =
 		{
 			// The client-neutral half of the table.
@@ -620,16 +624,27 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
-		/// The element under test is there and reports itself active, and the form carries no errors. Without this a
-		/// case whose element never activated would compare two identical documents and pass, proving nothing.
+		/// The element under test is the node type the case claims to cover, is there and reports itself active, and the
+		/// form carries no errors. Without this a case whose element never activated would compare two identical
+		/// documents and pass, proving nothing.
 		/// </summary>
-		private static void AssertTheElementStarted(Probe probe, INode root)
+		private void AssertTheElementStarted(Probe probe, INode root)
 		{
 			INode element = root.GetNode(probe.ElementName);
 			Assert.That
 			(
 				element, Is.Not.Null,
 				String.Format("the probe document for <{0}> holds no element named \"{1}\"", probe.NodeType, probe.ElementName)
+			);
+			// The probe's node type is a label on a hand-written document, and the deserializer builds whatever the
+			// document's element names say: nothing else ties the two together, so a mistyped or copy-pasted probe
+			// would cover one node type twice and leave another untested while the classification still read as
+			// complete. The exact type rather than an instance-of, because the table maps each name to one class and
+			// that is what the deserializer builds - there is no derived class a probe could legitimately hold.
+			Assert.That
+			(
+				element.GetType(), Is.EqualTo(_nodeTypes.GetClassType(probe.NodeType)),
+				String.Format("the probe document for <{0}> holds something else as \"{1}\"", probe.NodeType, probe.ElementName)
 			);
 			Assert.That
 			(
@@ -691,11 +706,15 @@ namespace Alphora.Dataphor.UI.Tests
 
 		private static void AssertTheDifferencesAreRecorded(Probe probe, List<string> differences, XElement dormant, XElement started)
 		{
+			// The recorded lines are matched against the differences alone, and the two documents go only into the
+			// message: a recorded fragment short enough to occur in the saved XML as well would otherwise be found
+			// there and report a match the comparison never made.
+			string found = String.Join(Environment.NewLine, differences);
 			string report =
 				String.Format
 				(
 					"{0}{1}read and saved:{1}{2}{1}started and saved:{1}{3}",
-					String.Join(Environment.NewLine, differences),
+					found,
 					Environment.NewLine,
 					dormant,
 					started
@@ -710,7 +729,7 @@ namespace Alphora.Dataphor.UI.Tests
 				foreach (string expected in recorded.Differences)
 					Assert.That
 					(
-						report, Does.Contain(expected),
+						found, Does.Contain(expected),
 						String.Format("<{0}> still differs, but no longer for the recorded reason ({1}):{2}{3}", probe.NodeType, recorded.Verdict, Environment.NewLine, report)
 					);
 				Assert.That
@@ -741,7 +760,7 @@ namespace Alphora.Dataphor.UI.Tests
 		[Test]
 		public void EveryEntryOfTheShippedTableIsProbedOrExcludedWithAReason()
 		{
-			List<string> table = NodeTypes.Load().Keys.Cast<string>().ToList();
+			List<string> table = _nodeTypes.Keys.Cast<string>().ToList();
 			List<string> probed = _probes.Select(probe => probe.NodeType).ToList();
 
 			Assert.That(probed, Is.Unique);
