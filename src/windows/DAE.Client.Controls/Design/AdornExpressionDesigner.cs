@@ -22,17 +22,27 @@ namespace Alphora.Dataphor.DAE.Client.Controls.Design
 		{
 			if (typeof(Alphora.Dataphor.DAE.Language.D4.Tag).IsAssignableFrom(itemType))
 			{
-				NameValueEdit FNameValueEdit = new NameValueEdit();
-				FNameValueEdit.ShowDialog();
-				if (FNameValueEdit.DialogResult == DialogResult.OK)
-					return new Tag(FNameValueEdit._textBoxName.Text,FNameValueEdit._textBoxValue.Text);
-				// NOTE: accepted tradeoff - cancelling here keeps raising AddTagCancelled, unlike MetaDataEditForm.DoButtonAddClick
-				// below, which stopped. The framework's CollectionEditorCollectionForm.CreateAndAddInstance catches whatever
-				// CreateInstance throws and shows it, and returning null would add an empty row instead, so no return value
-				// aborts the add quietly; nothing in the product registers TagCollectionEditor, so no user reaches this.
+				// NOTE: accepted tradeoff - cancelling the dialog below keeps raising AddTagCancelled, unlike
+				// MetaDataEditForm.DoButtonAddClick further down this file, which no longer does. The framework's
+				// CollectionEditorCollectionForm.CreateAndAddInstance catches whatever CreateInstance throws and shows it, and
+				// returning null would add an empty row instead, so no return value aborts the add quietly; nothing in the
+				// product registers TagCollectionEditor, so no user reaches this.
 				// Revisit if an [Editor(typeof(TagCollectionEditor))] is ever added.
-				else
-					throw new  DesignException(DesignException.Codes.AddTagCancelled);
+				NameValueEdit FNameValueEdit = new NameValueEdit();
+				try
+				{
+					FNameValueEdit.ShowDialog();
+					if (FNameValueEdit.DialogResult == DialogResult.OK)
+						return new Tag(FNameValueEdit._textBoxName.Text,FNameValueEdit._textBoxValue.Text);
+					else
+						throw new  DesignException(DesignException.Codes.AddTagCancelled);
+				}
+				finally
+				{
+					// The sibling handler below has always disposed its dialog; this one never did, leaking the window handle
+					// of every dialog it opened.
+					FNameValueEdit.Dispose();
+				}
 			}
 			else
 				return base.CreateInstance(itemType);

@@ -223,6 +223,7 @@ docs/migration-notes/extensions-user-interface/design-time-dialogs.md	33a2f9bc27
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	c420eb71110f	`MetaDataEditForm` (same assembly) no longer adds another pair
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	19b4df97d08b	**The eight design-time dialogs with an OK and
 docs/migration-notes/extensions-user-interface/design-time-dialogs.md	370f05d18d06	**Backing out of the metadata editor's Add... dialog
+docs/migration-notes/extensions-user-interface/design-time-dialogs.md	517cd1e21e5f	`TagCollectionEditor.CreateInstance` disposes the name-and-value dialog it opens.
 docs/migration-notes/extensions-platform.md	b07e11dc77e6	Everything runs on .NET 10; nothing runs on
 docs/migration-notes/extensions-platform.md	047284e44dc4	The ASP.NET WebForms web client is removed.
 docs/migration-notes/extensions-platform.md	f80090b25a9e	The Silverlight client is removed.

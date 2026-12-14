@@ -19,17 +19,17 @@ namespace Alphora.Dataphor.UI.Tests
 	/// The metadata editor: its tag list keeps the two columns it was built with when its metadata is cleared, and its
 	/// Add button adds a tag when the dialog is accepted and does nothing at all when it is not.
 	/// </summary>
-	/// <remarks>
-	/// The reproduction of the second defect <c>bug-collection-browse-dialogs-show-no-columns</c> fixed: the branch of
-	/// <c>MetaDataEditForm.Changed()</c> that runs when <c>MetaData</c> is set to null re-added the "Name" and "Value"
-	/// columns the constructor had already built, so the list grew by two columns per clear. The path is dormant -
-	/// nothing in the product sets that property, which is why no user has seen it - so this case is the only thing that
-	/// would notice the two lines coming back.
-	/// </remarks>
 	[TestFixture]
 	[Apartment(ApartmentState.STA)]
 	public class MetaDataEditFormTest
 	{
+		/// <summary>
+		/// The reproduction of the second defect <c>bug-collection-browse-dialogs-show-no-columns</c> fixed: the branch of
+		/// <c>MetaDataEditForm.Changed()</c> that runs when <c>MetaData</c> is set to null re-added the "Name" and "Value"
+		/// columns the constructor had already built, so the list grew by two columns per clear. The path is dormant -
+		/// nothing in the product sets that property, which is why no user has seen it - so this case is the only thing
+		/// that would notice the two lines coming back.
+		/// </summary>
 		[Test]
 		public void ClearingTheMetaDataLeavesTheTagListTwoColumns()
 		{
@@ -58,11 +58,11 @@ namespace Alphora.Dataphor.UI.Tests
 				Application.DoEvents();
 
 				// Queued now, pumped by the modal loop the Add button's handler starts below: this is the Cancel the user presses.
-				_dismissed = null;
+				_answered = false;
 				form.BeginInvoke(new Action(() => AnswerTheAddDialog(form, DialogResult.Cancel, 20)));
 
 				Assert.DoesNotThrow(() => form._buttonAdd.PerformClick(), "cancelling the add dialog raised an error");
-				Assert.That(_dismissed, Is.EqualTo("answered"), "the add dialog was never reached");
+				Assert.That(_answered, Is.True, "the add dialog never opened, so nothing was cancelled");
 				Assert.That(form.MetaData.Tags.Count, Is.EqualTo(0), "cancelling added a tag");
 			}
 			finally
@@ -86,11 +86,11 @@ namespace Alphora.Dataphor.UI.Tests
 				form.Show();
 				Application.DoEvents();
 
-				_dismissed = null;
+				_answered = false;
 				form.BeginInvoke(new Action(() => AnswerTheAddDialog(form, DialogResult.OK, 20)));
 				form._buttonAdd.PerformClick();
 
-				Assert.That(_dismissed, Is.EqualTo("answered"), "the add dialog was never reached");
+				Assert.That(_answered, Is.True, "the add dialog never opened, so nothing was accepted");
 				Assert.That(form.MetaData.Tags.Count, Is.EqualTo(1), "accepting added no tag");
 				Assert.That(form.MetaData.Tags[0].Name, Is.EqualTo("Alpha"));
 				Assert.That(form.MetaData.Tags[0].Value, Is.EqualTo("Beta"));
@@ -102,13 +102,15 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 		}
 
-		private string _dismissed;
+		/// <summary>Whether <see cref="AnswerTheAddDialog" /> found a dialog to answer; false means none ever opened.</summary>
+		private bool _answered;
 
 		/// <summary>
 		/// Answers the open add dialog the way a user does, from inside the modal loop. Re-posts itself while the dialog is
 		/// not up yet rather than pumping messages, which would run this before the dialog exists. The answer is given by
 		/// setting <c>DialogResult</c> rather than by a keystroke because <c>DialogKeyTest</c> already pins that Escape on
-		/// <c>NameValueEdit</c> answers Cancel.
+		/// <c>NameValueEdit</c> answers Cancel. Sets <see cref="_answered" /> so a case can tell a clean answer from a
+		/// dialog that never opened.
 		/// </summary>
 		private void AnswerTheAddDialog(Form owner, DialogResult answer, int attemptsLeft)
 		{
@@ -125,15 +127,13 @@ namespace Alphora.Dataphor.UI.Tests
 						dialog._textBoxName.Text = "Alpha";
 						dialog._textBoxValue.Text = "Beta";
 					}
-					_dismissed = "answered";
+					_answered = true;
 					dialog.DialogResult = answer;
 					return;
 				}
 			}
 			if (attemptsLeft > 0)
 				owner.BeginInvoke(new Action(() => AnswerTheAddDialog(owner, answer, attemptsLeft - 1)));
-			else
-				_dismissed = "the add dialog never appeared";
 		}
 	}
 }
