@@ -240,8 +240,11 @@ def create_type_statements(toks):
     is ordinal (`Lexer.CheckSymbol`): `Create` is a syntax error, not a synonym.
 
     NOTE: a quote of some other kind of statement - `create table`, `alter type` - would need this
-    widened, along with `statement_name` below. No page quotes one today (measured 2026-12-14, by
-    sweeping every `create` statement in a ```d4 block under docs/ against every .d4 file).
+    widened, along with `statement_name` below. Nothing under docs/ needs it today: of every
+    `create` statement in a ```d4 block under docs/, none but a `create type` matches a statement in
+    a file under src/ token for token (measured 2026-12-14). That sweep does match plenty of
+    statements of the sample and test libraries, which are a parallel telling rather than a quote -
+    the README's account of what belongs in the manifest says why.
     """
     found = []
     index = 0

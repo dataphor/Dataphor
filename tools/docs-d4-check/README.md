@@ -72,11 +72,13 @@ Case is compared exactly: D4's keyword check is ordinal (`Lexer.CheckSymbol`), s
 Statements are **not** split on `;`. A D4 accessor may be a `begin … end` block whose statements are `;`-terminated (`docs/reference/d4-grammar.md`, `<accessor block> ::= <class definition> | <expression> | <block>`), so a naive split cuts a statement in half. Instead each `create` `type` token pair is consumed to the first `;` at depth zero, where depth counts `(`, `{` and `[` and also the keywords `begin`, `case` and `try`, each of which closes with `end` and nothing else does (`<block>`, `<case statement>`, `<case expression>`, `<try finally statement>` and `<try except statement>` in the grammar; `if`, `while`, `for` and `do` open no `end`). The `;` itself is left out of the compared tokens: both sides are read by consuming to one, so it can never be a difference.
 
 ```
-NOTE: only `create type` statements are read, which covers all six quotes and every candidate a
-tree-wide sweep for one found. A quote of some other kind of statement - `create table`,
-`alter type` - would need the statement splitter and the name reader widened. No page quotes one
-today (measured 2026-12-14, by sweeping every `create` statement in a ```d4 block under docs/
-against every .d4 file in the tree).
+NOTE: only `create type` statements are read, which covers all six quotes. A quote of some other
+kind of statement - `create table`, `alter type` - would need the statement splitter and the name
+reader widened. Nothing under docs/ needs that today, measured 2026-12-14 by comparing every
+`create` statement in a ```d4 block under docs/ with every statement of every .d4 file in the tree:
+none but a `create type` matches a statement in a file under src/ token for token. The same sweep
+reports hundreds of exact matches against the sample and test libraries; the account of what
+belongs in the manifest, below, says why those are not quotes.
 ```
 
 ### Declared edits
@@ -106,6 +108,7 @@ Measured over all six on 2026-12-14, as the figures to re-derive if the tokenize
 
 - `docs/developers-guide/modeling-process-logic.md` shows `create type Error` with every accessor and the conveyor stripped out, keeping only the four component names the prose discusses. A deliberate simplification.
 - the twenty pages under `docs/reference/system-library/types/` carry a *catalog dump* of each type's declaration, in a form the source never writes (`} selector class "…"`, no read or write accessors). An abridgement of the catalog, not a quote of the source file.
+- `docs/users-guide/tutorial-movie-rental.md` tracks `samples/Sample.Rental/Documents/*.d4` closely, and is a *parallel telling* rather than a quote: of its twenty-four `create` statements, ten match a sample statement token for token and twelve match one by name and differ, because the tutorial grows each table over several steps and calls its string type `Description` where the sample library calls the same declaration `StrLth50` (measured 2026-12-14). Registering those would want a declared edit for every teaching step. The two blocks of `docs/developers-guide/implementing-data-types.md` that match `samples/Sample.Shipping/Documents/Schema.DataTypes.d4` are the same case. Nothing checks that a guide and the sample library it walks through still agree; that is a different job from this one, and no page presents a sample library's text as a quotation.
 
 ### What it reports
 

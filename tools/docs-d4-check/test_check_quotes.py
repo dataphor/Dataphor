@@ -190,19 +190,49 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(["docs/guide.md:1: error: cannot read as UTF-8"], tree.check("Money"))
 
 
+def workflow_paths_filters():
+    """The entries of each `paths:` list in the documentation workflow, one list per filter.
+
+    Read without a YAML parser, the standard library having none: the entries that follow each
+    `paths:` line, up to the first line that is neither an entry nor a comment. Searching the whole
+    file for the path instead would assert nothing, because the *Quoted source blocks* step's own
+    comment names the source file too - both filter entries could be deleted and such a test would
+    still pass.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, ".github", "workflows", "docs.yml"),
+              encoding="utf-8-sig") as stream:
+        lines = stream.read().replace("\r\n", "\n").split("\n")
+    filters = []
+    collecting = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == "paths:":
+            filters.append([])
+            collecting = True
+        elif collecting:
+            if stripped.startswith("- "):
+                filters[-1].append(stripped[2:].strip().strip("'\""))
+            elif stripped and not stripped.startswith("#"):
+                collecting = False
+    return filters
+
+
 class WorkflowFilterTest(unittest.TestCase):
-    def test_every_source_file_the_manifest_quotes_is_in_the_docs_workflow_filter(self):
-        # Keeping the filter in step with the manifest is a standing obligation, because without
-        # the source file in it the gate only works in one direction: a documentation edit gets a
+    def test_every_source_file_the_manifest_quotes_is_in_both_docs_workflow_filters(self):
+        # Keeping the filters in step with the manifest is a standing obligation, because without
+        # the source file in them the gate only works in one direction: a documentation edit gets a
         # run, but an engine change that moves the published value away from the page gets none -
         # this is the only workflow that runs this check, and build.yml ignores docs/** on purpose.
-        # Asserted here rather than in the checker, so the checker keeps no knowledge of CI.
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        with open(os.path.join(root, ".github", "workflows", "docs.yml"),
-                  encoding="utf-8-sig") as stream:
-            workflow = stream.read()
-        for source in sorted({quote.source for quote in check_quotes.MANIFEST}):
-            self.assertIn(source, workflow)
+        # Both filters, because the push and pull_request copies gate different events and a path
+        # in only one of them is a gate with a hole in it. Asserted here rather than in the checker,
+        # so the checker keeps no knowledge of CI.
+        filters = workflow_paths_filters()
+        self.assertGreaterEqual(len(filters), 2, "the push and pull_request paths: filters")
+        sources = sorted({quote.source for quote in check_quotes.MANIFEST})
+        for index, paths in enumerate(filters):
+            for source in sources:
+                self.assertIn(source, paths, "paths: filter %d" % index)
 
 
 if __name__ == "__main__":
