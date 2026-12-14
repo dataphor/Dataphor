@@ -246,3 +246,23 @@ select (S where Name > 'Jacob' rename A) right join (S rename B) by A.Name = B.N
 drop table T;
 drop table S;
 drop table R;
+
+// Algorithm reporting
+// What GetRestrictionAlgorithm and GetJoinAlgorithm answer for the three questions that have no algorithm name for an
+// answer. Each used to come back as a .NET failure naming an internal node class or nothing at all.
+
+// One: a storage device claimed the expression, so the device planned the access and the engine chose no algorithm. The
+// catalog device claims its own restrictions, which is why a restriction over a catalog table reaches this with no device
+// configuration at all. The device-answered join is in DeviceSupportedAlgorithmTest instead: no device a coverage script
+// can reach claims a join - the catalog device does not and the in-memory device does not - so that case needs the
+// recording SQL device, which only a C# fixture sets up.
+CheckRestrictionAlgorithm('TableVars where Name = ''System.TableVars''', 'DeviceSupported');
+
+// Two: the expression did not compile, so the compiler's own message is what the reader needs. 106174 is the
+// uncompiled-plan error ShowPlan raises for the same argument.
+CheckErrorCode('select GetRestrictionAlgorithm(''NoSuchTableForAlgorithmReporting where X = 1'')', 106174);
+CheckErrorCode('select GetJoinAlgorithm(''NoSuchTableForAlgorithmReporting join TableDee'')', 106174);
+
+// Three: the expression is not of the kind the operator reports on - 106215 names the expression and the kind.
+CheckErrorCode('select GetRestrictionAlgorithm(''TableDee'')', 106215);
+CheckErrorCode('select GetJoinAlgorithm(''TableDee'')', 106215);

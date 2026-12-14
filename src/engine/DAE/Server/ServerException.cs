@@ -351,6 +351,9 @@ namespace Alphora.Dataphor.DAE.Server
 
 			/// <summary>Error code 106214: "The catalog has changed since this expression was prepared, and the result the expression now describes no longer matches the one this plan reported; prepare the expression again."</summary>
 			RecompiledPlanResultChanged = 106214,
+
+			/// <summary>Error code 106215: "The expression ""{0}"" is not a {1}, so there is no {1} algorithm to report."</summary>
+			NoAlgorithmNode = 106215,
 			
 		}
 		

@@ -449,4 +449,7 @@
   <data name="106214" xml:space="preserve">
     <value>The catalog has changed since this expression was prepared, and the result the expression now describes no longer matches the one this plan reported; prepare the expression again.</value>
   </data>
+  <data name="106215" xml:space="preserve">
+    <value>The expression "{0}" is not a {1}, so there is no {1} algorithm to report.</value>
+  </data>
 </root>

@@ -54,6 +54,26 @@ begin
 	TestNavigable(AExpression, AExpectedExpression);
 end;
 
+// Runs a statement that must fail, and fail with a particular error code: error codes are a compatibility surface, so
+// the code is what is asserted rather than the message. An error raised inside a plan arrives wrapped in
+// RuntimeException 104229, so E.Code is the wrapper's; the code that matters is in E.GetDetailedErrorDescription(),
+// which flattens the whole chain and prints each link as "<severity>:<code> ---> <message>". The search is for
+// ":<code> --->" rather than for the digits alone, which the source paths and ":line NNN" fragments in the same text
+// could match.
+create operator CheckErrorCode(const AStatement : String, const ACode : Integer)
+begin
+	var LCaught : String := '';
+	try
+		Execute(AStatement);
+	except on E : Error do
+		LCaught := E.GetDetailedErrorDescription();
+	end;
+	if LCaught = '' then
+		raise Error('Statement ' + AStatement + ' was expected to fail with error ' + ACode.ToString() + ' and did not fail.');
+	if IndexOf(LCaught, ':' + ACode.ToString() + ' --->') < 0 then
+		raise Error('Statement ' + AStatement + ' failed with something other than error ' + ACode.ToString() + ': ' + LCaught);
+end;
+
 create operator CheckSupported(const ADeviceName : Name, const AStatement : String)
 begin
 	if not(IsSupported(ADeviceName, AStatement)) then

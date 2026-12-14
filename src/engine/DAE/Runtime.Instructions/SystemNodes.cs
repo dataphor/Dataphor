@@ -1155,19 +1155,79 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
 	}
 
-	/// <remarks>operator System.Diagnostics.GetRestrictionAlgorithm(AExpression : String) : String;</remarks>
+	/// <summary>
+	/// The shared work of the two diagnostics operators that report which access path the compiler chose for an
+	/// expression: GetRestrictionAlgorithm and GetJoinAlgorithm.
+	/// </summary>
+	internal static class AccessPathAlgorithm
+	{
+		/// <summary>
+		/// What the operators answer for an expression a storage device claimed: there is no engine-side algorithm to name,
+		/// because the device planned the access rather than the engine.
+		/// </summary>
+		/// <remarks>
+		/// The plan's own vocabulary - PlanNode.WritePlanAttributes writes DeviceSupported="True" on such a node - and a name
+		/// no algorithm class in the engine carries, so it cannot collide with a real answer. Which device took it is
+		/// deliberately not the answer: a device name is deployment-dependent, so no script could assert one portably.
+		/// ShowPlan prints the device on the node, and Diagnostics.IsSupported answers for a named one.
+		/// </remarks>
+		public const string DeviceSupportedName = "DeviceSupported";
+
+		/// <summary>
+		/// The node of the given kind in the plan for the given expression. Both ways there is no such node to report on - the
+		/// expression did not compile, and the expression is not of that kind - are raised as errors naming the expression,
+		/// rather than left to a cast that names an internal node class.
+		/// </summary>
+		/// <param name="kind">What a node of this kind is called in the second of those errors - "restriction" or "join".</param>
+		public static T ExtractNode<T>(Plan plan, string expression, string kind) where T : PlanNode
+		{
+			PlanNode node = Compiler.Compile(plan, expression);
+
+			// Compile answers a NoOpNode for an expression that failed to compile and records why in the plan's messages, which
+			// is the only place the reason exists. SystemShowPlanNode reports an uncompiled plan the same way.
+			if (plan.Messages.HasErrors)
+				throw new ServerException(ServerException.Codes.UncompiledPlan, plan.Messages.ToString(CompilerErrorLevel.NonFatal));
+
+			// NOTE: the walk stops at the first node with more than one child, so the question these operators answer is about
+			// the expression's own outermost node and not about one buried in a branch of it: asked for the restriction
+			// algorithm of a join of two restrictions, both answer that the expression is not a restriction, which it is not.
+			// If a caller ever needs the algorithm of a node inside a branch, that needs an operator that can say which node -
+			// ShowPlan already writes every node's attributes, so the plan text is where such a question is answered today.
+			T algorithmNode = node.TryExtractNode<T>();
+			if (algorithmNode == null)
+				throw new ServerException(ServerException.Codes.NoAlgorithmNode, expression, kind);
+
+			return algorithmNode;
+		}
+
+		/// <summary>The algorithm's class name, or <see cref="DeviceSupportedName"/> where the node has none.</summary>
+		/// <remarks>
+		/// Both DetermineAccessPath overrides choose an algorithm only on the branch they take when the device did not claim
+		/// the node (RestrictNode.DetermineAccessPath, JoinNode.DetermineAccessPath), so a null algorithm is exactly the
+		/// device-answered case and not a node whose access path was never determined.
+		/// </remarks>
+		public static string Name(Type algorithm)
+		{
+			return algorithm == null ? DeviceSupportedName : algorithm.Name;
+		}
+	}
+
+	/// <remarks>
+	/// operator System.Diagnostics.GetRestrictionAlgorithm(AExpression : String) : String;
+	/// Answers DeviceSupported where a storage device claimed the restriction and so the engine chose no algorithm for it;
+	/// ShowPlan prints which device, and Diagnostics.IsSupported answers for a named one.
+	/// </remarks>
 	public class SystemGetRestrictionAlgorithmNode : InstructionNode    
 	{
 		public override object InternalExecute(Program program, object[] arguments)
 		{
+			string expression = (string)arguments[0];
 			Plan plan = new Plan(program.ServerProcess);
 			try
 			{
-				PlanNode node = Compiler.Compile(plan, (string)arguments[0]);
+				RestrictNode node = AccessPathAlgorithm.ExtractNode<RestrictNode>(plan, expression, "restriction");
 
-				node = node.ExtractNode<RestrictNode>();
-			
-				return ((RestrictNode)node).RestrictionAlgorithm.Name;
+				return AccessPathAlgorithm.Name(node.RestrictionAlgorithm);
 			}
 			finally
 			{
@@ -1176,19 +1236,22 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
 	}
     
-	/// <remarks>operator System.Diagnostics.GetJoinAlgorithm(AExpression : String) : String;</remarks>
+	/// <remarks>
+	/// operator System.Diagnostics.GetJoinAlgorithm(AExpression : String) : String;
+	/// Answers DeviceSupported where a storage device claimed the join and so the engine chose no algorithm for it;
+	/// ShowPlan prints which device, and Diagnostics.IsSupported answers for a named one.
+	/// </remarks>
 	public class SystemGetJoinAlgorithmNode : InstructionNode    
 	{
 		public override object InternalExecute(Program program, object[] arguments)
 		{
+			string expression = (string)arguments[0];
 			Plan plan = new Plan(program.ServerProcess);
 			try
 			{
-				PlanNode node = Compiler.Compile(plan, (string)arguments[0]);
+				JoinNode node = AccessPathAlgorithm.ExtractNode<JoinNode>(plan, expression, "join");
 
-				node = node.ExtractNode<JoinNode>();
-			
-				return ((JoinNode)node).JoinAlgorithm.Name;
+				return AccessPathAlgorithm.Name(node.JoinAlgorithm);
 			}
 			finally
 			{

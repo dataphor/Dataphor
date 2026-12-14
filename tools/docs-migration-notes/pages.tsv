@@ -14,6 +14,7 @@ docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
 docs/migration-notes/d4-language.md	d97ea9fab185	Six operator declarations get the characteristic they have always
 docs/migration-notes/d4-language.md	a03a148fb762	A comparison the engine has no way of
+docs/migration-notes/d4-language.md	3edcd6386363	Two diagnostics operators that report which access path
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the

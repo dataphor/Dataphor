@@ -849,6 +849,23 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		public T ExtractNode<T>() where T : PlanNode
 		{
+			return (T)WalkToNode<T>();
+		}
+
+		/// <summary>The node of the given kind this node's chain of single children leads to, or null where the chain holds none.</summary>
+		/// <remarks>
+		/// <see cref="ExtractNode{T}"/> casts instead, so a plan holding no such node fails with an InvalidCastException naming
+		/// an internal node class. A caller handed an arbitrary expression - a diagnostics operator reporting on the plan for
+		/// one - has to answer for that case itself, so it asks this and raises an error that names the expression.
+		/// </remarks>
+		public T TryExtractNode<T>() where T : PlanNode
+		{
+			return WalkToNode<T>() as T;
+		}
+
+		/// <summary>The node the walk down this node's chain of single children stops on: the first of the given kind, or the last node of the chain.</summary>
+		private PlanNode WalkToNode<T>() where T : PlanNode
+		{
 			var planNode = this;
 
 			while (!(planNode is T) && planNode.Nodes.Count == 1)
@@ -856,7 +873,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				planNode = planNode.Nodes[0];
 			}
 
-			return (T)planNode;
+			return planNode;
 		}
 
 		protected virtual void InternalClone(PlanNode newNode)
