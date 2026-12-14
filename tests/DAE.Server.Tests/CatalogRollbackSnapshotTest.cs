@@ -263,6 +263,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			yield return Case("AlterKey",
 				"create table AlterKeySnap { ID : Integer, key { ID } };",
 				"alter table AlterKeySnap { alter key { ID } alter tags { create Frontend.Title = \"Changed\" } };");
+			// The tag above is one the engine only stores; this one it acts on - the key gains the constraint that polices it
+			// and the table gains the dependencies that constraint needs (AlterTableVarNode.ReDeriveKeys).
+			yield return Case("EnforceKey",
+				"create table EnforceKeySnap { ID : Integer, Name : String, key { ID }, key { Name } tags { DAE.Enforced = \"false\" } };",
+				"alter table EnforceKeySnap { alter key { Name } alter tags { alter DAE.Enforced = \"true\" } };");
 			yield return Case("CreateOrder",
 				"create table CreateOrderSnap { ID : Integer, Name : String, key { ID } };",
 				"alter table CreateOrderSnap { create order { Name } };");
@@ -597,7 +602,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// The children the parent's own statement leaves out, each emitted on one line of its own.
 				Schema.TableVar tableVar = objectValue as Schema.TableVar;
 				if (tableVar != null)
+				{
 					result["children:" + key] = TableVarChildren(tableVar);
+					result["keys:" + key] = TableVarKeys(tableVar);
+					result["dependencies:" + key] = Dependencies(tableVar);
+				}
 
 				Schema.ScalarType scalarType = objectValue as Schema.ScalarType;
 				if (scalarType != null)
@@ -664,6 +673,51 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return Sorted(lines);
 		}
 
+		/// <summary>
+		/// A table variable's keys with the state the engine derives from each - whether it is policed, whether it ignores
+		/// the rows carrying a nil in its columns, and whether a constraint polices it - which neither the table's own
+		/// statement nor its reflected properties reach: the flags are fields of the key, the key is not a catalog object,
+		/// and Schema.Key.EmitStatement writes the key's columns and its metadata and nothing else.
+		/// </summary>
+		private static string TableVarKeys(Schema.TableVar tableVar)
+		{
+			List<string> lines = new List<string>();
+			foreach (Schema.Key keyValue in tableVar.Keys)
+				lines.Add
+				(
+					String.Format
+					(
+						"{0}: inherited={1} enforced={2} sparse={3} constraint={4}",
+						keyValue.Name,
+						keyValue.IsInherited,
+						keyValue.Enforced,
+						keyValue.IsSparse,
+						keyValue.Constraint == null ? "<none>" : keyValue.Constraint.Name
+					)
+				);
+			return Sorted(lines);
+		}
+		
+		/// <summary>
+		/// The identifiers a table variable records as its dependencies - what the next server start loads before recompiling
+		/// its stored definition, and so the one dimension in which a lost entry makes the table unreadable rather than wrong.
+		/// </summary>
+		/// <remarks>
+		/// Table variables only, deliberately. A scalar type's representations, properties and specials load their dependencies
+		/// from the store on first use (Compiler, through Schema.Object.LoadDependencies), so a statement that only read one
+		/// would move a snapshot over those objects without anything having changed. Nothing loads a table variable's
+		/// dependencies lazily: they arrive with the object.
+		/// </remarks>
+		private static string Dependencies(Schema.TableVar tableVar)
+		{
+			if (!tableVar.HasDependencies())
+				return "<none>";
+			List<string> lines = new List<string>();
+			foreach (int dependencyID in tableVar.Dependencies)
+				lines.Add(dependencyID.ToString(CultureInfo.InvariantCulture));
+			return Sorted(lines);
+		}
+		
 		/// <summary>
 		/// A scalar type's constraints and its default, which its own statement does not carry either - measured, it
 		/// carries only the representations. These are what a cancelled <c>alter type</c> strands, so the dimension exists

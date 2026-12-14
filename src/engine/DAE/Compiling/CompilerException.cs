@@ -600,7 +600,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 			AmbiguousConveyor = 105288,
 
 			/// <summary>Error code 105289: "Column "{0}" has already been renamed."</summary>
-			DuplicateRenameColumn = 105289
+			DuplicateRenameColumn = 105289,
+
+			/// <summary>Error code 105290: "Tag "{0}" must carry "true" or "false", not "{1}"."</summary>
+			InvalidBooleanTagValue = 105290
 		}
 		
 		// Resource manager for this exception class

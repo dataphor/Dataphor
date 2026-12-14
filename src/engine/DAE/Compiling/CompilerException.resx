@@ -685,4 +685,7 @@
   <data name="105289" xml:space="preserve">
     <value>Column "{0}" has already been renamed.</value>
   </data>
+  <data name="105290" xml:space="preserve">
+    <value>Tag "{0}" must carry "true" or "false", not "{1}".</value>
+  </data>
 </root>

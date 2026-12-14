@@ -3163,6 +3163,28 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return node;
 		}
 		
+		/// <summary>The truth value the named tag carries, or <paramref name="defaultValue"/> where the metadata does not carry it.</summary>
+		/// <remarks>
+		/// Every reader of DAE.Enforced, DAE.IsSparse and DAE.IsClustered goes through here, rather than through Convert.ToBoolean,
+		/// so that a value that is neither true nor false is refused by the statement that writes it and named in the refusal.
+		/// Convert.ToBoolean raises FormatException, which reaches the writer as the compiler's catch-all - "Internal error:
+		/// Unexpected exception encountered during compilation" - naming neither the tag nor the value, and for a tag an alter
+		/// statement wrote, not until whatever reads it next, which may be the next server start.
+		/// </remarks>
+		public static bool GetBooleanTag(MetaData metaData, string tagName, bool defaultValue)
+		{
+			return ParseBooleanTag(tagName, MetaData.GetTag(metaData, tagName, defaultValue.ToString()));
+		}
+		
+		/// <summary>The truth value of a tag value as written, refusing one that is neither true nor false.</summary>
+		public static bool ParseBooleanTag(string tagName, string value)
+		{
+			bool result;
+			if (!Boolean.TryParse(value, out result))
+				throw new CompilerException(CompilerException.Codes.InvalidBooleanTagValue, tagName, value);
+			return result;
+		}
+		
 		public static bool GetEnforced(Plan plan, MetaData metaData)
 		{
 			return GetEnforced(plan, metaData, true);
@@ -3180,13 +3202,13 @@ namespace Alphora.Dataphor.DAE.Compiling
 			if (tag != Tag.None)
 			{
 				metaData.Tags.Remove(tag);
-				Tag newTag = new Tag("DAE.Enforced", (!Convert.ToBoolean(tag.Value)).ToString(), false, tag.IsStatic);
+				Tag newTag = new Tag("DAE.Enforced", (!ParseBooleanTag(tag.Name, tag.Value)).ToString(), false, tag.IsStatic);
 				metaData.Tags.Add(newTag);
 				if (!plan.SuppressWarnings)
 					plan.Messages.Add(new CompilerException(CompilerException.Codes.DeprecatedTag, CompilerErrorLevel.Warning, tag.Name, newTag.Name));
 			}
 				
-			return Convert.ToBoolean(MetaData.GetTag(metaData, "DAE.Enforced", defaultEnforced.ToString()));
+			return GetBooleanTag(metaData, "DAE.Enforced", defaultEnforced);
 		}
 		
 		public static bool GetIsSparse(Plan plan, MetaData metaData)
@@ -3201,7 +3223,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					plan.Messages.Add(new CompilerException(CompilerException.Codes.DeprecatedTag, CompilerErrorLevel.Warning, tag.Name, newTag.Name));
 			}
 			
-			return Convert.ToBoolean(MetaData.GetTag(metaData, "DAE.IsSparse", "false"));
+			return GetBooleanTag(metaData, "DAE.IsSparse", false);
 		}
 		
 		public static void ProcessIsClusteredTag(Plan plan, MetaData metaData)
@@ -3503,7 +3525,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				if (key.IsSparse)
 					continue;
 				
-				if (Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
+				if (GetBooleanTag(key.MetaData, "DAE.IsClustered", false))
 					return key;
 				
 				if (minimumKey == null)
@@ -3639,11 +3661,12 @@ namespace Alphora.Dataphor.DAE.Compiling
 				// this reads key.Enforced again and this remark goes with it. Compiler.GetEnforced is the wrong reader here even
 				// though it understands the deprecated Storage.Enforced spelling: it rewrites the metadata it is handed, and a
 				// predicate the compiler asks repeatedly of live catalog keys must not edit them. CompileKeyDefinition has
-				// already translated the deprecated spelling by the time any key exists, so a plain read is enough. Neither record
-				// of the fact is reliable in every case: alter table ... alter key ... alter tags writes the tag and acts on nothing,
-				// so after one of those the tag can say policed where no constraint polices it, which brings this defect back - filed
-				// as bug-altering-whether-a-key-is-checked-is-not-acted-on, measured, and reachable no other way.
-				if (!key.IsSparse && Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.Enforced", "true")) && OrderIncludesKey(plan, order, key))
+				// already translated the deprecated spelling by the time any key exists, so a plain read is enough - a checked one,
+				// which refuses a value that is neither true nor false rather than letting Convert.ToBoolean raise under the
+				// compiler's catch-all. The two records of the fact do agree on a key of the table itself: alter table ... alter key
+				// ... alter tags used to write the tag and act on nothing, and AlterTableVarNode.ReDeriveKeys now puts
+				// Schema.Key.Enforced and the key's constraint back in step with the tag the statement wrote.
+				if (!key.IsSparse && GetBooleanTag(key.MetaData, "DAE.Enforced", true) && OrderIncludesKey(plan, order, key))
 					return true;
 			return false;
 		}
@@ -3787,7 +3810,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			Schema.Key minimumKey = null;
 			foreach (Schema.Key key in tableVar.Keys)
 			{
-				if (Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
+				if (GetBooleanTag(key.MetaData, "DAE.IsClustered", false))
 					return OrderFromKey(plan, key);
 					
 				if (!key.IsSparse)
@@ -3799,7 +3822,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 
 			foreach (Schema.Order order in tableVar.Orders)
-				if (Convert.ToBoolean(MetaData.GetTag(order.MetaData, "DAE.IsClustered", "false")))
+				if (GetBooleanTag(order.MetaData, "DAE.IsClustered", false))
 					return order;
 					
 			if (minimumKey != null)

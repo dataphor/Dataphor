@@ -152,6 +152,66 @@ alter table TestAlterKey { create key { Name } };
 
 drop table TestAlterKey;
 
+// alter table alter key: altering whether a key is checked is acted on, in this same server and in both directions
+create table TestAlterKeyEnforced { ID : Integer, Name : String, key { ID }, key { Name } };
+
+insert table { row { 1 ID, 'Joe' Name }, row { 2 ID, 'Jim' Name } } into TestAlterKeyEnforced;
+
+alter table TestAlterKeyEnforced { alter key { Name } alter tags { create DAE.Enforced = "false" } };
+
+// a row sharing a Name is now accepted, where before the alter it was refused
+insert row { 3 ID, 'Joe' Name } into TestAlterKeyEnforced;
+
+delete TestAlterKeyEnforced where ID = 3;
+
+alter table TestAlterKeyEnforced { alter key { Name } alter tags { alter DAE.Enforced = "true" } };
+
+begin
+	var LErrorHit := false;
+	try
+		insert row { 4 ID, 'Joe' Name } into TestAlterKeyEnforced;
+	except
+		LErrorHit := true;
+	end;
+	if not(LErrorHit) then
+		raise Error('Duplicate allowed after the key was enforced again.');
+end;
+
+drop table TestAlterKeyEnforced;
+
+// alter table alter key: enforcing a key the rows already break is refused, as creating one is
+create table TestAlterKeyUnenforced { ID : Integer, Name : String, key { ID }, key { Name } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 ID, 'Joe' Name }, row { 2 ID, 'Joe' Name } } into TestAlterKeyUnenforced;
+
+begin
+	var LErrorHit := false;
+	try
+		alter table TestAlterKeyUnenforced { alter key { Name } alter tags { alter DAE.Enforced = "true" } };
+	except
+		LErrorHit := true;
+	end;
+	if not(LErrorHit) then
+		raise Error('Enforcing a key over rows that break it was allowed.');
+end;
+
+// and the statement left the key as it found it
+insert row { 3 ID, 'Joe' Name } into TestAlterKeyUnenforced;
+
+// alter table alter key: a tag that must carry a truth value is refused by the statement that writes it
+begin
+	var LErrorHit := false;
+	try
+		alter table TestAlterKeyUnenforced { alter key { Name } alter tags { alter DAE.Enforced = "yes" } };
+	except
+		LErrorHit := true;
+	end;
+	if not(LErrorHit) then
+		raise Error('A key tagged DAE.Enforced = "yes" was allowed.');
+end;
+
+drop table TestAlterKeyUnenforced;
+
 //* Test table selector
 create table TestSelector { ID : Integer, key { ID } };
 

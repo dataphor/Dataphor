@@ -780,6 +780,43 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			}
 		}
 		
+		protected class SetKeyFlagsInstruction : DDLInstruction
+		{
+			public SetKeyFlagsInstruction(Schema.Key key, bool originalEnforced, bool originalIsSparse)
+			{
+				_key = key;
+				_originalEnforced = originalEnforced;
+				_originalIsSparse = originalIsSparse;
+			}
+			
+			private Schema.Key _key;
+			private bool _originalEnforced;
+			private bool _originalIsSparse;
+
+			public override void Undo(CatalogDeviceSession session)
+			{
+				_key.Enforced = _originalEnforced;
+				_key.IsSparse = _originalIsSparse;
+			}
+		}
+		
+		protected class SetKeyConstraintInstruction : DDLInstruction
+		{
+			public SetKeyConstraintInstruction(Schema.Key key, Schema.TransitionConstraint originalConstraint)
+			{
+				_key = key;
+				_originalConstraint = originalConstraint;
+			}
+			
+			private Schema.Key _key;
+			private Schema.TransitionConstraint _originalConstraint;
+
+			public override void Undo(CatalogDeviceSession session)
+			{
+				_key.Constraint = _originalConstraint;
+			}
+		}
+		
 		protected class AttachOrderInstruction : DDLInstruction
 		{
 			public AttachOrderInstruction(Schema.TableVar tableVar, Schema.Order order)
@@ -2553,6 +2590,29 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		
 		#endregion
 		
+		#region Dependencies
+		
+		/// <summary>Records that dependencies have been attached to an object that is already in the catalog, so that a rollback
+		/// puts its dependency list back to <paramref name="originalDependencies"/>.</summary>
+		/// <remarks>
+		/// Call after the attaching, with the list as it was before it. The caller attaches rather than passing what to attach,
+		/// because the compiler does the attaching for it: Plan.AttachDependency puts a dependency on whatever object the plan has
+		/// pushed as its creation object. The two instructions are the pair AlterOperator uses, and only sound as a pair - the
+		/// first of them clears the whole list on undo and the second then refills it with what was there.
+		/// </remarks>
+		public void RecordAttachedDependencies(Schema.Object objectValue, ObjectList originalDependencies)
+		{
+			#if LOGDDLINSTRUCTIONS
+			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
+			{
+				_instructions.Add(new RemoveDependenciesInstruction(objectValue, originalDependencies));
+				_instructions.Add(new AddDependenciesInstruction(objectValue));
+			}
+			#endif
+		}
+		
+		#endregion
+		
 		#region Scalar type
 		
 		public void CreateScalarType(Schema.ScalarType scalarType)
@@ -3054,6 +3114,56 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			#if LOGDDLINSTRUCTIONS
 			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
 				_instructions.Add(new DetachKeyInstruction(tableVar, key));
+			#endif
+		}
+
+		/// <summary>Puts a key's derived flags back in step with the tags its metadata now carries.</summary>
+		/// <remarks>
+		/// DAE.Enforced and DAE.IsSparse are read once, when the key is compiled, and then kept as these two fields, so an alter
+		/// statement that writes either tag has to re-derive them or the key and its own definition disagree until the next server
+		/// start reads the tag out of the stored definition. AlterTableVarNode.ReDeriveKeys is the one caller.
+		/// </remarks>
+		public void SetKeyFlags(Key key, bool enforced, bool isSparse)
+		{
+			bool originalEnforced = key.Enforced;
+			bool originalIsSparse = key.IsSparse;
+			key.Enforced = enforced;
+			key.IsSparse = isSparse;
+			#if LOGDDLINSTRUCTIONS
+			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
+				_instructions.Add(new SetKeyFlagsInstruction(key, originalEnforced, originalIsSparse));
+			#endif
+		}
+
+		/// <summary>Records that the given constraint, which Compiler.CompileKeyConstraint has already attached to the table, is
+		/// the key's, so that a rollback detaches it again and the key points at whatever it pointed at before.</summary>
+		/// <remarks>
+		/// Not CreateTableVarConstraint: CompileKeyConstraint adds the constraint to the table's three constraint collections
+		/// itself, so attaching it a second time would double every entry. The two instructions undo in the order a rollback
+		/// needs - the walk is backwards, so the constraint leaves the table first and the key is pointed back second.
+		/// </remarks>
+		public void SetKeyConstraint(TableVar tableVar, Key key, Schema.TransitionConstraint constraint)
+		{
+			Schema.TransitionConstraint originalConstraint = key.Constraint;
+			key.Constraint = constraint;
+			#if LOGDDLINSTRUCTIONS
+			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
+			{
+				_instructions.Add(new SetKeyConstraintInstruction(key, originalConstraint));
+				_instructions.Add(new AttachTableVarConstraintInstruction(tableVar, constraint));
+			}
+			#endif
+		}
+
+		/// <summary>Detaches the constraint a key is no longer policed by, leaving the key with none.</summary>
+		public void DropKeyConstraint(TableVar tableVar, Key key)
+		{
+			Schema.TransitionConstraint originalConstraint = key.Constraint;
+			DropTableVarConstraint(tableVar, originalConstraint);
+			key.Constraint = null;
+			#if LOGDDLINSTRUCTIONS
+			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
+				_instructions.Add(new SetKeyConstraintInstruction(key, originalConstraint));
 			#endif
 		}
 

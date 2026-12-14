@@ -1195,16 +1195,43 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!tableVar.Keys.Contains(newKey))
 				{
 					if (newKey.Enforced)
-					{
-						// Validate that the key can be created
-						Compiler.CompileCatalogConstraintForKey(plan, tableVar, newKey).Validate(program);
-
-						newKey.Constraint = Compiler.CompileKeyConstraint(plan, tableVar, newKey);
-					}
+						newKey.Constraint = CompileKeyConstraint(plan, program, tableVar, newKey, true);
 					program.CatalogDeviceSession.CreateKey(tableVar, newKey);
 				}
 				else
 					throw new Schema.SchemaException(Schema.SchemaException.Codes.DuplicateObjectName, newKey.Name);
+			}
+		}
+		
+		/// <summary>Compiles the transition constraint that polices a key and points the key at it, first checking the rows the
+		/// table already holds where <paramref name="validateRows"/> asks for it.</summary>
+		/// <remarks>
+		/// <para>
+		/// The table is pushed as the plan's creation object for the compilation and for nothing else. Compiler.CompileKeyConstraint
+		/// ends by attaching the constraint's dependencies to whatever object the plan has pushed, and attaching nothing is what
+		/// Plan.AttachDependency does where none is - which left the table stored with a definition its own dependency record could
+		/// not recompile, and so unreadable from the next server start on.
+		/// </para>
+		/// <para>
+		/// The row check is deliberately outside that push: its plan answers once and is thrown away, and with the table pushed
+		/// every operator of the Count(T over { key columns }) = Count(T) it is built from would become a permanent dependency of
+		/// the table. Measured 2026-12-14 with the push covering both: 18 dependencies where the same table written with the key
+		/// declared from the start records 12.
+		/// </para>
+		/// </remarks>
+		protected Schema.TransitionConstraint CompileKeyConstraint(Plan plan, Program program, Schema.TableVar tableVar, Schema.Key key, bool validateRows)
+		{
+			if (validateRows)
+				Compiler.CompileCatalogConstraintForKey(plan, tableVar, key).Validate(program);
+
+			plan.PushCreationObject(tableVar);
+			try
+			{
+				return Compiler.CompileKeyConstraint(plan, tableVar, key);
+			}
+			finally
+			{
+				plan.PopCreationObject();
 			}
 		}
 		
@@ -1234,7 +1261,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			foreach (OrderDefinition orderDefinition in createOrders)
 			{
-				Schema.Order newOrder = Compiler.CompileOrderDefinition(plan, tableVar, orderDefinition, false);
+				Schema.Order newOrder;
+				// Pushed for the compilation, as in CompileKeyConstraint above: an order column carries a sort, and
+				// Compiler.CompileOrderColumnDefinitions records that sort - or, for a sort the writer defined, what its definition
+				// is built from - as a dependency of whatever the plan has pushed. Without this an order added to a stored table
+				// named a sort operator the table did not record, and the next server start could not recompile its definition.
+				plan.PushCreationObject(tableVar);
+				try
+				{
+					newOrder = Compiler.CompileOrderDefinition(plan, tableVar, orderDefinition, false);
+				}
+				finally
+				{
+					plan.PopCreationObject();
+				}
 				if (!tableVar.Orders.Contains(newOrder))
 					program.CatalogDeviceSession.CreateOrder(tableVar, newOrder);
 				else
@@ -1242,6 +1282,181 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 
+		/// <summary>The table's dependency list as it stands, for <see cref="RecordDependencyChange"/> to put back on a
+		/// rollback.</summary>
+		protected static Schema.ObjectList SnapshotDependencies(Schema.TableVar tableVar)
+		{
+			Schema.ObjectList dependencies = new Schema.ObjectList();
+			if (tableVar.HasDependencies())
+				tableVar.Dependencies.CopyTo(dependencies);
+			return dependencies;
+		}
+		
+		/// <summary>Records whatever the statement's compilations attached to the table, so that a rollback leaves its dependency
+		/// list as the statement found it.</summary>
+		protected static void RecordDependencyChange(Program program, Schema.TableVar tableVar, Schema.ObjectList originalDependencies)
+		{
+			// The list is only ever added to here, so a count that has not moved is a list that has not moved.
+			if ((tableVar.HasDependencies() ? tableVar.Dependencies.Count : 0) != originalDependencies.Count)
+				program.CatalogDeviceSession.RecordAttachedDependencies(tableVar, originalDependencies);
+		}
+		
+		/// <summary>Brings the table's key flags, key constraints and dependency record back into step with the definition the
+		/// statement has just written.</summary>
+		/// <remarks>
+		/// <para>
+		/// An alter statement rewrites the table's stored definition and, before this, re-derived nothing that definition needs.
+		/// Two kinds of thing fell out of step. A key carries DAE.Enforced and DAE.IsSparse as tags the engine reads once, when
+		/// the key is compiled (Compiler.CompileKeyDefinition), and then keeps as Schema.Key.Enforced and Schema.Key.IsSparse;
+		/// AlterKeys writes the tag and touches neither field nor the key constraint the engine compiles from Enforced, so the
+		/// tag and what the engine does disagreed until the next server start read the tag out of the stored definition and they
+		/// swapped over. And a stored definition is recompiled against its recorded dependencies alone - the invariant
+		/// docs/architecture/catalog-and-store.md states - so a definition that needs one operator more than the table records
+		/// cannot be compiled at all, and every statement naming the table fails from the next server start for the life of the
+		/// instance while its rows sit in the store with nothing able to reach them.
+		/// </para>
+		/// <para>
+		/// Run once per statement, after its key, order and tag work and before the device is asked to bring its own storage into
+		/// step, so that a flag changed here is one the device sees (NativeTable.AccessPaths reads both of them).
+		/// </para>
+		/// <para>
+		/// NOTE: dependencies are added and never cleared, so switching a check off leaves the operators its constraint needed
+		/// recorded and they cannot be dropped while the table exists. That is not new - drop key and drop order already leave
+		/// exactly the same residue - and the alternative is recompiling the whole emitted definition in the middle of an alter.
+		/// What add-only cannot do is lose a dependency, which is the failure that matters: nothing recompiled here is a column,
+		/// a type, a default or a row constraint.
+		/// </para>
+		/// </remarks>
+		/// <param name="clusteringOrderBefore">The order the table's rows were physically kept in before the statement's key and
+		/// order work, from Compiler.FindClusteringOrder.</param>
+		protected void ReDeriveKeys(Plan plan, Program program, Schema.TableVar tableVar, Schema.Order clusteringOrderBefore)
+		{
+			int count = tableVar.Keys.Count;
+			bool[] enforced = new bool[count];
+			bool[] isSparse = new bool[count];
+			bool[] reSparsed = new bool[count];
+			bool[] narrowed = new bool[count];
+			for (int index = 0; index < count; index++)
+			{
+				Schema.Key key = tableVar.Keys[index];
+				enforced[index] = key.Enforced;
+				isSparse[index] = key.IsSparse;
+				// An inherited key is the source table variable's and is policed there: Compiler.CompileTableVarKeyConstraints
+				// compiles no constraint for one, so there is nothing of it to put in step here either.
+				if (key.IsInherited)
+					continue;
+
+				// Compiler.GetEnforced and GetIsSparse rather than a plain read of the tag, because they also translate the
+				// deprecated Storage.Enforced and Storage.IsSparse spellings - which an alter statement can have just written -
+				// into the current ones. They edit the metadata to do so, and that edit is covered: the only place the old
+				// spelling can be is what this statement's AlterMetaData wrote, which logged the whole collection as it was.
+				enforced[index] = Compiler.GetEnforced(plan, key.MetaData);
+				isSparse[index] = Compiler.GetIsSparse(plan, key.MetaData);
+				reSparsed[index] = isSparse[index] != key.IsSparse;
+				// Narrowed: the engine is being asked to police rows it was not policing - the key gains its constraint, or it
+				// keeps one and stops ignoring the rows that carry a nil in its columns.
+				narrowed[index] = enforced[index] && (!key.Enforced || (key.IsSparse && !isSparse[index]));
+			}
+
+			// An engine compiles no key constraint at all (Compiler.CompileCreateTableVarStatement), so there is none to put in
+			// step and the work below would be adding what a create statement there does not. The flags are still re-derived.
+			if (plan.IsEngine)
+			{
+				SetKeyFlags(program, tableVar, enforced, isSparse);
+				return;
+			}
+
+			// The rows are checked before any flag moves, because the check reads the table and has to read it as the engine
+			// still describes it: a key the engine has been told to police is one the compiler may read the table in on its own
+			// (Compiler.IsOrderUnique), and the rows that break such a key are exactly the ones that read cannot buffer -
+			// SortTableBase.InternalOpen refuses the second row sharing a value, with the storage's duplicate-key error rather
+			// than the engine's own. alter table ... create key has the same ordering for the same reason: it checks the rows
+			// before the key is part of the table.
+			for (int index = 0; index < count; index++)
+				if (narrowed[index])
+					ValidateKeyOverExistingRows(plan, program, tableVar, index, isSparse[index]);
+
+			SetKeyFlags(program, tableVar, enforced, isSparse);
+
+			// A key constraint is a restriction of the table in the key's columns, so which key the rows are physically kept in
+			// decides whether the plan for it needs an order over the table. That is the one thing alter table ... alter tags
+			// { create DAE.IsClustered = "true" } makes necessary while compiling nothing of its own, which is why re-deriving
+			// here subsumes attaching dependencies at each compilation site. Asked after the flags have moved, because DAE.IsSparse
+			// decides which keys are candidates (Compiler.FindClusteringKey).
+			bool clusteringMoved = !clusteringOrderBefore.Equals(Compiler.FindClusteringOrder(plan, tableVar));
+
+			for (int index = 0; index < count; index++)
+			{
+				Schema.Key key = tableVar.Keys[index];
+				if (key.IsInherited)
+					continue;
+
+				if (!key.Enforced)
+				{
+					if (key.Constraint != null)
+						program.CatalogDeviceSession.DropKeyConstraint(tableVar, key);
+				}
+				else if (key.Constraint == null)
+					program.CatalogDeviceSession.SetKeyConstraint(tableVar, key, CompileKeyConstraint(plan, program, tableVar, key, false));
+				else if (clusteringMoved || reSparsed[index])
+				{
+					// The constraint this key already has was compiled against a definition that has moved under it: a sparse key
+					// and a strict one are policed by different expressions, and a clustering move changes the access path the
+					// restriction is read through. Clearing it is what makes the compile re-derive.
+					program.CatalogDeviceSession.DropKeyConstraint(tableVar, key);
+					program.CatalogDeviceSession.SetKeyConstraint(tableVar, key, CompileKeyConstraint(plan, program, tableVar, key, false));
+				}
+			}
+		}
+		
+		/// <summary>Puts each key's derived flags where <see cref="ReDeriveKeys"/> worked out they belong.</summary>
+		private static void SetKeyFlags(Program program, Schema.TableVar tableVar, bool[] enforced, bool[] isSparse)
+		{
+			for (int index = 0; index < enforced.Length; index++)
+			{
+				Schema.Key key = tableVar.Keys[index];
+				if ((key.Enforced != enforced[index]) || (key.IsSparse != isSparse[index]))
+					program.CatalogDeviceSession.SetKeyFlags(key, enforced[index], isSparse[index]);
+			}
+		}
+		
+		/// <summary>Checks the rows the table already holds against a key that is about to be policed, or policed more strictly,
+		/// and refuses the statement - naming the table and the key - where they break it.</summary>
+		/// <remarks>
+		/// <para>
+		/// The key leaves the table variable for the length of the check and goes back at the position it held. The check is
+		/// Count(T over { the key's columns }) = Count(T), and a projection onto the columns of a key the table variable claims
+		/// is read as one result row per source row whatever the storage holds - so with the key in place the check cannot see a
+		/// duplicate at all. Measured 2026-12-14 over two rows sharing a value: 2 against 2 with the key in place, 1 against 2
+		/// with it out. alter table ... create key is honest for exactly this reason, its key not being part of the table yet,
+		/// and taking the key out is what makes switching a check on the same question as creating it. The finally is what the
+		/// rollback of this needs: nothing else records the removal, because nothing else may see it.
+		/// </para>
+		/// <para>
+		/// The stand-in key carries the sparseness the key is about to have rather than the one it has, so that a key becoming
+		/// strict is checked as a strict one. It enters no catalog - it is the argument of one compilation and is thrown away
+		/// with the plan built from it - but it is numbered, because Schema.Key says to number a key wherever a plan is in reach.
+		/// </para>
+		/// </remarks>
+		private static void ValidateKeyOverExistingRows(Plan plan, Program program, Schema.TableVar tableVar, int index, bool isSparse)
+		{
+			Schema.Key key = tableVar.Keys[index];
+			Schema.Key standIn = new Schema.Key(plan.GetNextObjectID(), key.MetaData == null ? null : key.MetaData.Copy());
+			foreach (Schema.TableVarColumn column in key.Columns)
+				standIn.Columns.Add(column);
+			standIn.IsSparse = isSparse;
+
+			tableVar.Keys.RemoveAt(index);
+			try
+			{
+				Compiler.CompileCatalogConstraintForKey(plan, tableVar, standIn).Validate(program);
+			}
+			finally
+			{
+				tableVar.Keys.Insert(index, key);
+			}
+		}
+		
 		protected void DropConstraints(Plan plan, Program program, Schema.TableVar tableVar, DropConstraintDefinitions dropConstraints)
 		{
 			foreach (DropConstraintDefinition constraintDefinition in dropConstraints)
@@ -1829,6 +2044,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!program.ServerProcess.InLoadingContext())
 					program.ServerProcess.ServerSession.Server.ATDevice.ReportTableChange(program.ServerProcess, _tableVar);
 
+				// Taken before anything is compiled against the table, and committed below: every compilation this statement makes
+				// that becomes part of the definition attaches its dependencies straight to the table, and a rollback has to leave
+				// the list as it was. See ReDeriveKeys.
+				Schema.ObjectList originalDependencies = SnapshotDependencies(_tableVar);
+
 				DropColumns(plan, program, _tableVar, AlterTableStatement.DropColumns);
 				AlterColumns(plan, program, _tableVar, AlterTableStatement.AlterColumns);
 				CreateColumns(plan, program, _tableVar, AlterTableStatement.CreateColumns);
@@ -1860,6 +2080,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				node.DetermineAccessPath(plan);
 				_tableVar.Device.Prepare(plan, node);
 				program.DeviceExecute(_tableVar.Device, node);
+				Schema.Order clusteringOrderBefore = Compiler.FindClusteringOrder(plan, _tableVar);
 				DropKeys(plan, program, _tableVar, _alterTableVarStatement.DropKeys);
 				DropOrders(plan, program, _tableVar, _alterTableVarStatement.DropOrders);
 
@@ -1867,7 +2088,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				AlterOrders(plan, program, _tableVar, _alterTableVarStatement.AlterOrders);
 				CreateKeys(plan, program, _tableVar, _alterTableVarStatement.CreateKeys);
 				CreateOrders(plan, program, _tableVar, _alterTableVarStatement.CreateOrders);
+				ReDeriveKeys(plan, program, _tableVar, clusteringOrderBefore);
 
+				// After ReDeriveKeys, so that the device brings its own storage into step with the flags it left behind: the
+				// in-memory device derives the trees a table keeps from Schema.Key.Enforced and Schema.Key.IsSparse, and this is
+				// the last of the three calls this statement makes into the device.
 				statement = new AlterTableStatement();
 				statement.TableVarName = AlterTableStatement.TableVarName;
 				statement.CreateKeys.AddRange(AlterTableStatement.CreateKeys);
@@ -1896,6 +2121,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					program.Catalog.UpdateDerivationTimeStamp();
 				}
 
+				RecordDependencyChange(program, _tableVar, originalDependencies);
 				program.CatalogDeviceSession.UpdateCatalogObject(_tableVar);
 			
 				return null;
@@ -1947,12 +2173,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!program.ServerProcess.InLoadingContext())
 					program.ServerProcess.ServerSession.Server.ATDevice.ReportTableChange(program.ServerProcess, view);
 
+				// As in AlterTableNode above.
+				Schema.ObjectList originalDependencies = SnapshotDependencies(view);
+				Schema.Order clusteringOrderBefore = Compiler.FindClusteringOrder(plan, view);
+
 				DropKeys(plan, program, view, _alterTableVarStatement.DropKeys);
 				AlterKeys(plan, program, view, _alterTableVarStatement.AlterKeys);
 				CreateKeys(plan, program, view, _alterTableVarStatement.CreateKeys);
 				DropOrders(plan, program, view, _alterTableVarStatement.DropOrders);
 				AlterOrders(plan, program, view, _alterTableVarStatement.AlterOrders);
 				CreateOrders(plan, program, view, _alterTableVarStatement.CreateOrders);
+				ReDeriveKeys(plan, program, view, clusteringOrderBefore);
 				DropReferences(plan, program, view, _alterTableVarStatement.DropReferences);
 				AlterReferences(plan, program, view, _alterTableVarStatement.AlterReferences);
 				CreateReferences(plan, program, view, _alterTableVarStatement.CreateReferences);
@@ -1969,6 +2200,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					program.Catalog.UpdateDerivationTimeStamp();
 				}
 			
+				RecordDependencyChange(program, view, originalDependencies);
 				program.CatalogDeviceSession.UpdateCatalogObject(view);
 			
 				return null;
