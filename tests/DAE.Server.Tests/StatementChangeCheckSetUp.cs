@@ -35,9 +35,19 @@ using Alphora.Dataphor.DAE.Server;
 /// read, so the run does go red - but read the exit code rather than that line.
 /// </para>
 /// <para>
-/// The skip count is reported beside the failures whether or not anything failed. A check that is silently skipping every
-/// statement, because the emitter or the parser cannot round-trip them, is worse than no check at all, and the count is the
-/// only thing that would say so.
+/// Three counts are printed whether or not anything failed, because neither failure mode of the check itself shows up in the
+/// failure count. A check that is silently skipping every statement, because the emitter or the parser cannot round-trip them,
+/// reports no failures; so does a check that is not being called at all, whose comparison count is zero where a part command
+/// over this assembly compares between seven and twenty-one thousand. Neither is a gate - a filtered run that prepares no
+/// statement plan is right to compare nothing, and one statement of the first coverage part is genuinely not round-trippable
+/// (measured 2026-12-13) - so all three are printed and judged by a reader.
+/// </para>
+/// <para>
+/// Where to read them. The line goes to the progress stream, which is carried into the .trx file - the whole of what CI keeps,
+/// since CI runs with no console logger at all - and onto the console only at verbosity normal. Assert.Warn was tried for the
+/// skip count and is not a channel at all: a warning raised from a setup fixture's one-time teardown appeared in no console
+/// output at any verbosity and in no .trx, as neither a message nor a Warning outcome (measured 2026-12-13, by a run of the
+/// first coverage part whose skip count was 1). So nothing here warns; the counts are printed and the failure list is what fails.
 /// </para>
 /// </remarks>
 [SetUpFixture]
@@ -57,31 +67,39 @@ public class StatementChangeCheckSetUp
 
 		IReadOnlyList<string> failures = StatementChangeCheck.Failures;
 		int skipped = StatementChangeCheck.SkippedCount;
+		int compared = StatementChangeCheck.ComparedCount;
 		TestContext.Progress.WriteLine(String.Format(
-			"StatementChangeCheck: {0} statement(s) changed, {1} skipped as not round-trippable.", failures.Count, skipped));
+			"StatementChangeCheck: {0} statement(s) changed, {1} skipped as not round-trippable, {2} compared.",
+			failures.Count, skipped, compared));
 
+		// A skip count above the one known skip, or a comparison count of zero in a run that prepared statements, is a check that
+		// has quietly stopped looking rather than a check that found nothing. Neither can be asserted on here - what a filtered run
+		// legitimately compares and skips depends on the filter - so the line above is the whole report of both, and the remarks
+		// say where to read it.
 		if (failures.Count == 0)
-		{
-			// Reported where the run can see it rather than only on the progress stream, which the default console verbosity
-			// does not print: a clean run says nothing, and a run that skipped anything says how much, so a check that has
-			// quietly stopped looking at statements cannot pass for a check that found nothing.
-			if (skipped > 0)
-				Assert.Warn(String.Format(
-					"StatementChangeCheck skipped {0} statement(s): the emitter or the parser could not round-trip them, so nothing was compared for those. Not a failure, but a rise here narrows what the check covers.",
-					skipped));
 			return;
-		}
 
 		StringBuilder report = new StringBuilder();
 		report.AppendFormat(
-			"{0} statement(s) were changed by compiling or executing them. Running the same statement again therefore does not do the same thing; see StatementChangeCheck for the rule and its two exemptions.",
-			failures.Count);
+			"{0} of {1} statement(s) compared were changed by compiling or executing them. Running the same statement again therefore does not do the same thing; see StatementChangeCheck for the rule and its three exemptions.",
+			failures.Count, compared);
 		report.AppendFormat(" {0} statement(s) were skipped as not round-trippable and so were not compared at all.", skipped);
-		foreach (string failure in failures)
+		// Only the first few are printed. One cause writes into every statement of its kind, so the first probe run of this check
+		// recorded a difference for every statement of a script at once; a report that prints two statement texts per difference
+		// is then megabytes of output that no reader reaches the end of, and the differences past the first few are the same cause
+		// again. Raise the cap, or read the count above, when the tail matters.
+		const int reportedAtMost = 20;
+		for (int index = 0; (index < failures.Count) && (index < reportedAtMost); index++)
 		{
 			report.AppendLine();
 			report.AppendLine();
-			report.Append(failure);
+			report.Append(failures[index]);
+		}
+		if (failures.Count > reportedAtMost)
+		{
+			report.AppendLine();
+			report.AppendLine();
+			report.AppendFormat("... and {0} further difference(s), not printed.", failures.Count - reportedAtMost);
 		}
 		Assert.Fail(report.ToString());
 	}

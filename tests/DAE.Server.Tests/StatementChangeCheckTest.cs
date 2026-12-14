@@ -14,7 +14,7 @@ using Alphora.Dataphor.DAE.Language.D4;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// The engine's statement-change check itself: that it sees an edit made to a statement, and that each of the two writes it
+	/// The engine's statement-change check itself: that it sees an edit made to a statement, and that each of the three writes it
 	/// exempts is exempted narrowly rather than blinding it to the statement around them.
 	/// </summary>
 	/// <remarks>
@@ -149,7 +149,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return ((Block)statement).Statements[0];
 		}
 
-		/// <summary>What the check would compare the given statement by: printed, re-read, scrubbed of the two deliberate writes, printed again.</summary>
+		/// <summary>What the check would compare the given statement by: printed, re-read, scrubbed of the three deliberate writes, printed again.</summary>
 		private static string ComparedTextOf(Statement statement)
 		{
 			Type check = typeof(StatementChangeCheck);

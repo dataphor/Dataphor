@@ -62,7 +62,13 @@ namespace Alphora.Dataphor.DAE.Server
 	/// from what the caller wrote.
 	/// </para>
 	/// <para>
-	/// What it does not watch. An expression plan: <see cref="ServerProcess.PrepareExpression"/> compiles an expression, which
+	/// What it does not watch. An execution that threw: <see cref="ServerStatementPlan.Execute"/> compares after the program
+	/// ran, so a statement that a failing execution wrote into before it threw is never compared, and a coverage script's
+	/// expected-error cases are therefore outside the check. A compilation that failed <em>is</em> inside it - compiling
+	/// collects its errors rather than throwing them (Compiler.Compile), so the comparison after it still runs. Comparing in
+	/// the catch as well would also report the statement a half-finished execution left rewritten, which is a fair thing to
+	/// want and a different question from the one asked here; no run has been made with it, so what it would report is
+	/// unmeasured. An expression plan: <see cref="ServerProcess.PrepareExpression"/> compiles an expression, which
 	/// builds no catalog object, and the one expression-level write known is the indexer rewrite exempted below. And a server
 	/// in another process - the ones the command-line fixtures and the host fixtures start - never sees the switch, so the
 	/// in-process coverage suite is the corpus. Within it the corpus is wide: every statement of every script reaches
@@ -99,6 +105,7 @@ namespace Alphora.Dataphor.DAE.Server
 		// servers live in one test process, so a failure may be recorded from any thread.
 		private static readonly List<string> _failures = new List<string>();
 		private static int _skipped;
+		private static int _compared;
 
 		/// <summary>Every difference recorded since the last <see cref="Clear"/>, in the order they were recorded.</summary>
 		public static IReadOnlyList<string> Failures
@@ -110,16 +117,32 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 
-		/// <summary>How many statements the check gave up on because the emitter or the parser could not round-trip them.</summary>
-		/// <remarks>A check that is silently skipping everything is worse than no check, so whatever reads <see cref="Failures"/> reads this too.</remarks>
+		/// <summary>How many times the check gave up on a statement because the emitter or the parser could not round-trip it.</summary>
+		/// <remarks>
+		/// Occurrences rather than statements: a plan prepared once and executed five times asks five times, and a statement the
+		/// pipeline cannot carry is given up on at each of them. A check that is silently skipping everything is worse than no
+		/// check, so whatever reads <see cref="Failures"/> reads this too. Non-zero today: one statement of the suite's first
+		/// coverage part does not round-trip (measured 2026-12-13); <see cref="Take"/> says what finding it would take.
+		/// </remarks>
 		public static int SkippedCount { get { return Volatile.Read(ref _skipped); } }
 
-		/// <summary>Forgets every recorded difference and resets the skip count.</summary>
+		/// <summary>How many times the check compared a statement against its snapshot and reached an answer.</summary>
+		/// <remarks>
+		/// What says the check was alive at all. A check nothing calls reports the same "nothing changed, nothing skipped" that a
+		/// clean run reports, so a run whose statements never reached <see cref="Verify"/> - a call site dropped, the switch
+		/// turned off again, or statements no longer arriving through <see cref="ServerProcess.CompileStatement"/> - is
+		/// indistinguishable from a run that found nothing unless this is read beside the other two. Not a gate: a run of
+		/// fixtures that prepare no statement plan compares nothing and is right to.
+		/// </remarks>
+		public static int ComparedCount { get { return Volatile.Read(ref _compared); } }
+
+		/// <summary>Forgets every recorded difference and resets the skip and comparison counts.</summary>
 		public static void Clear()
 		{
 			lock (_failures)
 				_failures.Clear();
 			Volatile.Write(ref _skipped, 0);
+			Volatile.Write(ref _compared, 0);
 		}
 
 		/// <summary>What to compare the given statement against later, or null when the check is off or the statement cannot be round-tripped.</summary>
@@ -146,6 +169,8 @@ namespace Alphora.Dataphor.DAE.Server
 				Interlocked.Increment(ref _skipped);
 				return;
 			}
+
+			Interlocked.Increment(ref _compared);
 
 			if (String.Equals(current.ComparedText, snapshot.ComparedText, StringComparison.Ordinal))
 				return;
@@ -187,6 +212,11 @@ namespace Alphora.Dataphor.DAE.Server
 			{
 				// An emitter or parser gap must not fail the suite. The caller counts the skip; SkippedCount is what keeps a
 				// check that is silently skipping everything from looking like a clean run.
+				// NOTE: this path is reached - the first coverage part skips exactly one statement (measured 2026-12-13), the
+				// rest of the suite none - and nothing here says which statement it was, only how many. Chasing that one, or any
+				// rise in the count, needs the statement's locator and position recorded here beside the count; Snapshot would
+				// have to be given the SourceContext its caller already holds, which is one call site. Not done while the count
+				// is one and nothing depends on that statement being compared.
 				return null;
 			}
 		}

@@ -275,8 +275,14 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <summary>True once this compilation has been executed; a compilation that changes the catalog is good for one execution.</summary>
 		private bool _compilationExecuted;
 		
+		// StatementSnapshot
 		/// <summary>The snapshot <see cref="StatementChangeCheck"/> took of this plan's statement before it was compiled; null unless the check is on.</summary>
-		internal StatementSnapshot StatementSnapshot;
+		private StatementSnapshot _statementSnapshot;
+		internal StatementSnapshot StatementSnapshot
+		{
+			get { return _statementSnapshot; }
+			set { _statementSnapshot = value; }
+		}
 		
 		/// <summary>True if executing this plan now has to compile its statement afresh first.</summary>
 		/// <remarks>
