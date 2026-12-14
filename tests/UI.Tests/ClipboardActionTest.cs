@@ -85,7 +85,7 @@ namespace Alphora.Dataphor.UI.Tests
 					try
 					{
 						_session = new DataSession();
-						_session.Alias = NewAlias();
+						_session.Alias = _instance.NewAlias("ClipboardActionCase");
 						_session.Open();
 					}
 					catch
@@ -117,21 +117,6 @@ namespace Alphora.Dataphor.UI.Tests
 					_instance = null;
 				}
 			}
-		}
-
-		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
-		/// <remarks>
-		/// A name would resolve through this machine's and this user's Aliases.config, and resolving those paths creates
-		/// both folders; see the remarks on <c>AttachedDataViewTest.NewAlias</c>.
-		/// </remarks>
-		private ConnectionAlias NewAlias()
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = "ClipboardActionCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>

@@ -157,13 +157,7 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </remarks>
 		public void WriteAliasList(HostedInstance instance)
 		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = _aliasName;
-			alias.InstanceName = instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			// Given, so that the client builds the service URI from it rather than asking a listener where the instance
-			// is; this instance serves no listener.
-			alias.OverridePortNumber = instance.PortNumber;
+			ConnectionAlias alias = instance.NewAlias(_aliasName);
 			// The engine's built-in administrative user with an empty password, which is what every test connects as and
 			// what SessionInfo already defaults to. Set all the same, because the user is the one thing about this file a
 			// reader will look for; no password is written, an empty one being the default.

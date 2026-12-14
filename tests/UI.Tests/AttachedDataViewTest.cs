@@ -67,7 +67,7 @@ namespace Alphora.Dataphor.UI.Tests
 			try
 			{
 				_session = new DataSession();
-				_session.Alias = NewAlias();
+				_session.Alias = _instance.NewAlias("AttachedDataViewCase");
 				_session.Open();
 			}
 			catch
@@ -98,26 +98,6 @@ namespace Alphora.Dataphor.UI.Tests
 					_instance = null;
 				}
 			}
-		}
-
-		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
-		/// <remarks>
-		/// A name would resolve through this machine's and this user's Aliases.config, and resolving those two paths
-		/// creates both folders - the machine state that made the deleted client test project unrunnable (known defect
-		/// K18). OutOfProcessClientTest.NewAlias is the same code for the same reason. The one fixture here that does
-		/// start the client from a named alias, WindowsClientSmokeTest, writes a private alias file instead and points
-		/// the client at it with AliasManager's alias-directory override.
-		/// </remarks>
-		private ConnectionAlias NewAlias()
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = "AttachedDataViewCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			// Given, so that the client builds the service URI from it rather than asking a listener where the instance
-			// is; this instance serves no listener.
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>The cursor definition a derived browse form opens its view on, over the given table.</summary>

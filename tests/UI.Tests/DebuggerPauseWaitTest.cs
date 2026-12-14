@@ -74,7 +74,7 @@ namespace Alphora.Dataphor.UI.Tests
 			try
 			{
 				_session = new DataSession();
-				_session.Alias = NewAlias();
+				_session.Alias = _instance.NewAlias("DebuggerPauseWaitCase");
 				_session.Open();
 				_process = _session.ServerSession.StartProcess(new ProcessInfo(_session.ServerSession.SessionInfo));
 			}
@@ -117,19 +117,6 @@ namespace Alphora.Dataphor.UI.Tests
 					_instance = null;
 				}
 			}
-		}
-
-		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
-		/// <remarks>A name would resolve through this machine's and this user's Aliases.config, and resolving those two
-		/// paths creates both folders; AttachedDataViewTest.NewAlias is the same code for the same reason.</remarks>
-		private ConnectionAlias NewAlias()
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = "DebuggerPauseWaitCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>The stand-in the case under way drives the debugger through.</summary>

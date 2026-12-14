@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 
+using Alphora.Dataphor.DAE.Client;
 using Alphora.Dataphor.DAE.Server;
 
 namespace Alphora.Dataphor.TestFixtures
@@ -157,6 +158,16 @@ namespace Alphora.Dataphor.TestFixtures
 		/// dynamically chosen high ones, held for the few seconds the case runs.
 		/// </remarks>
 		public string HostName => _shouldListen ? Environment.MachineName : HostedInstance.LoopbackAddress;
+
+		/// <summary>This child's alias, under the label <paramref name="aliasName"/>; see <see cref="HostedInstance.NewAlias(string, string, string, int)"/>.</summary>
+		/// <remarks>
+		/// <see cref="HostName"/>, not the loopback literal: a listening child listens on the machine's own name, and a
+		/// client given the wrong one of the two reaches nothing.
+		/// </remarks>
+		public ConnectionAlias NewAlias(string aliasName)
+		{
+			return HostedInstance.NewAlias(aliasName, _instanceName, HostName, _portNumber);
+		}
 
 		private readonly int _portNumber;
 		/// <summary>The child's port; never 8060 or 8061, and never a port a real instance could own.</summary>

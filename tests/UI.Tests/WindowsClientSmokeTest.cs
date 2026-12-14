@@ -97,7 +97,7 @@ namespace Alphora.Dataphor.UI.Tests
 			try
 			{
 				_session = new DataSession();
-				_session.Alias = NewAlias();
+				_session.Alias = _instance.NewAlias("UISmokeCase");
 				_session.Open();
 
 				SetUpTheApplication();
@@ -152,23 +152,6 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			if (_client != null)
 				_client.Kill();
-		}
-
-		/// <summary>An alias object carrying the instance's host name, instance name and port - never an alias name.</summary>
-		/// <remarks>
-		/// This fixture's own session, not the client's: a name would resolve through this machine's and this user's
-		/// Aliases.config, and resolving those two paths creates both folders. The client is the one thing here that
-		/// does start from a named alias, and it reads a private file instead - see
-		/// <see cref="WindowsClientProcess.WriteAliasList"/>.
-		/// </remarks>
-		private ConnectionAlias NewAlias()
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = "UISmokeCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>

@@ -3,7 +3,9 @@
   <!--
     The test fixtures two test projects share: a server hosted in the test process (HostedInstance), one running as the
     suite's own program in a child process (OutOfProcessInstance) and one running as the program the product ships
-    (ShippedHostInstance), with the temporary directories, runtime-layout lookups and free loopback ports they need.
+    (ShippedHostInstance), with the temporary directories, runtime-layout lookups and free loopback ports they need -
+    and, since every one of them has to tell a client where it is listening, the connection alias a test addresses the
+    server it started with (HostedInstance.NewAlias).
     Extracted by test-ui-smoke, which needs a real server from tests/UI.Tests and could reach neither the originals
     (internal to tests/DAE.Server.Tests) nor the copy test-ui-attached-data-view had made of one.
 
@@ -46,6 +48,8 @@
   <ItemGroup>
     <!-- ServerConfiguration, InstanceConfiguration and the default catalog store class name an instance is configured with. -->
     <ProjectReference Include="..\..\src\engine\Server\Server.csproj" />
+    <!-- ConnectionAlias, the alias object a fixture hands a client to reach the server it started. -->
+    <ProjectReference Include="..\..\src\client\DAE.Client\DAE.Client.csproj" />
     <!-- The CoreWCF host HostedInstance starts. -->
     <ProjectReference Include="..\..\src\engine\Server.Hosting\Server.Hosting.csproj" />
     <!-- Builds the runtime layout before this project, so that a test run never reads a stale or missing layout. Nothing is compiled against it or copied from it. -->

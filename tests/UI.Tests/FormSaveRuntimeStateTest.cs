@@ -126,7 +126,7 @@ namespace Alphora.Dataphor.UI.Tests
 				DAE.Client.DataSession dataSession = new DAE.Client.DataSession();
 				try
 				{
-					dataSession.Alias = NewAlias();
+					dataSession.Alias = _instance.NewAlias("FormSaveRuntimeStateCase");
 					dataSession.Open();
 					// True: the frontend session takes the data session with it when it is disposed.
 					_frontendSession = new Alphora.Dataphor.Frontend.Client.Windows.Session(dataSession, true);
@@ -138,21 +138,6 @@ namespace Alphora.Dataphor.UI.Tests
 				}
 			}
 			return _frontendSession.CreateHost();
-		}
-
-		/// <summary>An alias carrying the instance's host name, instance name and port - never an alias name.</summary>
-		/// <remarks>
-		/// A name would resolve through this machine's and this user's Aliases.config and create both folders;
-		/// <see cref="AttachedDataViewTest"/>'s NewAlias records that at length (known defect K18).
-		/// </remarks>
-		private DAE.Client.ConnectionAlias NewAlias()
-		{
-			DAE.Client.ConnectionAlias alias = new DAE.Client.ConnectionAlias();
-			alias.Name = "FormSaveRuntimeStateCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>

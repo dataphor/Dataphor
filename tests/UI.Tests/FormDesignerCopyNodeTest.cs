@@ -111,7 +111,7 @@ namespace Alphora.Dataphor.UI.Tests
 			try
 			{
 				_dataSession = new DataSession();
-				_dataSession.Alias = NewAlias();
+				_dataSession.Alias = _instance.NewAlias("FormDesignerCopyCase");
 				_dataSession.Open();
 				_dataSession.Execute("EnsureLibraryRegistered('Frontend');");
 
@@ -174,17 +174,6 @@ namespace Alphora.Dataphor.UI.Tests
 					}
 				}
 			}
-		}
-
-		/// <summary>An alias carrying the instance's host name, instance name and port - never an alias name.</summary>
-		private ConnectionAlias NewAlias()
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = "FormDesignerCopyCase";
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = HostedInstance.LoopbackAddress;
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>

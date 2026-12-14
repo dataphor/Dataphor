@@ -36,7 +36,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// own that - and neither needs a separate process for its own sake; the reason the deleted cases were out of
 	/// process was the project they were in. A child server is simply what this project already has for a server the
 	/// shipped client stack reaches over a real connection, and reaching it through an alias <em>object</em> costs no
-	/// machine state at all: see <see cref="NewAlias"/>.
+	/// machine state at all: see <see cref="OutOfProcessInstance.NewAlias"/>.
 	/// </para>
 	/// <para>
 	/// One fixture, so that the cases in it start one child server between them rather than one each. The case the deleted
@@ -66,7 +66,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			try
 			{
 				_session = new DataSession();
-				_session.Alias = NewAlias("DataViewCases");
+				_session.Alias = _instance.NewAlias("DataViewCases");
 				_session.Open();
 			}
 			catch
@@ -98,38 +98,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					_instance = null;
 				}
 			}
-		}
-
-		/// <summary>
-		/// The alias every client in this fixture is built from: an object carrying the child's host name, instance name
-		/// and port.
-		/// </summary>
-		/// <remarks>
-		/// <para>
-		/// An object, never a name. <see cref="AliasManager"/> resolves a name against
-		/// %ProgramData%\Alphora\Dataphor\&lt;major&gt;\Aliases.config and the user's own copy of that file, and merely
-		/// resolving those paths creates both folders - PathUtility.CommonAppDataPath and UserAppDataPath create what
-		/// they return. An alias named out of that list is what made the deleted provider test unrunnable: it named
-		/// "LocalInstance", which exists only on a machine carrying a 3.1 installation. Nothing here may reintroduce it.
-		/// src/windows/WindowsClient/Start.cs hands DataSession.Alias an alias object in the same way.
-		/// </para>
-		/// <para>
-		/// A fresh object per client rather than one shared, so that nothing one client does to its alias can reach
-		/// another. That was not hypothetical: until this fixture was written, DAEConnection.Open stamped its environment
-		/// name onto the alias it was handed, where it outlived the connection. That is fixed, and this stays, an alias
-		/// being a client's own configuration.
-		/// </para>
-		/// </remarks>
-		private ConnectionAlias NewAlias(string name)
-		{
-			ConnectionAlias alias = new ConnectionAlias();
-			alias.Name = name;
-			alias.InstanceName = _instance.InstanceName;
-			alias.HostName = _instance.HostName;
-			// Given, so that the client builds the service URI from it rather than asking a listener where the instance
-			// is; the child serves no listener.
-			alias.OverridePortNumber = _instance.PortNumber;
-			return alias;
 		}
 
 		/// <summary>
@@ -345,7 +313,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <see cref="AliasManager"/> - so there is no form of it that names a host, an instance and a port, and the one
 		/// the deleted case used named an instance that exists only on a machine with a 3.1 installation. The alias
 		/// constructor is the public way to say where to connect without naming the machine's alias list; see
-		/// <see cref="NewAlias"/>.
+		/// <see cref="OutOfProcessInstance.NewAlias"/>.
 		/// </para>
 		/// <para>
 		/// The expression stays on built-in operators and types over the system catalog, for the reason ProtocolClient
@@ -356,7 +324,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TheProviderOpensAConnectionAndRunsACommandOnIt()
 		{
-			using (DAEConnection connection = new DAEConnection(NewAlias("ProviderCase")))
+			using (DAEConnection connection = new DAEConnection(_instance.NewAlias("ProviderCase")))
 			{
 				connection.Open();
 
