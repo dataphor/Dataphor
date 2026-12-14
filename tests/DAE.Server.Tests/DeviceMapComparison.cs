@@ -63,7 +63,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 			catch (Exception exception)
 			{
-				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, exception.Message));
+				// The whole chain rather than exception.Message, which names no cause: the engine wraps a device's own
+				// error, so a SQL Server conversion error inside the query reads as "A nil was encountered where a value
+				// was expected" until the chain is read. FlattenMessages is what the rest of this assembly reads a
+				// wrapped device error with - ARefusedQueryDoesNotBreakTheNextStatement asserts through it.
+				disagreements.Add(String.Format("{0}: the device raised \"{1}\".", what, FrontendFixture.FlattenMessages(exception)));
 				return;
 			}
 			object fromEngine = instance.Evaluate(throughTheEngine, allowNil);

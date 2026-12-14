@@ -1368,6 +1368,54 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		/// <summary>The PostgreSQL device's shipped catalog script, repository-relative: where the maps the case below derives its own set from are written.</summary>
+		private const string CatalogScriptPath = "libraries/PGSQLDevice/Source/SystemCatalog.d4";
+
+		/// <summary>
+		/// Every operator this device answers with a piece of SQL computing 1 or 0 answers, about a value the server holds
+		/// as null, what the engine answers about the same absent value - asked of every such map the device's own catalog
+		/// script carries, in each of its operand positions.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The net itself is <see cref="DeviceNilTruthMapProbe"/>, shared with the sibling case in
+		/// <see cref="LiveDeviceTest"/>; that is where the derivation is described, and where the reasons are kept - why
+		/// the set is read out of the shipped script rather than listed in C#, why the declared result type and not the
+		/// shape of the SQL decides what is truth-valued, and why Diagnostics.IsSupported is what makes two nils agreement
+		/// rather than the engine quietly answering both sides.
+		/// </para>
+		/// <para>
+		/// One of this device's maps was a defect when the net was first run:
+		/// System.Compatible(System.VersionNumber, System.VersionNumber) answered D4 <em>false</em> about an absent
+		/// version, its comparison being wrapped in a <c>then 1 else 0 end</c> with no null arm - the same hole
+		/// bug-a-device-boolean-map-answers-false-over-a-nil-value closed in eleven of this device's maps, in a
+		/// VersionNumber operator two hundred lines away from the string ones. It carries a null arm in front of the
+		/// existing text now and nothing else about it was touched: the version comparison's wildcard handling is D4
+		/// operator semantics and does not move without a ticket of its own. This device's
+		/// System.ToBoolean(System.String), which was the other defect on the SQL Server side, was already guarded here -
+		/// which is why the two scripts' fixes are not symmetric.
+		/// </para>
+		/// <para>
+		/// So this is the reproduction of that fix as well as the net under the eleven already guarded, of which only
+		/// StartsWith and EndsWith were asked about an absent value by anything before - row 12 of
+		/// <see cref="EveryCharacterCountingMapReturnsWhatTheEngineReturns"/> above, the device-coverage corpus asking
+		/// none of them over a nil.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryTruthValuedMapAnswersWhatTheEngineAnswersAboutAnAbsentValue()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("ask every map that answers true or false about an absent value, through a PostgreSQL device"));
+
+			Assert.That
+			(
+				DeviceNilTruthMapProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName, CatalogScriptPath),
+				Is.Empty,
+				"a map that answers true or false did not answer what the engine answers about an absent value"
+			);
+		}
+
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
 		private const string CompareTextTableName = "CompareTextTest";
 

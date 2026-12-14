@@ -778,7 +778,13 @@ begin
 			create operator System.PadLeft(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else replicate(substring({{2}},1,1),{{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) + {{0}} end)", DAE.IsSystem = "true" }},
 			create operator System.PadRight(System.String,System.Integer) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else {{0}} + space({{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) end)", DAE.IsSystem = "true" }},
 			create operator System.PadRight(System.String,System.Integer,System.String) static tags {{ Storage.TranslationString = "(select case when (Len(cast({{0}} as nvarchar(max)) + '.') - 1) >= {{1}} then {{0}} else {{0}} + replicate(substring({{2}},1,1), {{1}} - (Len(cast({{0}} as nvarchar(max)) + '.') - 1)) end)", DAE.IsSystem = "true" }},
-			create operator System.ToBoolean(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when rtrim(ltrim(upper({{0}}))) = 'FALSE' then 0 else (case when rtrim(ltrim(upper({{0}}))) = 'TRUE' then 1 else cast('Not a valid Boolean Value' as Integer) end) end)" }},
+			// NOTE: the null arm has to come first because the arm that casts a message to an integer is deliberate - it
+			// is how this map fails an invalid string, as the engine's own ToBoolean(String) does. Without the null arm a
+			// null string reached that cast and the whole query failed - "Conversion failed when converting the varchar
+			// value 'Not a valid Boolean Value' to data type int", measured 2026-12-14 on SQL Server 2016 LocalDB - where
+			// the engine answers nil. The System.IString block below carries the same map unguarded, deliberately: that
+			// block is commented out and the type does not exist, as the NOTE above it says.
+			create operator System.ToBoolean(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(case when ({{0}}) is null then null when rtrim(ltrim(upper({{0}}))) = 'FALSE' then 0 else (case when rtrim(ltrim(upper({{0}}))) = 'TRUE' then 1 else cast('Not a valid Boolean Value' as Integer) end) end)" }},
 			create operator System.ToDecimal(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "cast({{0}} as Decimal(28,8))" }},
 			create operator System.ToInteger(System.String) class "MSSQLDevice.MSSQLToInt" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.ToByte(System.String) class "MSSQLDevice.MSSQLToTinyInt" static tags {{ DAE.IsSystem = "true" }}, 
@@ -1117,7 +1123,11 @@ begin
 		    create operator System.VersionNumber.AsString(System.String) class "SQLCallOperator" attributes {{ "OperatorName" = "dbo.DAE_StringToVersionNumber" }} static tags {{ DAE.IsSystem = "true" }},
 		    create operator System.VersionNumber.ReadAsString(System.VersionNumber) class "SQLCallOperator" attributes {{ "OperatorName" = "dbo.DAE_VersionNumberToString" }} static tags {{ DAE.IsSystem = "true" }},
 		    create operator System.VersionNumber.WriteAsString(System.VersionNumber, System.String) static tags {{ Storage.TranslationString = "dbo.DAE_StringToVersionNumber( {{1}} )", DAE.IsSystem = "true" }},
-		    create operator System.Compatible(System.VersionNumber, System.VersionNumber) static tags {{ Storage.TranslationString = "case when( select	case when CharIndex('*', {{0}} ) >= 0 then SubString( {{0}}, 0, CharIndex('*', {{0}} )) else SubString( {{0}}, 0, Len( {{0}} )) end ) = (	select case	when CharIndex('*', {{0}} ) >= 0 then SubString( {{1}}, 0, CharIndex('*', {{0}} ))	else SubString( {{1}}, 0, Len( {{0}} )) end ) then	1 else 0 end", DAE.IsSystem = "true" }},
+		    // NOTE: the null arm is the whole of what was added here; everything after it is the original comparison, character
+		    // for character. Without it an absent version answered D4 false - the unknown SQL condition fell to this case's own
+		    // "else 0" - where the engine answers nil. The wildcard handling is D4 operator semantics and does not move without
+		    // a ticket that says so.
+		    create operator System.Compatible(System.VersionNumber, System.VersionNumber) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when( select	case when CharIndex('*', {{0}} ) >= 0 then SubString( {{0}}, 0, CharIndex('*', {{0}} )) else SubString( {{0}}, 0, Len( {{0}} )) end ) = (	select case	when CharIndex('*', {{0}} ) >= 0 then SubString( {{1}}, 0, CharIndex('*', {{0}} ))	else SubString( {{1}}, 0, Len( {{0}} )) end ) then	1 else 0 end", DAE.IsSystem = "true" }},
 		    
 		    create operator System.LastIndexOf(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{1}}, {{0}}) = 0 then -1 else (Len(cast({{0}} as nvarchar(max)) + '.') - 1) - (CharIndex(Reverse({{1}}), Reverse({{0}})) + (Len(cast({{1}} as nvarchar(max)) + '.') - 1) - 1) end" }}, 		   
 		   	create operator System.LastPos(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when CharIndex({{0}}, {{1}}) = 0 then -1 else (Len(cast({{1}} as nvarchar(max)) + '.') - 1) - (CharIndex(Reverse({{0}}), Reverse({{1}})) + (Len(cast({{0}} as nvarchar(max)) + '.') - 1) - 1) end" }}, 

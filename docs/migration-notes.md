@@ -27,6 +27,7 @@ A running list of every change that an existing application, a deployment or a c
   - [The catalog store](migration-notes/catalog-and-libraries/the-catalog-store.md): where a server keeps its catalog - the embedded store, the SQL Server and PostgreSQL stores, and the store's write lock.
 - [Devices and connections](migration-notes/devices-and-connections.md): the SQL Server, PostgreSQL and ODBC devices, the parked ones, what reaches a back end differently.
   - [Operators pushed into a device](migration-notes/devices-and-connections/operators-pushed-into-a-device.md): what a D4 operator answers when the expression holding it is pushed into a SQL device rather than evaluated by the engine.
+  - [Positions inside a value](migration-notes/devices-and-connections/positions-inside-a-value.md): where a piece of a value starts and ends, and where one piece of text is found inside another, when the expression doing it is pushed into a SQL device.
   - [Values rendered as text](migration-notes/devices-and-connections/values-rendered-as-text.md): what text a SQL device gives back for a value when the expression that renders it is pushed into the device.
   - [The PostgreSQL device](migration-notes/devices-and-connections/the-postgresql-device.md): the device shipping again, the current driver, the `Time` column, what a value reads back as when it is read as text, and the `Guid` conversions.
   - [Adopting an existing schema](migration-notes/devices-and-connections/adopting-an-existing-schema.md): what a device makes of tables it did not create.

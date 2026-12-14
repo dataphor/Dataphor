@@ -1166,6 +1166,54 @@ end;
 			}
 		}
 
+		/// <summary>The SQL Server device's shipped catalog script, repository-relative: where the maps the case below derives its own set from are written.</summary>
+		private const string CatalogScriptPath = "libraries/MSSQLDevice/Source/SystemCatalog.d4";
+
+		/// <summary>
+		/// Every operator this device answers with a piece of SQL computing 1 or 0 answers, about a value the server holds
+		/// as null, what the engine answers about the same absent value - asked of every such map the device's own catalog
+		/// script carries, in each of its operand positions.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The net itself is <see cref="DeviceNilTruthMapProbe"/>, shared with the sibling case in
+		/// <see cref="LivePGSQLDeviceTest"/>; that is where the derivation is described, and where the reasons are kept -
+		/// why the set is read out of the shipped script rather than listed in C#, why the declared result type and not
+		/// the shape of the SQL decides what is truth-valued, and why Diagnostics.IsSupported is what makes two nils
+		/// agreement rather than the engine quietly answering both sides.
+		/// </para>
+		/// <para>
+		/// Two of this device's maps were defects when the net was first run, and they are the reason it exists.
+		/// System.Compatible(System.VersionNumber, System.VersionNumber) answered D4 <em>false</em> about an absent
+		/// version, its comparison being wrapped in a <c>then 1 else 0 end</c> with no null arm - the same hole
+		/// bug-a-device-boolean-map-answers-false-over-a-nil-value closed in twenty-one other maps, in a VersionNumber
+		/// operator two hundred lines away from the string ones. System.ToBoolean(System.String) did not answer wrongly
+		/// but <em>failed the query</em>: its last arm casts 'Not a valid Boolean Value' to an integer on purpose, to make
+		/// an invalid string fail, and a null string reached that arm. Both carry a null arm in front of the existing text
+		/// now and nothing else about either was touched - the version comparison's wildcard handling and ToBoolean's
+		/// invalid-value arm are D4 operator semantics, so neither moves without a ticket of its own.
+		/// </para>
+		/// <para>
+		/// So this is the reproduction of those two fixes as well as the net under the twenty-one already guarded, of
+		/// which only StartsWith and EndsWith were asked about an absent value by anything before - row 12 of
+		/// <see cref="EveryCharacterCountingMapReturnsWhatTheEngineReturns"/> above, the device-coverage corpus asking
+		/// none of them over a nil.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void EveryTruthValuedMapAnswersWhatTheEngineAnswersAboutAnAbsentValue()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("ask every map that answers true or false about an absent value, through a SQL Server device"));
+
+			Assert.That
+			(
+				DeviceNilTruthMapProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName, CatalogScriptPath),
+				Is.Empty,
+				"a map that answers true or false did not answer what the engine answers about an absent value"
+			);
+		}
+
 		/// <summary>The table the text-search case below writes, on the device under test.</summary>
 		private const string TextSearchTableName = "TextSearchTest";
 
