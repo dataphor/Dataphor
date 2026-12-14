@@ -1,10 +1,10 @@
-description: When the engine looks up a single row by a table's key, it builds the search value from the order the rows are known to arrive in rather than from the key it was asked to look up. Today those are always the same thing, so nothing goes wrong; the moment they are not, the lookup stops with an internal error naming nothing.
+description: When the engine looks up a single row by a table's key, it builds the search value from the order the rows are known to arrive in rather than from the key it was asked to look up. Where those are not the same thing the lookup stops with an internal error naming nothing, which a table held in memory with an unchecked uniqueness rule runs into on any lookup by that rule's columns.
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
 files: src/engine/DAE/Runtime.Instructions/RestrictNode.cs, src/engine/DAE/Runtime.Data/RestrictTables.cs, src/engine/DAE/Runtime.Data/RowTreeScan.cs
 repro: verified
 severity: wrong-result
-likelihood: contrived
-tradeoffs: Nothing in the product reaches this today and no D4 anyone can write reaches it either, so the fix buys no behaviour a user can see now - it only removes a constraint the rest of the engine has to keep honouring, and the engine's own planner is a place where a wrong change is expensive.
+likelihood: unusual
+tradeoffs: The one D4 shape that reaches this is a table in the in-memory device with an unenforced key, which is an unusual declaration, so the fix buys little behaviour a user can see - and the engine's own planner is a place where a wrong change is expensive.
 ----
 ## What the code assumes
 
@@ -38,3 +38,24 @@ The seek should be built from the key it was asked to seek by, not from what the
 - `Order` can go on being the source's own claim: the result of a seek is at most one row, so the order it claims is only what a consumer above it may rely on.
 
 Done means the shape above cannot throw. Whoever takes this should expect the cheapest honest test to be a C# one over `RestrictNode` rather than a D4 script, because no D4 reaches the shape - and should say so rather than inventing a D4 reproduction. One alternative worth weighing first: make `EnsureSearchableNode` insist that the claimed order be the seek order exactly, so the shape never arrives. That is a smaller change and a worse one - it would make the engine re-order results it can already seek in, and the memory device's shortest-path rule exists so that the claim is tight rather than so that the planner is protected.
+
+## An arm reached from plain D4, measured 2026-12-14
+
+**The claim above that "the shape is unreachable from D4 today" is wrong**, and the counter-example needs no `DAE.IsClustered` tag, no duplicate data and no C#: a table on the in-memory device with an **unenforced** key cannot be restricted by that key's columns at all.
+
+```
+create table PR in System.Temp { A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = "false" } };
+insert table { row { 1 A, 10 U } } into PR;
+insert table { row { 2 A, 20 U } } into PR;
+Count(PR where U = 10)   -- Index was outside the bounds of the array
+```
+
+Measured at `06463dc4` through an in-process engine with no database server (`dataphor d4 run --in-process` over a copied library folder), and again at `de953a12` with only that commit's engine built, so it is not the doing of `bug-sorting-by-an-unenforced-key-column-fails`. It fails with the promise **kept** - the two `U` values above are distinct - and on an empty table, because it is a compile-time failure, not a data-dependent one.
+
+The composition is exactly the one this ticket describes. `U` is a key, so the restriction is seekable; the source claims the clustering key's order `{ A }`, which does not lead with `U`, so `Compiler.EnsureSearchableNode` inserts an ordered read by `{ U }`; `Compiler.IsOrderUnique` does not count an unenforced key as making an order unique, so `EnsureOrderUnique` completes that order to `{ U, A }`; and the source then claims two columns where one condition exists. `Count(PR where A = 1)` succeeds beside it, because `{ A }` is the clustering key and needs no re-ordering.
+
+Two things follow. The failure is **not** reachable on a catalog table (`Count(TableVars where Name = 'System.TableVars')` answers 1, measured the same day) even though every catalog key is unenforced, because the catalog device answers the restriction itself and the engine never plans the seek - so the device-supported path hides this everywhere except the in-memory device and the buffers a sort or a union materializes into. And fixing this ticket leaves a second question behind rather than closing the shape: a seek by an unenforced key returns at most one row, which is right or wrong according to what `DAE.Enforced = "false"` promises, and that is `decide-what-an-unchecked-uniqueness-rule-promises` in `tickets/blocked/`, not this ticket. Fix the lookup here regardless - it is wrong under either answer.
+
+This also means the cheapest honest test is no longer only a C# one over `RestrictNode`: the shape above is a D4 reproduction, and `Orders.d4` is where it belongs, beside the two unenforced-key tables already there.
+
+Appended from the fix stage of `bug-a-clustering-key-may-be-one-two-rows-can-share`, which met it while measuring a candidate for that ticket.
