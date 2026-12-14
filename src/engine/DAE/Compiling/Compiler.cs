@@ -5802,22 +5802,6 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return null;
 		}
 		
-		/// <summary>True if a previous compilation of this same statement generated a representation of the given name into it.</summary>
-		/// <remarks>
-		/// Compiling a create scalar type statement with a like clause writes the representations it generates from the liked
-		/// type back into the statement, and a held create plan's statement is compiled afresh before it is executed again
-		/// (ServerProcess.RecompileStatementPlan), so the second compilation meets the first one's output. Without this it
-		/// would read the generated like representation's name as one the caller wrote and generate an As&lt;liked type&gt;
-		/// representation beside it, leaving the type with two system-provided representations and failing with
-		/// CompilerException 105236 - measured 2026-12-07 on a held "create type T like String" plan. A definition the caller
-		/// wrote carries IsGenerated false, nothing but that generation sets it, so a statement as parsed is unaffected.
-		/// </remarks>
-		private static bool HasGeneratedRepresentation(CreateScalarTypeStatement statement, string representationName)
-		{
-			int index = statement.Representations.IndexOf(representationName);
-			return (index >= 0) && statement.Representations[index].IsGenerated;
-		}
-		
 		//	ScalarTypes and metadata inheritance ->
 		//		A scalar type inherits meta data from each of its parent scalar types, in order of appearance in the definition list.
 		//		Inherited metadata may be changed at the descendent level, in which case it becomes owned (a copy is made
@@ -5860,6 +5844,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 					plan.PushCreationObject(node.ScalarType);
 					try
 					{
+						// Compiling must not change the statement it compiles: a held create plan compiles its statement afresh before
+						// each execution after the first (ServerProcess.RecompileStatementPlan), and a library's create script is replayed
+						// on a catalog rebuild. So the definitions a like clause copies from the liked type, and the conveyor a class
+						// type inherits from its parents, go into these working collections rather than into the statement: a second
+						// compilation that met the first one's copies in the statement would skip rebuilding them and create the new type
+						// out of the liked type as it stood then. Order matters and is preserved - a copied representation is inserted
+						// ahead of the caller's own, because the like representation has to be the new type's default representation.
+						RepresentationDefinitions representations = new RepresentationDefinitions();
+						representations.AddRange(localStatement.Representations);
+						ConstraintDefinitions constraints = new ConstraintDefinitions();
+						constraints.AddRange(localStatement.Constraints);
+						SpecialDefinitions specials = new SpecialDefinitions();
+						specials.AddRange(localStatement.Specials);
+						DefaultDefinition defaultDefinition = localStatement.Default;
+						ClassDefinition classDefinition = localStatement.ClassDefinition;
+
 						if (localStatement.ParentScalarTypes.Count > 0)
 							foreach (ScalarTypeNameDefinition parentScalarType in localStatement.ParentScalarTypes)
 							{
@@ -5891,7 +5891,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 							node.ScalarType.IsClassType = true;
 
 							// For class types, if there is no conveyor class specified, use the parent conveyor class.
-							if (localStatement.ClassDefinition == null)
+							if (classDefinition == null)
 							{
 								ClassDefinition parentClassDefinition = null;
 								foreach (Schema.ScalarType parentType in node.ScalarType.ParentTypes)
@@ -5906,7 +5906,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 								}
 
 								if (parentClassDefinition != null)
-									localStatement.ClassDefinition = (ClassDefinition)parentClassDefinition.Clone();
+									classDefinition = (ClassDefinition)parentClassDefinition.Clone();
 							}
 						}
 
@@ -5934,9 +5934,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 										{
 											representationDefinition = new RepresentationDefinition(String.Compare(representation.Name, Schema.Object.Unqualify(node.ScalarType.LikeType.Name)) == 0 ? Schema.Object.Unqualify(node.ScalarType.Name) : representation.Name);
 											representationDefinition.IsGenerated = true;
-											if (isLikeRepresentation && HasGeneratedRepresentation(localStatement, representationDefinition.RepresentationName))
-												hasLikeRepresentation = true;
-											if (!localStatement.Representations.Contains(representationDefinition.RepresentationName))
+											if (!representations.Contains(representationDefinition.RepresentationName))
 											{
 												if (isLikeRepresentation)
 													hasLikeRepresentation = true;
@@ -5952,7 +5950,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 													}
 													representationDefinition.Properties.Add(propertyDefinition);
 												}
-												localStatement.Representations.Insert(insertIndex, representationDefinition);
+												representations.Insert(insertIndex, representationDefinition);
 												insertIndex++;
 											}
 										}
@@ -5962,49 +5960,49 @@ namespace Alphora.Dataphor.DAE.Compiling
 								if (!hasLikeRepresentation)
 								{
 									string representationName = Schema.Object.Unqualify(node.ScalarType.Name);
-									if (localStatement.Representations.Contains(representationName))
+									if (representations.Contains(representationName))
 										representationName = String.Format("As{0}", Schema.Object.Unqualify(node.ScalarType.LikeType.Name)); 
 									representationDefinition = new RepresentationDefinition(representationName);
 									representationDefinition.IsGenerated = true;
-									if (!localStatement.Representations.Contains(representationDefinition.RepresentationName))
+									if (!representations.Contains(representationDefinition.RepresentationName))
 									{
 										representationDefinition.Properties.Add(new PropertyDefinition(representationDefinition.RepresentationName, new ScalarTypeSpecifier(node.ScalarType.LikeType.Name)));
-										localStatement.Representations.Insert(0, representationDefinition);
+										representations.Insert(0, representationDefinition);
 									}
 								}
 								
 								// Default
-								if ((node.ScalarType.LikeType.Default != null) && (localStatement.Default == null))
+								if ((node.ScalarType.LikeType.Default != null) && (defaultDefinition == null))
 								{
-									localStatement.Default = node.ScalarType.LikeType.Default.EmitDefinition(EmitMode.ForCopy);
+									defaultDefinition = node.ScalarType.LikeType.Default.EmitDefinition(EmitMode.ForCopy);
 									if (node.ScalarType.LikeType.Default.HasDependencies())
 										plan.AttachDependencies(node.ScalarType.LikeType.Default.Dependencies);
-									localStatement.Default.IsGenerated = true;
+									defaultDefinition.IsGenerated = true;
 								}
 									
 								// Constraints
 								foreach (Schema.ScalarTypeConstraint constraint in node.ScalarType.LikeType.Constraints)
 								{
-									if (!localStatement.Constraints.Contains(constraint.Name))
+									if (!constraints.Contains(constraint.Name))
 									{
 										ConstraintDefinition constraintDefinition = constraint.EmitDefinition(EmitMode.ForCopy);
 										if (constraint.HasDependencies())
 											plan.AttachDependencies(constraint.Dependencies);
 										constraintDefinition.IsGenerated = true;
-										localStatement.Constraints.Add(constraintDefinition);
+										constraints.Add(constraintDefinition);
 									}
 								}
 								
 								// Specials
 								foreach (Schema.Special special in node.ScalarType.LikeType.Specials)
 								{
-									if (!localStatement.Specials.Contains(special.Name))
+									if (!specials.Contains(special.Name))
 									{
 										SpecialDefinition specialDefinition = (SpecialDefinition)special.EmitStatement(EmitMode.ForCopy);
 										if (special.HasDependencies())
 											plan.AttachDependencies(special.Dependencies);
 										specialDefinition.IsGenerated = true;
-										localStatement.Specials.Add(specialDefinition);
+										specials.Add(specialDefinition);
 									}
 								}
 								
@@ -6015,28 +6013,28 @@ namespace Alphora.Dataphor.DAE.Compiling
 						
 						node.ScalarType.MergeMetaData(localStatement.MetaData);
 						
-						if (localStatement.ClassDefinition != null)
+						if (classDefinition != null)
 						{
 							if (!node.ScalarType.IsDefaultConveyor)
 								plan.CheckRight(Schema.RightNames.HostImplementation);
-							plan.CheckClassDependency(node.ScalarType.Library, localStatement.ClassDefinition);
-							Type type = plan.CreateType(localStatement.ClassDefinition);
+							plan.CheckClassDependency(node.ScalarType.Library, classDefinition);
+							Type type = plan.CreateType(classDefinition);
 							if (!type.IsSubclassOf(typeof(Conveyor)))
-								throw new CompilerException(CompilerException.Codes.ConveyorClassExpected, localStatement.ClassDefinition, type.AssemblyQualifiedName);
+								throw new CompilerException(CompilerException.Codes.ConveyorClassExpected, classDefinition, type.AssemblyQualifiedName);
 						}
 
-						node.ScalarType.ClassDefinition = localStatement.ClassDefinition;
+						node.ScalarType.ClassDefinition = classDefinition;
 						
 						Schema.Operator operatorValue;
 
 						// Host-Implemented representations
-						foreach (RepresentationDefinition representationDefinition in localStatement.Representations)
+						foreach (RepresentationDefinition representationDefinition in representations)
 							if (!representationDefinition.HasD4ImplementedComponents())
 								CompileRepresentation(plan, node.ScalarType, operators, representationDefinition);
 							
 						#if USETYPEINHERITANCE
 						// If this scalar type has no representations defined, but it is based on a single branch inheritance hierarchy leading to a system type, build a default representation
-						if (localStatement.Representations.Count == 0)
+						if (representations.Count == 0)
 							CompileDefaultRepresentation(APlan, node.ScalarType, operators);
 						#endif
 						
@@ -6135,17 +6133,17 @@ namespace Alphora.Dataphor.DAE.Compiling
 						try
 						{
 							// D4-Implemented representations
-							foreach (RepresentationDefinition representationDefinition in localStatement.Representations)
+							foreach (RepresentationDefinition representationDefinition in representations)
 								if (representationDefinition.HasD4ImplementedComponents())
 									CompileRepresentation(plan, node.ScalarType, operators, representationDefinition);
 
 							// Constraints
-							foreach (ConstraintDefinition constraint in localStatement.Constraints)
+							foreach (ConstraintDefinition constraint in constraints)
 								node.ScalarType.Constraints.Add(CompileScalarTypeConstraint(plan, node.ScalarType, constraint));
 
 							// Compile Special Definitions
 							Schema.Special special;
-							foreach (SpecialDefinition specialDefinition in localStatement.Specials)
+							foreach (SpecialDefinition specialDefinition in specials)
 							{
 								special = CompileSpecial(plan, node.ScalarType, specialDefinition);
 								node.ScalarType.Specials.Add(special);
@@ -6172,8 +6170,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 							}
 							
 							// Default
-							if (localStatement.Default != null)
-								node.ScalarType.Default = CompileScalarTypeDefault(plan, node.ScalarType, localStatement.Default);
+							if (defaultDefinition != null)
+								node.ScalarType.Default = CompileScalarTypeDefault(plan, node.ScalarType, defaultDefinition);
 
 							// TODO: Verify that the specials and default satisfy the constraints
 							

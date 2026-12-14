@@ -915,12 +915,13 @@ namespace Alphora.Dataphor.DAE.Server
 				// NOTE: this binds the execution's context and not the prepare's - the process locals, the session's current
 				// library, an open application transaction - which is what compiling the statement now means. So a session that
 				// calls System.SetLibrary between two executions of a held create plan builds into the library it has now.
-				// NOTE: compiling writes into the statement it compiles at a few sites - a metadata tag the compiler computes,
-				// an indexer expression's resolved by-clause, a class type's inherited conveyor - and each one found writes back
-				// a value the next compilation computes the same way, so compiling one statement twice yields the same program
-				// (measured for metadata tags on 2026-11-25). A compiler change that wrote something a recompilation read
-				// differently would make a re-executed plan diverge in silence; the answer then is to compile from a copy of
-				// the statement, which needs a deep clone of the D4 syntax tree, and there is none.
+				// NOTE: compiling writes into the statement it compiles at two sites - a metadata tag the compiler computes and
+				// an indexer expression's resolved by-clause - and each one found writes back a value the next compilation computes
+				// the same way, so compiling one statement twice yields the same program (measured for metadata tags on 2026-11-25).
+				// A class type's inherited conveyor was a third until bug-create-type-like-copies-a-stale-picture-of-the-type-it-copies:
+				// Compiler.CompileCreateScalarTypeStatement now writes nothing into the statement at all. A compiler change that wrote
+				// something a recompilation read differently would make a re-executed plan diverge in silence; the answer then is to
+				// compile from a copy of the statement, which needs a deep clone of the D4 syntax tree, and there is none.
 				Compile(plan, program, serverPlan.SourceStatement, paramsValue, false, serverPlan.SourceContext);
 				plan.CheckCompiled();
 				abandonedPlan = serverPlan.SwapCompilation(plan, program);

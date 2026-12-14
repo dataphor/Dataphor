@@ -171,13 +171,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// The reproduction of a defect this fix's review found. Compiling a create scalar type statement with a like clause
-		/// writes the representations it generates from the liked type back into the statement, and without
-		/// <c>Compiler.HasGeneratedRepresentation</c> the second compilation read the generated like representation's name as
-		/// one the caller had written and generated an <c>As&lt;liked type&gt;</c> representation beside it, leaving the type
-		/// with two system-provided representations: the execution failed with <c>CompilerException</c> 105236 rather than
-		/// creating the type. This arm reaches it on the plan's *first* execution; K46's reaches it on a later one
-		/// (<c>PreparedPlanRecompileTest</c> is that fixture, and the same fix covers it). The emitted create script is the
-		/// instrument rather than the absence of an error, because the type also has to be the one a direct execution builds.
+		/// used to write the representations it generates from the liked type back into the statement, so the second
+		/// compilation read the generated like representation's name as one the caller had written and generated an
+		/// <c>As&lt;liked type&gt;</c> representation beside it, leaving the type with two system-provided representations:
+		/// the execution failed with <c>CompilerException</c> 105236 rather than creating the type. Compiling such a statement
+		/// now writes nothing into it at all, so a later compilation has no earlier output to meet
+		/// (<c>Compiler.CompileCreateScalarTypeStatement</c>). This arm reaches it on the plan's *first* execution; K46's
+		/// reaches it on a later one (<c>PreparedPlanRecompileTest</c> is that fixture, and the same fix covers it). The
+		/// emitted create script is the instrument rather than the absence of an error, because the type also has to be the
+		/// one a direct execution builds.
 		/// </remarks>
 		[Test]
 		public void TestAHeldCreateTypePlanBuildsTheTypeItsStatementDescribes()
@@ -198,6 +200,48 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				ExecuteScript(statement);
 
 				Assert.That(fromTheRecompilation, Is.EqualTo(Script(type)));
+			}
+			finally
+			{
+				Process.UnprepareStatement(plan);
+			}
+		}
+
+		/// <summary>
+		/// A held <c>create type ... like</c> plan builds the new type out of the liked type as it stands when the plan runs,
+		/// not as it stood when the plan was prepared.
+		/// </summary>
+		/// <remarks>
+		/// A like clause copies what the liked type has - its representations, its default, its constraints, its specials, and
+		/// for a class type the conveyor its parents supply - and the compiler used to write those copies into the statement it
+		/// was compiling, each behind a guard asking whether the statement already had one of that name. So a second
+		/// compilation found the first one's copies and skipped rebuilding them, and built the new type out of the liked type
+		/// as it had been at the first compilation, with no error to say so. A constraint is the arm whose before and after are
+		/// legible in one script; every other arm is the same change, and the case above fails loudly if a second generated
+		/// representation ever appears again.
+		/// </remarks>
+		[Test]
+		public void TestAHeldCreateTypePlanCopiesTheLikedTypeAsItStandsNow()
+		{
+			string parent = Unique("HPLikeParent"), child = Unique("HPLikeChild");
+			ExecuteScript(String.Format("create type {0} like String {{ constraint Len Length(value) <= 5 }};", parent));
+
+			IServerStatementPlan plan = Process.PrepareStatement(String.Format("create type {0} like {1};", child, parent), null);
+			try
+			{
+				plan.Execute(null);
+				string first = Script(child);
+				Assert.That(first, Does.Contain("<= 5"), first);
+
+				// The liked type's constraint is rewritten, and the type the plan made is taken away, between the two executions.
+				ExecuteScript(String.Format("alter type {0} {{ alter constraint Len Length(value) <= 3 }};", parent));
+				ExecuteScript(String.Format("drop type {0};", child));
+
+				plan.Execute(null);
+
+				string second = Script(child);
+				Assert.That(second, Does.Contain("<= 3"), second);
+				Assert.That(second, Does.Not.Contain("<= 5"), second);
 			}
 			finally
 			{

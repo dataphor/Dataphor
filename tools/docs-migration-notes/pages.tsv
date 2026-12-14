@@ -36,6 +36,7 @@ docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d4502b494c
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	8bb1ade126ce	A statement plan the caller compiled once with
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	d691c4cb8711	A query plan an application prepared once with
 docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	e5456c484c61	An `alter device` statement that creates an operator
+docs/migration-notes/d4-language/prepared-plans-and-the-plan-cache.md	9c09dbdc90b8	A `create type ... like` statement compiled more
 docs/migration-notes/d4-language/tables-in-memory.md	a584613da971	An `insert`, `update` or `delete` whose target narrows
 docs/migration-notes/d4-language/tables-in-memory.md	98067c1cc4bd	Reading a table on the in-memory device (`System.Temp`,
 docs/migration-notes/d4-language/tables-in-memory.md	1871dd00c7c9	A table on the in-memory device (`System.Temp`, or
