@@ -257,6 +257,23 @@ end;
 
 drop table TestClusteredOrderNotUnique;
 
+// A key that is both sparse and clustered. A sparse key permits any number of rows with a nil in one of its columns, so it
+// cannot be the key the clustered tree holding the rows is keyed on - the clustering key is the other, non-sparse key, and
+// the tag still gives the physical ordering, the tree being keyed on the sparse key's columns followed by that key's. The
+// clustering key used to be the tagged sparse key itself, and the second row below with a nil A was then refused with the
+// tree's own "Duplicate key violation" although the sparse key is exactly the declaration that permits it.
+create table TestClusteredSparseKey in System.Temp { A : Integer nil, B : Integer, key { A } tags { DAE.IsSparse = "true", DAE.IsClustered = "true" }, key { B } };
+
+insert table { row { nil as Integer A, 1 B } } into TestClusteredSparseKey;
+insert table { row { nil as Integer A, 2 B } } into TestClusteredSparseKey;
+
+CheckCount('TestClusteredSparseKey', 2);
+CheckCount('TestClusteredSparseKey where B = 2', 1);
+
+TestSearchable('TestClusteredSparseKey order by { B }', 'TestClusteredSparseKey browse by { B }');
+
+drop table TestClusteredSparseKey;
+
 // A clustered declared order that sorts a clustering key column under a comparison other than the default. Appending the
 // clustering key to it would give the access path two columns of one name, which a row type collapses into one, and
 // leaving it out would give a key two rows can still share - so there is no tree for such an order: the clustered tree is

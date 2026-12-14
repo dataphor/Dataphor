@@ -213,15 +213,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// FindClusteringKey raises rather than answering null, and a table variable built at run time need not have a key at
 		/// all: the private buffer a sort materializes into carries the order and nothing else (SortTableBase.InternalOpen).
 		/// Nothing is appended for such a table, which is sound because the compiler has already made that order unique over
-		/// the rows the buffer will hold (Compiler.EnsureOrderUnique). A table variable with keys of which none is either
-		/// non-sparse or tagged DAE.IsClustered has no clustering key either, but no such table can be created - the engine
-		/// refuses one with the same error FindClusteringKey raises - so this does not answer for that shape.
+		/// the rows the buffer will hold (Compiler.EnsureOrderUnique). A table variable all of whose keys are sparse has no
+		/// clustering key either, but no such table can be created - the engine refuses one with the same error
+		/// FindClusteringKey raises, the DAE.IsClustered tag no longer exempting a sparse key from that - so this does not
+		/// answer for that shape.
 		/// </remarks>
-		// NOTE: FindClusteringKey can name a key that does not tell two rows apart - an unenforced one, and a sparse one
-		// where the DAE.IsClustered tag names it - and the clustered tree built on the answer then refuses a second row the
-		// key was meant to permit, with the tree's own "Duplicate key violation". Measured, and filed with the two other
-		// shapes it reaches as bug-a-clustering-key-may-be-one-two-rows-can-share; the condition belongs in
-		// FindClusteringKey, which Compiler.EnsureOrderUnique reads for the same purpose.
+		// NOTE: FindClusteringKey can still name an unenforced key, which does not tell two rows apart either, and the
+		// clustered tree built on the answer then refuses a second row with the tree's own "Duplicate key violation".
+		// Narrowing the same condition to unenforced keys is not available: SystemCatalog.d4 declares every key of every
+		// catalog table DAE.Enforced = "False" and relies on each identifying a row, so an engine that skipped them refuses
+		// its own catalog. What the tag promises about duplicate values is a decision for a human, measured and filed as
+		// decide-what-an-unchecked-uniqueness-rule-promises.
 		private static Schema.Order ClusteringKeyOrder(IValueManager manager, Schema.TableVar tableVar)
 		{
 			return tableVar.Keys.Count == 0 ? null : manager.OrderFromKey(manager.FindClusteringKey(tableVar));

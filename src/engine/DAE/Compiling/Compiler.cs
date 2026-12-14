@@ -3483,12 +3483,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return FindKey(plan, tableVar, keyDefinition.Columns);
 		}
 		
+		/// <summary>The key the table variable's rows are physically kept in: the key tagged DAE.IsClustered, or failing that the
+		/// smallest key that is not sparse.</summary>
+		/// <remarks>
+		/// A sparse key is never the answer, tagged or not. It permits any number of rows with a nil in one of its columns, so it
+		/// does not tell two of them apart, and every consumer of this treats the answer as a key that does - the in-memory device
+		/// keys the tree holding the rows on it, and Compiler.EnsureOrderUnique completes a partial order with it. Tagging a sparse
+		/// key does not give up its physical ordering: FindClusteringOrder goes on answering that key, so the clustered tree is
+		/// keyed on it completed with the clustering key this answers (NativeTable.AccessPaths) and the rows are still kept in the
+		/// tagged order - the same shape a tagged declared order that two rows can share already takes.
+		/// </remarks>
 		public static Schema.Key FindClusteringKey(Plan plan, Schema.TableVar tableVar)
 		{
 			Schema.Key minimumKey = null;
 			foreach (Schema.Key key in tableVar.Keys)
 			{
-				if (Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
+				if (!key.IsSparse && Convert.ToBoolean(MetaData.GetTag(key.MetaData, "DAE.IsClustered", "false")))
 					return key;
 				
 				if (!key.IsSparse)
