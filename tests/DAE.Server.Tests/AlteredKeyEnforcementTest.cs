@@ -157,6 +157,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// The same, written with the deprecated spelling of the tag. The engine reads only the current spelling when it works out
+		/// which key the rows are kept in, and translates the deprecated one where a key is compiled - so a statement writing the
+		/// deprecated spelling moved the clustering only at the next server start, by which time nothing was left to record what the
+		/// move costs.
+		/// </summary>
+		[Test]
+		public void ClusteringAKeyWithTheDeprecatedTagRecordsItToo()
+		{
+			Declare("ClusterOldAltered", "{ A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = \"false\" } }");
+			Declare("ClusterOldDeclared", "{ A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = \"false\", DAE.IsClustered = \"true\" } }");
+			_instance.ExecuteScript("alter table ClusterOldAltered { alter key { U } alter tags { create Storage.IsClustered = \"true\" } };");
+
+			AssertTheSameDependenciesAs("ClusterOldAltered", "ClusterOldDeclared");
+			AssertItLoadsAfterARestart("ClusterOldAltered");
+		}
+
+		/// <summary>
 		/// Dropping a key and creating it again records what the created key needs. This is the route the defect's own fix
 		/// ticket offered as the workaround for switching a check on, and it did not work either - which is why refusing the
 		/// alter statement would not have been an answer on its own.

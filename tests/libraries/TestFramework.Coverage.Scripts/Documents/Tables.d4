@@ -212,6 +212,52 @@ end;
 
 drop table TestAlterKeyUnenforced;
 
+// alter table alter key: a sparse key made strict stops ignoring the rows with no value in its columns, in this same server
+create table TestAlterKeySparse { ID : Integer, Name : String { nil }, key { ID }, key { Name } tags { DAE.IsSparse = "true" } };
+
+insert table { row { 1 ID, nil Name }, row { 2 ID, nil Name } } into TestAlterKeySparse;
+
+// making it strict over two rows that share the nil is refused, as making it strict at creation would have been
+begin
+	var LErrorHit := false;
+	try
+		alter table TestAlterKeySparse { alter key { Name } alter tags { alter DAE.IsSparse = "false" } };
+	except
+		LErrorHit := true;
+	end;
+	if not(LErrorHit) then
+		raise Error('Making a sparse key strict over two rows sharing its nil was allowed.');
+end;
+
+delete TestAlterKeySparse where ID = 2;
+
+alter table TestAlterKeySparse { alter key { Name } alter tags { alter DAE.IsSparse = "false" } };
+
+// and the strict key is policed at once: a second row with no Name is now refused
+begin
+	var LErrorHit := false;
+	try
+		insert row { 3 ID, nil Name } into TestAlterKeySparse;
+	except
+		LErrorHit := true;
+	end;
+	if not(LErrorHit) then
+		raise Error('A second row with no Name was allowed after the key was made strict.');
+end;
+
+drop table TestAlterKeySparse;
+
+// alter table alter key: a table's only uniqueness rule can be switched on. Checking the rows against it takes the rule out of
+// the table, and taking out the only one leaves a table the check's own read cannot be planned against, so the statement below
+// failed with "Unable to determine a clustering order" - the ordinary shape of a table whose device polices its own rule.
+create table TestAlterKeyOnlyKey { ID : Integer, Name : String, key { ID } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 ID, 'Joe' Name } } into TestAlterKeyOnlyKey;
+
+alter table TestAlterKeyOnlyKey { alter key { ID } alter tags { alter DAE.Enforced = "true" } };
+
+drop table TestAlterKeyOnlyKey;
+
 //* Test table selector
 create table TestSelector { ID : Integer, key { ID } };
 

@@ -1294,6 +1294,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		/// <summary>Records whatever the statement's compilations attached to the table, so that a rollback leaves its dependency
 		/// list as the statement found it.</summary>
+		/// <remarks>
+		/// NOTE: called once the statement has finished, so a statement refused part-way through - <see cref="ValidateKeyOverExistingRows"/>
+		/// is what refuses - leaves what its earlier compilations attached recorded against the table with nothing to take it off
+		/// again. The same residue the NOTE in <see cref="ReDeriveKeys"/> describes, and harmless for the same reason: add-only
+		/// cannot lose a dependency the stored definition needs, which is the failure that matters.
+		/// </remarks>
 		protected static void RecordDependencyChange(Program program, Schema.TableVar tableVar, Schema.ObjectList originalDependencies)
 		{
 			// The list is only ever added to here, so a count that has not moved is a list that has not moved.
@@ -1345,6 +1351,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// compiles no constraint for one, so there is nothing of it to put in step here either.
 				if (key.IsInherited)
 					continue;
+
+				// DAE.IsClustered beside the two below, because which key the rows are kept in is read from the tag every time
+				// (Compiler.FindClusteringOrder) and the deprecated spelling is not read at all: measured 2026-12-14, alter key
+				// ... alter tags { create Storage.IsClustered = "true" } left the table unreadable from the next server start -
+				// "Unable to resolve operator reference \"iOrder\"" - because clustering moved only once the next start translated
+				// the tag, by which time nothing recompiled the key constraints the move needs. An order carrying the deprecated
+				// spelling needs nothing: measured the same way, a table whose declared order is tagged that way loads either way.
+				Compiler.ProcessIsClusteredTag(plan, key.MetaData);
 
 				// Compiler.GetEnforced and GetIsSparse rather than a plain read of the tag, because they also translate the
 				// deprecated Storage.Enforced and Storage.IsSparse spellings - which an alter statement can have just written -
@@ -1424,13 +1438,29 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// and refuses the statement - naming the table and the key - where they break it.</summary>
 		/// <remarks>
 		/// <para>
-		/// The key leaves the table variable for the length of the check and goes back at the position it held. The check is
+		/// The key leaves the table variable for the length of the check and goes back at the position it held, where the table
+		/// has another key the engine can keep its rows in - <see cref="HasAnotherNonSparseKey"/> is where it does not. The check is
 		/// Count(T over { the key's columns }) = Count(T), and a projection onto the columns of a key the table variable claims
 		/// is read as one result row per source row whatever the storage holds - so with the key in place the check cannot see a
 		/// duplicate at all. Measured 2026-12-14 over two rows sharing a value: 2 against 2 with the key in place, 1 against 2
 		/// with it out. alter table ... create key is honest for exactly this reason, its key not being part of the table yet,
 		/// and taking the key out is what makes switching a check on the same question as creating it. The finally is what the
 		/// rollback of this needs: nothing else records the removal, because nothing else may see it.
+		/// </para>
+		/// <para>
+		/// NOTE: accepted tradeoff - another session compiling against this table while the check runs sees one key fewer, and the
+		/// removal is not a logged instruction, so nothing but the finally puts it back. Weighed and kept: DDL and in-flight plans
+		/// are unguarded against each other throughout this file - every AcquireCatalogLock call in Compiler.cs is commented out, as
+		/// DDLNode.InternalBeforeExecute's own NOTE records - and one alter statement already leaves the table without a key between
+		/// its DropKeys and its CreateKeys. Revisit with whatever introduces catalog locking, which would own this window too.
+		/// </para>
+		/// <para>
+		/// NOTE: where the key being policed is the one the rows are kept in, the removal moves the physical ordering for the length
+		/// of the check, so the read could in principle be planned against an access path the device does not keep. Measured
+		/// 2026-12-14 on the in-memory device and not reachable there: it keys the clustered tree on the clustering key whether or
+		/// not the engine polices it, so the two rows that would exercise the moved path cannot be inserted in the first place - they
+		/// are refused with Internal Index Error: "Duplicate key violation." A SQL device keeps no unique index for an unpoliced key
+		/// and so can hold them; if one ever shows this, the check needs the ordering pinned rather than left to re-derive.
 		/// </para>
 		/// <para>
 		/// The stand-in key carries the sparseness the key is about to have rather than the one it has, so that a key becoming
@@ -1446,15 +1476,54 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				standIn.Columns.Add(column);
 			standIn.IsSparse = isSparse;
 
-			tableVar.Keys.RemoveAt(index);
+			// Only where the table has another key the engine can keep its rows in - see HasAnotherNonSparseKey.
+			bool takeTheKeyOut = HasAnotherNonSparseKey(tableVar, index);
+			if (takeTheKeyOut)
+				tableVar.Keys.RemoveAt(index);
 			try
 			{
 				Compiler.CompileCatalogConstraintForKey(plan, tableVar, standIn).Validate(program);
 			}
 			finally
 			{
-				tableVar.Keys.Insert(index, key);
+				if (takeTheKeyOut)
+					tableVar.Keys.Insert(index, key);
 			}
+		}
+		
+		/// <summary>Whether the table variable has a non-sparse key other than the one at <paramref name="index"/> - which is what
+		/// decides whether that key can be taken out for the length of the row check.</summary>
+		/// <remarks>
+		/// <para>
+		/// Taking out the table's only non-sparse key leaves a table variable no plan can read: the check's projection has to tell
+		/// its own rows apart, and the order that needs is completed from the clustering key (Compiler.EnsureOrderUnique), which a
+		/// table variable with no non-sparse key does not have. Measured 2026-12-14 with the key taken out regardless, over a table
+		/// of one key tagged DAE.Enforced = "false" - the ordinary shape of a table whose device polices its own key, and the shape
+		/// of Frontend.DocumentTypes - switching the check on failed with "Unable to determine a clustering order for table variable
+		/// &lt;intermediate result&gt; because it has no non-sparse keys defined", over no rows at all.
+		/// </para>
+		/// <para>
+		/// Leaving it in makes the check blind, as the remarks above describe, and that is sound for exactly this case: the key the
+		/// rows are physically kept in is read from the key set whether or not the engine polices it (Compiler.FindClusteringKey),
+		/// so a table whose only non-sparse key is this one has its rows kept in that key and its storage refuses a duplicate of its
+		/// own accord. Measured the same day, two rows sharing A over create table T { A : Integer, B : Integer, key { A } tags
+		/// { DAE.Enforced = "false" } } are refused on insert with Internal Index Error: "Duplicate key violation.". A SQL device
+		/// keeps no unique index for an unpoliced key and so can hold such rows, which leaves the check passing over data that
+		/// breaks the key - the state a key declared that way from the start already leaves, and unmeasured here, no SQL device
+		/// having been exercised by this work.
+		/// </para>
+		/// <para>
+		/// A cover key over the table's other columns was tried in place of this and does not work: the check's read is then planned
+		/// against an order over those columns, and the in-memory device refused it with Table "General.T" keeps no access path that
+		/// can be read in order { A asc include nil, B asc include nil }.
+		/// </para>
+		/// </remarks>
+		private static bool HasAnotherNonSparseKey(Schema.TableVar tableVar, int index)
+		{
+			for (int keyIndex = 0; keyIndex < tableVar.Keys.Count; keyIndex++)
+				if ((keyIndex != index) && !tableVar.Keys[keyIndex].IsSparse)
+					return true;
+			return false;
 		}
 		
 		protected void DropConstraints(Plan plan, Program program, Schema.TableVar tableVar, DropConstraintDefinitions dropConstraints)
