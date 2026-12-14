@@ -59,9 +59,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// the premise the <see cref="NeedsADatabaseServer"/> entries rest on.
 		/// </summary>
 		/// <remarks>
-		/// PGSQLDevice is named although no sample requires it and the build does not assemble it yet (device-pgsql-port):
-		/// when it arrives, a sample requiring it needs a database server for the same reason, and a closure naming a
-		/// library the layout has no folder for fails its case with that message rather than silently passing.
+		/// PGSQLDevice is named although no sample requires it: a sample that comes to require it needs a database server
+		/// for the same reason. The build has assembled it into the layout since device-pgsql-port, so a closure reaching
+		/// it finds its folder; a closure naming a library the layout has no folder for fails its case with that message
+		/// rather than silently passing.
 		/// </remarks>
 		private static readonly string[] SqlDeviceLibraries = ["MSSQLDevice", "PGSQLDevice"];
 

@@ -156,7 +156,8 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [Keys](migration-notes/d4-language/keys.md): what identifies a row of a table, and how the engine treats a key the application told it not to check.
   - [D4 transactions and rights](migration-notes/d4-transactions.md): transactions, application transactions, isolation levels, rights, ownership.
   - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
-  - [Catalog and libraries](migration-notes/catalog-and-libraries.md): the catalog store, `.d4l` descriptors, library registration and upgrade, library assemblies.
+  - [Catalog and libraries](migration-notes/catalog-and-libraries.md): `.d4l` descriptors, library registration and upgrade, library assemblies.
+    - [The catalog store](migration-notes/catalog-and-libraries/the-catalog-store.md): where a server keeps its catalog - the embedded store, the SQL Server and PostgreSQL stores, and the store's write lock.
   - [Devices and connections](migration-notes/devices-and-connections.md): the SQL Server, PostgreSQL and ODBC devices, the parked ones, what reaches a back end differently.
     - [Operators pushed into a device](migration-notes/devices-and-connections/operators-pushed-into-a-device.md): what a D4 operator answers when the expression holding it is pushed into a SQL device rather than evaluated by the engine.
     - [Values rendered as text](migration-notes/devices-and-connections/values-rendered-as-text.md): what text a SQL device gives back for a value when the expression that renders it is pushed into the device.

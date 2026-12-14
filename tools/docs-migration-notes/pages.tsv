@@ -69,13 +69,9 @@ docs/migration-notes/d4-values.md	830d4b1e4259	An error raised inside a cursor o
 docs/migration-notes/d4-values.md	1b15e98209fc	`Distinct` over a list - `AList.Distinct()` - now removes the
 docs/migration-notes/d4-values.md	52f460784b79	A `foreach` loop whose body is a single
 docs/migration-notes/d4-values.md	c4b049e76fe2	A `case` statement whose branch body is a single
-docs/migration-notes/catalog-and-libraries.md	50ad09fa7120	The embedded catalog store is SQLite; SQL Server
-docs/migration-notes/catalog-and-libraries.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
-docs/migration-notes/catalog-and-libraries.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
 docs/migration-notes/catalog-and-libraries.md	6543ac104c22	The `PGSQLConnection` library is built and shipped again,
 docs/migration-notes/catalog-and-libraries.md	23495360e85f	The `TestFramework` test library no longer requires `MSSQLDevice`
 docs/migration-notes/catalog-and-libraries.md	56d432b6ae6b	No test library creates a SQL Server device
-docs/migration-notes/catalog-and-libraries.md	ce5fcb570327	A transaction holds the catalog store's write lock
 docs/migration-notes/catalog-and-libraries.md	da2f659d74f4	The D4 `System` library is version 4.0.0.0 (it
 docs/migration-notes/catalog-and-libraries.md	ad111829829b	A library's assembly gets its private managed and
 docs/migration-notes/catalog-and-libraries.md	7ec47f10e21a	`DropLibrary` - and a `delete` against the `System.Libraries`
@@ -348,3 +344,8 @@ docs/migration-notes/d4-language/tables-in-memory.md	125de586df46	A table on the
 docs/migration-notes/d4-language/keys.md	a724d0cb8c41	A table created by `create table ... from`
 docs/migration-notes/d4-language/keys.md	5fb1cbeb167e	A `key` clause tagged `DAE.Enforced = "false"` -
 docs/migration-notes/d4-language/keys.md	a49b68ee054f	`KeyColumns` identifies its result by `{ Key_ID,
+docs/migration-notes/catalog-and-libraries/the-catalog-store.md	50ad09fa7120	The embedded catalog store is SQLite; SQL Server
+docs/migration-notes/catalog-and-libraries/the-catalog-store.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
+docs/migration-notes/catalog-and-libraries/the-catalog-store.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
+docs/migration-notes/catalog-and-libraries/the-catalog-store.md	ce5fcb570327	A transaction holds the catalog store's write lock
+docs/migration-notes/catalog-and-libraries.md	0e6dd2ead65b	The `TestFramework` and `TestFramework.StressTest` test libraries register on
