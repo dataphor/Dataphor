@@ -36,8 +36,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// <para>
 	/// The discovery rule and the requisite-closure walk are in CorpusLibrary, which knows nothing about samples, this
-	/// repository or NUnit: the WS13 work item compat-corpus-harness points the same two at a corpus directory outside
-	/// this repository, and that is the whole of what this pass owes it.
+	/// repository or NUnit. The bookkeeping this pass wraps around them - the checks that hold its lists against the tree,
+	/// and the judgement that holds a recorded failure to its record - is shared with LibraryRegistrationCorpusTest through
+	/// CorpusExceptionLists, whose layout check is the one piece of it that is about this repository. The WS13 work item
+	/// compat-corpus-harness points all of it at a corpus directory outside this repository, and that is the whole of what
+	/// this pass owes it.
 	/// </para>
 	/// </remarks>
 	// Not [Parallelizable]: each case starts a server, and two engines in one process share the engine's static state
@@ -135,12 +138,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 		};
 
-		/// <summary>The three lists above, for the assertions that hold each of them against the tree.</summary>
-		private static IEnumerable<(string Name, ICollection<string> Samples)> Lists()
+		/// <summary>The three lists above with the shared bookkeeping that holds each of them against the tree.</summary>
+		private static CorpusExceptionLists Lists()
 		{
-			yield return (nameof(NeedsADatabaseServer), NeedsADatabaseServer.Keys);
-			yield return (nameof(DefinesNoTableVariable), DefinesNoTableVariable.Keys);
-			yield return (nameof(NotInTheRuntimeLayout), NotInTheRuntimeLayout.Keys);
+			return new CorpusExceptionLists
+			(
+				"sample",
+				"samples",
+				String.Format("\"{0}\"", SamplesDirectory),
+				DiscoveredSamples(),
+				new CorpusExceptionList(nameof(NeedsADatabaseServer), NeedsADatabaseServer.Keys),
+				new CorpusExceptionList(nameof(DefinesNoTableVariable), DefinesNoTableVariable.Keys),
+				new CorpusExceptionList(nameof(NotInTheRuntimeLayout), NotInTheRuntimeLayout.Keys)
+			);
 		}
 
 		/// <summary>The repository's samples/ folder, which is this pass's corpus root.</summary>
@@ -227,11 +237,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				}
 			}
 
-			if (error == null)
-				Assert.Fail(String.Format("{0} now registers against the server {1} names, so its {2} entry has to go and it becomes an ordinary case.", sample.Name, TestEnvironment.MSSQLVariable, nameof(NeedsADatabaseServer)));
-			if (!error.Contains(entry.FailsWith, StringComparison.Ordinal))
-				Assert.Fail(String.Format("{0}: expected its registration to fail with an error containing \"{1}\", but it failed with: {2}", sample.Name, entry.FailsWith, error));
-			Assert.Warn(String.Format("{0} {1} It was attempted and failed as recorded: {2}", sample.Name, entry.Reason, error));
+			CorpusExceptionLists.HoldTheFailureToItsRecord
+			(
+				sample.Name,
+				nameof(NeedsADatabaseServer),
+				String.Format("registers against the server {0} names", TestEnvironment.MSSQLVariable),
+				entry,
+				error
+			);
 		}
 
 		/// <summary>
@@ -386,53 +399,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void EverySampleIsAccountedFor()
 		{
-			List<string> samples = DiscoveredSamples().Select(sample => sample.Name).ToList();
-			HashSet<string> discovered = new HashSet<string>(samples, StringComparer.OrdinalIgnoreCase);
+			CorpusExceptionLists lists = Lists();
 
 			Assert.Multiple(() =>
 			{
-				foreach ((string listName, ICollection<string> entries) in Lists())
-					Assert.That
-					(
-						entries.Where(name => !discovered.Contains(name)),
-						Is.Empty,
-						String.Format("These {0} entries name no library folder under \"{1}\". Delete the entry, or find out what became of the sample.", listName, SamplesDirectory)
-					);
+				lists.CheckEveryEntryNamesOneOfThem();
+				lists.CheckNoneIsInTwoLists();
+				lists.CheckTheLayoutListAgreesWithTheLayout(nameof(NotInTheRuntimeLayout));
 
 				Assert.That
 				(
-					samples.Where(name => Lists().Count(list => list.Samples.Contains(name)) > 1),
-					Is.Empty,
-					"These samples are in more than one of the three lists; each sample has one reason, and the case reads the lists in order."
-				);
-
-				Assert.That
-				(
-					NotInTheRuntimeLayout.Keys.Where(LayoutHasTheLibrary),
-					Is.Empty,
-					String.Format("The runtime layout now has a library folder for these samples, so they are ordinary cases: delete their {0} entries.", nameof(NotInTheRuntimeLayout))
-				);
-
-				Assert.That
-				(
-					samples.Where(name => !LayoutHasTheLibrary(name) && !NotInTheRuntimeLayout.ContainsKey(name)),
-					Is.Empty,
-					String.Format("The runtime layout has no library folder for these samples and nothing says why. Add the library to tools/layout/Layout.csproj, or an entry to {0} saying why the build leaves it out.", nameof(NotInTheRuntimeLayout))
-				);
-
-				Assert.That
-				(
-					NeedsADatabaseServer.Keys.Where(name => LayoutHasTheLibrary(name) && !RequiresASqlDeviceLibrary(name)),
+					NeedsADatabaseServer.Keys.Where(name => CorpusExceptionLists.LayoutHasTheLibrary(name) && !RequiresASqlDeviceLibrary(name)),
 					Is.Empty,
 					String.Format("These samples require no SQL device library ({0}), so the premise of their {1} entries has gone: delete the entry and let them run as ordinary cases.", String.Join(" or ", SqlDeviceLibraries), nameof(NeedsADatabaseServer))
 				);
 			});
-		}
-
-		/// <summary>Whether the runtime layout holds a library folder the server could carry for <paramref name="libraryName"/>.</summary>
-		private static bool LayoutHasTheLibrary(string libraryName)
-		{
-			return CorpusLibrary.FindLibrary(TestEnvironment.LibrariesDirectory, libraryName) != null;
 		}
 
 		/// <summary>Whether a library's requisite closure holds one of <see cref="SqlDeviceLibraries"/>.</summary>

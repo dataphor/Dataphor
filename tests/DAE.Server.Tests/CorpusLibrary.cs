@@ -13,8 +13,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <summary>One library folder a corpus pass registers: what the server will know it as, where to copy it from, and what it requires.</summary>
 	/// <remarks>
 	/// Nothing here knows about samples, this repository or NUnit. SamplesCorpusTest points the discovery rule and the
-	/// closure walk below at the repository's samples/ folder; the WS13 work item compat-corpus-harness points the same
-	/// two at an application corpus outside this repository.
+	/// closure walk below at the repository's samples/ folder and LibraryRegistrationCorpusTest at its libraries/ and
+	/// tests/libraries/ folders; the WS13 work item compat-corpus-harness points the same two at an application corpus
+	/// outside this repository. The bookkeeping those passes wrap around this - the checks that hold each pass's
+	/// hand-written exception lists against the tree, and the judgement that holds a recorded failure to its record - is
+	/// shared through CorpusExceptionLists, which does know about NUnit and, in its runtime-layout check alone, about this
+	/// repository.
 	/// </remarks>
 	public sealed class CorpusLibrary
 	{
