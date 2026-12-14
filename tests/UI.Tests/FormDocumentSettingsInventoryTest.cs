@@ -54,7 +54,8 @@ namespace Alphora.Dataphor.UI.Tests
 
 		/// <summary>
 		/// What went wrong while sweeping: a table entry that resolved to no class, a member the publish rule threw
-		/// over, an inline member whose type has no concrete class to expand or too many of them.
+		/// over, a member shadowed with <c>new</c>, an inline member whose type has no concrete class to expand or too
+		/// many of them.
 		/// </summary>
 		public readonly List<string> Problems = new List<string>();
 
@@ -281,6 +282,14 @@ namespace Alphora.Dataphor.UI.Tests
 			PublishNameAttribute nameAttribute = (PublishNameAttribute)ReflectionUtility.GetAttribute(type, typeof(PublishNameAttribute));
 			string nameMemberName = nameAttribute == null ? String.Empty : nameAttribute.MemberName;
 
+			// Two published members of one class under one name: a member shadowed with `new` whose kind or declared type
+			// differs from the one it hides, which reflection returns both of - measured 2026-12-14, it returns a shadow of
+			// the same kind and type once. A save writes that attribute twice, and the duplicate throws into the
+			// serializer's error list rather than reaching the document. The conflict check in the case below catches only
+			// the pair that disagrees about its type; a field shadowing a property of the same type renders one row twice
+			// and the render deduplicates it, which is why the count is kept here instead.
+			HashSet<string> settingsOfThisType = new HashSet<string>(StringComparer.Ordinal);
+
 			foreach (MemberInfo member in PublishedMembers(type))
 			{
 				PublishMethod method;
@@ -308,6 +317,9 @@ namespace Alphora.Dataphor.UI.Tests
 				}
 
 				string qualified = AppendQualifier(member.Name.ToLower(), qualifier);
+				if (!settingsOfThisType.Add(qualified))
+					inventory.Problems.Add(String.Format("{0}: {1} publishes more than one member named \"{2}\" - a member shadowed with `new` - so a save of that element would write the attribute twice and the serializer would report a duplicate rather than write it.", nodeType, TypeName(type), member.Name));
+
 				switch (method)
 				{
 					case PublishMethod.Value:
@@ -530,10 +542,16 @@ namespace Alphora.Dataphor.UI.Tests
 			foreach (string nodeType in inventory.NodeTypes.Where(name => !withRows.Contains(name)).Take(ReportLimit))
 				problems.Add(String.Format("the sweep found no setting at all for \"{0}\", so a change to what that element accepts would be no diff here.", nodeType));
 
-			// One setting of one element described two ways: a member shadowed with `new` in a derived class, or two
-			// concrete classes of one inline member declaring the same setting differently. A save writes the attribute
-			// twice in the first case, which is a document no reader can open, so this is worth a failure rather than a
-			// row of each.
+			// NOTE: the guards above are the whole of what stands between a sweep that went short and a file that agrees
+			// with it, because the file is written by this same walk. The outside evidence the first generation had was a
+			// hand check of the 351 (element, attribute) pairs in the repository's own form documents, and nothing re-runs
+			// it. If this file ever has to be regenerated from scratch rather than diffed, cross-check it against the
+			// corpus again: FormDocumentCorpus.EnumerateForms() is the walk and [PublishAs] the only name mapping needed.
+
+			// One setting of one element described two ways: two concrete classes of one inline member declaring the same
+			// setting differently, or a member shadowed with `new` at a different type. A file that said both would claim
+			// two types for one attribute, so this is worth a failure rather than a row of each. The shadow whose rows
+			// agree is invisible here and is counted in CollectSettings instead.
 			foreach (IGrouping<string, FormDocumentSettingRow> conflict in inventory.Rows.GroupBy(row => row.Key, StringComparer.Ordinal).Where(group => group.Select(row => row.Text).Distinct(StringComparer.Ordinal).Count() > 1).Take(ReportLimit))
 				problems.Add
 				(
