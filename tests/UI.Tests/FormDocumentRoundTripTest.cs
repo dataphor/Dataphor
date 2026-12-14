@@ -14,10 +14,6 @@ using NUnit.Framework;
 
 using Alphora.Dataphor.Frontend.Client;
 
-// BOP's Serializer and Deserializer share their names with the client's overrides of them, which are what this fixture
-// uses; only the shared constants and the name comparison are wanted from BOP itself.
-using Persistence = Alphora.Dataphor.BOP.Persistence;
-
 namespace Alphora.Dataphor.UI.Tests
 {
 	/// <summary>
@@ -40,7 +36,9 @@ namespace Alphora.Dataphor.UI.Tests
 	/// The comparison is over the tree, not the text: the writer orders attributes its own way, so two documents that
 	/// differ as text can be the same form. <see cref="FrontendClientSerializationTest"/> records that reasoning at its
 	/// own round trip. No document in the corpus carries element text - measured over all 52 - but the comparer still
-	/// looks for it, because BOP reads none and a document that grew some would lose it with nothing reported.
+	/// looks for it, because BOP reads none and a document that grew some would lose it with nothing reported. The
+	/// comparison itself is <see cref="FormDocumentComparison"/>, shared with <see cref="FormActivationRoundTripTest"/>;
+	/// the recorded table below asserts on its exact difference lines, so rewording one of them fails every entry.
 	/// </para>
 	/// <para>
 	/// No server, no session and no designer window, for the same reason <see cref="FormDocumentNodeTreeTest"/> needs
@@ -319,7 +317,7 @@ namespace Alphora.Dataphor.UI.Tests
 				// so it joins the list rather than being asserted on its own, and the table below covers both kinds.
 				foreach (Exception error in serializer.Errors)
 					differences.Add(String.Format("the save reported \"{0}\"", error.Message));
-				CompareElements(original, saved.Root, original.Name.LocalName, differences);
+				FormDocumentComparison.CompareElements(original, saved.Root, original.Name.LocalName, differences);
 
 				AssertTheDifferencesAreRecorded(relativePath, differences);
 			}
@@ -399,7 +397,7 @@ namespace Alphora.Dataphor.UI.Tests
 				foreach (Exception error in serializer.Errors)
 					differences.Add(String.Format("the save reported \"{0}\"", error.Message));
 				XElement original = XDocument.Parse(Probe).Root;
-				CompareElements(original, saved.Root, original.Name.LocalName, differences);
+				FormDocumentComparison.CompareElements(original, saved.Root, original.Name.LocalName, differences);
 
 				// The one difference left is the grid's unmatchable default, which every grid in the corpus has too.
 				Assert.That
@@ -477,106 +475,6 @@ namespace Alphora.Dataphor.UI.Tests
 				(
 					differences, Is.Empty,
 					String.Format("A designer save does not give \"{0}\" back as it was:{1}{2}", relativePath, Environment.NewLine, report)
-				);
-		}
-
-		/// <summary>
-		/// Two elements are compared for the same name, the same set of attributes with the same values, the same text,
-		/// and the same children in the same order, recursively. Deliberately not compared: attribute order, the
-		/// whitespace between elements, empty-element spelling and the XML declaration, all of which belong to the
-		/// writer and say nothing about the form. Every difference found is appended rather than thrown, so that one run
-		/// reports everything a document loses rather than its first loss.
-		/// </summary>
-		private static void CompareElements(XElement original, XElement saved, string path, List<string> differences)
-		{
-			if (!Persistence.XNamesEqual(original.Name, saved.Name))
-			{
-				// Nothing below a renamed element is comparable: a search written back as a grid would otherwise report
-				// every attribute of both as lost and added.
-				differences.Add(String.Format("{0}: written back as <{1}>", path, Describe(saved.Name)));
-				return;
-			}
-
-			CompareAttributes(original, saved, path, differences);
-			CompareText(original, saved, path, differences);
-
-			List<XElement> originalChildren = original.Elements().ToList();
-			List<XElement> savedChildren = saved.Elements().ToList();
-			int shared = Math.Min(originalChildren.Count, savedChildren.Count);
-			for (int index = 0; index < shared; index++)
-				CompareElements(originalChildren[index], savedChildren[index], DescribeChild(path, originalChildren[index], index), differences);
-			for (int index = shared; index < originalChildren.Count; index++)
-				differences.Add(String.Format("{0}: the child {1} is not written back", path, DescribeChild(String.Empty, originalChildren[index], index)));
-			for (int index = shared; index < savedChildren.Count; index++)
-				differences.Add(String.Format("{0}: a child {1} is added", path, DescribeChild(String.Empty, savedChildren[index], index)));
-		}
-
-		private static void CompareAttributes(XElement original, XElement saved, string path, List<string> differences)
-		{
-			foreach (XAttribute attribute in original.Attributes())
-			{
-				XAttribute written = saved.Attribute(attribute.Name);
-				if (written == null)
-					differences.Add(String.Format("{0}: the attribute {1}=\"{2}\" is lost", path, Describe(attribute.Name), attribute.Value));
-				else if (!String.Equals(attribute.Value, written.Value, StringComparison.Ordinal))
-					differences.Add(String.Format("{0}: the attribute {1} is written back as \"{2}\" rather than \"{3}\"", path, Describe(attribute.Name), written.Value, attribute.Value));
-			}
-			foreach (XAttribute attribute in saved.Attributes())
-				if (original.Attribute(attribute.Name) == null)
-					differences.Add(String.Format("{0}: the attribute {1}=\"{2}\" is added", path, Describe(attribute.Name), attribute.Value));
-		}
-
-		/// <summary>
-		/// The text an element carries, which a save cannot preserve: BOP reads attributes and child elements only
-		/// (<c>Deserializer.ReadObject</c> looks at nothing else), so an element's text is dropped the moment the
-		/// document is loaded and there is nothing left to write. No document in the corpus carries any - measured over
-		/// all 52 - and this is what notices the first one that does, rather than passing it silently.
-		/// </summary>
-		private static void CompareText(XElement original, XElement saved, string path, List<string> differences)
-		{
-			string originalText = OwnText(original);
-			string savedText = OwnText(saved);
-			if (!String.Equals(originalText, savedText, StringComparison.Ordinal))
-				differences.Add(String.Format("{0}: the text \"{1}\" is written back as \"{2}\"", path, originalText, savedText));
-		}
-
-		/// <summary>
-		/// An element's own text, which is every text node directly under it joined, trimmed: the whitespace an indenting
-		/// writer puts between child elements is text to XML and is not text to a form.
-		/// </summary>
-		private static string OwnText(XElement element)
-		{
-			return String.Concat(element.Nodes().OfType<XText>().Select(text => text.Value)).Trim();
-		}
-
-		/// <summary>
-		/// A name as a form document spells it, the two namespaces a form document uses being written with their usual
-		/// prefixes so that a failure reads like the document it is about.
-		/// </summary>
-		private static string Describe(XName name)
-		{
-			if (name.NamespaceName == Persistence.BOPNamespaceURI)
-				return Persistence.BOPNamespacePrefix + ":" + name.LocalName;
-			if (name.NamespaceName == XNamespace.Xmlns.NamespaceName)
-				return "xmlns:" + name.LocalName;
-			return name.LocalName;
-		}
-
-		/// <summary>
-		/// Where an element is, as a path of element names from the root, each qualified by the <c>bop:name</c> the
-		/// document gives it and by its position among its siblings when it has none. A one-line "the trees differ" is
-		/// useless on a two-hundred element form; this is what makes a failure point at a place in the file.
-		/// </summary>
-		private static string DescribeChild(string parentPath, XElement element, int index)
-		{
-			XAttribute name = element.Attribute(Persistence.XmlBOPName);
-			return
-				String.Format
-				(
-					"{0}/{1}{2}",
-					parentPath,
-					element.Name.LocalName,
-					name != null ? String.Format("({0})", name.Value) : String.Format("[{0}]", index)
 				);
 		}
 	}
