@@ -546,7 +546,7 @@ Nils may be introduced by the following elements within a given expression:
 - Invocation of a row extractor on an empty set.
 - Invocation of a column extractor on a row-valued expression that evaluates to nil.
 
-When nils are used as the arguments to comparison operators (=, \<\>, \<, \>, ⇐, \>=, and ?=) the result is not true or false, but nil, even if both arguments are nil. In other words, the result of evaluating the expression **nil** = **nil** is nil.
+When nils are used as the arguments to comparison operators (=, \<\>, \<, \>, \<=, \>=, and ?=) the result is not true or false, but nil, even if both arguments are nil. In other words, the result of evaluating the expression **nil** = **nil** is nil.
 
 When performing row-level comparisons, if both rows have no value for the same columns, the columns are considered equal. In other words, column equality between rows is defined as: (IsNil(**left**.**value**) and IsNil(**right**.**value**)) or (**left**.**value** = **right**.**value**).
 
@@ -604,11 +604,11 @@ The following table lists the built-in operators of D4 in order of precedence fr
 | \*\* | Exponentiation |
 | \* / **div mod** | Multiplicative |
 | \+ - | Additive |
-| = \<\> \< \> ⇐ \>= ?= | Comparison |
-| ^ & | \<\< \>\> |
-| Bitwise Binary | **and** |
-| Logical And | **in or xor like matches between is as** |
-| Logical Binary or Ternary or Type Operator | **where over remove add rename \\{} group return explode adorn redefine union minus intersect join times having without** |
+| = \<\> \< \> \<= \>= ?= | Comparison |
+| ^ & \| \<\< \>\> | Bitwise Binary |
+| **and** | Logical And |
+| **in or xor like matches between is as** | Logical Binary or Ternary or Type Operator |
+| **where over remove add rename {} group return explode adorn redefine union minus intersect join times having without** | Relational |
 
 ### Language Modifiers
 
@@ -732,21 +732,23 @@ These operators are system-provided for the system data types where appropriate,
 | **xor** | [iXor](../reference/system-library/operators/System.iXor.md) |
 | **like** | [iLike](../reference/system-library/operators/System.iLike.md) |
 | **matches** | [iMatches](../reference/system-library/operators/System.iMatches.md) |
-| **in** | [link:O-System.iIn.html\[iIn](../reference/system-library/operators/System.iIn.md)\] |
+| **in** | [iIn](../reference/system-library/operators/System.iIn.md) |
 | ^ | [iBitwiseXor](../reference/system-library/operators/System.iBitwiseXor.md) |
 | & | [iBitwiseAnd](../reference/system-library/operators/System.iBitwiseAnd.md) |
-|  |  |
-| [iBitwiseOr](../reference/system-library/operators/System.iBitwiseOr.md) | \<\< |
-| [iShiftLeft](../reference/system-library/operators/System.iShiftLeft.md) | \>\> |
-| [iShiftRight](../reference/system-library/operators/System.iShiftRight.md) | = |
-| [iEqual](../reference/system-library/operators/System.iEqual.md) | \<\> |
-| [iNotEqual](../reference/system-library/operators/System.iNotEqual.md) | \< |
-| [iLess](../reference/system-library/operators/System.iLess.md) | \> |
-| [iGreater](../reference/system-library/operators/System.iGreater.md) | ⇐ |
-| [iInclusiveLess](../reference/system-library/operators/System.iInclusiveLess.md) | \>= |
-| [iInclusiveGreater](../reference/system-library/operators/System.iInclusiveGreater.md) | ?= |
+| \| | [iBitwiseOr](../reference/system-library/operators/System.iBitwiseOr.md) |
+| \<\< | [iShiftLeft](../reference/system-library/operators/System.iShiftLeft.md) |
+| \>\> | [iShiftRight](../reference/system-library/operators/System.iShiftRight.md) |
+| = | [iEqual](../reference/system-library/operators/System.iEqual.md) |
+| \<\> | [iNotEqual](../reference/system-library/operators/System.iNotEqual.md) |
+| \< | [iLess](../reference/system-library/operators/System.iLess.md) |
+| \> | [iGreater](../reference/system-library/operators/System.iGreater.md) |
+| \<= | [iInclusiveLess](../reference/system-library/operators/System.iInclusiveLess.md) |
+| \>= | [iInclusiveGreater](../reference/system-library/operators/System.iInclusiveGreater.md) |
+| ?= | [iCompare](../reference/system-library/operators/System.iCompare.md) |
 
-Comparison OperatorsResolutionFor the comparison operators (=, \<\>, \<, \>, ⇐, \>=, and ?=) the compiler will attempt to resolve the operators as closely as possible. All types must have an equal comparison defined. From this, the compiler can provide a not equal comparison operator using the logical not. In addition to the equal operator, if a less operator is provided, the compiler can provide the rest of the comparison operators.
+#### Comparison Operator Resolution
+
+For the comparison operators (=, \<\>, \<, \>, \<=, \>=, and ?=) the compiler will attempt to resolve the operators as closely as possible. All types must have an equal comparison defined. From this, the compiler can provide a not equal comparison operator using the logical not. In addition to the equal operator, if a less operator is provided, the compiler can provide the rest of the comparison operators.
 
 The iCompare operator (?=) is shorthand for a compare operation defined to be equivalent to a conditional expression:
 
