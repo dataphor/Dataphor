@@ -1,4 +1,4 @@
-description: The index that lists the project's documentation says it covers one page per subsystem, then leaves nine of the architecture pages out, so a reader browsing from the index never finds them.
+description: The index that lists the project's documentation says it covers one page per subsystem, then leaves ten of the architecture pages out, so a reader browsing from the index never finds them.
 architecture: docs/modernization-plan.md#ws8-documentation
 files: docs/README.md, docs/architecture.md, installer/image/installed-docs.txt
 difficulty: easy
@@ -11,12 +11,13 @@ tradeoffs: Every missing page is reachable from docs/architecture.md and from th
 
 > [Architecture](architecture.md): how the parts of Dataphor fit together … **One page per subsystem, under `architecture/`:**
 
-and then lists nineteen of the twenty-eight pages in that set. Nine are missing. Measured 2026-12-13, by matching the `architecture/*.md` links in `docs/README.md` against the files under `docs/architecture/`:
+and then lists eighteen of the twenty-eight pages under `docs/architecture/`. Ten are missing. Measured 2026-12-13, by matching the `architecture/*.md` links in `docs/README.md` against the files under `docs/architecture/` (the slug of this ticket says nine, which was the figure when it was filed earlier the same day; a slug does not change, because other tickets name it):
 
 | missing page |
 |---|
 | `architecture/value-lifetime.md` |
 | `architecture/operand-ownership.md` |
+| `architecture/operand-ownership/lending-a-value.md` |
 | `architecture/command-line-tools.md` |
 | `architecture/command-line-tools/connecting.md` |
 | `architecture/command-line-tools/command-groups.md` |
@@ -25,7 +26,7 @@ and then lists nineteen of the twenty-eight pages in that set. Nine are missing.
 | `architecture/command-line-tools/command-groups/library-group.md` |
 | `architecture/command-line-tools/command-groups/server-group.md` |
 
-Three are top-level subsystem pages that the list's own promise covers - value lifetime, operand ownership and the command-line tools - and six are the command-line tools' children. All nine *are* listed in `docs/architecture.md`, the architecture index itself, so nothing is unreachable; it is the suite index that is out of step. Child pages of other parents are listed here, nested one level (the memory device, the PostgreSQL device, the form-layout page, the two third-party-code children, the plan diagram), so the convention the list follows is clear and these nine simply never got added.
+Three are top-level subsystem pages that the list's own promise covers - value lifetime, operand ownership and the command-line tools - and seven are children of those pages: six under the command-line tools, and the lending page, which `debt-split-the-operand-ownership-architecture-page` cut out of `operand-ownership.md` on 13 December 2026 and which could not be added to this list because its parent is not on it either. All ten are reachable - the three top-level pages are listed in `docs/architecture.md`, the architecture index itself, and each child is linked from its own parent, which that index does list - so nothing is unfindable; it is the suite index that is out of step. Note that `docs/architecture.md` links parent pages only, by its own convention, so the fix belongs in `docs/README.md`, which nests children one level (the memory device, the PostgreSQL device, the form-layout page, the two third-party-code children, the plan diagram); the convention the list follows is clear and these ten simply never got added.
 
 ## Why it matters enough to be worth filing
 

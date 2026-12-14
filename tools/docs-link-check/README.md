@@ -66,3 +66,14 @@ migration-notes set has a reachability check of its own in tools/docs-migration-
 If the first orphan page turns up, or a second page set grows its own one-off check, replace both with
 one reachability check over docs/ here.
 ```
+
+```
+NOTE: nothing checks a docs/ path written inside a source comment. Ninety such citations in C# under
+src/ and tests/ name thirty distinct pages (measured 2026-12-13 with
+grep -rhoE "docs/[a-z0-9./-]+\.md" --include=*.cs src tests), and all thirty resolve today; a path in a
+// comment is a link to nothing, so a page renamed, split or deleted leaves them pointing nowhere and
+both this checker and the compiler stay quiet. Twice so far a split has had to re-point them by a grep
+read hit by hit - devices.md and operand-ownership.md. If one of those greps ever misses, resolving
+those paths is a few lines beside the loop above rather than a tool of its own. Note what it would not
+catch either way: a citation re-pointed to the wrong half of a split, where both halves exist.
+```
