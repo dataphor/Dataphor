@@ -252,6 +252,7 @@ def _normalise(text):
         text = text[1:]
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
+
 # ---------------------------------------------------------------------------
 # Reading the page assignment
 

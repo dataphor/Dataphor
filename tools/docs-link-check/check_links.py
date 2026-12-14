@@ -49,6 +49,12 @@ RETIRED_HOSTS = ("alphora.com",)
 # notes name two because both their own index and the documentation index list them, and a reader
 # arrives through either. Ten architecture pages were missing from docs/README.md for weeks
 # because nothing measured either promise.
+# NOTE: the book folders (docs/users-guide/ and its three siblings) each have a README.md of their
+# own that docs/contributing/writing-docs.md tells an author to add a page to, and they are
+# deliberately not declared here: a book index legitimately leaves pages out - a chapter folder is
+# listed by its own index rather than the book's - and which ones is settled nowhere, so declaring
+# one would report pages that are correctly absent. Declare a book only once that is decided; the
+# declaration itself is one line.
 IndexedSet = collections.namedtuple("IndexedSet", "name page_root indexes")
 
 INDEXED = (
@@ -67,6 +73,28 @@ def retired_host(dest):
         if (host == retired) or host.endswith("." + retired):
             return retired
     return None
+
+
+# A destination is taken apart in two places - checking the link and reading an index's links for
+# --index-coverage - and the two must agree on what a target is, or a form one of them learns later
+# becomes a page the other reports as unindexed although the index links it.
+
+def link_scheme(dest):
+    """A destination's URL scheme, lower-cased; None for a path."""
+    match = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*):", dest)
+    return match.group(1).lower() if match else None
+
+
+def split_destination(dest):
+    """A destination's target and fragment, percent-decoded; the target has any query removed."""
+    target, _, fragment = dest.partition("#")
+    return unquote(target.partition("?")[0]), unquote(fragment)
+
+
+def resolve_target(folder, target):
+    """Where a non-empty target points, as a path relative to whatever folder is relative to."""
+    relative = target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target)
+    return posixpath.normpath(relative) if relative else "."
 
 
 # ---------------------------------------------------------------------------
@@ -568,13 +596,11 @@ class _Checker:
         folder = posixpath.dirname(index)
         targets = set()
         for _line, dest, _kind in extract_links(text)[0]:
-            if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", dest):
+            if link_scheme(dest):
                 continue
-            target = unquote(dest.partition("#")[0].partition("?")[0])
-            if not target:
-                continue
-            relative = target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target)
-            targets.add(posixpath.normpath(relative))
+            target, _fragment = split_destination(dest)
+            if target:
+                targets.add(resolve_target(folder, target))
         return targets
 
     def check_index_coverage(self):
@@ -658,22 +684,19 @@ class _Checker:
                 self.report.findings.append(Finding(shown, line, problem[0], problem[1]))
 
     def check_destination(self, path, folder, boundary, dest):
-        scheme = re.match(r"^([A-Za-z][A-Za-z0-9+.-]*):", dest)
+        scheme = link_scheme(dest)
         if scheme:
-            if scheme.group(1).lower() in EXTERNAL_SCHEMES:
+            if scheme in EXTERNAL_SCHEMES:
                 retired = retired_host(dest)
                 if retired:
                     return ("error", "retired host %s, which answers nothing: %s" % (retired, dest))
                 return ("external", dest)
             return ("error", "unsupported link scheme: %s" % dest)
-        target, _, fragment = dest.partition("#")
-        target = unquote(target.partition("?")[0])
-        fragment = unquote(fragment)
+        target, fragment = split_destination(dest)
         if not target:
             resolved = path
         else:
-            relative = target.lstrip("/") if target.startswith("/") else posixpath.join(folder, target)
-            relative = posixpath.normpath(relative) if relative else "."
+            relative = resolve_target(folder, target)
             if relative == ".." or relative.startswith("../"):
                 return ("error", "outside the repository: %s" % dest)
             parts = [] if relative == "." else relative.split("/")
