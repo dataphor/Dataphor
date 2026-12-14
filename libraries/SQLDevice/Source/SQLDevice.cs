@@ -994,11 +994,15 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					expression.SelectClause.Columns.Clear();
 					expression.SelectClause.Columns.Add(columnExpression);
 
-					if (node.DataType.Is(devicePlan.Plan.Catalog.DataTypes.SystemBoolean))
-						if (!devicePlan.IsBooleanContext())
-							statement = ConditionAsValue(devicePlan, (Expression)statement);
-						else
-							statement = new BinaryExpression((Expression)statement, "iEqual", new ValueExpression(1));
+					// NOTE: the sub-select yields the column as the device stores it - 1, 0 or null - so it is already a value, and
+					// only truth context converts: `= 1` makes a condition of the value. A value arm reading it as a condition stood
+					// here until bug-a-device-boolean-map-answers-false-over-a-nil-value's review, and that was a category error
+					// rather than that ticket's flattening - `case when (select "Flag" ...) then 1 ...` asks either server for a truth
+					// value where an integer stands, and neither accepts one. No query ever failed on it because nothing reaches a
+					// Boolean node here in value context: every entry point enters truth context first, InternalPrepare's
+					// whole-statement wrap and TranslateExpression both.
+					if (node.DataType.Is(devicePlan.Plan.Catalog.DataTypes.SystemBoolean) && devicePlan.IsBooleanContext())
+						statement = new BinaryExpression((Expression)statement, "iEqual", new ValueExpression(1));
 				}
 
 				return statement;
@@ -1182,6 +1186,15 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// <para>
 		/// <c>and</c> and <c>or</c> over two never-unknown operands are never-unknown as well, and are deliberately left
 		/// out: no measured statement needs them, and answering conservatively costs one arm.
+		/// </para>
+		/// <para>
+		/// NOTE: one shape costs more than an arm. <c>SQLIn</c> builds <c>&lt;value&gt; in (&lt;subquery&gt;)</c>, which can be
+		/// unknown and so gets three arms, and the subquery is then written - and run - twice; the <c>exists</c> arm above is
+		/// exactly that hazard, caught because a key check meets it on every insert. <c>in</c> is reached only in a value
+		/// position, which is to say a select-list column or an argument rather than a restriction, and nothing measured puts
+		/// it there, so it is left alone. If an <c>in</c> over a device-held table ever shows up in a select list and in a
+		/// profile, the answer is not a fourth shape here: it is to leave the subquery alone and ask whether the value can be
+		/// null at all, which is the nilability the engine cannot yet infer (the second paragraph above).
 		/// </para>
 		/// </remarks>
 		protected virtual bool ConditionIsNeverUnknown(Expression condition)

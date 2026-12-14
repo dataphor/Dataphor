@@ -1135,11 +1135,11 @@ begin
 		    create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when Left(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
 		    create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when Right(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
 		    create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when substring({{0}}, {{1}} + 1, 1) like '[0-9]' then 1 else 0 end", DAE.IsSystem = "true" }},
-		    create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when {{0}} like '%[^0-9]%' then 0 else 1 end", DAE.IsSystem = "true" }},
+		    create operator System.IsDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when {{0}} like '%[^0-9]%' then 0 else 1 end", DAE.IsSystem = "true" }},
 		    create operator System.IsLetter(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when substring({{0}}, {{1}} + 1, 1) like '[a-zA-Z]' then 1 else 0 end", DAE.IsSystem = "true" }},
-		    create operator System.IsLetter(System.String) static tags {{ Storage.TranslationString = "case when {{0}} like '%[^a-zA-Z]%' then 0 else 1 end", DAE.IsSystem = "true" }},
+		    create operator System.IsLetter(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when {{0}} like '%[^a-zA-Z]%' then 0 else 1 end", DAE.IsSystem = "true" }},
 		    create operator System.IsLetterOrDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when substring({{0}}, {{1}} + 1, 1) like '[0-9a-zA-Z]' then 1 else 0 end", DAE.IsSystem = "true" }},
-		    create operator System.IsLetterOrDigit(System.String) static tags {{ Storage.TranslationString = "case when {{0}} like '%[^0-9a-zA-Z]%' then 0 else 1 end", DAE.IsSystem = "true" }}
+		    create operator System.IsLetterOrDigit(System.String) static tags {{ Storage.TranslationString = "case when ({{0}}) is null then null when {{0}} like '%[^0-9a-zA-Z]%' then 0 else 1 end", DAE.IsSystem = "true" }}
 		    
 		    
  	 		
