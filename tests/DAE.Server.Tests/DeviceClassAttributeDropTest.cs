@@ -46,14 +46,22 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// A statement that mixes a drop with an alter applies neither: the refusal is raised before any attribute is touched, so
-		/// there is nothing for the statement's implicit transaction to put back.
+		/// A statement that mixes a drop with an alter applies neither, with nothing undoing it: the refusal is raised before any
+		/// attribute is touched.
 		/// </summary>
+		/// <remarks>
+		/// Run with the engine's per-statement transactions off, which is what makes the refusal's position visible at all. With
+		/// them on, a refusal raised after the alter loop had already applied the alter is undone by the statement's own
+		/// transaction, and the device and its definition read the same either way - measured both ways on 2026-12-17 by moving
+		/// the refusal below the alter loop: green with implicit transactions on, red with them off. What the undo leaves behind
+		/// for a statement that fails part-way is DeviceClassAttributeRollbackTest's subject, not this one's.
+		/// </remarks>
 		[Test]
 		public void TestADropMixedWithAnAlterAppliesNeither()
 		{
 			ExecuteScript("create device MixedDropDevice class \"System.MemoryDevice\";");
 			ExecuteScript("alter device MixedDropDevice alter class { create \"IgnoreUnsupported\" = \"true\", create \"MaxRowCount\" = \"1\" };");
+			ExecuteScript("SetUseImplicitTransactions(false);");
 
 			Exception exception = Assert.Catch(() => ExecuteScript("alter device MixedDropDevice alter class { alter \"IgnoreUnsupported\" = \"false\", drop \"MaxRowCount\" };"));
 

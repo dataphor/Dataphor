@@ -55,7 +55,7 @@ docs/migration-notes/d4-transactions.md	e2fb114121ac	A read of another Dataphor 
 docs/migration-notes/d4-transactions.md	50f30ccd16f6	A transaction reaches a back-end database, or another
 docs/migration-notes/d4-transactions.md	5d4c296b4f9e	A commit that fails after part of a
 docs/migration-notes/d4-transactions.md	99b8a9714054	A session may do no further work in
-docs/migration-notes/d4-transactions.md	37b374204d60	A rolled-back change to the settings of a
+docs/migration-notes/d4-transactions.md	5b429ed8f881	A rolled-back change to the settings of a
 docs/migration-notes/d4-transactions.md	f532c40f299a	Rolling back the creation of a session operator
 docs/migration-notes/d4-transactions.md	ef4aa1d75640	`System.CreateServer` and `System.CreateRight` are now created in a
 docs/migration-notes/d4-transactions.md	95e26f6ad9fb	A statement that switches the engine's per-statement transactions off

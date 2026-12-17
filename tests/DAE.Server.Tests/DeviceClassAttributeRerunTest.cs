@@ -57,8 +57,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// execution after the first, and an alter operator plan is one - but the recompilation compiles the *parsed statement* the
 		// plan holds, and this defect is the alteration writing its new value into that very statement, so the second compilation
 		// reads 200 out of it and applies 200. Measured both ways on 2026-12-17: red with the clone at
-		// AlterNode.AlterClassDefinition reverted (the operator scripts out with "Nonesuch" = "200"), green with it in place. The loop case below is the reproduction that does not
-		// depend on where a recompilation reads its statement from.
+		// AlterNode.AlterClassDefinition reverted (the operator scripts out with "Nonesuch" = "200"), green with it in place. The
+		// loop case below is the reproduction that does not depend on where a recompilation reads its statement from.
 		[Test]
 		public void TestPreparedPlanExecutedAgainAppliesItsOwnValue()
 		{

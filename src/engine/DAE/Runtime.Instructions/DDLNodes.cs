@@ -1118,6 +1118,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// running object would go on enforcing a setting the catalog no longer holds, until the server was restarted. The
 				// refusal is before every loop below, so a statement mixing a drop with creates or alters changes neither the definition
 				// nor the instance and there is nothing for CatalogDeviceSession's alter-class instruction to undo.
+				// NOTE: accepted tradeoff - every caller in this repository passes a Schema.Device, a Schema.DeviceScalarType or a
+				// Schema.DeviceOperator, so the fallback below that names the type where there is no object name reads as
+				// MemoryDevice "MemoryDevice" and is reachable only from a custom C# extension calling this method with something
+				// else. Kept rather than given a message of its own, which nothing here could exercise; revisit if a caller inside
+				// the engine ever passes an instance that is not a Schema.Object.
 				if ((instance != null) && (alterClassDefinition.DropAttributes.Count > 0))
 				{
 					Schema.Object instanceObject = instance as Schema.Object;
