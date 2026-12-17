@@ -545,10 +545,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// as the font it was measured in. Measured 2026-12-17 at 96 dots per inch, this wraps to two lines 37 dots
 			// tall whose longest fills 641 of its 663, in a band with room for three - so a font metric that differs by a
 			// few per cent costs a line of white space rather than a clipped notice, and one that differs by more than the
-			// band is reported by the UI.Tests geometry pass as a child outside its parent.
+			// band is reported by the UI.Tests geometry pass as a child outside its parent. Its top is where the content
+			// panel's bottom edge was before the band was added, and has to stay there: HideNewInstanceNotice gives the
+			// window back everything from this top to the panel's bottom, so an edit comes out at exactly the size this
+			// dialog has always been rather than at that size plus whatever gap was left above the notice.
 			this.FNewInstanceNoticeLabel.AutoSize = true;
 			this.FNewInstanceNoticeLabel.BackColor = System.Drawing.Color.Transparent;
-			this.FNewInstanceNoticeLabel.Location = new System.Drawing.Point(12, 458);
+			this.FNewInstanceNoticeLabel.Location = new System.Drawing.Point(12, 447);
 			this.FNewInstanceNoticeLabel.MaximumSize = new System.Drawing.Size(663, 0);
 			this.FNewInstanceNoticeLabel.MinimumSize = new System.Drawing.Size(663, 0);
 			this.FNewInstanceNoticeLabel.Name = "FNewInstanceNoticeLabel";

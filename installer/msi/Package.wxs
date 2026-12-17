@@ -199,6 +199,12 @@
       already exist and the advice is merely unneeded - it names the command rather than asserting that the account
       has no password. Kept to what the exit dialog's text area holds: WixUI gives it a few lines and does not wrap
       gracefully past them.
+
+      NOTE: accepted tradeoff - the stock ExitDialog shows this after a removal and a repair as well as after an
+      install, where it is advice about nothing. Conditioning it would mean a copy of the dialog in this package - the
+      hand-built user interface the comment on WixUI above says this port deliberately gave up - so a sentence that
+      is merely irrelevant on the way out is the cheaper of the two. Revisit if this package ever needs a dialog of
+      its own for another reason.
     -->
     <WixVariable Id="WixUIExitDialogOptionalText"
                  Value="A new instance's built-in Admin account is created with no password, and the instance says so in its own log at every start. To set one, run: dataphor server set-admin-password --instance Dataphor" />

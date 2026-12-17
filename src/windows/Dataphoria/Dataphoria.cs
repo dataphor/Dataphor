@@ -318,18 +318,36 @@ namespace Alphora.Dataphor.Dataphoria
 		private IServerProcess _utilityProcess;
 		public IServerProcess UtilityProcess { get { return _utilityProcess; } }
 
+		/// <summary>Whether this run created this machine's local instance and no connection has opened over it yet, so
+		/// the instance's catalog - and with it its Admin account - has still to be created.</summary>
+		/// <remarks>
+		/// Why this is remembered rather than read back off the instance list: the list entry is written before the server
+		/// that creates the catalog is started, so from the second attempt onwards the list no longer says that this
+		/// instance is new. An attempt that ends before that start - the connect form cancelled, a port already taken - must
+		/// therefore leave the administrator-password question still to be asked, or the next attempt of the same run would
+		/// create the catalog with no password after a person had just chosen one.
+		/// </remarks>
+		// NOTE: accepted tradeoff - this is a field and not a durable mark, so the question is lost when the program closes:
+		// a run that creates the instance list entry and never starts its server leaves the *next* run with an instance the
+		// list calls established and no catalog, which that run then creates with no password and warns about in its log at
+		// every start. Only the engine decides what a first run is, from an empty catalog store, and nothing can ask it
+		// before the start - the same limitation dataphor server run carries, recorded at ServerCommands.InstanceListHolds,
+		// with the same remedy: dataphor server set-admin-password. Revisit if a program is ever able to ask whether an
+		// instance's catalog exists without starting it.
+		private bool _instanceAwaitsItsFirstStart;
+
 		public void EnsureServerConnection()
 		{
 			if (_dataSession == null)
 			{
 				InstanceConfiguration instanceConfiguration = InstanceManager.LoadConfiguration();
 				ServerConfiguration defaultInstance = instanceConfiguration.Instances[Engine.DefaultServerName];
-				bool creatingInstance = instanceConfiguration.Instances.Count == 0;
-				if (creatingInstance)
+				if (instanceConfiguration.Instances.Count == 0)
 				{
 					defaultInstance = ServerConfiguration.DefaultLocalInstance();
 					instanceConfiguration.Instances.Add(defaultInstance);
 					InstanceManager.SaveConfiguration(instanceConfiguration);
+					_instanceAwaitsItsFirstStart = true;
 				}
 				
 				AliasConfiguration configuration = AliasManager.LoadConfiguration();
@@ -341,19 +359,22 @@ namespace Alphora.Dataphor.Dataphoria
 					configuration.Aliases.Add(alias);
 				}
 
-				// The machine had no instance list, so the lines above have just created this program's own local instance -
-				// and the alias over it is not embedded, so the server about to start is a full server on its own port inside
-				// this process. The start that creates an instance's catalog is what creates its Admin account, so this is the
-				// one moment at which that account can be given a password, and this is the one creation path in this program
-				// with a person in front of it. Asked before the connect form opens, because the password is about the instance
-				// being created rather than about the alias being connected to. An empty answer, and a cancelled dialog, mean no
-				// password: the instance is created either way and says so in its own log at every start.
-				if (creatingInstance)
+				// This program created its own local instance, here or on an earlier attempt of this run - and the alias over it
+				// is not embedded, so the server about to start is a full server on its own port inside this process. The start
+				// that creates an instance's catalog is what creates its Admin account, so that start is the one moment at which
+				// that account can be given a password, and this is the one creation path in this program with a person in front
+				// of it. Asked before the connect form opens, because the password is about the instance being created rather
+				// than about the alias being connected to. An empty answer, and a cancelled dialog, mean no password: the
+				// instance is created either way and says so in its own log at every start.
+				if (_instanceAwaitsItsFirstStart)
 					Program.HoldAdministratorPassword(SetAdministratorPasswordForm.Execute());
 
 				try
 				{
 					OpenConnection(configuration);
+					// A connection opened over the instance created above, so its server has started and its catalog exists: the
+					// question has been put and answered once and for all, and a later attempt of this run must not ask again.
+					_instanceAwaitsItsFirstStart = false;
 				}
 				finally
 				{

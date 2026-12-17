@@ -163,6 +163,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			//
 			// Width left to AutoSize for the reason the mismatch caption above is: one short fixed sentence, measured
 			// 2026-12-17 at 331 by 21 dots at 96 dots per inch in the 396 it has.
+			// NOTE: accepted tradeoff - telling the user to type the password again is deliberately all that is done about
+			// the connect form behind this question; prefilling that form's password box was weighed and declined, because
+			// the value would then sit on a second form and in the SessionInfo it builds, which is the opposite of why this
+			// dialog holds the plaintext for as short a time as it can. Revisit if the connect form is ever given a reason
+			// to know what the start it is about to make was told.
 			this.FConnectNoticeLabel.AutoSize = true;
 			this.FConnectNoticeLabel.BackColor = System.Drawing.Color.Transparent;
 			this.FConnectNoticeLabel.Location = new System.Drawing.Point(12, 200);
