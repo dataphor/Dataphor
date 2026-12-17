@@ -6,6 +6,7 @@
 using System;
 using System.Reflection;
 using System.ComponentModel;
+using System.Globalization;
 using System.Collections.Generic;
 
 namespace Alphora.Dataphor
@@ -136,16 +137,81 @@ namespace Alphora.Dataphor
 			return constructor;
 		}
 
+		/// <summary>
+		/// The forms a persisted date or date-and-time is accepted in, and the first of them is the form one is written in.
+		/// </summary>
+		/// <remarks>
+		/// ISO 8601 rather than the invariant culture's own <c>MM/dd/yyyy HH:mm:ss</c>, for three reasons: it is the form the
+		/// form documents already hold, so no document's text changes; it is read back as the same instant by every culture
+		/// including the ones on a non-Gregorian calendar, where a space in place of the <c>T</c> is not; and it carries
+		/// seconds and fractions of a second, which the short date-and-time pattern this used to write discards. The second
+		/// pattern is accepted but never written, for a hand-edited file.
+		/// </remarks>
+		private const string DateFormat = "yyyy-MM-dd";
+		private const string DateTimeFormat = "yyyy-MM-ddTHH:mm:ss.FFFFFFF";
+
+		private static readonly string[] _dateTimeFormats =
+		{
+			DateTimeFormat,
+			"yyyy-MM-dd HH:mm:ss.FFFFFFF",
+			DateFormat
+		};
+
 		/// <summary> Converts a string value type to the .NET value based on the provided type. </summary>
+		/// <remarks>
+		/// The text is read in one fixed form that does not depend on the machine's regional settings, and text in any other
+		/// form is reported rather than guessed at. Guessing is what the fallback to <see cref="CultureInfo.CurrentCulture"/>
+		/// this replaced did, and it is how 01.12.2026 written on a machine set to Germany became the 12th of January on one
+		/// set to the United States.
+		/// </remarks>
 		public static object StringToValue(string value, Type type)
 		{
-			return TypeDescriptor.GetConverter(type).ConvertFromString(value);
+			// NOTE: accepted tradeoff - there is no fallback to CultureInfo.CurrentCulture for text in any other form, which
+			// would have let a file an older build wrote on this machine go on reading. Declined by the owner on 2026-12-17
+			// on the grounds that upgrading an existing server or catalog is not a requirement, so that is not owed; reporting
+			// beats guessing wherever it is affordable. Revisit if reading a 3.1-era file in place becomes a requirement.
+
+			Type underlyingType = Nullable.GetUnderlyingType(type) ?? type;
+
+			// A date is matched against the accepted patterns exactly: the invariant culture's own converter would otherwise
+			// read 01.12.2026 as the 12th of January, which is the silent misreading this whole rule exists to stop. An empty
+			// string is how a DateTime.MinValue is written, and is left to the converter, which answers MinValue for it.
+			if ((underlyingType == typeof(DateTime)) && !String.IsNullOrEmpty(value))
+			{
+				DateTime parsedDateTime;
+				if (!DateTime.TryParseExact(value, _dateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDateTime))
+					throw new BaseException(BaseException.Codes.ValueNotInPersistedForm, value, underlyingType.Name, CultureInfo.CurrentCulture.Name);
+				return parsedDateTime;
+			}
+
+			try
+			{
+				return TypeDescriptor.GetConverter(type).ConvertFromInvariantString(value);
+			}
+			// A parse failure arrives as one of these two, measured over every converter BOP reaches: a number's converter
+			// wraps the FormatException in an ArgumentException, the others raise FormatException. A NotSupportedException
+			// means the type has no string conversion at all, which is not a regional-settings problem, so it is left alone.
+			catch (Exception exception) when ((exception is FormatException) || (exception is ArgumentException))
+			{
+				throw new BaseException(BaseException.Codes.ValueNotInPersistedForm, exception, value, underlyingType.Name, CultureInfo.CurrentCulture.Name);
+			}
 		}
 
 		/// <summary> Converts a .NET value to a string based on the provided type. </summary>
+		/// <remarks> The text does not depend on the machine's regional settings; see <see cref="StringToValue"/>. </remarks>
 		public static string ValueToString(object value, Type type)
 		{
-			return TypeDescriptor.GetConverter(type).ConvertToString(value);
+			// DateTime.MinValue is excluded because its converter writes it as the empty string and reads the empty string
+			// back as MinValue; writing 0001-01-01 instead would change what an absent date looks like in every saved file.
+			if ((value is DateTime) && !DateTime.MinValue.Equals(value))
+			{
+				DateTime dateTime = (DateTime)value;
+				return
+					dateTime.TimeOfDay == TimeSpan.Zero
+						? dateTime.ToString(DateFormat, CultureInfo.InvariantCulture)
+						: dateTime.ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+			}
+			return TypeDescriptor.GetConverter(type).ConvertToInvariantString(value);
 		}
 
 		/// <summary> Gets a field, property, or simple method's value for a particular instance. </summary>

@@ -183,4 +183,7 @@
 	<data name="100133" xml:space="preserve">
 		<value>Class ({0}) not found.</value>
 	</data>
+	<data name="100134" xml:space="preserve">
+		<value>The value ({0}) is not in the form a ({1}) is persisted in, which is the same on every machine.  This machine's regional setting is ({2}); a value an older build wrote in that setting's own form has to be corrected by hand.</value>
+	</data>
 </root>

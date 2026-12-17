@@ -100,16 +100,6 @@ namespace Alphora.Dataphor.UI.Tests
 			"deliberate normalization - an unused namespace declaration the serializer does not carry over; no element or attribute in the document uses the prefix";
 
 		/// <summary>
-		/// A value written in a different form from the one the document had, because BOP converts through
-		/// <c>TypeDescriptor.GetConverter(type).ConvertToString(value)</c> (<c>ReflectionUtility.cs:146</c>), which
-		/// formats in the machine's current culture. The two schedule documents hold <c>startdate="2026-12-01"</c> and
-		/// a save on this machine writes <c>12/1/2026</c> - the same date, in text another machine's culture can read
-		/// as a different date or not at all. Every culture-sensitive value type is affected, not only dates.
-		/// </summary>
-		private const string CultureDateVerdict =
-			"defect - a date is written in the machine's current culture rather than the form the document had, so a form saved on one machine is not portable to another; bug-saved-values-depend-on-machine-locale";
-
-		/// <summary>
 		/// The documents a designer save does not give back unchanged, each with the verdict and the exact difference
 		/// lines its failure must carry. Asserted both ways and to the line: a document that starts round-tripping
 		/// cleanly fails its case, and so does one that grows a difference the entry does not name, so an entry cannot
@@ -242,23 +232,6 @@ namespace Alphora.Dataphor.UI.Tests
 							"interface/column(Root)/row(TopRow)/image(Picture): the attribute stretchstyle=\"StretchRatio\" is added",
 							"interface/column(Root)/grid(RowGrid): the attribute usenaturalmaxwidth=\"False\" is added"
 						}
-					)
-				},
-				// NOTE: recorded without the written date: it is whatever this machine's culture makes of 2026-12-01, so the
-				// text is not the same on every machine - which is the defect. A machine whose culture writes a date as
-				// the document does would make the difference vanish and fail this entry, and that too is the finding.
-				{
-					"tests/libraries/TestFramework.Controls/Documents/ProbeSchedule.dfd",
-					(
-						CultureDateVerdict,
-						new[] { "interface/column(Root)/scheduledaygrouped(DaySchedule): the attribute startdate is written back as" }
-					)
-				},
-				{
-					"tests/libraries/TestFramework.Controls/Documents/ProbeScheduleWeek.dfd",
-					(
-						CultureDateVerdict,
-						new[] { "interface/scheduleweekgrouped(WeekSchedule): the attribute startdate is written back as" }
 					)
 				},
 				{

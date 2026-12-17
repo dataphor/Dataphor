@@ -273,7 +273,10 @@ namespace Alphora.Dataphor.BOP
 					if (converter != null)
 					{
 						reference = false;
-						return converter.ConvertToString(tempValue);
+						// Invariant, for the same reason ReflectionUtility.ValueToString is: nothing BOP persists is converted
+						// by the machine's regional settings. No type registered today has a representation that depends on
+						// them, so this changes no file - it is the rule rather than the fix.
+						return converter.ConvertToInvariantString(tempValue);
 					}
 				}
 				return String.Empty;

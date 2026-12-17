@@ -196,7 +196,8 @@ namespace Alphora.Dataphor.BOP
 				// Attempt to load the reference using a value converter, maybe it's not a name but a converted value
 				var converter = Persistence.GetTypeConverter(type);
 				if (converter != null)
-					return converter.ConvertFromString(tempValue);
+					// Invariant; see the matching call in Serializer.ReferenceToString.
+					return converter.ConvertFromInvariantString(tempValue);
 				else
 					return GetReference(tempValue, instance, member, elementOwner, attribute);
 			}

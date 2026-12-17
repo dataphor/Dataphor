@@ -78,6 +78,9 @@ namespace Alphora.Dataphor
 			
 			/// <summary>Error code 100133: "Class ({0}) not found."</summary>
 			ClassNotFound = 100133,
+
+			/// <summary>Error code 100134: "The value ({0}) is not in the form a ({1}) is persisted in, which is the same on every machine.  This machine's regional setting is ({2}); a value an older build wrote in that setting's own form has to be corrected by hand."</summary>
+			ValueNotInPersistedForm = 100134,
 		};
 
 		// Resource manager for this exception class
