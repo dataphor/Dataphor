@@ -2,6 +2,7 @@ description: Every password the product keeps is scrambled with one key built in
 architecture: docs/modernization-plan.md#ws11-security
 files: src/engine/DAE/Schema/Security.cs, src/protocol/NativeCLI/SecurityUtility.cs, src/engine/DAE/SessionInfo.cs, src/engine/Server/Server/Server.cs, src/engine/DAE/Server/Engine.cs, src/engine/Server/Runtime.Instructions/SecurityNodes.cs, src/engine/DAE/Runtime.Instructions/SystemNodes.cs, src/engine/DAE/Schema/Device.cs, src/engine/DAE/Schema/ServerLink.cs, src/engine/DAE/Device.Catalog/CatalogDeviceSession.cs, src/engine/DAE/Schema/SystemCatalog.d4, src/engine/Store.SQLite/SystemStoreCatalog.sql, tests/DAE.Server.Tests/StoreRebuildWorkflowTest.cs, tests/DAE.Server.Tests/ServerLinkUserRollbackTest.cs, docs/users-guide/security-posture.md
 difficulty: hard
+decision: let's go with 210,000
 ----
 **Blocked on:** an owner decision. The specification is silent on the one question every option turns on — whether a catalog rebuild script must stay usable on a machine other than the one it came from — and answering it either keeps a known weakness or changes a compatibility surface customers hold copies of. **Unblocked by** accepting or editing the recommendation below, after which it becomes the five implement tickets proposed at the end.
 
