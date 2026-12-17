@@ -2474,11 +2474,12 @@ end;
 
 		/// <summary>
 		/// A table that declares no unique index of its own and holds a column the device left out is not adopted either, and
-		/// <c>Reconcile</c> reports which column cost it. The refusal above turns on the table's own unique index having been
-		/// dropped; this table has none to drop, so it went on adopting with the imposed key over the columns that remained - which
-		/// is a key over a projection, so the <c>distinct</c> that makes it true hid rows that genuinely differ: measured against
-		/// PostgreSQL 16.2 on this table, it adopted with <c>Storage.ExcludedColumns</c> naming the <c>boolean</c> column and
-		/// <c>key { id, note }</c>, and the table variable read one of the two rows.
+		/// <c>Reconcile</c> reports which column cost it. <c>TheDeviceRefusesATableWhoseOnlyKeyNamesAnExcludedColumn</c> turns on
+		/// the table's own unique index having been dropped; this table has none to drop, so it went on adopting with the imposed
+		/// key over the columns that remained - which is a key over a projection, so the <c>distinct</c> that makes it true hid
+		/// rows that genuinely differ: measured against PostgreSQL 16.2 on this table, it adopted with
+		/// <c>Storage.ExcludedColumns</c> naming the <c>boolean</c> column and <c>key { id, note }</c>, and the table variable
+		/// read one of the two rows.
 		/// </summary>
 		/// <remarks>
 		/// <para>

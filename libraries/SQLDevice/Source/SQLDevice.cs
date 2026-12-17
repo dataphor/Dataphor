@@ -2317,6 +2317,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				
 			// Ensure All keys and orders have supporting indexes
 			// TODO: Replace an imposed key if a new key is added
+			// NOTE: the drop below exempts Storage.IsImposedKey and this loop does not, so a key the reconciliation invented
+			// would be created on the target system as a real unique index where the device table variable has none. Nothing
+			// reaches that today: GetDeviceCatalog imposes a key over every keyless table it does adopt, so the device table
+			// variable carries the same key and Key.Equals matches it. It becomes reachable if a table variable with an imposed
+			// key can ever meet a device table that gets none - a catalog adopted before AnImposedKeyWouldCoverPartOfTheTable
+			// started refusing those shapes, reconciled with master = server or both.
 			foreach (Schema.Key key in sourceTableVar.Keys)
 				if (Convert.ToBoolean(D4.MetaData.GetTag(key.MetaData, "Storage.ShouldReconcile", "true")))
 					if (!targetTableVar.Keys.Contains(key) && (!key.IsSparse || !targetTableVar.Orders.Contains(CreateOrderFromSparseKey(plan, key))))
@@ -3031,12 +3037,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// </para>
 		/// <para>
 		/// A column the device reads deferred (Storage.Deferred: text and bytea on the PostgreSQL device, text, ntext and
-		/// image on the SQL Server one) is on the table variable and in the distinct, and the loop below leaves it out of the key, so the key
-		/// is false of the rows the engine reads. Measured against PostgreSQL 16.2, a table (id integer, note text) holding
-		/// (1, 'a') and (1, 'b') adopted as key { id } and answered 2 to Count(it where id = 1). The engine says which row a
-		/// cursor is on and builds the where clause of an update or a delete from a declared key, so a write by that key acts on
-		/// both rows. Covering the deferred column instead is not an option: CheckSupported requires that the device compare
-		/// every key column and neither SQL device compares SQLText, so a key over it refuses the table anyway.
+		/// image on the SQL Server one) is on the table variable and in the distinct, and cannot be in the key either way:
+		/// CheckSupported requires that the device compare every key column and neither SQL device compares SQLText, so
+		/// covering it refuses the table as surely as leaving it out would make the key false of the rows the engine reads.
+		/// Measured against PostgreSQL 16.2 before this, a table (id integer, note text) holding (1, 'a') and (1, 'b')
+		/// adopted as key { id } and answered 2 to Count(it where id = 1). The engine says which row a cursor is on and
+		/// builds the where clause of an update or a delete from a declared key, so a write by that key acted on both rows.
 		/// </para>
 		/// <para>
 		/// Neither arm turns on an index having been dropped (Storage.ExcludedKeys), because an index can be undroppable for a
@@ -3101,12 +3107,11 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						if (AnImposedKeyWouldCoverPartOfTheTable(localTableVar))
 							continue;
 
-						// Every column but the deferred ones, which is what the predicate above refuses a table holding one for: the
-						// distinct clause SQLRetrieve adds covers them, so a key over the rest is false of what the engine reads.
+						// Every column, which is the whole of why the key is true of what the engine reads - a table holding a column
+						// the key would have to leave out is one the predicate above has already refused.
 						Key key = new Key(plan.GetNextObjectID());
 						foreach (TableVarColumn column in localTableVar.Columns)
-							if (!Convert.ToBoolean(D4.MetaData.GetTag(column.MetaData, "Storage.Deferred", "false")))
-								key.Columns.Add(column);
+							key.Columns.Add(column);
 						key.IsGenerated = true;
 						key.MetaData = new D4.MetaData();
 						key.MetaData.Tags.Add(new D4.Tag("Storage.IsImposedKey", "true"));
