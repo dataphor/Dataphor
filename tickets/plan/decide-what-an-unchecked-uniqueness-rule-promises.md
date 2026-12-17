@@ -1,6 +1,7 @@
 description: A table can tell Dataphor not to check one of its uniqueness rules, promising that the application keeps the values unique itself. Two parts of the product read that promise in opposite ways - one relies on it, one refuses to - and the engine's own internal tables depend on it being relied on. One sentence of documentation has to settle which reading is right before three open defects can be fixed.
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
 files: docs/reference/tags.md, src/engine/DAE/Schema/SystemCatalog.d4, src/engine/DAE/Compiling/Compiler.cs, src/engine/DAE/Runtime.Data/NativeTable.cs, src/engine/DAE/Runtime.Instructions/RestrictNode.cs
+decision: Let's assume that the underlying uniqueness will be enforced, otherwise there is no point for the declaration.  Align around that.
 ----
 **Blocked because the specification is contradictory.** What unblocks it: a decision on one sentence - when a key carries `DAE.Enforced = "false"`, may the engine rely on the values being unique? Accept or edit the proposed wording below and this returns as an ordinary fix ticket.
 
