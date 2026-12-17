@@ -21,3 +21,15 @@
 {"slug":"build-server-project","file":"7-build-server-project.md","completedAt":"2026-11-14","commit":"53e5f2c2c865cd1788c693608678f1c7f226c530","prunedAt":"2026-12-14T16:11:03.345Z"}
 {"slug":"build-version-and-signing","file":"8-build-version-and-signing.md","completedAt":"2026-11-14","commit":"6d22ff6b42d58383c3721cd0f9c45198ff96c721","prunedAt":"2026-12-14T16:11:03.345Z"}
 {"slug":"build-runtime-layout","file":"9-build-runtime-layout.md","completedAt":"2026-11-14","commit":"0721e70617afc4d234ea8f46674100afccf23144","prunedAt":"2026-12-14T16:11:03.345Z"}
+{"slug":"port-engine-runtime-fixes","file":"11-port-engine-runtime-fixes.md","completedAt":"2026-11-14","commit":"61724b45c059cdb14143133c8259bcdb96e49a23","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"store-remove-sqlce-references","file":"11-store-remove-sqlce-references.md","completedAt":"2026-11-14","commit":"d4393b550f28c53494a1c752a013b87c867d050e","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"test-decouple-coverage-base","file":"11-test-decouple-coverage-base.md","completedAt":"2026-11-14","commit":"a639ab1298721232c8e30efdd318e0b1646c054f","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"store-sqlite-wal-busy","file":"12-store-sqlite-wal-busy.md","completedAt":"2026-11-14","commit":"0374ba602f886e3ce8beed12b423b96dfcfac3fc","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"store-sqlite-concurrency","file":"12.5-store-sqlite-concurrency.md","completedAt":"2026-11-14","commit":"815aa3d6226c2556f1a2eb06369b7354bdc7b4f7","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"store-cursor-update-wrong-rows","file":"13.1-store-cursor-update-wrong-rows.md","completedAt":"2026-11-14","commit":"9972f24a2c751811f4d8b85186fdca47aaddbe34","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"engine-compound-scalar-equality","file":"13.2-engine-compound-scalar-equality.md","completedAt":"2026-11-14","commit":"ed6d70d81aaaccead194b67d6d554b0323a1e9c3","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"engine-at-cursor-no-device","file":"13.3-engine-at-cursor-no-device.md","completedAt":"2026-11-14","commit":"28ac870469aedef7eb6df01791802e6e579c539e","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"engine-at-leave-rolls-back-open-work","file":"13.4-engine-at-leave-rolls-back-open-work.md","completedAt":"2026-11-14","commit":"6a5cd6240e4728d3e59699a49eb36cff77870ee9","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"store-at-enlist-inside-catalog-lock","file":"13.5-store-at-enlist-inside-catalog-lock.md","completedAt":"2026-11-14","commit":"b94413248e4cbf16a33d3d7aa9337886fd956f81","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"test-triage-known-failures","file":"13.5-test-triage-known-failures.md","completedAt":"2026-11-14","commit":"1ecd062ca0efd1922eb1a6a26ec99f1fe3236d1c","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"test-case-result-helpers","file":"13.6-test-case-result-helpers.md","completedAt":"2026-11-14","commit":"c46374cdb7952414cce76ee270a2525bf716abf2","prunedAt":"2026-12-17T18:17:46.881Z"}
