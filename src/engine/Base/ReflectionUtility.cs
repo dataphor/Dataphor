@@ -53,8 +53,15 @@ namespace Alphora.Dataphor
 			}
 		}
 
-		/// <summary> Sets the member of the given instance to the given string value. </summary>
-		/// <remarks> Sets the member using the converter for the member's type. </remarks>
+		/// <summary> Sets the member of the given instance to the given string value, which is not persisted text. </summary>
+		/// <remarks>
+		/// Converted in the machine's own regional settings, and deliberately not through <see cref="StringToValue"/>, whose
+		/// one fixed form is the contract for text in a file. The text here is a value the engine rendered: the one caller,
+		/// Frontend.Client's SetPropertyAction, hands over a data field's AsString, and the engine writes a date-and-time as
+		/// ToString("G"), a date as ToString("d") and a decimal as ToString() with no culture at all (the accessor nodes in
+		/// DAE Runtime.Instructions), so none of that text is ever in the persisted form. Reading it as persisted text
+		/// reported error 100134 for every date on every machine and for a fractional number on every comma-decimal one.
+		/// </remarks>
 		public static void SetInstanceMember(object instance, string memberName, string value)
 		{
 			MemberInfo member = FindSimpleMember(instance.GetType(), memberName);
@@ -62,7 +69,7 @@ namespace Alphora.Dataphor
 			(
 				member,
 				instance,
-				StringToValue(value, GetMemberType(member))
+				TypeDescriptor.GetConverter(GetMemberType(member)).ConvertFromString(value)
 			);
 		}
 
@@ -137,25 +144,33 @@ namespace Alphora.Dataphor
 			return constructor;
 		}
 
-		/// <summary>
-		/// The forms a persisted date or date-and-time is accepted in, and the first of them is the form one is written in.
-		/// </summary>
+		/// <summary> The form a persisted date-and-time is written in; one whose time of day is midnight goes in <see cref="DateFormat"/>. </summary>
 		/// <remarks>
 		/// ISO 8601 rather than the invariant culture's own <c>MM/dd/yyyy HH:mm:ss</c>, for three reasons: it is the form the
 		/// form documents already hold, so no document's text changes; it is read back as the same instant by every culture
 		/// including the ones on a non-Gregorian calendar, where a space in place of the <c>T</c> is not; and it carries
-		/// seconds and fractions of a second, which the short date-and-time pattern this used to write discards. The second
-		/// pattern is accepted but never written, for a hand-edited file.
+		/// seconds and fractions of a second, which the short date-and-time pattern this used to write discards.
 		/// </remarks>
-		private const string DateFormat = "yyyy-MM-dd";
 		private const string DateTimeFormat = "yyyy-MM-ddTHH:mm:ss.FFFFFFF";
 
+		/// <summary> The form a persisted date with no time of day is written in. </summary>
+		private const string DateFormat = "yyyy-MM-dd";
+
+		/// <summary> Every form a persisted date or date-and-time is accepted in; only the two named above are ever written. </summary>
+		/// <remarks> The middle one, a space where the <c>T</c> goes, is accepted for a hand-edited file and never written. </remarks>
 		private static readonly string[] _dateTimeFormats =
 		{
 			DateTimeFormat,
 			"yyyy-MM-dd HH:mm:ss.FFFFFFF",
 			DateFormat
 		};
+
+		/// <summary> The error text in any other form raises, naming the regional setting the reader is running under. </summary>
+		/// <remarks> The setting is in the message because it is the first thing a reader of the error will suspect. </remarks>
+		private static BaseException NotInPersistedForm(string value, Type type, Exception innerException)
+		{
+			return new BaseException(BaseException.Codes.ValueNotInPersistedForm, innerException, value, type.Name, CultureInfo.CurrentCulture.Name);
+		}
 
 		/// <summary> Converts a string value type to the .NET value based on the provided type. </summary>
 		/// <remarks>
@@ -180,7 +195,7 @@ namespace Alphora.Dataphor
 			{
 				DateTime parsedDateTime;
 				if (!DateTime.TryParseExact(value, _dateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedDateTime))
-					throw new BaseException(BaseException.Codes.ValueNotInPersistedForm, value, underlyingType.Name, CultureInfo.CurrentCulture.Name);
+					throw NotInPersistedForm(value, underlyingType, null);
 				return parsedDateTime;
 			}
 
@@ -193,7 +208,7 @@ namespace Alphora.Dataphor
 			// means the type has no string conversion at all, which is not a regional-settings problem, so it is left alone.
 			catch (Exception exception) when ((exception is FormatException) || (exception is ArgumentException))
 			{
-				throw new BaseException(BaseException.Codes.ValueNotInPersistedForm, exception, value, underlyingType.Name, CultureInfo.CurrentCulture.Name);
+				throw NotInPersistedForm(value, underlyingType, exception);
 			}
 		}
 

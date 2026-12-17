@@ -90,10 +90,15 @@ namespace Alphora.Dataphor
 				{
 					ProperFraction result = new ProperFraction();
 					char first = localValue[0];
+					// The culture it was handed, not the machine's: BOP persists a proper fraction through
+					// ReflectionUtility like any other value type, and that is the invariant culture. And the text
+					// without the leading '%' is the whole of it - dropping its first character too read "0.5" as
+					// ".5" by luck and threw outright on the endpoints "0" and "1".
+					CultureInfo localCulture = culture ?? CultureInfo.CurrentCulture;
 					if (first == '%')
-						result.Percent = Convert.ToDecimal(localValue.Substring(1));
+						result.Percent = Convert.ToDecimal(localValue.Substring(1), localCulture);
 					else
-						result.Decimal = Convert.ToDecimal(localValue.Substring(1));
+						result.Decimal = Convert.ToDecimal(localValue, localCulture);
 					return result;
 				}
 			}
@@ -103,7 +108,7 @@ namespace Alphora.Dataphor
 		public override object ConvertTo(ITypeDescriptorContext context, CultureInfo culture, object value, Type targetType)
 		{
 			if (targetType == typeof(string))
-				return Convert.ToString(((ProperFraction)value).Decimal);
+				return Convert.ToString(((ProperFraction)value).Decimal, culture ?? CultureInfo.CurrentCulture);
 			else
 				return base.ConvertTo(context, culture, value, targetType);
 		}

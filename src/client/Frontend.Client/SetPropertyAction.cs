@@ -132,6 +132,12 @@ namespace Alphora.Dataphor.Frontend.Client
 				value = _value;
 			else
 				value = _source.DataView.Fields[_columnName].AsString;
+			// NOTE: both arms are converted in the machine's own regional settings, which is right for a data field - the
+			// engine renders one in those settings - and wrong for Value, which is text out of the document and so is
+			// written in the one fixed persisted form. So a Value of "1.5" against a decimal member fails on a
+			// comma-decimal machine, as it did before the persisted form was fixed. Telling the two arms apart here is a
+			// few lines, but it changes what a form already written does, so it needs its own ruling; raise it if anyone
+			// reports a setpropertyaction that works in one country and not another.
 			ReflectionUtility.SetInstanceMember(_node, _memberName, value);
 		}
 	}

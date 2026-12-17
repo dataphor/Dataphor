@@ -27,6 +27,13 @@ namespace Alphora.Dataphor.Common.Tests
 		private const string CommaDecimalDayFirst = "de-DE";
 		private const string NonGregorianCalendar = "th-TH";
 
+		/// <summary> A target for <see cref="ReflectionUtility.SetInstanceMember"/> whose members are the culture-sensitive kinds. </summary>
+		private sealed class PropertyTarget
+		{
+			public DateTime When { get; set; }
+			public decimal Amount { get; set; }
+		}
+
 		/// <summary> Runs the body with the machine's regional setting replaced, and puts the real one back. </summary>
 		private static void InRegionalSetting(string cultureName, Action body)
 		{
@@ -116,6 +123,60 @@ namespace Alphora.Dataphor.Common.Tests
 				{
 					Assert.That(ReflectionUtility.ValueToString(DateTime.MinValue, typeof(DateTime)), Is.Empty);
 					Assert.That(ReflectionUtility.StringToValue(String.Empty, typeof(DateTime)), Is.EqualTo(DateTime.MinValue));
+				}
+			);
+		}
+
+		/// <summary>
+		/// Text the engine rendered is converted in the machine's own regional settings, not read as persisted text.
+		/// <c>SetPropertyAction</c> in <c>Frontend.Client</c> hands a data field's <c>AsString</c> to
+		/// <see cref="ReflectionUtility.SetInstanceMember"/>, and the engine's accessor nodes render a date-and-time as
+		/// <c>ToString("G")</c> and a decimal as <c>ToString()</c> with no culture, so neither is ever in the persisted
+		/// form: reading it as persisted text reported error 100134 for every date on every machine.
+		/// </summary>
+		[Test]
+		public void TextTheEngineRenderedIsReadInTheMachinesOwnSetting()
+		{
+			DateTime when = new DateTime(2026, 12, 1, 13, 45, 30);
+			// en-US as well as German: a date rendered as ToString("G") is in no machine's persisted form, so reading
+			// it as persisted text failed everywhere, where a fractional number failed only where the separator is a comma.
+			foreach (string cultureName in new[] { CommaDecimalDayFirst, "en-US" })
+				InRegionalSetting
+				(
+					cultureName,
+					() =>
+					{
+						PropertyTarget target = new PropertyTarget();
+						ReflectionUtility.SetInstanceMember(target, "When", when.ToString("G"));
+						ReflectionUtility.SetInstanceMember(target, "Amount", 1.5m.ToString());
+						Assert.That(target.When, Is.EqualTo(when), cultureName);
+						Assert.That(target.Amount, Is.EqualTo(1.5m), cultureName);
+					}
+				);
+		}
+
+		/// <summary>
+		/// A proper fraction is converted by the culture it is handed, like every other value type BOP can persist.
+		/// Nothing BOP persists is one today - <c>FixedSizeCache.Cutoff</c> is the only member of the type - but its
+		/// converter is the one BOP would reach, and it ignored its culture argument outright and read the text a
+		/// character short, which threw on a whole fraction and read a part one correctly only by luck.
+		/// </summary>
+		[Test]
+		public void AProperFractionIsConvertedByTheCultureItIsHanded()
+		{
+			InRegionalSetting
+			(
+				CommaDecimalDayFirst,
+				() =>
+				{
+					ProperFraction whole = new ProperFraction(UInt32.MaxValue);
+					Assert.That(ReflectionUtility.ValueToString(whole, typeof(ProperFraction)), Is.EqualTo("1"));
+					Assert.That(((ProperFraction)ReflectionUtility.StringToValue("1", typeof(ProperFraction))).Value, Is.EqualTo(UInt32.MaxValue));
+
+					ProperFraction part = new ProperFraction(0.5m);
+					string partText = ReflectionUtility.ValueToString(part, typeof(ProperFraction));
+					Assert.That(partText, Does.Contain(".").And.Not.Contains(","));
+					Assert.That(((ProperFraction)ReflectionUtility.StringToValue(partText, typeof(ProperFraction))).Decimal, Is.EqualTo(part.Decimal).Within(0.0000001m));
 				}
 			);
 		}
