@@ -200,6 +200,37 @@ namespace Alphora.Dataphor.DAE.Service
 			}
 		}
 
+		private string _administratorPassword;
+		/// <summary>
+		/// Supplies the password to put on the hosted instance's built-in <c>Admin</c> account if the start that follows is
+		/// the one that creates that instance's catalog; a null or empty <paramref name="password"/> supplies nothing.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Held until <see cref="Start(ServerConfiguration)"/> hands it to the server it builds, and cleared there, so the
+		/// plaintext sits on this object no longer than it has to. Everything else about the value is
+		/// <c>Server.SupplyAdministratorPassword</c>'s, which this only passes through: that it is applied as the catalog is
+		/// created and on no later start, that a start which creates no catalog reports it through
+		/// <c>Server.AdministratorPasswordNotAppliedWarning</c> rather than applying it, and that it is never readable back.
+		/// </para>
+		/// <para>
+		/// A method rather than a property, as on the server and for the same reason, and deliberately not on
+		/// <see cref="IDataphorServiceHost"/>: that interface is the seam a host application implements, and nothing in this
+		/// chain needs the capability through it - <c>ServerConnection</c>, its one caller, only calls <c>Start</c>.
+		/// </para>
+		/// </remarks>
+		// NOTE: not a ServerConfiguration setting, for the reason recorded at the other end of this chain on
+		// Server.SupplyAdministratorPassword: a ServerConfiguration is serialized to the machine's instance list, a
+		// world-readable file and a compatibility surface, so a password attribute there would be a worse default than the
+		// blank one it replaced. It is a host-object value for the same reason ConnectionIdleTimeInSeconds above is one.
+		public void SupplyAdministratorPassword(string password)
+		{
+			CheckInactive();
+			// Normalized here rather than at every use, so "nothing supplied" has one representation; the server normalizes
+			// again for the callers that reach it directly.
+			_administratorPassword = String.IsNullOrEmpty(password) ? null : password;
+		}
+
 		/// <summary>Hosts the instance named by <see cref="InstanceName"/> in this machine's instance list.</summary>
 		/// <remarks>Adds a default configuration to the list and saves it when the list has no such instance, as it always has.</remarks>
 		public void Start()
@@ -231,6 +262,13 @@ namespace Alphora.Dataphor.DAE.Service
 					_server = new Server();
 					instance.ApplyTo(_server);
 					_server.LoggingEnabled = _loggingEnabled;
+					// Before the start, which is where a first run applies it, and let go of here: this object has no further use for
+					// the plaintext, and a start that fails is retried by building a host again rather than by reusing this one.
+					if (_administratorPassword != null)
+					{
+						_server.SupplyAdministratorPassword(_administratorPassword);
+						_administratorPassword = null;
+					}
 					_remoteServer = new RemoteServer(_server);
 					_nativeServer = new NativeServer(_server);
 					_server.Start();

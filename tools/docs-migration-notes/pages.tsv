@@ -274,6 +274,7 @@ docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	44aaf2
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	314e8b9db09f	The installation carries the licences of the third-party
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	072b15b9b620	The installer creates the Windows event-log source `Dataphor
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	65eef93a0c68	The installation carries a stated release of the .NET
+docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	98e513467609	A Dataphor instance can now be created with a
 docs/migration-notes/command-line-tools.md	62f8e7c0d032	A new command-line program ships beside the existing
 docs/migration-notes/command-line-tools.md	d3daa0fc5a0b	The `dataphor` command-line program gained a second group
 docs/migration-notes/command-line-tools.md	176b1ac615b9	The `dataphor` command-line program gained a third group

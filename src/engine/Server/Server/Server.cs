@@ -965,11 +965,70 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 
+		private string _administratorPassword;
+		/// <summary>
+		/// Supplies the password to put on the built-in <c>Admin</c> account if this server's next start is the one that
+		/// creates its catalog; a null or empty <paramref name="password"/> supplies nothing.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// One shot, and write-only: the value is held until the start that creates a catalog applies it and is cleared
+		/// there, and it is never readable back off a running server, which is why this is a method rather than a property.
+		/// Called twice before a start, the last call wins. Called with null or the empty string it is as though it had never
+		/// been called, so a caller passing on whatever an operator typed needs no branch of its own - and because the empty
+		/// string is already the stored form of no password, an explicit "no password" and silence are the same thing here.
+		/// </para>
+		/// <para>
+		/// A password supplied to a start that does <em>not</em> create a catalog changes nothing: an instance that already
+		/// exists keeps the administrator password it has, and that start says so through
+		/// <see cref="AdministratorPasswordNotAppliedWarning"/>. Applying it on a first run only is the whole point - an
+		/// operator who means to change an existing instance's password uses the command that says so.
+		/// </para>
+		/// <para>
+		/// On <see cref="Server"/> and not on <see cref="Engine"/> deliberately: a bare engine is in-process, has no catalog
+		/// store and creates no <c>Admin</c> row anybody can log in as, so the capability would mean nothing on it.
+		/// </para>
+		/// </remarks>
+		// NOTE: deliberately not a ServerConfiguration setting, and that is the first thing a later reader will want to
+		// "fix". A ServerConfiguration is serialized to the machine's instance list
+		// (%ProgramData%\Alphora\Dataphor\<major>\ServerConfigurations.config), which is a world-readable file and a
+		// compatibility surface, so a password attribute there would trade one weak default for a worse one. It is a
+		// host-and-server value for the same reason DataphorServiceHost.ConnectionIdleTimeInSeconds is one: something a host
+		// application hands in from wherever it got it, never something an instance carries.
+		public void SupplyAdministratorPassword(string password)
+		{
+			CheckState(ServerState.Stopped);
+			// Normalized here rather than at every use, so "nothing supplied" has one representation.
+			_administratorPassword = String.IsNullOrEmpty(password) ? null : password;
+		}
+
+		private string _administratorPasswordNotAppliedWarning;
+		/// <summary>The warning the last start wrote because an administrator password it was given could not be applied, or null when it wrote none.</summary>
+		/// <remarks>
+		/// Beside <c>DataphorServiceHost.UnsetAdministratorPasswordWarning</c> and for the same reason: the warning goes to
+		/// this server's own log, and a test has no log to read, this suite running its servers with logging off because a
+		/// logging server in an elevated process also writes the Windows event log.
+		/// </remarks>
+		public string AdministratorPasswordNotAppliedWarning { get { return _administratorPasswordNotAppliedWarning; } }
+
 		protected override void InternalRegisterCoreSystemObjects()
 		{
 			base.InternalRegisterCoreSystemObjects();
 
 			var catalogSession = (ServerCatalogDeviceSession)_systemProcess.CatalogDeviceSession;
+
+			// The administrator password a host supplied for this instance, applied as the account is created and let go of
+			// here. Through SetUserPassword rather than by assigning _adminUser.Password, so that the cached account object and
+			// the store row move together and this takes the same path the SetPassword operator takes - which is what keeps a
+			// later change to how a password is stored a change in one place. It runs inside the transaction
+			// RegisterCoreSystemObjects opened, so a first run that fails takes the password back with the catalog it was going
+			// into; the plaintext is let go of as soon as it is used, rather than sitting on this object for the life of the
+			// process.
+			if (_administratorPassword != null)
+			{
+				catalogSession.SetUserPassword(AdminUserID, Schema.SecurityUtility.EncryptPassword(_administratorPassword));
+				_administratorPassword = null;
+			}
 			
 			// Grant usage rights on the Temp and A/T devices to the User role
 			catalogSession.GrantRightToRole(_tempDevice.GetRight(Schema.RightNames.CreateStore), _userRole.ID);
@@ -1021,6 +1080,37 @@ namespace Alphora.Dataphor.DAE.Server
 			// existed, and a missing right is implicitly granted: withholding them would close two statements that work today.
 			// A site that wants them closed revokes them - which is what creating them makes possible at all.
 			catalogSession.GrantRightToRole(Schema.RightNames.CreateRight, _userRole.ID);
+		}
+
+		protected override void InternalStarted()
+		{
+			base.InternalStarted();
+			ReportAdministratorPasswordNotApplied();
+		}
+
+		/// <summary>Reports an administrator password this start was given and did not apply, and lets go of it.</summary>
+		/// <remarks>
+		/// A password is still held by the time a start finishes only when that start created no catalog:
+		/// <see cref="InternalRegisterCoreSystemObjects"/> is the one place that applies it, and it runs on a first run only.
+		/// So the instance already existed and its administrator password is whatever it was - which the operator has to be
+		/// told, because dropping the value silently would leave them believing the instance had been given a password. The
+		/// instance list and the catalog are allowed to disagree about what is new on purpose: only the engine decides what a
+		/// first run is, from an empty catalog store, and a caller's guess at an instance's newness never overrides it.
+		/// </remarks>
+		private void ReportAdministratorPasswordNotApplied()
+		{
+			_administratorPasswordNotAppliedWarning = null;
+
+			if (_administratorPassword == null)
+				return;
+
+			// Let go of the plaintext first, and never put it in the message.
+			_administratorPassword = null;
+
+			_administratorPasswordNotAppliedWarning =
+				"An administrator password was supplied to this start, but this instance already has a catalog, so the password was not applied: the Admin account still has whatever password it had. A supplied password is applied only on the start that creates an instance's catalog. To change the password of an instance that already exists, run dataphor server set-admin-password, or execute SetPassword('Admin', '<the password>') against the instance.";
+
+			LogMessage(LogEntryType.Warning, _administratorPasswordNotAppliedWarning);
 		}
 
 		internal Schema.Objects GetBaseCatalogObjects()
