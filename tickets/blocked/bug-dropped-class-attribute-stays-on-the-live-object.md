@@ -5,8 +5,6 @@ repro: verified
 ----
 **Blocked because the specification is silent, and the answer is a judgment call rather than a reading.** D4's grammar (`docs/reference/d4-grammar.md:670`) gives the syntax for removing a setting from an object's class definition and says nothing about what the running object should hold afterwards; the reference pages for the devices do not say either. Three answers are defensible and each is something an administrator could notice. **What unblocks this: pick one of the three options below.** Each says exactly what then happens — two of them become an `implement/` ticket, the third is a one-line code comment and this ticket closes.
 
-**Revisited 2026-12-17 against the owner's statement that upgrading an existing server, and especially an existing catalog, is not a requirement.** Unaffected: no stored format or catalog is involved; the fix touches one statement's live effect. Option C's support ("today's behaviour is 3.1's") is about behaviour parity, not upgrade, and stands or falls with whether the owner wants 3.1 parity where 3.1 was wrong.
-
 ## What goes wrong
 
 Some D4 objects are backed by a .NET class, and the statement that creates one carries a *class definition*: the class name plus named attributes that are applied to the live object as properties. A memory device's row limit is one of those, set by `alter device D alter class { create "MaxRowCount" = "100" }` and removed by `alter device D alter class { drop "MaxRowCount" }`.
