@@ -445,7 +445,9 @@ namespace Alphora.Dataphor.Cli
 		/// <returns>
 		/// False where the operator was asked and never confirmed what they typed, which ends the command: an instance
 		/// hosted after that would be one whose administrator has no password, and saying so in a line the operator
-		/// scrolls past is how the problem this feature exists for was lived with in the first place.
+		/// scrolls past is how the problem this feature exists for was lived with in the first place. False too where this
+		/// machine's instance list could not be read at all, which is reported here rather than left to escape as a stack
+		/// trace: every other command of this group reports that file's own diagnosis and exits 1.
 		/// </returns>
 		private static bool TryResolveAdministratorPassword
 		(
@@ -477,7 +479,25 @@ namespace Alphora.Dataphor.Cli
 			// "start /b" must never block on a question nobody can answer, and a redirected standard input is the test
 			// LineSource.New already makes for "is there a person here". The second is what makes this a creation: an
 			// instance the list does not hold is added by the start below, and that start then creates its catalog.
-			if (Console.IsInputRedirected || InstanceListHolds(instanceName))
+			if (Console.IsInputRedirected)
+				return true;
+
+			bool alreadyInTheList;
+			try
+			{
+				alreadyInTheList = InstanceListHolds(instanceName);
+			}
+			catch (Exception exception)
+			{
+				// An unreadable instance list - a malformed ServerConfigurations.config, a DATAPHOR_INSTANCE_DIRECTORY
+				// pointing somewhere this account cannot read - would stop the start below in any case, with this same
+				// message from Failure.Report. Reported here because this is now the first read of that file, and nothing
+				// above this point catches anything: the program's contract is a diagnosis and exit 1, never a stack trace.
+				Failure.Report(error, exception);
+				return false;
+			}
+
+			if (alreadyInTheList)
 				return true;
 
 			output.WriteLine(String.Format("Instance {0} is not in this machine's instance list, so hosting it creates it.", instanceName));
@@ -892,7 +912,6 @@ namespace Alphora.Dataphor.Cli
 				return ExitCode.Failure;
 			}
 
-			string instanceName = connection.InstanceNameOf(parseResult);
 			try
 			{
 				using (ConnectedSession session = connection.Connect(parseResult))
@@ -915,7 +934,9 @@ namespace Alphora.Dataphor.Cli
 				return Failure.Report(error, exception);
 			}
 
-			output.WriteLine(String.Format("The password of the {0} account of instance {1} was set. Sessions already open are not affected.", Engine.AdminUserID, instanceName));
+			// Where and not the --instance switch: an alias carries its own instance and wins over that switch, so naming
+			// the switch would report a password set on an instance this command never reached.
+			output.WriteLine(String.Format("The password of the {0} account of {1} was set. Sessions already open are not affected.", Engine.AdminUserID, connection.Where(parseResult)));
 			return ExitCode.Success;
 		}
 

@@ -202,6 +202,28 @@ namespace Alphora.Dataphor.Cli
 			return String.IsNullOrEmpty(result) ? Engine.DefaultServerName : result;
 		}
 
+		/// <summary>Where this command line points, as a command says it in its own output.</summary>
+		/// <remarks>
+		/// Not <see cref="InstanceNameOf"/>, which answers the <c>--instance</c> switch alone: an alias carries its own
+		/// instance and wins over <c>--instance</c>, so a command that reported the switch would name an instance it never
+		/// touched. The prompt of <c>d4 repl</c> says it this way for the same reason - the first mistake at a prompt like
+		/// that is typing into the wrong server - and a command that reports what it changed has to be right about where it
+		/// changed it.
+		/// </remarks>
+		public string Where(ParseResult parseResult)
+		{
+			string alias = parseResult.GetValue(Alias);
+			if (!String.IsNullOrEmpty(alias))
+				return "alias " + alias;
+
+			string instance = InstanceNameOf(parseResult);
+			if (parseResult.GetValue(InProcess))
+				return instance + "@this process";
+
+			string host = parseResult.GetValue(Host);
+			return instance + "@" + (String.IsNullOrEmpty(host) ? ConnectionAlias.DefaultHostName : host);
+		}
+
 		private ConnectedSession ConnectRemotely(ParseResult parseResult, string instanceName)
 		{
 			DataSession dataSession = new DataSession();

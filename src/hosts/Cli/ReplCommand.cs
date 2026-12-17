@@ -75,7 +75,7 @@ namespace Alphora.Dataphor.Cli
 								outputWriter,
 								error,
 								parseResult.GetValue(output),
-								Where(parseResult, connection)
+								connection.Where(parseResult)
 							);
 						return repl.Run();
 					}
@@ -93,25 +93,6 @@ namespace Alphora.Dataphor.Cli
 			{
 				return Failure.Report(error, exception);
 			}
-		}
-
-		/// <summary>What the prompt says it is connected to.</summary>
-		/// <remarks>
-		/// The first mistake at a prompt like this is typing into the wrong server, so the prompt carries the instance
-		/// and where it is rather than leaving the operator to remember which window is which.
-		/// </remarks>
-		private static string Where(ParseResult parseResult, ConnectionOptions connection)
-		{
-			string alias = parseResult.GetValue(connection.Alias);
-			if (!String.IsNullOrEmpty(alias))
-				return "alias " + alias;
-
-			string instance = connection.InstanceNameOf(parseResult);
-			if (parseResult.GetValue(connection.InProcess))
-				return instance + "@this process";
-
-			string host = parseResult.GetValue(connection.Host);
-			return instance + "@" + (String.IsNullOrEmpty(host) ? ConnectionAlias.DefaultHostName : host);
 		}
 	}
 

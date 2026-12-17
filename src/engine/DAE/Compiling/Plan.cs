@@ -694,6 +694,13 @@ namespace Alphora.Dataphor.DAE.Compiling
 		}
 
 		/// <summary>Raises an error if the current user is not authorized to administer the given user.</summary>		
+		// NOTE: this condition reads as a mis-distributed negation - !(admin or system or self) was surely meant - and as
+		// written it is always true, Admin and System being different accounts, so every caller of SetPassword and
+		// SetEncryptedPassword goes through CheckRight(AlterUser), a user setting their own password included (measured
+		// 2026-12-17, while reviewing security-admin-password-cli). It is the original product's behaviour, unchanged since
+		// the 2008 open-source import, and it fails closed: the self-service route is ChangePassword, which takes the old
+		// password and needs no right. Correcting it would widen who may execute a shipped operator, which is a D4
+		// authorization-semantics change and the owner's call; do not "fix" it as a typo.
 		public void CheckAuthorized(string userID)
 		{
 			if (!User.IsAdminUser() || !User.IsSystemUser() || (!String.Equals(userID, User.ID, StringComparison.OrdinalIgnoreCase)))

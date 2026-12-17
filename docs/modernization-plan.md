@@ -722,7 +722,7 @@ One more thing the chain changed rather than gave up: **the AsciiDoc conversion 
 
 | Command | Purpose |
 |---|---|
-| `dataphor server run / install / uninstall / start / stop / list` | Host an instance; manage instances and their services |
+| `dataphor server run / install / uninstall / start / stop / list / set-admin-password` | Host an instance; manage instances and their services; set an instance's administrator password |
 | `dataphor d4 run <file>` / `dataphor d4 eval "<expr>"` / `dataphor d4 repl` | Run D4 against an instance or an embedded in-process engine; machine-readable output option |
 | `dataphor catalog rebuild / export / verify` | Create a fresh instance and run an application's rebuild scripts against it; script the catalog; check that every stored object loads |
 | `dataphor library list / register / validate / test` | Library operations; `test` runs a library's D4 documents and reports which of them raised. **Not** through the L1 coverage harness, which the work item explains: the two share the operator that runs a document and nothing else |

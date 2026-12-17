@@ -220,7 +220,7 @@ Sets the password of an instance's `Admin` account — the built-in administrato
 dataphor server set-admin-password --instance Reporting
 New password for Admin:
 Confirm it:
-The password of the Admin account of instance Reporting was set. Sessions already open are not affected.
+The password of the Admin account of Reporting@localhost was set. Sessions already open are not affected.
 ```
 
 This is how an instance that **already exists** is given one, and most instances need it: only `dataphor server run` can offer a password as it creates an instance, so an instance created any other way — the Windows service's first start above all, which is what the installer registers — starts life with a blank administrator password and warns about it in its log at every start (see [the security posture](security-posture.md#the-built-in-admin-account-is-created-with-no-password)).

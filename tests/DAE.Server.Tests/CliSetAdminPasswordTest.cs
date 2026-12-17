@@ -82,6 +82,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Invocation set = Invoke(directory, "server", "set-admin-password", "--admin-password", Password);
 				Assert.That(set.ExitCode, Is.EqualTo(ExitCode.Success), set.Diagnosis);
 				Assert.That(set.Output + set.Error, Does.Not.Contain(Password), "the command wrote the password it was given to one of its own output streams");
+				// Where the command went, and not the --instance switch: an alias carries its own instance and wins over that
+				// switch, so a report built from the switch names an instance the command never reached.
+				Assert.That(set.Output, Does.Contain(InstanceName + "@this process"), "the command did not say which server it set the password on");
 
 				using (Server engine = StartAnEngineOn(directory))
 				{
