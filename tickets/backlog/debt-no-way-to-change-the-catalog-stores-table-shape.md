@@ -13,7 +13,7 @@ A Dataphor server keeps its own bookkeeping — accounts, objects, devices, libr
 
 ## Why it came up
 
-The design pass for how passwords are stored ([tickets/blocked/65-security-password-storage-design.md](../blocked/65-security-password-storage-design.md), 2026-12-02) found that the column holding a stored password is 200 characters wide in all three scripts, and that the mechanism the modernization plan had named for protecting those passwords produces a value 308 characters long at minimum — measured. With no way to widen the column for a database that already exists, that design had to be changed: it now stores a shorter value and accepts a shorter maximum password than the product effectively allows today.
+The design pass for how passwords are stored (`security-password-storage-design`, 2026-12-02; its decision landed on 2026-12-17 and it became the five implement tickets `security-connect-as-trusted`, `security-stored-secret-notes`, `security-password-hash`, `security-instance-key` and `security-password-storage`) found that the column holding a stored password is 200 characters wide in all three scripts, and that the mechanism the modernization plan had named for protecting those passwords produces a value 308 characters long at minimum — measured. With no way to widen the column for a database that already exists, that design had to be changed: it now stores a shorter value and accepts a shorter maximum password than the product effectively allows today.
 
 That was the right call for that design and it costs nothing a real deployment would notice. But the next change that wants a wider or extra column will hit the same wall, and whoever hits it should find this written down rather than rediscover it.
 
