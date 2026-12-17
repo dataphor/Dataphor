@@ -68,6 +68,8 @@ Besides copying files, an install with both features makes three changes to the 
 - **One inbound firewall exception**, named **Dataphor Server**, for `bin\DAEService.exe`. It is a program rule rather than a port rule, for the reason — and with the limits — set out under [Ports and firewall](administration.md#ports-and-firewall).
 - **The Windows event-log source `Dataphor Server`**, in the event log named `Dataphor`. It comes with **Server** rather than with the service, because every way of hosting a server writes to it. A host deliberately skips its event-log output when the source does not exist, so creating it here is what makes a fresh installation's *first* server start appear in the event log along with every later one.
 
+**The first start of that service is what creates the instance and its catalog**, which is also when its built-in `Admin` account is created - with no password, because that start runs under the service's own account and has nobody to ask. The instance says so in its own log at every start until there is one; `dataphor server set-admin-password --instance Dataphor`, run against the stopped instance from an elevated prompt, sets it. See [Security Posture](security-posture.md#the-built-in-admin-account-is-created-with-no-password).
+
 **An upgrade re-registers the service from those defaults.** The previous product is removed before the new files land, so an operator's own changes to the registration — a start type set to Manual, a different log-on account — are reset and have to be reapplied. The instance, its catalog and its logs are untouched.
 
 ### The case where the install finishes and no service appears

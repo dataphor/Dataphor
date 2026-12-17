@@ -74,6 +74,7 @@ namespace Alphora.Dataphor.UI.Tests
 			"src/windows/Frontend.Client.Windows/Forms/ExceptionForm.cs",
 			"src/windows/Frontend.Client.Windows/Forms/ImageCaptureForm.Designer.cs",
 			"src/windows/Frontend.Client.Windows/Forms/ServerConnectForm.cs",
+			"src/windows/Frontend.Client.Windows/Forms/SetAdministratorPasswordForm.cs",
 			"src/windows/Frontend.Client.Windows/Forms/StatusForm.cs",
 			"src/windows/Frontend.Client.Windows/TextEditor/FindReplaceForm.cs"
 		};

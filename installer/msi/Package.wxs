@@ -191,5 +191,17 @@
     <WixVariable Id="WixUIBannerBmp" Value="dataphor-top.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="Dataphor-SideImage.bmp" />
 
+    <!--
+      The parting words. The one thing a person who has just installed the product has to be told and cannot find
+      out from the package: the Windows service the install registers creates its instance and its catalog on its
+      first start, under its own account and with nobody to ask, so that instance's built-in Admin account is
+      created with no password. Worded to read correctly on an upgrade as well, where the instance and its catalog
+      already exist and the advice is merely unneeded - it names the command rather than asserting that the account
+      has no password. Kept to what the exit dialog's text area holds: WixUI gives it a few lines and does not wrap
+      gracefully past them.
+    -->
+    <WixVariable Id="WixUIExitDialogOptionalText"
+                 Value="A new instance's built-in Admin account is created with no password, and the instance says so in its own log at every start. To set one, run: dataphor server set-admin-password --instance Dataphor" />
+
   </Package>
 </Wix>

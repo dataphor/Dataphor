@@ -15,6 +15,40 @@ namespace Alphora.Dataphor.Dataphoria
 
         private static void AppDomainException(object sender, UnhandledExceptionEventArgs args) { }
 
+        /// <summary>
+        /// The administrator password collected for an instance this program is creating, held from the question
+        /// until the service host that applies it has been built.
+        /// </summary>
+        /// <remarks>
+        /// A static beside the factory call below because that call is a process-wide static too, and because the
+        /// value has to outlive the dialog that collected it without living on a form, on a setting or in a file: the
+        /// machine's instance list is a world-readable file, which is the whole reason the password is asked for
+        /// rather than stored. Held only across <c>Dataphoria.EnsureServerConnection</c>, which clears it in a finally
+        /// whatever happens, and taken and cleared in one step by the closure, so a host built a second time supplies
+        /// nothing.
+        /// </remarks>
+        private static string SAdministratorPassword;
+
+        /// <summary>Holds the password the next service host this program builds is to supply; null or empty holds nothing.</summary>
+        internal static void HoldAdministratorPassword(string password)
+        {
+            SAdministratorPassword = (String.IsNullOrEmpty(password) ? null : password);
+        }
+
+        /// <summary>Forgets a held password, for the paths on which no host was built to supply it.</summary>
+        internal static void ClearAdministratorPassword()
+        {
+            SAdministratorPassword = null;
+        }
+
+        /// <summary>The held password, and in the same step no longer held.</summary>
+        private static string TakeAdministratorPassword()
+        {
+            string result = SAdministratorPassword;
+            SAdministratorPassword = null;
+            return result;
+        }
+
         public static string DocumentTypeFromFileName(string fileName)
         {
             string result = Path.GetExtension(fileName).ToLower();
@@ -60,7 +94,17 @@ namespace Alphora.Dataphor.Dataphoria
                     // this belongs to a host program rather than to a client library. Inside the try whose catch reports a
                     // failure through HandleException - the outer try has only a finally - and before anything that could
                     // open an alias.
-                    DataphorServiceHostFactory.BuildCall = () => new DataphorServiceHost();
+                    DataphorServiceHostFactory.BuildCall =
+                        () =>
+                        {
+                            DataphorServiceHost host = new DataphorServiceHost();
+                            // Whatever Dataphoria asked for while creating its own local instance. The server applies it
+                            // only on the start that creates that instance's catalog and never reads it back; supplying
+                            // null, which is the usual case, supplies nothing. Taken rather than read, so the plaintext
+                            // does not outlive the one host it was collected for.
+                            host.SupplyAdministratorPassword(TakeAdministratorPassword());
+                            return host;
+                        };
 
                     SDataphoriaInstance = new Dataphoria();
                     try

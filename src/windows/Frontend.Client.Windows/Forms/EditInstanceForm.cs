@@ -53,20 +53,53 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		}
 
 		
+		/// <summary>Collects the settings of an instance that does not exist yet, with the notice that says what its
+		/// administrator account will be.</summary>
+		// NOTE: accepted tradeoff - this dialog creates an instance-list entry, not a catalog, so it cannot set an
+		// administrator password as it creates the instance: the first start of the instance's server is what creates
+		// the Admin account. Writing the password into the instance list (a world-readable file) or into a protected
+		// one-shot file for the first start to consume were both weighed and declined with security-admin-default's
+		// Option A, 2026-12-17. Revisit if the configuration utility ever gains a way to start a server of its own.
 		public static ServerConfiguration ExecuteAdd()
 		{
-			return ExecuteEdit(new ServerConfiguration());
+			return Execute(new ServerConfiguration(), true);
 		}
 		
 		public static ServerConfiguration ExecuteEdit(ServerConfiguration configuration)
 		{
+			return Execute(configuration, false);
+		}
+		
+		private static ServerConfiguration Execute(ServerConfiguration configuration, bool creatingInstance)
+		{
 			using (EditInstanceForm form = new EditInstanceForm())
 			{
+				if (!creatingInstance)
+					form.HideNewInstanceNotice();
 				form.SetFromConfiguration(configuration);
 				if (form.ShowDialog() != DialogResult.OK)
 					throw new AbortException();
 				return form.CreateConfiguration();
 			}
+		}
+		
+		/// <summary>Takes the new-instance notice off an edit, and gives the window back the band the designer
+		/// reserved for it.</summary>
+		/// <remarks>
+		/// <para>An instance being edited already exists and its administrator account already is what it is, so there
+		/// is nothing here for the notice to say.</para>
+		/// <para>The band given back is everything from the notice's top edge to the bottom of the content panel, read
+		/// live rather than converted from a design dot count. That is deliberately not arithmetic on a constant: the
+		/// two numbers are in the same dots whether or not this form's resolution scaling has run - BaseForm.OnLayout
+		/// gates the layout that performs it on the form being visible, and both of these come from the same layout -
+		/// so whatever the display's resolution the content panel ends up exactly as tall as the notice's own top,
+		/// which is the room the group boxes above it were drawn for.</para>
+		/// </remarks>
+		private void HideNewInstanceNotice()
+		{
+			int band = FContentPanel.Height - FNewInstanceNoticeLabel.Top;
+			FNewInstanceNoticeLabel.Visible = false;
+			ClientSize = new Size(ClientSize.Width, ClientSize.Height - band);
 		}
 		
 		public void SetFromConfiguration(ServerConfiguration configuration)

@@ -324,7 +324,8 @@ namespace Alphora.Dataphor.Dataphoria
 			{
 				InstanceConfiguration instanceConfiguration = InstanceManager.LoadConfiguration();
 				ServerConfiguration defaultInstance = instanceConfiguration.Instances[Engine.DefaultServerName];
-				if (instanceConfiguration.Instances.Count == 0)
+				bool creatingInstance = instanceConfiguration.Instances.Count == 0;
+				if (creatingInstance)
 				{
 					defaultInstance = ServerConfiguration.DefaultLocalInstance();
 					instanceConfiguration.Instances.Add(defaultInstance);
@@ -340,71 +341,99 @@ namespace Alphora.Dataphor.Dataphoria
 					configuration.Aliases.Add(alias);
 				}
 
-				ServerConnectForm.Execute(configuration);
+				// The machine had no instance list, so the lines above have just created this program's own local instance -
+				// and the alias over it is not embedded, so the server about to start is a full server on its own port inside
+				// this process. The start that creates an instance's catalog is what creates its Admin account, so this is the
+				// one moment at which that account can be given a password, and this is the one creation path in this program
+				// with a person in front of it. Asked before the connect form opens, because the password is about the instance
+				// being created rather than about the alias being connected to. An empty answer, and a cancelled dialog, mean no
+				// password: the instance is created either way and says so in its own log at every start.
+				if (creatingInstance)
+					Program.HoldAdministratorPassword(SetAdministratorPasswordForm.Execute());
 
-				using (var statusForm = new StatusForm(Strings.Connecting))
+				try
 				{
-					_dataSession = new DataSession();
+					OpenConnection(configuration);
+				}
+				finally
+				{
+					// Every path out: the connect form cancelled, the connection failed, no host built at all. The closure in
+					// Program lets go of the password as it applies it, so this is what keeps a plaintext off a process-wide
+					// static for the life of a development environment on the paths where nothing applied it. Nothing echoes or
+					// logs the value on any of those paths - it reaches neither the warnings pane nor an exception message.
+					Program.ClearAdministratorPassword();
+				}
+			}
+		}
+
+		/// <summary>Opens the session, the utility process and the Frontend session over the chosen alias, and puts the
+		/// object tree on screen.</summary>
+		private void OpenConnection(AliasConfiguration configuration)
+		{
+			ServerConnectForm.Execute(configuration);
+
+			using (var statusForm = new StatusForm(Strings.Connecting))
+			{
+				_dataSession = new DataSession();
+				try
+				{
+					_dataSession.AliasName = configuration.DefaultAliasName;
+					_dataSession.SessionInfo.Environment = "WindowsClient";
+					_dataSession.Open();
+
+					_utilityProcess = _dataSession.ServerSession.StartProcess(new ProcessInfo(_dataSession.ServerSession.SessionInfo));
 					try
 					{
-						_dataSession.AliasName = configuration.DefaultAliasName;
-						_dataSession.SessionInfo.Environment = "WindowsClient";
-						_dataSession.Open();
-
-						_utilityProcess = _dataSession.ServerSession.StartProcess(new ProcessInfo(_dataSession.ServerSession.SessionInfo));
+						EnsureFrontendRegistered();
+						
+						_frontendSession = new Frontend.Client.Windows.Session(_dataSession, false);
 						try
 						{
-							EnsureFrontendRegistered();
-							
-							_frontendSession = new Frontend.Client.Windows.Session(_dataSession, false);
+							_frontendSession.SetLibrary("Frontend");
+							_frontendSession.OnDeserializationErrors += FrontendSessionDeserializationErrors;
+							_serverNode = new ServerNode(_dataSession.Server != null);
+							_serverNode.Text = _dataSession.Alias.ToString();
+							_explorer.AddBaseNode(_serverNode);
 							try
 							{
-								_frontendSession.SetLibrary("Frontend");
-								_frontendSession.OnDeserializationErrors += FrontendSessionDeserializationErrors;
-								_serverNode = new ServerNode(_dataSession.Server != null);
-								_serverNode.Text = _dataSession.Alias.ToString();
-								_explorer.AddBaseNode(_serverNode);
-								try
-								{
-									OnConnected(EventArgs.Empty);
-									_serverNode.Expand();
-									FConnectToolStripMenuItem.Visible = false;
-									FDisconnectToolStripMenuItem.Visible = true;									
-									Text = Strings.DataphoriaTitle + " - " + _dataSession.Alias;
-									_dockContentExplorer.Show(FDockPanel);
-									EnsureScratchPad();
-									_explorer.Focus();
-								}
-								catch
-								{
-									_serverNode = null;
-									_explorer.Nodes.Clear();
-									throw;
-								}
+								OnConnected(EventArgs.Empty);
+								_serverNode.Expand();
+								FConnectToolStripMenuItem.Visible = false;
+								FDisconnectToolStripMenuItem.Visible = true;									
+								Text = Strings.DataphoriaTitle + " - " + _dataSession.Alias;
+								_dockContentExplorer.Show(FDockPanel);
+								EnsureScratchPad();
+								_explorer.Focus();
 							}
 							catch
 							{
-								_frontendSession.Dispose();
-								_frontendSession = null;
+								_serverNode = null;
+								_explorer.Nodes.Clear();
 								throw;
 							}
 						}
 						catch
 						{
-							if (_utilityProcess != null)
-							{
-								_dataSession.ServerSession.StopProcess(_utilityProcess);
-								_utilityProcess = null;
-							}
+							_frontendSession.Dispose();
+							_frontendSession = null;
 							throw;
 						}
 					}
 					catch
-					{						
-						_dataSession.Dispose();
-						_dataSession = null;						
+					{
+						if (_utilityProcess != null)
+						{
+							_dataSession.ServerSession.StopProcess(_utilityProcess);
+							_utilityProcess = null;
+						}
 						throw;
 					}
+				}
+				catch
+				{						
+					_dataSession.Dispose();
+					_dataSession = null;						
+					throw;
 				}
 			}
 		}

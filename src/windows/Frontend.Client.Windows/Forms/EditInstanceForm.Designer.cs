@@ -69,6 +69,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
         private System.Windows.Forms.TextBox FOverrideListenerPortNumberTextBox;
         private Label label13;
 
+        // The notice shown while this dialog is creating an instance rather than editing one, in the band the
+        // content panel below carries for it. Placed and width-pinned rather than docked: BaseForm.OnLayout runs no
+        // layout at all until the form is visible, so a docked child of one of these forms keeps the size it was
+        // constructed with - which for an AutoSize label is its text on one unwrapped line, wider than the window.
+        private Label FNewInstanceNoticeLabel;
+
 
 
         #region Windows Form Designer generated code
@@ -82,6 +88,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.label1 = new System.Windows.Forms.Label();
 			this.FOpenFileDialog1 = new System.Windows.Forms.OpenFileDialog();
 			this.label13 = new System.Windows.Forms.Label();
+			this.FNewInstanceNoticeLabel = new System.Windows.Forms.Label();
 			this.label11 = new System.Windows.Forms.Label();
 			this.FPortNumberTextBox = new System.Windows.Forms.TextBox();
 			this.FInstanceDirectoryTextBox = new System.Windows.Forms.TextBox();
@@ -130,12 +137,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// FContentPanel
 			// 
 			this.FContentPanel.AutoScroll = true;
+			this.FContentPanel.Controls.Add(this.FNewInstanceNoticeLabel);
 			this.FContentPanel.Controls.Add(this.FGroupBox5);
 			this.FContentPanel.Controls.Add(this.groupBox4);
 			this.FContentPanel.Controls.Add(this.groupBox3);
 			this.FContentPanel.Controls.Add(this.groupBox2);
 			this.FContentPanel.Controls.Add(this.groupBox1);
-			this.FContentPanel.Size = new System.Drawing.Size(687, 447);
+			this.FContentPanel.Size = new System.Drawing.Size(687, 514);
 			// 
 			// FInstanceNameTextBox
 			// 
@@ -529,12 +537,32 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.FOverrideListenerPortNumberTextBox.Size = new System.Drawing.Size(64, 20);
 			this.FOverrideListenerPortNumberTextBox.TabIndex = 63;
 			// 
+			// FNewInstanceNoticeLabel
+			// 
+			// Width pinned with both MinimumSize and MaximumSize and the height left to AutoSize, which is the shape
+			// EditAliasForm's paragraphs use and the reason is recorded there: a fixed height cannot be right at both
+			// resolutions, and both of these properties are scaled by the resolution pass while a Size is only as right
+			// as the font it was measured in. Measured 2026-12-17 at 96 dots per inch, this wraps to two lines 37 dots
+			// tall whose longest fills 641 of its 663, in a band with room for three - so a font metric that differs by a
+			// few per cent costs a line of white space rather than a clipped notice, and one that differs by more than the
+			// band is reported by the UI.Tests geometry pass as a child outside its parent.
+			this.FNewInstanceNoticeLabel.AutoSize = true;
+			this.FNewInstanceNoticeLabel.BackColor = System.Drawing.Color.Transparent;
+			this.FNewInstanceNoticeLabel.Location = new System.Drawing.Point(12, 458);
+			this.FNewInstanceNoticeLabel.MaximumSize = new System.Drawing.Size(663, 0);
+			this.FNewInstanceNoticeLabel.MinimumSize = new System.Drawing.Size(663, 0);
+			this.FNewInstanceNoticeLabel.Name = "FNewInstanceNoticeLabel";
+			this.FNewInstanceNoticeLabel.TabIndex = 70;
+			this.FNewInstanceNoticeLabel.Text = "The built-in Admin account of a new instance is created with no password when the" +
+				" instance's server first starts, and the instance says so in its log at every star" +
+				"t; dataphor server set-admin-password sets one.";
+			// 
 			// EditInstanceForm
 			// 
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
 			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			this.ClientSize = new System.Drawing.Size(687, 518);
+			this.ClientSize = new System.Drawing.Size(687, 585);
 			this.ControlBox = false;
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
 			this.Location = new System.Drawing.Point(0, 0);
