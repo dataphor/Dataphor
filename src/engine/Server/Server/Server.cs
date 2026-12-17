@@ -1009,6 +1009,11 @@ namespace Alphora.Dataphor.DAE.Server
 		/// this server's own log, and a test has no log to read, this suite running its servers with logging off because a
 		/// logging server in an elevated process also writes the Windows event log.
 		/// </remarks>
+		// NOTE: unlike DataphorServiceHost.UnsetAdministratorPasswordWarning, which Stop nulls, this survives a stop - and so
+		// does a password a start that failed before the report above never let go of. Engine's stop path has no virtual hook
+		// to clear either on, and widening the base class for this alone is not worth it while no shipped path reuses a Server
+		// object across hosts: DataphorServiceHost builds one per Start and drops it in Stop. Revisit if one is ever restarted
+		// in place.
 		public string AdministratorPasswordNotAppliedWarning { get { return _administratorPasswordNotAppliedWarning; } }
 
 		protected override void InternalRegisterCoreSystemObjects()
