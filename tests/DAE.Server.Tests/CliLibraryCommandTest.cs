@@ -65,6 +65,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>A library with a documents folder and no documents in it.</summary>
 		private const string EmptyLibrary = "Probe.Empty";
 
+		/// <summary>A library whose registration script leaves a deferred check on a type of its own, then raises.</summary>
+		private const string FailingRegistrationLibrary = "Probe.FailingRegistration";
+
+		/// <summary>What <see cref="FailingRegistrationLibrary"/>'s registration script raises.</summary>
+		private const string FailingRegistrationMessage = "registration failed on purpose";
+
 		private string _instanceListDirectory;
 		private string _runDirectory;
 		private string _librariesDirectory;
@@ -84,6 +90,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			WriteLibrary(_librariesDirectory, RegistrableLibrary);
 			WriteLibrary(_librariesDirectory, EmptyLibrary);
+			WriteLibrary
+			(
+				_librariesDirectory,
+				FailingRegistrationLibrary,
+				// The type of its own, the reference and the child row are each needed for the cleanup the failure leaves
+				// to touch the library's types; see FailedRegistrationCleanupTest.
+				new Document
+				(
+					"Register",
+					"create type ProbeID like String;\r\n" +
+					"create table ProbeParent { ID : ProbeID, key { ID } };\r\n" +
+					"create table ProbeChild { ID : ProbeID, ParentID : ProbeID, key { ID }, reference ProbeChild_ProbeParent { ParentID } references ProbeParent { ID } };\r\n" +
+					"insert row { ProbeID('P') ID } into ProbeParent;\r\n" +
+					"insert row { ProbeID('C') ID, ProbeID('P') ParentID } into ProbeChild;\r\n" +
+					"raise Error('" + FailingRegistrationMessage + "');\r\n"
+				)
+			);
 			WriteLibrary
 			(
 				_librariesDirectory,
@@ -553,6 +576,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.That(registered.ExitCode, Is.EqualTo(ExitCode.Failure), registered.Diagnosis);
 			Assert.That(registered.Error, Does.Contain("Probe.NoSuchLibrary"), registered.Diagnosis);
+		}
+
+		/// <summary>
+		/// The error an operator is shown for a registration script that raises is the one it raised. The command stops its
+		/// process in a finally, so an exception from stopping it used to replace the script's error with
+		/// "Object "&lt;library&gt;" not found", naming the library as missing when it was its script that failed.
+		/// </summary>
+		[Test]
+		public void RegisteringALibraryWhoseScriptRaisesReportsWhatTheScriptRaised()
+		{
+			Invocation registered = Invoke(InProcess("library", "register", FailingRegistrationLibrary));
+
+			Assert.That(registered.ExitCode, Is.EqualTo(ExitCode.Failure), registered.Diagnosis);
+			Assert.That(registered.Error, Does.Contain(FailingRegistrationMessage), registered.Diagnosis);
 		}
 
 		#endregion

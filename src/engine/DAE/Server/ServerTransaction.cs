@@ -697,10 +697,12 @@ namespace Alphora.Dataphor.DAE.Server
 				try
 				{
 					_plan = ((IServerProcess)Process).PrepareExpression(String.Format("select {0} capabilities {{ navigable, searchable, updateable }} type dynamic;", _checkTableName), null);
+					((ServerExpressionPlan)_plan).IsServerInternal = true;
 					_transactionParams = new DataParams();
 					_transactionParam = new DataParam("ATransactionIndex", Process.DataTypes.SystemInteger, Modifier.In, 0);
 					_transactionParams.Add(_transactionParam);
 					_transactionPlan = ((IServerProcess)Process).PrepareExpression(String.Format("select {0} where {1} = ATransactionIndex capabilities {{ navigable, searchable, updateable }} type dynamic;", _checkTableName, _transactionIndexColumnName), _transactionParams);
+					((ServerExpressionPlan)_transactionPlan).IsServerInternal = true;
 				}
 				finally
 				{
