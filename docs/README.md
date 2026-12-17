@@ -174,6 +174,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [Values rendered as text](migration-notes/devices-and-connections/values-rendered-as-text.md): what text a SQL device gives back for a value when the expression that renders it is pushed into the device.
     - [The PostgreSQL device](migration-notes/devices-and-connections/the-postgresql-device.md): the device shipping again, the current driver, the `Time` column, what a value reads back as when it is read as text, and the `Guid` conversions.
     - [Adopting an existing schema](migration-notes/devices-and-connections/adopting-an-existing-schema.md): what a device makes of tables it did not create.
+    - [The key an adopted table gets](migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md): what key a device gives a table it did not create, which tables it refuses for want of one, and what a write to such a table does.
     - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
     - [The column types a device adopts](migration-notes/devices-and-connections/column-types-a-device-adopts.md): what column type of a table a device did not create reaches the table variable, and as what D4 type.
   - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.

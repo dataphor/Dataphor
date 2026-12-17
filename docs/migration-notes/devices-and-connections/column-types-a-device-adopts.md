@@ -1,6 +1,6 @@
 # Migration notes: The column types a device adopts
 
-Which column types of a table a SQL Server or PostgreSQL device did not create reach the table variable it builds, and as what D4 type - the parent page keeps what reaches a back end differently, adopting an existing schema keeps how an adoption reports and keys itself, and the column types a device *declares* are the ones it creates for a D4 column.
+Which column types of a table a SQL Server or PostgreSQL device did not create reach the table variable it builds, and as what D4 type - the parent page keeps what reaches a back end differently, adopting an existing schema keeps how an adoption reports itself, the key an adopted table gets keeps how it keys itself, and the column types a device *declares* are the ones it creates for a D4 column.
 
 Part of the [migration notes](../../migration-notes.md); that page is the index and says how to use these.
 

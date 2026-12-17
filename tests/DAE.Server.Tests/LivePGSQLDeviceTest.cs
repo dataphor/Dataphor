@@ -2362,6 +2362,170 @@ end;
 		}
 
 		/// <summary>
+		/// The table the deferred-column case below refuses, in lower case because the create statement does not quote the name
+		/// and PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string DeferredColumnTableName = "deferredcolumnkeytest";
+
+		/// <summary>The text column of that table, which is the one the device reads deferred and leaves out of a key.</summary>
+		private const string DeferredColumnName = "bignote";
+
+		/// <summary>
+		/// That table and its two rows, created on the server rather than through the device: a PostgreSQL <c>text</c> column -
+		/// which the device maps, and reads as a stream rather than as a value of the select - beside an integer, with no unique
+		/// index of any kind. The two rows agree on every column but the text one, which is the shape a key over the rest is false
+		/// of.
+		/// </summary>
+		private static readonly string CreateTheDeferredColumnTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null, {3} text)');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, ''a''), (1, ''b'')');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				DeferredColumnTableName,
+				DeferredColumnName
+			);
+
+		/// <summary>
+		/// A table that declares no unique index of its own and holds a column the device reads deferred is not adopted, and
+		/// <c>Reconcile</c> reports which column cost it. Such a table used to adopt, with the key the reconciliation imposes over
+		/// every column it can - which leaves out a <c>Storage.Deferred</c> column while the <c>distinct</c> that makes an imposed
+		/// key true covers it, so the key was false of the rows the table variable itself read: measured against PostgreSQL 16.2 on
+		/// this table, it adopted as <c>key { id }</c> and <c>Count(&lt;it&gt; where id = 1)</c> answered 2. The engine says which
+		/// row a cursor is on and builds the <c>where</c> clause of an update or a delete from a declared key, so a write by that
+		/// key acted on both rows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Refusing the table rather than warning about it or adopting it read-only is the owner's decision of 2026-12-17
+		/// (device-adopted-key-leaves-out-deferred-columns), and the remarks on
+		/// <c>SQLDevice.AnImposedKeyWouldCoverPartOfTheTable</c> carry it. The remedy a deployment has is a unique index over the
+		/// columns that do identify a row, or a view casting the large column to a bounded type; the neighbouring case above, a
+		/// table with no unique index and nothing deferred or excluded, still adopts and is what says this refusal is narrow.
+		/// </para>
+		/// <para>
+		/// The error row is the assertion rather than the instance log, for the reason the excluded-column refusal above records:
+		/// it is what a deployment's reconciliation sees, and no tag can reach the catalog for a table that was refused.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture shares
+		/// one database with the device-coverage corpus.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceRefusesATableWithADeferredColumnAndNoKeyOfItsOwn()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table holding a text column and no unique index of its own"));
+
+			_instance.ExecuteScript(CreateTheDeferredColumnTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(DeferredColumnTableName);
+				TestContext.Progress.WriteLine("Reconcile: {0}", errors.Count == 0 ? "(no errors)" : String.Join(" | ", errors));
+
+				Assert.That
+				(
+					errors.Count,
+					Is.EqualTo(1),
+					String.Format("Reconcile reported {0} errors where it should have reported the one refused table.", errors.Count)
+				);
+				Assert.That(errors[0], Does.Contain(DeferredColumnTableName), "the error does not name the table that was refused.");
+				Assert.That(errors[0], Does.Contain(DeferredColumnName), "the error does not name the deferred column that cost the table a key.");
+
+				Assert.That
+				(
+					FindReconciledTableVar(DeferredColumnTableName),
+					Is.Null,
+					String.Format("the device adopted {0} anyway, so it has a declared key that is false of the rows it reads.", DeferredColumnTableName)
+				);
+			}
+			finally
+			{
+				DropTheTable(DeferredColumnTableName);
+			}
+		}
+
+		/// <summary>
+		/// The table the excluded-column case below refuses, in lower case because the create statement does not quote the name
+		/// and PostgreSQL folds an unquoted identifier to lower case.
+		/// </summary>
+		private const string ExcludedColumnKeylessTableName = "boolnokeytest";
+
+		/// <summary>
+		/// That table and its two rows, created on the server rather than through the device: the <c>boolean</c> column the device
+		/// leaves out, this time on a table with no unique index of any kind, so nothing is dropped and the only thing that says
+		/// the table variable is a projection of the table is the exclusion itself. The two rows agree on every column the device
+		/// maps and differ only in the excluded one, which is the shape a key over the mapped columns de-duplicates away.
+		/// </summary>
+		private static readonly string CreateTheExcludedColumnKeylessTable =
+			String.Format
+			(
+				"SetLibrary('{0}');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'create table {2} (id integer not null, {3} boolean not null, note varchar(10))');\r\n"
+					+ "SQLDevice.SQLExecute('{1}', 'insert into {2} values (1, false, ''a''), (1, true, ''a'')');\r\n",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				ExcludedColumnKeylessTableName,
+				BooleanColumnName
+			);
+
+		/// <summary>
+		/// A table that declares no unique index of its own and holds a column the device left out is not adopted either, and
+		/// <c>Reconcile</c> reports which column cost it. The refusal above turns on the table's own unique index having been
+		/// dropped; this table has none to drop, so it went on adopting with the imposed key over the columns that remained - which
+		/// is a key over a projection, so the <c>distinct</c> that makes it true hid rows that genuinely differ: measured against
+		/// PostgreSQL 16.2 on this table, it adopted with <c>Storage.ExcludedColumns</c> naming the <c>boolean</c> column and
+		/// <c>key { id, note }</c>, and the table variable read one of the two rows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// This is the wider half of the same decision as the case above, and the same remarks carry it. A row that simply does not
+		/// appear is worse than the false key the deferred arm gets, and the remedy is better: a view casting the column to a type
+		/// the device maps gets the column back as well as the key.
+		/// </para>
+		/// <para>
+		/// One table reconciled by name rather than the whole device, for the reason the cases above record: this fixture shares
+		/// one database with the device-coverage corpus.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceRefusesATableWithAnExcludedColumnAndNoKeyOfItsOwn()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt a PostgreSQL table holding a boolean column and no unique index of its own"));
+
+			_instance.ExecuteScript(CreateTheExcludedColumnKeylessTable);
+			try
+			{
+				List<string> errors = ReconcileOneTable(ExcludedColumnKeylessTableName);
+				TestContext.Progress.WriteLine("Reconcile: {0}", errors.Count == 0 ? "(no errors)" : String.Join(" | ", errors));
+
+				Assert.That
+				(
+					errors.Count,
+					Is.EqualTo(1),
+					String.Format("Reconcile reported {0} errors where it should have reported the one refused table.", errors.Count)
+				);
+				Assert.That(errors[0], Does.Contain(ExcludedColumnKeylessTableName), "the error does not name the table that was refused.");
+				Assert.That(errors[0], Does.Contain(BooleanColumnName + " boolean"), "the error does not name the excluded column that cost the table a key.");
+
+				Assert.That
+				(
+					FindReconciledTableVar(ExcludedColumnKeylessTableName),
+					Is.Null,
+					String.Format("the device adopted {0} anyway, so it has a declared key over part of the table.", ExcludedColumnKeylessTableName)
+				);
+			}
+			finally
+			{
+				DropTheTable(ExcludedColumnKeylessTableName);
+			}
+		}
+
+		/// <summary>
 		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
 		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
 		/// table; see the case above for why the whole device is not reconciled.

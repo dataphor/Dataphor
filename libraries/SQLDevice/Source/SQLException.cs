@@ -84,7 +84,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			/// <summary>Error code 126125: "The query is not supported by any device."</summary>
 			QueryUnsupported = 126125,
 
-			/// <summary>Error code 126126: "Device "{0}" cannot adopt table "{1}" because it has no key the device can hold: {2}"</summary>
+			/// <summary>Error code 126126: "Device "{0}" cannot adopt table "{1}" because the device can give it no key that is true of the table's rows: {2}"</summary>
 			CannotAdoptKeylessTable = 126126,
 
 			/// <summary>Error code 126127: "This cursor can no longer be read because the target system refused a fetch on it."</summary>
