@@ -3,6 +3,8 @@ architecture: docs/modernization-plan.md#ws6-windows-client-and-dataphoria
 files: src/engine/Base/ReflectionUtility.cs, src/engine/Base/BOP/Serializer.cs, src/engine/Base/BOP/Deserializer.cs, src/engine/Base/BOP/Settings.cs, src/engine/Base/StreamUtility.cs, tests/UI.Tests/FormDocumentRoundTripTest.cs, docs/migration-notes/forms-and-the-windows-client.md, docs/architecture/frontend.md
 difficulty: medium
 repro: verified
+decision: other
+decision-note: Owner, 2026-12-17: "we do not care about being able to upgrade an existing server and especially not an existing catalog." Ruling 1: yes, write the fixed form exactly as proposed. Ruling 2: read strictly - the fixed form only, and an error naming the value and the setting for anything else - because the fallback to the machine's regional setting existed only so files an older build wrote on an existing deployment keep reading, which is no longer a requirement. The characterization test asserts that 01.12.2026 and 1,5 are reported as errors on a German machine instead of read; the "planned" row in the forms migration notes is qualified rather than kept as a promise.
 ----
 **Blocked category: a declared compatibility surface has to change, and the ruling is the owner's.** The form document (`.dfd`), the form customization (`.dfdx`) and the node type table (`.dnt`) are formats the migration notes promise to keep ([forms-and-the-windows-client.md](../../docs/migration-notes/forms-and-the-windows-client.md), the `planned` row: *"Form documents (`.dfd`, `.dfdx`), node type tables (`.dnt`) and library files (`.d4l`) keep their formats"*). The fix changes the text a date and a decimal number are written as inside those files, which is a change to that promise however small it turns out to be in practice.
 

@@ -4,6 +4,8 @@ files: docs/reference/tags.md, src/engine/DAE/Schema/SystemCatalog.d4, src/engin
 ----
 **Blocked because the specification is contradictory.** What unblocks it: a decision on one sentence - when a key carries `DAE.Enforced = "false"`, may the engine rely on the values being unique? Accept or edit the proposed wording below and this returns as an ordinary fix ticket.
 
+**Revisited 2026-12-17 against the owner's statement that upgrading an existing server, and especially an existing catalog, is not a requirement.** Still blocked: this is a question about what the tag means, not about carrying anything forward. What the statement removes is one objection to the *unrelied-upon, refusing* alternative: the system catalog's keys are declared in `SystemCatalog.d4`, which is source, so they could be re-tagged with no existing catalog to reconcile. The engine would then check about a hundred keys on every catalog write, which it skips today. The other half of that objection, refusing a `create table` that works today, is about application text rather than a stored catalog, and still stands. The recommendation, *trusted*, rests on its other two reasons and is unchanged.
+
 ## The question in plain terms
 
 A key is a uniqueness rule: no two rows of the table may carry the same values in the key's columns. The tag `DAE.Enforced = "false"` on a key tells the Dataphor server not to check that rule. There are two things that can mean, and the product currently does both:
