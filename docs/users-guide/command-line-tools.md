@@ -11,12 +11,13 @@ dataphor d4 run  [<file>]   [--script <text>] [--output text|json] [connection o
 dataphor d4 eval  <expression>                [--output text|json] [connection options]
 dataphor d4 repl                              [--output text|json] [connection options]
 
-dataphor server run        [--instance <name>] [--logging on|off]
-dataphor server install    [--instance <name>] [--image <path and arguments>]
-dataphor server uninstall  [--instance <name>]
-dataphor server start      [--instance <name>] [--timeout <seconds>]
-dataphor server stop       [--instance <name>] [--timeout <seconds>]
-dataphor server list                           [--output text|json]
+dataphor server run                [--instance <name>] [--logging on|off] [--admin-password <text> | --no-admin-password]
+dataphor server install            [--instance <name>] [--image <path and arguments>]
+dataphor server uninstall          [--instance <name>]
+dataphor server start              [--instance <name>] [--timeout <seconds>]
+dataphor server stop               [--instance <name>] [--timeout <seconds>]
+dataphor server list                                   [--output text|json]
+dataphor server set-admin-password [--admin-password <text>] [connection options]
 
 dataphor catalog rebuild  [--fresh [--yes]] [--register <library>…] [--script <file>…] [--stop-on-error] [connection options]
 dataphor catalog export   [--library <name> | --server-state] [--output-file <path>]                      [connection options]
@@ -100,7 +101,7 @@ A piped session still exits 0 whatever its submissions did, so a script whose re
 
 ## Connection options
 
-The same switches on every `dataphor d4`, `dataphor catalog` and `dataphor library` command, with two exceptions. The `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone; `dataphor library validate` reaches no server at all and takes `--library-directory` instead (see [Libraries](#libraries)).
+The same switches on every `dataphor d4`, `dataphor catalog` and `dataphor library` command, with two exceptions. Most of the `dataphor server` commands act on an instance of this machine rather than connecting to one, and take `--instance` alone — `dataphor server set-admin-password` is the one of them that reaches a server, and it takes the whole set; `dataphor library validate` reaches no server at all and takes `--library-directory` instead (see [Libraries](#libraries)).
 
 | Option | Meaning |
 |---|---|
@@ -141,9 +142,9 @@ Three things to know before using it:
 
 ## Hosting and managing instances
 
-`dataphor server` hosts an instance in a console window and manages the Windows services that run instances, so that neither the Service Configuration Utility nor the development environment is needed for either. Every command takes `--instance <name>`, and every one defaults to the instance named `Dataphor`, as every other Dataphor program does.
+`dataphor server` hosts an instance in a console window, manages the Windows services that run instances and sets an instance's administrator password, so that neither the Service Configuration Utility nor the development environment is needed for any of them. Every command takes `--instance <name>`, and every one defaults to the instance named `Dataphor`, as every other Dataphor program does.
 
-**Four of the six need an elevated session**: `install`, `uninstall`, `start` and `stop`. Run them from a command prompt started with *Run as administrator*. Without one, Windows refuses with *Access is denied* and the command exits 1; the tool does not try to guess beforehand whether the session is elevated, because the refusal itself is the reliable answer. `run` and `list` need no elevation.
+**Four of the seven need an elevated session**: `install`, `uninstall`, `start` and `stop`. Run them from a command prompt started with *Run as administrator*. Without one, Windows refuses with *Access is denied* and the command exits 1; the tool does not try to guess beforehand whether the session is elevated, because the refusal itself is the reliable answer. `run`, `list` and `set-admin-password` need no elevation.
 
 ### `dataphor server run`
 
@@ -154,6 +155,12 @@ dataphor server run --instance Reporting
 ```
 
 `--logging off` runs the instance without writing its log; the default is `on`. It matters in an elevated session, because a logging server also creates the Windows event-log source `Dataphor Server` and writes host messages to the Windows event log; with logging off it creates neither the source nor the instance's own `Log` folder. Left out, the switch takes its answer from the environment variable `DATAPHOR_SERVER_LOGGING`, which is how `DAEServer.exe` and `DAEService.exe` are told the same thing (see [Installing Multiple Instances](dataphor-service.md#installing-multiple-instances)); given, the switch wins over the variable.
+
+**It offers a password for a new instance's `Admin` account.** An instance name that is not in this machine's instance list is created by this command, as [Two surprises worth knowing](#two-surprises-worth-knowing) describes — and that is the one moment at which the built-in administrator's password can be chosen, because it is the start that creates the instance's catalog that puts a password on the account it creates. So where the name is not in the list and there is a console to ask at, `run` asks for a password and asks again to confirm, before it builds anything. Nothing is echoed, not even asterisks. Three mismatched confirmations and the command exits 1 having created nothing; pressing Enter twice creates the instance with no password, which it says in a line naming `dataphor server set-admin-password` as the way to set one later.
+
+Give `--admin-password <text>` to supply it instead of being asked, or `--no-admin-password` to create the instance with none and be asked nothing; the two together are an error, and so is `--admin-password` with no value after it, because a deployment whose `%ADMIN_PASSWORD%` was never set would otherwise quietly create a blank-administrator instance. A password on a command line is visible in process listings and in that shell's history, so the prompt is the route for a person and the switch the one for a script that already holds the password securely.
+
+**No question is asked** where standard input is redirected, where either switch was given, or where the instance name is already in the list — so `dataphor server run` under a scheduler, a build step or `start /b` never blocks on a question nobody can answer. Two consequences worth knowing. An instance that is in the list but whose catalog has never been created is created with no password and warns about it, because only the engine knows whether a start is a first run and nothing can ask it beforehand. And a password supplied to a start that creates no catalog is not applied at all: an instance keeps the administrator password it has, and that start says so in its log. `dataphor server set-admin-password` is the answer in both cases.
 
 ### `dataphor server install` and `dataphor server uninstall`
 
@@ -167,6 +174,8 @@ dataphor server uninstall --instance Reporting
 `install` registers exactly what the installer, the Service Configuration Utility and `DAEService.exe -i` register: `DAEService.exe` from this program's own folder, with `-name "<instance>"`, started automatically, under the LocalSystem account. So it is interchangeable with those, and replacing an installation's files in place still needs no re-registration. `--image` registers a binary path and arguments of the caller's own instead, which is what an installer wants; quote a path that contains a space.
 
 Registering a service that is already registered fails and changes nothing — remove it first if it is to be replaced. Removing a service that is not registered reports that and exits 1.
+
+`install` takes no administrator-password switch, and could not honour one: it registers a service and creates no catalog, so it is the service's **first start** that creates the instance — with a blank `Admin` password, because nothing on that path can ask anybody for one. Run `dataphor server set-admin-password` once the service has started for the first time.
 
 ### `dataphor server start` and `dataphor server stop`
 
@@ -203,12 +212,39 @@ A machine with no instance list at all has an **empty listing and exit code 0**,
 
 Two of an instance's settings are deliberately left out of both output formats: `catalogstoreconnectionstring`, because it can carry a password and a listing is what an operator pastes into a support request, and `devicesettings`, which is a list of per-device property values and does not fit a field. The `secure connection` and `secure listener` fields report `requiresecureconnection` and `requiresecurelistenerconnection`, which nothing in the server acts on — they are listed because an instance whose log has told an operator to take one out is otherwise found only by reading the file by hand.
 
+### `dataphor server set-admin-password`
+
+Sets the password of an instance's `Admin` account — the built-in administrator, which is created with every right and from which no right can be revoked:
+
+```
+dataphor server set-admin-password --instance Reporting
+New password for Admin:
+Confirm it:
+The password of the Admin account of instance Reporting was set. Sessions already open are not affected.
+```
+
+This is how an instance that **already exists** is given one, and most instances need it: only `dataphor server run` can offer a password as it creates an instance, so an instance created any other way — the Windows service's first start above all, which is what the installer registers — starts life with a blank administrator password and warns about it in its log at every start (see [the security posture](security-posture.md#the-built-in-admin-account-is-created-with-no-password)).
+
+It takes the [connection options](#connection-options), as every `dataphor catalog` and `dataphor library` command does, so it works against a server that is already running or against an engine it starts inside itself:
+
+```
+dataphor server set-admin-password --host appserver --instance Production --user Admin --password "the current one"
+dataphor server set-admin-password --in-process --instance Reporting
+```
+
+Four things to know:
+
+- **It asks, twice, and echoes nothing.** `--admin-password <text>` supplies the password instead, for a script; as with `run`, a password on a command line is visible in process listings and in that shell's history. With standard input redirected and no switch the command is refused with exit code 2 rather than hanging at a prompt nobody can answer.
+- **An empty password is refused.** This command exists to set one, and clearing the administrator's password is not something to be done by pressing Enter twice. Use `SetPassword('Admin', '')` against the instance if that is genuinely wanted.
+- **The password is passed to the server as a parameter**, never written into the text of a statement, so it cannot reach a log that records statements and a password containing an apostrophe needs nothing done to it.
+- **Who may run it.** It needs no elevated session, but it does need to log in as an account the engine lets set `Admin`'s password, which in practice means `Admin` itself. On an instance whose administrator password has been lost there is no way in: the remedy is the one an instance whose catalog is a file always has, which is to rebuild the catalog (see [`dataphor catalog rebuild`](#dataphor-catalog-rebuild)).
+
 ### Two surprises worth knowing
 
-- **An instance name that is not in the list is created, not refused.** `dataphor server run`, and the server that `dataphor server start` starts, both **add** the named instance to this machine's instance list with a default configuration and save the file. That is what makes a first start produce a working instance with no configuration at all, and it is what every version of the Dataphor Server has done — but it also means a mistyped `--instance` leaves behind an unwanted entry on port 8061 whose library directory points at the installation's own `Libraries` folder, rather than reporting an unknown instance. Check with `dataphor server list` afterwards.
+- **An instance name that is not in the list is created, not refused.** `dataphor server run`, and the server that `dataphor server start` starts, both **add** the named instance to this machine's instance list with a default configuration and save the file. That is what makes a first start produce a working instance with no configuration at all, and it is what every version of the Dataphor Server has done — but it also means a mistyped `--instance` leaves behind an unwanted entry on port 8061 whose library directory points at the installation's own `Libraries` folder, rather than reporting an unknown instance. Check with `dataphor server list` afterwards. It is also what `dataphor server run` keys its administrator-password prompt on: a name that is not in the list is about to become an instance, so that is when it asks (see [`dataphor server run`](#dataphor-server-run)).
 - **Removing a running service only marks it for deletion.** That is Windows' own behaviour: the registration goes when the last handle to the service closes, so until then the service is still there and still running. `dataphor server uninstall` says so when it finds the service was not stopped. Run `dataphor server stop` first.
 
-`DATAPHOR_INSTANCE_DIRECTORY` redirects which instance list all six commands read, as it does for every other Dataphor program; see [Instance Configuration](dataphor-service.md#where-the-file-is).
+`DATAPHOR_INSTANCE_DIRECTORY` redirects which instance list these commands read, as it does for every other Dataphor program; see [Instance Configuration](dataphor-service.md#where-the-file-is).
 
 ## Rebuilding, exporting and checking a catalog
 

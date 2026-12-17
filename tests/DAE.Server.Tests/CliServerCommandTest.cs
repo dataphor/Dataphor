@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.CommandLine;
 using System.IO;
 using System.Runtime.Versioning;
@@ -17,8 +18,8 @@ using Alphora.Dataphor.TestFixtures;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// What <c>dataphor server</c> refuses before it does anything, and what <c>dataphor server list</c> reports for an
-	/// instance list of this run's own.
+	/// What <c>dataphor server</c> refuses before it does anything, what <c>dataphor server list</c> reports for an
+	/// instance list of this run's own, and what the reader behind its two password prompts draws.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -104,12 +105,33 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Refused(new string[] { "server", "run", "--logging", "maybe" }, "off"),
 
 				// An output format that does not exist, rather than falling back to one that does.
-				new Refused(new string[] { "server", "list", "--output", "xml" }, "text")
+				new Refused(new string[] { "server", "list", "--output", "xml" }, "text"),
+
+				// The two answers to one question about the new instance's administrator password.
+				new Refused(new string[] { "server", "run", "--admin-password", "x", "--no-admin-password" }, "one of them"),
+
+				// A switch that lost its value, on either verb: an unset "%ADMIN_PASSWORD%" must not quietly become an
+				// instance whose administrator has no password, nor an attempt to clear one.
+				new Refused(new string[] { "server", "run", "--admin-password", "" }, "no value"),
+				new Refused(new string[] { "server", "set-admin-password", "--admin-password", "" }, "no value"),
+
+				// Nothing to type at and no switch: there is then no password to be had, and a deployment script that
+				// lost the switch must not hang at a prompt nobody can see. This is the one case below that depends on
+				// the test host's standard input being redirected, which the assertion in the case states.
+				new Refused(new string[] { "server", "set-admin-password" }, "--admin-password")
 			};
 
 		[Test]
 		public void EveryRefusedCommandLineExitsWithTheUsageCodeAndSaysWhy()
 		{
+			Assert.That
+			(
+				Console.IsInputRedirected,
+				Is.True,
+				"one of these command lines is refused because there is no console to ask for a password at; run this"
+					+ " fixture under a host whose standard input is redirected, as dotnet test does"
+			);
+
 			Assert.Multiple
 			(
 				() =>
@@ -152,7 +174,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				// Both output formats of the listing.
 				new string[] { "server", "list" },
-				new string[] { "server", "list", "--output", "json" }
+				new string[] { "server", "list", "--output", "json" },
+
+				// Each answer to the administrator-password question on its own, which is what the refusal above is the
+				// other side of.
+				new string[] { "server", "run", "--instance", FirstInstanceName, "--admin-password", "a password" },
+				new string[] { "server", "run", "--instance", FirstInstanceName, "--no-admin-password" },
+
+				// The new verb, with the connection switches every verb that reaches a server takes.
+				new string[] { "server", "set-admin-password", "--admin-password", "a password" },
+				new string[] { "server", "set-admin-password", "--admin-password", "a password", "--host", "appserver", "--instance", FirstInstanceName }
 			};
 
 		[Test]
@@ -176,6 +207,40 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					}
 				}
 			);
+		}
+
+		/// <summary>
+		/// The reader both password prompts are read through, over a scripted sequence of key presses: what it answers,
+		/// that Backspace takes a character off, that nothing is trimmed, and - the property it exists for - that the
+		/// writer it was given carries none of what was typed.
+		/// </summary>
+		/// <remarks>
+		/// Neither prompt is driven end to end anywhere: both need a console, which a test host has not got.
+		/// <c>set-admin-password</c>'s refusal above is the guard that keeps it from asking where it cannot, and the
+		/// prompts themselves were checked by hand from a console.
+		/// </remarks>
+		[Test]
+		public void TheMaskedReaderAnswersWhatWasTypedAndDrawsNoneOfIt()
+		{
+			StringWriter drawing = new StringWriter();
+			Keys keys = new Keys();
+			MaskedReader reader = new MaskedReader(keys, drawing);
+
+			keys.Type("secretX");
+			keys.Press(ConsoleKey.Backspace);
+			keys.Press(ConsoleKey.Enter);
+			Assert.That(reader.ReadSecret("Password: "), Is.EqualTo("secret"));
+
+			// The prompt, and the line break the operator's Enter did not echo. Nothing else: not the characters, not
+			// one asterisk each, not a count of them. A prompt that draws what is typed at it is the whole failure this
+			// reader exists to prevent, so it is asserted exactly rather than by absence of the text.
+			Assert.That(drawing.ToString(), Is.EqualTo("Password: " + Environment.NewLine));
+
+			// Nothing is trimmed and nothing is normalized: a password is the characters it is made of, a leading or
+			// trailing space included, and a reader that tidied one would set a password its owner cannot type again.
+			keys.Type(" a b ");
+			keys.Press(ConsoleKey.Enter);
+			Assert.That(reader.ReadSecret(String.Empty), Is.EqualTo(" a b "));
 		}
 
 		[Test]
@@ -346,6 +411,36 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			result.Output = output;
 			result.Error = error;
 			return result;
+		}
+
+		/// <summary>A sequence of key presses for <see cref="MaskedReader"/> to read, in the order they were added.</summary>
+		/// <remarks>
+		/// The same shape as the one <c>CliReplTest</c> drives <c>LineReader</c> with, which is where the key source
+		/// seam comes from; it is small enough that a fixture holds its own rather than the two sharing one.
+		/// </remarks>
+		private sealed class Keys : IKeySource
+		{
+			private readonly Queue<ConsoleKeyInfo> _keys = new Queue<ConsoleKeyInfo>();
+
+			public void Type(string text)
+			{
+				foreach (char character in text)
+					_keys.Enqueue(new ConsoleKeyInfo(character, ConsoleKey.NoName, false, false, false));
+			}
+
+			public void Press(ConsoleKey key)
+			{
+				_keys.Enqueue(new ConsoleKeyInfo('\0', key, false, false, false));
+			}
+
+			public ConsoleKeyInfo ReadKey()
+			{
+				// A reader that asks for a key the case did not supply is a bug in the reader, not an end of input:
+				// reported here rather than left to hang or to return a key nobody pressed.
+				if (_keys.Count == 0)
+					throw new InvalidOperationException("the reader asked for a key press the case did not supply");
+				return _keys.Dequeue();
+			}
 		}
 
 		private static string Diagnosis(ParseResult parseResult)

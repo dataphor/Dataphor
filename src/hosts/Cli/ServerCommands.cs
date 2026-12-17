@@ -15,21 +15,24 @@ using System.Text.Json;
 
 using Microsoft.Extensions.Hosting;
 
+using Alphora.Dataphor.DAE;
+using Alphora.Dataphor.DAE.Runtime;
 using Alphora.Dataphor.DAE.Server;
 using Alphora.Dataphor.DAE.Service;
 
 namespace Alphora.Dataphor.Cli
 {
 	/// <summary>
-	/// <c>dataphor server</c>: host an instance in the foreground, and register, remove, start, stop and list the
-	/// Windows services that run instances.
+	/// <c>dataphor server</c>: host an instance in the foreground, register, remove, start, stop and list the Windows
+	/// services that run instances, and set an instance's administrator password.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Every mechanism these six verbs reach already exists and is public: <see cref="DataphorHost.BuildHost"/> hosts
+	/// Every mechanism these seven verbs reach already exists and is public: <see cref="DataphorHost.BuildHost"/> hosts
 	/// an instance, <see cref="ServiceUtility"/> registers and removes the service, <see cref="ServiceController"/>
-	/// starts and stops it, and <see cref="InstanceManager"/> holds the machine's instance list. This file is the
-	/// command line over them and adds no mechanism of its own.
+	/// starts and stops it, <see cref="InstanceManager"/> holds the machine's instance list, and the <c>SetPassword</c>
+	/// operator the engine ships sets a password. This file is the command line over them and adds no mechanism of its
+	/// own.
 	/// </para>
 	/// <para>
 	/// Windows-only, because registering and inspecting a Windows service is, and because the host program is
@@ -49,13 +52,14 @@ namespace Alphora.Dataphor.Cli
 
 		public static Command NewCommand()
 		{
-			Command result = new Command("server", "Host an instance, and manage the Windows service that runs one.");
+			Command result = new Command("server", "Host an instance, manage the Windows service that runs one, and set an instance's administrator password.");
 			result.Subcommands.Add(NewRunCommand());
 			result.Subcommands.Add(NewInstallCommand());
 			result.Subcommands.Add(NewUninstallCommand());
 			result.Subcommands.Add(NewStartCommand());
 			result.Subcommands.Add(NewStopCommand());
 			result.Subcommands.Add(NewListCommand());
+			result.Subcommands.Add(NewSetAdminPasswordCommand());
 			return result;
 		}
 
@@ -89,6 +93,27 @@ namespace Alphora.Dataphor.Cli
 				};
 			logging.AcceptOnlyFromAmong(DataphorHost.LoggingOn, DataphorHost.LoggingOff);
 
+			Option<string> adminPassword =
+				new Option<string>("--admin-password")
+				{
+					Description =
+						"The password to put on the " + Engine.AdminUserID + " account of an instance this run CREATES."
+							+ " It is applied by the start that creates the instance's catalog and by no later one, so"
+							+ " an instance that already exists keeps the password it has: \"dataphor server"
+							+ " set-admin-password\" is what changes that one. Given on a command line it is visible in"
+							+ " process listings and in shell history, so it is the form for a script; left out, this"
+							+ " command asks for the password where it would create the instance and there is a console"
+							+ " to ask at."
+				};
+			Option<bool> noAdminPassword =
+				new Option<bool>("--no-admin-password")
+				{
+					Description =
+						"Create the instance with no password on its " + Engine.AdminUserID + " account, and ask for"
+							+ " none. Anyone who can reach the instance's port can then log in with every right, and the"
+							+ " instance says so in its log at every start."
+				};
+
 			Command result =
 				new Command
 				(
@@ -99,8 +124,40 @@ namespace Alphora.Dataphor.Cli
 				);
 			result.Options.Add(instance);
 			result.Options.Add(logging);
-			result.SetAction(delegate(ParseResult parseResult) { return Run(parseResult, instance, logging); });
+			result.Options.Add(adminPassword);
+			result.Options.Add(noAdminPassword);
+			result.Validators.Add
+			(
+				delegate(CommandResult commandResult)
+				{
+					if ((commandResult.GetResult(adminPassword) != null) && commandResult.GetValue(noAdminPassword))
+						commandResult.AddError("--admin-password and --no-admin-password are the two answers to one question; give one of them.");
+					RefuseAnEmptyAdminPassword(commandResult, adminPassword, "Use --no-admin-password to create an instance whose " + Engine.AdminUserID + " account has none.");
+				}
+			);
+			result.SetAction(delegate(ParseResult parseResult) { return Run(parseResult, instance, logging, adminPassword, noAdminPassword); });
 			return result;
+		}
+
+		/// <summary>Refuses <c>--admin-password</c> given no value at all, rather than taking it as a password of no characters.</summary>
+		/// <remarks>
+		/// <para>
+		/// The rule <c>catalog export --library ""</c> is refused by, for the same reason: a deployment that wrote
+		/// <c>--admin-password "%ADMIN_PASSWORD%"</c> with that variable unset would otherwise create an instance whose
+		/// administrator has no password, say nothing and exit 0 - which is the exact outcome this whole feature exists
+		/// to make visible. <paramref name="whatToDoInstead"/> is how the caller says it meant it.
+		/// </para>
+		/// <para>
+		/// The token is read rather than the converted value, as <see cref="NewTimeoutOption"/> reads its own: asking
+		/// for the value of a switch given no argument at all raises rather than answering empty, and that case is the
+		/// parser's own error to report.
+		/// </para>
+		/// </remarks>
+		private static void RefuseAnEmptyAdminPassword(CommandResult result, Option<string> adminPassword, string whatToDoInstead)
+		{
+			OptionResult given = result.GetResult(adminPassword);
+			if ((given != null) && (given.Tokens.Count > 0) && (given.Tokens[0].Value.Length == 0))
+				result.AddError("--admin-password was given no value, which is a command line that lost it rather than a password. " + whatToDoInstead);
 		}
 
 		private static Command NewInstallCommand()
@@ -236,6 +293,51 @@ namespace Alphora.Dataphor.Cli
 			return result;
 		}
 
+		/// <remarks>
+		/// The one verb of this group that reaches a server rather than acting on this machine, so it takes the shared
+		/// <see cref="ConnectionOptions"/> - with its own <c>--instance</c> - as every <c>catalog</c> and
+		/// <c>library</c> verb does, and runs against a server that is already running or against an engine started in
+		/// this process with <c>--in-process</c>.
+		/// </remarks>
+		private static Command NewSetAdminPasswordCommand()
+		{
+			Option<string> adminPassword =
+				new Option<string>("--admin-password")
+				{
+					Description =
+						"The password to set. Given on a command line it is visible in process listings and in shell"
+							+ " history, so it is the form for a script; left out, this command asks for it and asks"
+							+ " again to confirm, which needs a console to ask at."
+				};
+			ConnectionOptions connection = new ConnectionOptions();
+
+			Command result =
+				new Command
+				(
+					"set-admin-password",
+					"Set the password of an instance's " + Engine.AdminUserID + " account - the built-in administrator,"
+						+ " from which no right can be revoked. This is how an instance that already exists is given"
+						+ " one, including an instance created before this release and one created by the Windows"
+						+ " service, which creates its instance with no password because nothing on that path can ask"
+						+ " anybody for one."
+				);
+			result.Options.Add(adminPassword);
+			connection.AddTo(result);
+			result.Validators.Add
+			(
+				delegate(CommandResult commandResult)
+				{
+					RefuseAnEmptyAdminPassword(commandResult, adminPassword, "This command sets a password; it cannot clear one.");
+					// Refused rather than run: with nothing to type at and no switch there is no value to be had, and a
+					// deployment script that lost the switch would otherwise hang at a prompt nobody can see.
+					if ((commandResult.GetResult(adminPassword) == null) && Console.IsInputRedirected)
+						commandResult.AddError("set-admin-password asks for the password where there is a console to ask at, and standard input here is redirected. Pass it with --admin-password.");
+				}
+			);
+			result.SetAction(delegate(ParseResult parseResult) { return SetAdminPassword(parseResult, connection, adminPassword); });
+			return result;
+		}
+
 		#endregion
 
 		#region run
@@ -250,10 +352,17 @@ namespace Alphora.Dataphor.Cli
 		// NOTE: server run is the same workload DAEServer.exe sets ServerGarbageCollection for; this program keeps the
 		// workstation default because its other commands are short-lived. If a deployment ever hosts an instance through
 		// this program rather than through DAEService.exe, measure it and consider a separate host executable.
-		private static int Run(ParseResult parseResult, Option<string> instance, Option<string> logging)
+		private static int Run(ParseResult parseResult, Option<string> instance, Option<string> logging, Option<string> adminPassword, Option<bool> noAdminPassword)
 		{
+			TextWriter output = parseResult.InvocationConfiguration.Output;
 			TextWriter error = parseResult.InvocationConfiguration.Error;
 			string instanceName = InstanceNameOf(parseResult, instance);
+
+			// Asked for before anything is built, so that a run which ends here leaves nothing behind: it is
+			// DataphorServiceHost.Start that adds this instance to the machine's list, and it has not been called yet.
+			string administratorPassword;
+			if (!TryResolveAdministratorPassword(parseResult, instanceName, adminPassword, noAdminPassword, output, error, out administratorPassword))
+				return ExitCode.Failure;
 
 			// The switch wins where it was given, and the environment variable decides where it was not, so that this
 			// program and the two shipped host executables - which are the same DataphorHost and have only the variable -
@@ -269,7 +378,22 @@ namespace Alphora.Dataphor.Cli
 			IHost host;
 			try
 			{
-				host = DataphorHost.BuildHost(instanceName, delegate { return StartServer(instanceName, loggingEnabled); }, loggingReport, loggingEnabled);
+				host =
+					DataphorHost.BuildHost
+					(
+						instanceName,
+						delegate
+						{
+							DataphorServiceHost server = StartServer(instanceName, loggingEnabled, administratorPassword);
+							// Let go of here as well as on the host object, which clears its own copy as it starts: the
+							// factory is called once, and after this the only plaintext left is the string itself, which
+							// nothing in .NET can erase.
+							administratorPassword = null;
+							return server;
+						},
+						loggingReport,
+						loggingEnabled
+					);
 			}
 			catch (Exception exception)
 			{
@@ -296,16 +420,89 @@ namespace Alphora.Dataphor.Cli
 			return ExitCode.Success;
 		}
 
-		private static DataphorServiceHost StartServer(string instanceName, bool loggingEnabled)
+		private static DataphorServiceHost StartServer(string instanceName, bool loggingEnabled, string administratorPassword)
 		{
 			DataphorServiceHost result = new DataphorServiceHost();
 			result.InstanceName = instanceName;
 			result.LoggingEnabled = loggingEnabled;
 
+			// Before the start, which is the only time the server takes one; null supplies nothing, which is what the
+			// three cases that ask nothing resolve to. Whether it is applied is the server's own decision and not this
+			// program's: only the start that creates the instance's catalog applies it, and a start that creates none
+			// reports the password it could not apply in its own log.
+			result.SupplyAdministratorPassword(administratorPassword);
+
 			// The parameterless Start, which is the one that reads this machine's instance list and adds a default
 			// configuration for a name it does not hold. That is the shipped host's behaviour and --help says so.
 			result.Start();
 			return result;
+		}
+
+		/// <summary>
+		/// The administrator password to supply to the start, asking the operator for one where this run would create
+		/// the instance and nothing on the command line answered the question.
+		/// </summary>
+		/// <returns>
+		/// False where the operator was asked and never confirmed what they typed, which ends the command: an instance
+		/// hosted after that would be one whose administrator has no password, and saying so in a line the operator
+		/// scrolls past is how the problem this feature exists for was lived with in the first place.
+		/// </returns>
+		private static bool TryResolveAdministratorPassword
+		(
+			ParseResult parseResult,
+			string instanceName,
+			Option<string> adminPassword,
+			Option<bool> noAdminPassword,
+			TextWriter output,
+			TextWriter error,
+			out string administratorPassword
+		)
+		{
+			if (parseResult.GetResult(adminPassword) != null)
+			{
+				// Not empty: the command validator refused that.
+				administratorPassword = parseResult.GetValue(adminPassword);
+				return true;
+			}
+
+			administratorPassword = null;
+			// NOTE: the value and not GetResult, as ConnectionOptions reads --in-process. A switch that takes no argument
+			// carries a default, and the parser adds a result for every option that has one once the command line has been
+			// validated - so GetResult answers a flag switch that was never given (measured 2026-12-17, with --admin-password
+			// read the same way and answering null). The value is false unless the switch is there, which is the question.
+			if (parseResult.GetValue(noAdminPassword))
+				return true;
+
+			// The case to be most careful about is the first: dataphor server run under a scheduler, a build step or
+			// "start /b" must never block on a question nobody can answer, and a redirected standard input is the test
+			// LineSource.New already makes for "is there a person here". The second is what makes this a creation: an
+			// instance the list does not hold is added by the start below, and that start then creates its catalog.
+			if (Console.IsInputRedirected || InstanceListHolds(instanceName))
+				return true;
+
+			output.WriteLine(String.Format("Instance {0} is not in this machine's instance list, so hosting it creates it.", instanceName));
+			if (!TryAskForAPassword(output, String.Format("Password for its {0} account (Enter for none): ", Engine.AdminUserID), true, out administratorPassword))
+			{
+				error.WriteLine(String.Format("The password was not confirmed, so instance {0} was not created and nothing is being hosted. Run the command again, or pass the password with --admin-password.", instanceName));
+				return false;
+			}
+
+			if (String.IsNullOrEmpty(administratorPassword))
+				output.WriteLine(String.Format("Creating it with no password on {0}: anyone who can reach this instance's port can then log in with every right, the instance will say so in its log at every start, and \"dataphor server set-admin-password\" sets one later.", Engine.AdminUserID));
+			return true;
+		}
+
+		/// <summary>Whether this machine's instance list already holds an instance of this name.</summary>
+		/// <remarks>
+		/// Read through <see cref="LoadInstanceList"/>, the read that creates nothing, for the reason recorded there.
+		/// This is a question about the list and not about the catalog, and the two can disagree: an instance in the
+		/// list whose catalog has never been created is created by this start, with no password, and warned about -
+		/// because only the engine decides whether a start is a first run, and nothing can ask it before the start.
+		/// <c>set-admin-password</c> is the remedy for that case, and the help text for <c>--admin-password</c> says so.
+		/// </remarks>
+		private static bool InstanceListHolds(string instanceName)
+		{
+			return LoadInstanceList().Instances.HasInstance(instanceName);
 		}
 
 		#endregion
@@ -660,6 +857,101 @@ namespace Alphora.Dataphor.Cli
 				// instances are still listed: the instance list is a file this program read for itself.
 				return "unknown";
 			}
+		}
+
+		#endregion
+
+		#region set-admin-password
+
+		/// <summary>How many times the operator may mistype the confirmation before the command gives up.</summary>
+		private const int PasswordAttempts = 3;
+
+		/// <summary>
+		/// Sets the password of the instance's administrator account, with the password as a parameter of the statement
+		/// rather than as text inside it.
+		/// </summary>
+		/// <remarks>
+		/// <c>CatalogCommands</c> has a <c>Quoted</c> helper for a D4 string literal and it is the wrong tool here. A
+		/// parameter keeps the password out of statement text that something downstream could log, and it carries a
+		/// password containing an apostrophe without the operator having to know that D4 doubles one.
+		/// </remarks>
+		private static int SetAdminPassword(ParseResult parseResult, ConnectionOptions connection, Option<string> adminPassword)
+		{
+			TextWriter output = parseResult.InvocationConfiguration.Output;
+			TextWriter error = parseResult.InvocationConfiguration.Error;
+
+			string password;
+			if (parseResult.GetResult(adminPassword) != null)
+			{
+				// Not empty: the command validator refused that.
+				password = parseResult.GetValue(adminPassword);
+			}
+			else if (!TryAskForAPassword(output, String.Format("New password for {0}: ", Engine.AdminUserID), false, out password))
+			{
+				error.WriteLine("The password was not confirmed, so nothing was changed.");
+				return ExitCode.Failure;
+			}
+
+			string instanceName = connection.InstanceNameOf(parseResult);
+			try
+			{
+				using (ConnectedSession session = connection.Connect(parseResult))
+				{
+					IServerProcess process = session.Session.StartProcess(new ProcessInfo(session.Session.SessionInfo));
+					try
+					{
+						DataParams paramsValue = new DataParams();
+						paramsValue.Add(DataParam.Create(process, "APassword", password));
+						process.Execute(String.Format("SetPassword('{0}', APassword);", Engine.AdminUserID), paramsValue);
+					}
+					finally
+					{
+						session.Session.StopProcess(process);
+					}
+				}
+			}
+			catch (Exception exception)
+			{
+				return Failure.Report(error, exception);
+			}
+
+			output.WriteLine(String.Format("The password of the {0} account of instance {1} was set. Sessions already open are not affected.", Engine.AdminUserID, instanceName));
+			return ExitCode.Success;
+		}
+
+		/// <summary>Asks for a password twice over, and answers it where the two agree.</summary>
+		/// <param name="emptyIsAnAnswer">
+		/// Whether an empty answer, confirmed empty, means "no password" - which it does where an instance is being
+		/// created and must not where a password is being set, <c>set-admin-password</c> existing to set one.
+		/// </param>
+		/// <returns>False once <see cref="PasswordAttempts"/> answers have been unusable, with nothing to show for them.</returns>
+		/// <remarks>
+		/// Asked twice because nothing is echoed, so a typing mistake is otherwise found at the next login - and on a
+		/// new instance's administrator account, by somebody who then has no way in at all.
+		/// </remarks>
+		private static bool TryAskForAPassword(TextWriter output, string prompt, bool emptyIsAnAnswer, out string password)
+		{
+			MaskedReader reader = new MaskedReader(new PlainConsoleKeySource(), output);
+			for (int attempt = 1; attempt <= PasswordAttempts; attempt++)
+			{
+				string typed = reader.ReadSecret(prompt);
+				string confirmation = reader.ReadSecret("Confirm it: ");
+
+				// Said the same way on the last attempt as on the first: what happens after the last one is the caller's
+				// to report, because only the caller knows what is not going to happen because of it.
+				if (typed != confirmation)
+					output.WriteLine("The two do not match.");
+				else if (!emptyIsAnAnswer && (typed.Length == 0))
+					output.WriteLine("A password is needed here.");
+				else
+				{
+					password = typed;
+					return true;
+				}
+			}
+
+			password = null;
+			return false;
 		}
 
 		#endregion
