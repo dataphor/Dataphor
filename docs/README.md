@@ -164,6 +164,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [Prepared plans and the plan cache](migration-notes/d4-language/prepared-plans-and-the-plan-cache.md): what a repeated statement, or a plan prepared once and used again, is answered from.
     - [Tables in memory](migration-notes/d4-language/tables-in-memory.md): the order a table on the in-memory device is kept in, the indexes it keeps, and what narrowing or searching it costs.
     - [Keys](migration-notes/d4-language/keys.md): what identifies a row of a table, and how the engine treats a key the application told it not to check.
+    - [Comparing and ordering values](migration-notes/d4-language/comparing-and-ordering-values.md): which values the engine can compare and put in order, and what it does with a comparison it has no way of making.
   - [D4 transactions and rights](migration-notes/d4-transactions.md): transactions, application transactions, isolation levels, rights, ownership.
   - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
   - [Catalog and libraries](migration-notes/catalog-and-libraries.md): `.d4l` descriptors, library registration and upgrade, library assemblies.

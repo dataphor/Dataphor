@@ -9,12 +9,11 @@ docs/migration-notes/d4-language.md	9ab241ff4f22	Stopping a process straight aft
 docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row)` and `iRedefine(table)` no longer
 docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
-docs/migration-notes/d4-language.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
-docs/migration-notes/d4-language.md	a3ab67ab3341	`alter ... alter class { drop "X" }`
+docs/migration-notes/d4-language.md	de08eb996d3e	`alter ... alter class { drop "X" }`
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
 docs/migration-notes/d4-language.md	d97ea9fab185	Six operator declarations get the characteristic they have always
-docs/migration-notes/d4-language.md	a03a148fb762	A comparison the engine has no way of
 docs/migration-notes/d4-language.md	3edcd6386363	Two diagnostics operators that report which access path
+docs/migration-notes/d4-language.md	f1eb7b2e9b03	`alter device D alter class { drop "X"
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	20a448cb9f57	The source text kept for an operator written
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	66fe09f29298	Text produced by the D4 emitter (`D4TextEmitter`) re-parses
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	14f2e4396037	Printed D4 keeps the metadata tags in the
@@ -367,3 +366,5 @@ docs/migration-notes/catalog-and-libraries/the-catalog-store.md	3b66410934f7	The
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	ce5fcb570327	A transaction holds the catalog store's write lock
 docs/migration-notes/catalog-and-libraries.md	0e6dd2ead65b	The `TestFramework` and `TestFramework.StressTest` test libraries register on
 docs/migration-notes/catalog-and-libraries.md	4e962a13d46c	An operator whose body grants, revokes or reverts a
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	a03a148fb762	A comparison the engine has no way of

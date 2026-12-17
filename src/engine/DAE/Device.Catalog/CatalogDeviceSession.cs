@@ -650,7 +650,6 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				{
 					RecordProperties(alterClassDefinition.CreateAttributes);
 					RecordProperties(alterClassDefinition.AlterAttributes);
-					RecordProperties(alterClassDefinition.DropAttributes);
 				}
 			}
 			
@@ -660,10 +659,11 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			/// <summary>The instance's own value for each attribute the alteration names, as it stood before; empty when the class definition has no live instance.</summary>
 			private List<KeyValuePair<string, string>> _originalProperties = new List<KeyValuePair<string, string>>();
 
+			// Only the created and altered attributes are recorded; a drop never reaches here, AlterNode.AlterClassDefinition refusing
+			// one outright where there is an instance to apply it to.
 			// An unreadable attribute name is left out rather than reported, because this recording runs before the alteration: a name
-			// the instance has no property of at all is one the alteration raises for itself - PropertyNotFound from the create and
-			// alter arms, ClassAttributeNotFound from the drop arm - and raising here would move that failure. The skip is right for a
-			// drop either way: a drop that raises has changed nothing to undo.
+			// the instance has no property of at all is one the alteration raises PropertyNotFound for itself, and raising here would
+			// move that failure.
 			// NOTE: a name it has a property of but no *getter* for is a different case the same skip swallows - the undo is then
 			// silently unable to restore it, which is the defect this instruction exists to close - and a property type that does not
 			// round-trip through a string is restored only approximately. Neither is reachable here (checked 2026-11-23: no write-only

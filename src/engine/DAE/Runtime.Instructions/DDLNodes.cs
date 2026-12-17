@@ -1113,12 +1113,27 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					classDefinition.ClassName = alterClassDefinition.ClassName;
 				}
 					
-				// NOTE: a dropped attribute leaves the live instance's property set to the value the dropped attribute gave it, where a
-				// created or altered one is applied to the instance below; whether a drop should put the property back to the class's
-				// default is filed as bug-dropped-class-attribute-stays-on-the-live-object.
-				// The attribute is read through the indexer, which raises ClassAttributeNotFound for a name this definition does not
-				// carry - the same error the alter arm below raises for it - so a removal that tolerated a missing name would put the
-				// old array failure back. A statement whose later drop fails is undone by CatalogDeviceSession's alter-class instruction.
+				// A drop is refused outright where the definition has a live instance, because the attribute's value has already been
+				// applied to that instance as a property and removing the attribute leaves no value to put the property back to: the
+				// running object would go on enforcing a setting the catalog no longer holds, until the server was restarted. The
+				// refusal is before every loop below, so a statement mixing a drop with creates or alters changes neither the definition
+				// nor the instance and there is nothing for CatalogDeviceSession's alter-class instruction to undo.
+				if ((instance != null) && (alterClassDefinition.DropAttributes.Count > 0))
+				{
+					Schema.Object instanceObject = instance as Schema.Object;
+					throw new RuntimeException
+					(
+						RuntimeException.Codes.ClassAttributeCannotBeDropped,
+						alterClassDefinition.DropAttributes[0].AttributeName,
+						instance.GetType().Name,
+						instanceObject == null ? instance.GetType().Name : instanceObject.Name
+					);
+				}
+
+				// Reached only for a definition with no live instance, the refusal above having taken the rest. The attribute is read
+				// through the indexer, which raises ClassAttributeNotFound for a name this definition does not carry - the same error the
+				// alter arm below raises for it - so a removal that tolerated a missing name would put the old array failure back. A
+				// statement whose later drop fails is undone by CatalogDeviceSession's alter-class instruction.
 				foreach (ClassAttributeDefinition attributeDefinition in alterClassDefinition.DropAttributes)
 					classDefinition.Attributes.Remove(classDefinition.Attributes[attributeDefinition.AttributeName]);
 					

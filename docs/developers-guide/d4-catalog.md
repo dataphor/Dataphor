@@ -201,6 +201,8 @@ Alter class definitions in D4 have the following syntax:
 
 Although altering host-implementation structures is allowed, whether or not the alteration is effective once the internal host-implementation structure has been constructed is determined by the host-implementation structure itself.
 
+A class attribute cannot be dropped from a device, or from a device's scalar type map or operator map, because the internal structure behind each of those has already been constructed and the attribute's value applied to it; set the attribute to the value wanted with `alter "<name>" = "<value>"` instead.
+
 These definitions are used throughout DDL statements to specify host implementation structures.
 
 ## Security

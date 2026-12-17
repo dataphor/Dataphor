@@ -431,6 +431,9 @@ namespace Alphora.Dataphor.DAE.Runtime
 			
 			/// <summary>Error code 104239: "Row extractor expression must reference a table expression with at most one row.  Use a restriction or quota query to limit the number of rows in the source table expression."</summary>
 			InvalidRowExtractorExpression = 104239,
+			
+			/// <summary>Error code 104240: "Class attribute "{0}" cannot be dropped from {1} "{2}", because its settings are applied to the running object; set it to the value wanted with alter "{0}" = "&lt;value&gt;" instead."</summary>
+			ClassAttributeCannotBeDropped = 104240,
 		}
 
 		// Resource manager for this exception class

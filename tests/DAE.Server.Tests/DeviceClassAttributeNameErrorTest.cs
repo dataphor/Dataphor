@@ -15,6 +15,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// drop; a drop by a name that is not there - which is what a typo looks like - read the list at index -1 and reported an
 	/// internal array failure that said nothing about the name.
 	/// </summary>
+	/// <remarks>
+	/// Both cases are over an operator, whose class is instantiated afresh on every compilation and so has no live object behind
+	/// it. On an object that does have one - a device, or a device's type or operator map - a drop is now refused before the name
+	/// is ever looked up (DeviceClassAttributeDropTest), so these two behaviours are reachable only over the no-instance objects:
+	/// operators, aggregate operators, scalar types, representations and property accessors.
+	/// </remarks>
 	[TestFixture]
 	public class DeviceClassAttributeNameErrorTest : DeviceClassAttributeFixture
 	{
@@ -26,9 +32,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TestDroppingAnUnknownAttributeReportsItByName()
 		{
-			ExecuteScript("create device DropUnknownAttributeDevice class \"System.MemoryDevice\";");
+			ExecuteScript("create operator DropUnknownAttributeOp() : Guid class \"System.NewGuidNode\";");
 
-			Exception exception = Assert.Catch(() => ExecuteScript("alter device DropUnknownAttributeDevice alter class { drop \"Bogus\" };"));
+			Exception exception = Assert.Catch(() => ExecuteScript("alter operator DropUnknownAttributeOp() alter class { drop \"Bogus\" };"));
 
 			DataphorException error = FindError(exception, 107164);
 			Assert.That(error, Is.Not.Null, "The drop did not report ClassAttributeNotFound.");
@@ -43,13 +49,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TestADropThatFailsKeepsTheAttributeItAlreadyDropped()
 		{
-			ExecuteScript("create device PartialDropDevice class \"System.MemoryDevice\";");
-			ExecuteScript("alter device PartialDropDevice alter class { create \"MaxRowCount\" = \"100\" };");
+			ExecuteScript("create operator PartialDropOp() : Guid class \"System.NewGuidNode\";");
+			ExecuteScript("alter operator PartialDropOp() alter class { create \"Nonesuch\" = \"100\" };");
 
-			Assert.Catch(() => ExecuteScript("alter device PartialDropDevice alter class { drop \"MaxRowCount\", drop \"Bogus\" };"));
+			Assert.Catch(() => ExecuteScript("alter operator PartialDropOp() alter class { drop \"Nonesuch\", drop \"Bogus\" };"));
 
-			Assert.That(Script("PartialDropDevice"), Does.Contain("\"MaxRowCount\" = \"100\""));
-			Assert.That(MaxRowCount("PartialDropDevice"), Is.EqualTo(100));
+			Assert.That(OperatorScript("PartialDropOp()"), Does.Contain("\"Nonesuch\" = \"100\""));
 		}
 	}
 }
