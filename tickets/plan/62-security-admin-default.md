@@ -2,6 +2,7 @@ description: The plan says the installer should ask for an administrator passwor
 prereq: security-admin-password-warning
 architecture: docs/modernization-plan.md#ws11-security
 files: src/engine/DAE/Server/Engine.cs, src/engine/Server/Server/Server.cs, src/engine/Server.Hosting/DataphorServiceHost.cs, src/hosts/Cli/ServerCommands.cs, installer/msi/Service.wxs, src/windows/Dataphoria/Dataphoria.cs, tests/TestFixtures/HostedInstance.cs, docs/users-guide/security-posture.md
+decision: Option A
 ----
 **Blocked on:** an owner decision. The specification names a mechanism the architecture cannot deliver, and the question underneath it is a change to login behaviour. **Unblocked by** choosing one of the three options below (A is recommended) — after which this becomes an ordinary implement ticket.
 

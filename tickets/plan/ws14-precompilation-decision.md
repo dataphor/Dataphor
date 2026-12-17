@@ -1,6 +1,7 @@
 description: The research into making the database engine faster by generating code is finished; one decision is needed about the experiment it left in the source tree, which should be removed, kept switched off, or finished and shipped.
 architecture: docs/modernization-plan.md#ws14-research-compiled-catalog-and-precompilation
 files: docs/precompilation-research.md, src/engine/DAE/Runtime.Instructions/CompiledScalarNode.cs, src/engine/DAE/Compiling/Visitors/CompileScalarExpressionVisitor.cs, src/engine/DAE/Compiling/Compiler.cs, tests/DAE.Server.Tests/CompiledScalarExpressionTest.cs, tests/Dataphor.Benchmarks/ExpressionCompilationBenchmarks.cs
+decision: revert the experiment, store the column index where we can
 ----
 **Blocked on a decision the specification cannot settle: which of three things happens to the expression-compilation prototype.** Pick one of the three below and this unblocks; nothing else is waiting on it, and no code changes until you do.
 
