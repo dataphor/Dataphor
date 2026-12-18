@@ -14,27 +14,24 @@ namespace Alphora.Dataphor.DAE.Listener
 {
 	public static class ListenerFactory
 	{
-		public static string[] EnumerateInstances(string hostName)
+		/// <param name="listenerSecurityMode">What the listener connection's setting asked for; a caller with no such setting of its own passes <see cref="ConnectionSecurityMode.Default"/>.</param>
+		/// <param name="serverCertificateName">The name on the listener's certificate, or empty where the host dialled is that name.</param>
+		public static string[] EnumerateInstances(string hostName, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName)
 		{
-			return EnumerateInstances(hostName, 0);
-		}
-		
-		public static string[] EnumerateInstances(string hostName, int overrideListenerPortNumber)
-		{
-			using (ListenerClient client = new ListenerClient(hostName, overrideListenerPortNumber))
+			using (ListenerClient client = new ListenerClient(hostName, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName))
 			{
 				return client.EnumerateInstances();
 			}
 		}
 		
-		public static string GetInstanceURI(string hostName, int overrideListenerPortNumber, string instanceName)
+		public static string GetInstanceURI(string hostName, int overrideListenerPortNumber, string instanceName, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName)
 		{
-			return GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, false);
+			return GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, false, listenerSecurityMode, serverCertificateName);
 		}
 		
-		public static string GetInstanceURI(string hostName, int overrideListenerPortNumber, string instanceName, bool useNative)
+		public static string GetInstanceURI(string hostName, int overrideListenerPortNumber, string instanceName, bool useNative, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName)
 		{
-			using (ListenerClient client = new ListenerClient(hostName, overrideListenerPortNumber))
+			using (ListenerClient client = new ListenerClient(hostName, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName))
 			{
 				if (useNative)
 					return client.GetNativeInstanceURI(instanceName);

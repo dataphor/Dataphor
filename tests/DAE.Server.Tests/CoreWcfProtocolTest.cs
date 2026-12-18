@@ -565,12 +565,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public void TestListenerAnswersOnItsOwnPort()
 		{
 			Assert.That(_host.Host.IsListening, Is.True);
-			Assert.That(ListenerFactory.EnumerateInstances(HostedInstance.LoopbackAddress, _host.ListenerPortNumber), Is.Not.Null);
+			Assert.That(ListenerFactory.EnumerateInstances(HostedInstance.LoopbackAddress, _host.ListenerPortNumber, ConnectionSecurityMode.Default, String.Empty), Is.Not.Null);
 
 			// An instance name that is certainly not configured: the service turns the lookup failure into a
 			// FaultException<ListenerFault>, and ListenerClient turns that back into a DataphorException.
 			string unconfigured = "NoSuchInstance" + Guid.NewGuid().ToString("N");
-			Exception error = Assert.Catch(() => ListenerFactory.GetInstanceURI(HostedInstance.LoopbackAddress, _host.ListenerPortNumber, unconfigured));
+			Exception error = Assert.Catch(() => ListenerFactory.GetInstanceURI(HostedInstance.LoopbackAddress, _host.ListenerPortNumber, unconfigured, ConnectionSecurityMode.Default, String.Empty));
 
 			// A plain Exception carrying the service's message is what ListenerFaultUtility.FaultToException builds - the
 			// listener fault has no exception-class name to rebuild from, unlike DataphorFault. What matters is that it is
@@ -734,7 +734,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TestHostBindingMatchesTheClientBinding()
 		{
-			System.ServiceModel.Channels.Binding clientBinding = DataphorServiceUtility.GetBinding();
+			// The unprotected key, named rather than left to whichever key a case before this one happened to build: the host
+			// serves an unprotected connection, and the protected client binding carries an element this host's has no
+			// counterpart for, so comparing that one would fail on the element list.
+			System.ServiceModel.Channels.Binding clientBinding = DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Default);
 			CoreWCF.Channels.Binding hostBinding = DataphorServiceHostBinding.Build();
 
 			System.ServiceModel.Channels.BindingElementCollection clientElements = clientBinding.CreateBindingElements();

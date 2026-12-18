@@ -643,7 +643,9 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				{
 					_instancesEnumerated = true;
 					cbInstanceName.Items.Clear();
-					string[] instanceNames = ListenerFactory.EnumerateInstances(tbHost.Text, OverrideListenerPortNumber);
+					// Default, which is what this browse has always connected with: the dialog has no listener security setting
+					// of its own to read yet, and security-transport-client gives it the alias's own ListenerSecurityMode.
+					string[] instanceNames = ListenerFactory.EnumerateInstances(tbHost.Text, OverrideListenerPortNumber, ConnectionSecurityMode.Default, String.Empty);
 					for (int index = 0; index < instanceNames.Length; index++)
 						cbInstanceName.Items.Add(instanceNames[index]);
 				}

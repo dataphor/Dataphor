@@ -15,7 +15,9 @@ namespace Alphora.Dataphor.DAE.Listener
 {
 	public class ListenerClient : DataphorServiceClient<IClientListenerService>
 	{
-		public ListenerClient(string hostName, int overridePortNumber) : base(new Uri(DataphorServiceUtility.BuildListenerURI(hostName, overridePortNumber))) 
+		/// <param name="securityMode">What the listener connection's setting asked for; the instance connection has its own.</param>
+		/// <param name="serverCertificateName">The name on the listener's certificate, or empty where the host dialled is that name.</param>
+		public ListenerClient(string hostName, int overridePortNumber, ConnectionSecurityMode securityMode, string serverCertificateName) : base(new Uri(DataphorServiceUtility.BuildListenerURI(hostName, overridePortNumber)), securityMode, serverCertificateName) 
 		{ 
 			_hostName = hostName;
 		}

@@ -24,7 +24,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		// the connection's at Default. Invisible while no mode was honoured anywhere; visible now as the wrong setting
 		// named in a refusal.
 		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode) : this(hostName, instanceName, overridePortNumber, securityMode, 0, ConnectionSecurityMode.Default) { }
-		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : base(new Uri(GetNativeServerURI(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode)))
+		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : base(new Uri(GetNativeServerURI(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode)), securityMode, ServerCertificateName)
 		{
 			_hostName = hostName;
 			_instanceName = instanceName;
@@ -58,15 +58,23 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		private ConnectionSecurityMode _listenerSecurityMode;
 		public ConnectionSecurityMode ListenerSecurityMode { get { return _listenerSecurityMode; } }
 		
-		public static string GetNativeServerURI(string hostName, string instanceName, int overridePortNumber, int overrideListenerPortNumber)
+		/// <summary>The name on the far server's certificate, which a secured connection checks the server against.</summary>
+		/// <remarks>
+		/// Empty, and nothing sets it: this client gains the setting in security-transport-client, which is also where a
+		/// secured connection stops being refused. ClientServer carries the same member for the same reason.
+		/// </remarks>
+		private const string ServerCertificateName = "";
+
+		/// <param name="listenerSecurityMode">What the listener connection's setting asked for; reaches a connection only where the listener is used.</param>
+		public static string GetNativeServerURI(string hostName, string instanceName, int overridePortNumber, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode)
 		{
 			if (overridePortNumber > 0)
 				return DataphorServiceUtility.BuildNativeInstanceURI(hostName, overridePortNumber, instanceName);
 			else
-				return ListenerFactory.GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, true);
+				return ListenerFactory.GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, true, listenerSecurityMode, ServerCertificateName);
 		}
 
-		/// <summary>The same URI as the overload without the security modes, having first refused a mode this version cannot honour.</summary>
+		/// <summary>The same URI as the overload that takes only the listener's security mode, having first refused a mode this version cannot honour.</summary>
 		/// <remarks>
 		/// An overload rather than a check in the constructor body, because the constructor reaches the listener from
 		/// inside its own base-constructor argument - the overload above calls ListenerFactory.GetInstanceURI - which runs
@@ -78,7 +86,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 			// The listener's mode only where the listener is used, as on the client's own connection path.
 			if (overridePortNumber <= 0)
 				DataphorServiceUtility.CheckSecurityMode(listenerSecurityMode, "ListenerSecurityMode");
-			return GetNativeServerURI(hostName, instanceName, overridePortNumber, overrideListenerPortNumber);
+			return GetNativeServerURI(hostName, instanceName, overridePortNumber, overrideListenerPortNumber, listenerSecurityMode);
 		}
 	}
 	

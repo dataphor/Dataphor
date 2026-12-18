@@ -127,6 +127,15 @@ namespace Alphora.Dataphor.DAE.Client
 		private const string SecurityModeSettingName = "SecurityMode (\"Security Mode\" in the alias editor)";
 		private const string ListenerSecurityModeSettingName = "ListenerSecurityMode (the listener's \"Security Mode\" in the alias editor)";
 
+		/// <summary>The name on the far server's certificate, which a secured connection checks the server against.</summary>
+		/// <remarks>
+		/// Empty, and nothing sets it: a connection alias and a program using this class gain the setting in
+		/// security-transport-client, which is also where a secured connection stops being refused. Named here rather
+		/// than written as an empty literal at each of the three sites that pass it, so that there is one place for that
+		/// ticket to fill in and one place a reader meeting the empty name finds the reason in.
+		/// </remarks>
+		private const string ServerCertificateName = "";
+
 		private ChannelFactory<IClientDataphorService> _channelFactory;
 		
 		public bool IsActive { get { return _channelFactory != null; } }
@@ -171,12 +180,12 @@ namespace Alphora.Dataphor.DAE.Client
 						// The listener's mode is checked only here, on the path that actually uses the listener; refusing
 						// for a setting this connection never consults would be gratuitous.
 						DataphorServiceUtility.CheckSecurityMode(_listenerSecurityMode, ListenerSecurityModeSettingName);
-						Uri uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName));
+						Uri uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName, _listenerSecurityMode, ServerCertificateName));
 						channelFactory =
 							new ChannelFactory<IClientDataphorService>
 							(
-								DataphorServiceUtility.GetBinding(), 
-								new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall())
+								DataphorServiceUtility.GetBinding(_securityMode), 
+								new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName))
 							);
 					}
 					else
@@ -184,11 +193,11 @@ namespace Alphora.Dataphor.DAE.Client
 						channelFactory = 
 							new ChannelFactory<IClientDataphorService>
 							(
-								DataphorServiceUtility.GetBinding(), 
+								DataphorServiceUtility.GetBinding(_securityMode), 
 								new EndpointAddress
 								(
 									new Uri(DataphorServiceUtility.BuildInstanceURI(_hostName, _overridePortNumber, _instanceName)), 
-									DataphorServiceUtility.BuildEndpointIdentityCall()
+									DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName)
 								)
 							);
 					}
