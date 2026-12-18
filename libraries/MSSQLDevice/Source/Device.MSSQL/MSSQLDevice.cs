@@ -488,6 +488,33 @@ if not exists (select * from sysdatabases where name = '{0}')
         /// once SQLDevice started naming the columns it excluded. The pre-9 query has always had this right.
         /// </para>
         /// <para>
+        /// <b>snt is optional, and the join to it has to be a left join.</b> Three of SQL Server's built-in types -
+        /// geography, geometry and hierarchyid - are implemented as assemblies inside the server, and the server gives all
+        /// three the same system_type_id, 240, which is not itself any type's user_type_id: no sys.types row has
+        /// user_type_id 240 at all. An inner join therefore matched nothing for a column of one of those three and dropped
+        /// the whole row, so such a column did not reach ShouldIncludeColumn to be excluded - it was invisible, and the
+        /// reconciled table variable neither held it nor named it in Storage.ExcludedColumns. Measured against SQL Server
+        /// 2016 LocalDB on 2026-12-18: hierarchyid 128/240, geometry 129/240, geography 130/240 (user_type_id /
+        /// system_type_id), each with is_assembly_type set. Hence the left join and coalesce(snt.name, st.name) at all three
+        /// places the query reads snt.name: where there is no system type to fall back from, the column's own type name is
+        /// what the filter and the map are asked about, and neither knows those three names, so the column is now excluded
+        /// and reported by the path that reports every other unmappable column. Making the two spatial types usable is
+        /// feat-sql-server-spatial-types; this query only has to let the column be seen.
+        /// </para>
+        /// <para>
+        /// Do not reach instead for a test on st.user_type_id - the shape that reads
+        /// <c>case when st.user_type_id &gt;= 256 then st.name else &lt;the snt name&gt; end</c>, on the premise that the ids
+        /// below 256 are the system types. It does not fix this on its own: the three assembly types' ids are 128 to 130,
+        /// below the boundary, so they take the snt arm, which is exactly the arm that is empty for them - the left join and
+        /// the fallback are still what admits them. What it adds is a change to columns that resolve correctly today.
+        /// Measured on the same server and date, over the same table, with the else arm written coalesce(snt.name, st.name)
+        /// so that the three types come back either way: at &gt;= 256 a sysname column (user_type_id 256) stops resolving as
+        /// nvarchar and resolves as sysname, and at either boundary a column of a user-defined alias type (257 there)
+        /// resolves as the alias's own name instead of the underlying type's. Neither name is in ShouldIncludeColumn's
+        /// list, so each of those columns would be dropped where it reconciles today - one defect traded for another.
+        /// coalesce alone changes nothing but the rows that were missing.
+        /// </para>
+        /// <para>
         /// Length is halved for an nchar or nvarchar column, and that is what makes the number mean what the one piece of
         /// code reading it expects. SQLDevice.GetDeviceTables takes this column as the capacity in *characters* - it writes
         /// it onto the D4 column as Storage.Length, derives Frontend.Width from it and compiles a LengthValid constraint
@@ -530,16 +557,16 @@ if not exists (select * from sysdatabases where name = '{0}')
 											sc.colorder as OrdinalPosition,								
 											so.name as TableTitle, 
 											sc.name as ColumnTitle, 
-											snt.name as NativeDomainName, 
+											coalesce(snt.name, st.name) as NativeDomainName, 
 											st.name as DomainName,
-											convert(integer, case when snt.name in ('nchar', 'nvarchar') and sc.length > 0 then sc.length / 2 else sc.length end) as Length,
+											convert(integer, case when coalesce(snt.name, st.name) in ('nchar', 'nvarchar') and sc.length > 0 then sc.length / 2 else sc.length end) as Length,
 											sc.isnullable as IsNullable,
-											case when snt.name in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
+											case when coalesce(snt.name, st.name) in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
 										from sysobjects as so
 											join sysusers as su on so.uid = su.uid
 											join syscolumns as sc on sc.id = so.id 
 											join systypes as st on st.xusertype = sc.xusertype
-											join systypes as snt on st.xtype = snt.xusertype
+											left join systypes as snt on st.xtype = snt.xusertype
 										where (so.xtype = 'U' or so.xtype = 'V')
 											and OBJECTPROPERTY(so.id, 'IsMSShipped') = 0
 											{0}
@@ -555,17 +582,18 @@ if not exists (select * from sysdatabases where name = '{0}')
 											sc.column_id as OrdinalPosition,								
 											so.name as TableTitle, 
 											sc.name as ColumnTitle, 
-											snt.name as NativeDomainName, 
+											coalesce(snt.name, st.name) as NativeDomainName, 
 											st.name as DomainName,
-											convert(integer, case when snt.name in ('nchar', 'nvarchar') and sc.max_length > 0 then sc.max_length / 2 else sc.max_length end) as Length,
+											convert(integer, case when coalesce(snt.name, st.name) in ('nchar', 'nvarchar') and sc.max_length > 0 then sc.max_length / 2 else sc.max_length end) as Length,
 											sc.is_nullable as IsNullable,
-											case when snt.name in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
+											case when coalesce(snt.name, st.name) in ('text', 'ntext', 'image') then 1 else 0 end as IsDeferred
 										from sys.objects as so
 											join sys.schemas ss on so.schema_id = ss.schema_id
 											join sys.columns as sc on sc.object_id = so.object_id 
 											join sys.types as st on st.user_type_id = sc.user_type_id
-											-- snt is st's system type: the row whose user_type_id IS a system_type_id (see the method's remarks)
-											join sys.types as snt on snt.user_type_id = st.system_type_id
+											-- snt is st's system type: the row whose user_type_id IS a system_type_id, and there is not always one
+											-- (see the method's remarks)
+											left join sys.types as snt on snt.user_type_id = st.system_type_id
 										where (so.type = 'U' or so.type = 'V')
 											and so.is_ms_shipped = 0
 											{0}

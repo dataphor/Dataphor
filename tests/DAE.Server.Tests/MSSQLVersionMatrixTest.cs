@@ -31,9 +31,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// could take away. Third, what the device makes of a table that already exists on the server, which is how a
 	/// deployment adopts a schema it did not create: SQL Server has had date, time, datetime2 and datetimeoffset since
 	/// 2008 and the device's column filter accepts only the first two, so a schema using the other two loses columns, on
-	/// every version in the matrix. Fourth, what the device <em>creates</em> - the ordinary case, a D4 create table in a
-	/// device - declares and can then hold, which is a question about the data definition the device emits and so about the
-	/// server that has to accept it.
+	/// every version in the matrix - as does one using geography, geometry or hierarchyid, which the filter does not name
+	/// either. Fourth, what the device <em>creates</em> - the ordinary case, a D4 create table in a device - declares and
+	/// can then hold, which is a question about the data definition the device emits and so about the server that has to
+	/// accept it.
 	/// </para>
 	/// <para>
 	/// Both devices this suite otherwise drives live are reconciliation masters that create their own tables
@@ -128,6 +129,12 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		/// One column per SQL Server type whose reconciliation is in question, created on the server by this pass rather than
 		/// by the device. Every type here has existed since SQL Server 2008, so every version in the matrix has all of them.
 		/// </summary>
+		/// <remarks>
+		/// The last three are the server's own assembly-implemented types, and they are here because a column of one of them
+		/// used not to reach the reconciliation at all rather than be excluded by it; the entry for each in
+		/// <see cref="ExpectedColumns"/> says what that was. None of the three can sit in an index key - SQL Server refuses
+		/// such a column as a key column outright - so they are nullable columns beside the key and not part of it.
+		/// </remarks>
 		private const string CreateTheTable =
 			"create table " + TableName + " (" +
 				" Id int not null primary key," +
@@ -139,7 +146,10 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 				" VarcharColumn varchar(30) null," +
 				" NVarcharColumn nvarchar(30) null," +
 				" NCharColumn nchar(10) null," +
-				" NVarcharMaxColumn nvarchar(max) null" +
+				" NVarcharMaxColumn nvarchar(max) null," +
+				" GeographyColumn geography null," +
+				" GeometryColumn geometry null," +
+				" HierarchyIdColumn hierarchyid null" +
 			");";
 
 		/// <summary>
@@ -187,6 +197,19 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		/// T-SQL's -1 / 2 is 0, so halving it would give a column whose length constraint admits nothing but the empty
 		/// string. AnUnboundedColumnTakesNoLengthConstraint below reads what GetDeviceTables then does with it.
 		/// </para>
+		/// <para>
+		/// The three columns at the end - geography, geometry and hierarchyid - are dropped for want of a mapping like the
+		/// datetime2 pair, but their entries are here for a different reason, and they are the reproduction of
+		/// bug-a-spatial-column-vanishes-from-reconciliation. A column of one of those three used to be left out
+		/// <em>without</em> being reported: the device's catalog query joined each column to the system type behind it with
+		/// an inner join, and SQL Server gives all three of those assembly-implemented types the system type id 240, which
+		/// is no type's own id - so the row was dropped before ShouldIncludeColumn ever saw it and the column was invisible
+		/// rather than excluded. So these three entries are asserted twice over: ReconcilesAPreExistingSchema reads them as
+		/// columns that must not reconcile, which held before the fix as well, and NamesTheColumnsItLeftOut reads them
+		/// through ColumnsExpectedToBeExcluded as columns the table variable must <em>name</em>, which is the half that
+		/// failed. feat-sql-server-spatial-types is where a mapping for the two spatial types would come from, and would
+		/// change the first two of these entries.
+		/// </para>
 		/// </remarks>
 		private static readonly Dictionary<string, (string D4Type, string StorageLength)> ExpectedColumns =
 			new Dictionary<string, (string, string)>
@@ -200,7 +223,10 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 				{ "VarcharColumn", ("System.String", "30") },
 				{ "NVarcharColumn", ("System.String", "30") },
 				{ "NCharColumn", ("System.String", "10") },
-				{ "NVarcharMaxColumn", ("System.String", "-1") }
+				{ "NVarcharMaxColumn", ("System.String", "-1") },
+				{ "GeographyColumn", (null, null) },
+				{ "GeometryColumn", (null, null) },
+				{ "HierarchyIdColumn", (null, null) }
 			};
 
 		private TestServerInstance _instance;

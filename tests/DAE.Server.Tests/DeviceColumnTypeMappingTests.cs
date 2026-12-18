@@ -143,11 +143,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// types it deliberately does not map.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// This is a characterization of what the device does today rather than a statement of what it ought to do.
 		/// binary and timestamp becoming the device's own SQLDevice.MSSQLBinary rather than System.Binary is its
 		/// documented mapping; datetime2 and datetimeoffset are excluded on purpose, and the comment in
 		/// MSSQLDevice.ShouldIncludeColumn says why, with feat-mssql-datetime2-column-mapping where a mapping would come
 		/// from. xml stands for the rest of the types no list names - a column of one is left out, not mapped wrongly.
+		/// </para>
+		/// <para>
+		/// geography, geometry and hierarchyid are left out for want of a mapping, and they are recorded here because for
+		/// a long time that exclusion never happened: a column of one of the three reached neither switch at all. The
+		/// device's catalog query joined each column to the system type behind it with an inner join, and SQL Server gives
+		/// all three of those assembly-implemented types the system type id 240, which is no type's own id - so the row was
+		/// dropped and the column was neither taken nor reported as left out
+		/// (bug-a-spatial-column-vanishes-from-reconciliation). These three cases pass before that query was fixed as well
+		/// as after, and that is what they are for: they pin the half of the contract that has no server in it - the device
+		/// has no mapping for the three names and takes no column of them - which is the record
+		/// feat-sql-server-spatial-types later flips for geography and geometry. The half the fix was needed for is a
+		/// reconciliation against a real server, in MSSQLVersionMatrixTest.
+		/// </para>
 		/// </remarks>
 		private static readonly ColumnTypeCase[] MSSQLCases =
 		[
@@ -180,6 +194,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ColumnTypeCase.Mapped("image", "System.Binary"),
 			ColumnTypeCase.Excluded("datetime2"),
 			ColumnTypeCase.Excluded("datetimeoffset"),
+			ColumnTypeCase.Excluded("geography"),
+			ColumnTypeCase.Excluded("geometry"),
+			ColumnTypeCase.Excluded("hierarchyid"),
 			ColumnTypeCase.Excluded("xml"),
 		];
 
