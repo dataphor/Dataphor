@@ -360,6 +360,51 @@ ID Image
 
 [Domain, Conveyors](../../developers-guide/d4-language-elements.md#type-conversions) \| [System Data Types](../../developers-guide/d4-language-elements.md#system-data-types) \| [Scalar Values](../../developers-guide/d4-language-elements.md#scalar-values)
 
+### SQLDevice.MSSQLGeography
+
+**Type Declaration**
+
+```d4
+create type SQLDevice.MSSQLGeography like System.Binary
+ tags { Frontend.Grid.ElementType = "TextColumn" };
+```
+
+**Remarks**
+
+A value of `MSSQLGeography` is a SQL Server `geography` value as SQL Server itself serializes it: the coordinate system id in the first four bytes, then the shape - the bytes `cast(TheColumn as varbinary(max))` returns. The type is declared in the `SQLDevice` library, and this device is the one that maps it: a column of it is created as `geography`, and a `geography` column of a table the device adopts arrives as one. The device reads and writes the bytes unchanged and does not interpret them, and Dataphor has no operator over the shape; to read a shape as text, use a SQL Server view over `STAsText()` or `SQLQuery` with the conversion in its statement.
+
+**A value cannot be compared in SQL Server**, because SQL Server cannot compare, order, de-duplicate or index a `geography` column, so this device maps no comparison for the type. A column of it cannot be part of a key - a `create table` keyed on one is refused with error 113221 - and a restriction, an order or a `distinct` over one is evaluated by Dataphor rather than sent to SQL Server. Comparing two values in Dataphor compares their bytes, which is not the same as comparing the shapes: SQL Server's `STEquals` is that, and it is reached through `SQLQuery`.
+
+Another back end stores the same shape as different bytes, so a value means something only to a SQL Server device.
+
+**Using MSSQLGeography**
+
+```d4
+// assuming the default device is a SQL Server device
+create table Site
+{
+ ID : Integer,
+ Location : SQLDevice.MSSQLGeography { nil },
+ key { ID }
+};
+// geography::Point(47.62, -122.35, 4326), as SQL Server serializes it
+insert table { row { 1 ID, SQLDevice.MSSQLGeography('5hAAAAEMj8L1KFzPR0BmZmZmZpZewA==') Location } } into Site;
+drop table Site;
+```
+
+### SQLDevice.MSSQLGeometry
+
+**Type Declaration**
+
+```d4
+create type SQLDevice.MSSQLGeometry like System.Binary
+ tags { Frontend.Grid.ElementType = "TextColumn" };
+```
+
+**Remarks**
+
+The same as `MSSQLGeography` above, for a SQL Server `geometry` value: a column of it is created as `geometry`, a `geometry` column of an adopted table arrives as one, the value is SQL Server's own serialization, and the device maps no comparison for it. `geometry::Point(1, 2, 0)` serializes to `AAAAAAEMAAAAAAAA8D8AAAAAAAAAQA==`.
+
 ## Operators
 
 The following sections describe the operators in the MSSQLDevice Library.

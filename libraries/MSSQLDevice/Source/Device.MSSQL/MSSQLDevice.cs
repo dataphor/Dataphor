@@ -53,6 +53,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
     public class MSSQLDevice : SQLDevice
     {
         public const string MSSQLBinaryScalarType = "SQLDevice.MSSQLBinary";
+        public const string MSSQLGeographyScalarType = "SQLDevice.MSSQLGeography";
+        public const string MSSQLGeometryScalarType = "SQLDevice.MSSQLGeometry";
 
         public static string CEnsureDatabase =
             @"
@@ -387,7 +389,13 @@ if not exists (select * from sysdatabases where name = '{0}')
                 case "timestamp":
 				case "date": // 2008 (majorVersion >= 10)
 				case "time": // 2008
+                case "geography": // carried as SQL Server's own bytes; docs/architecture/devices/sql-server-shape-columns.md
+                case "geometry":
                     return true;
+                // hierarchyid, the third of SQL Server's assembly-implemented built-in types, is deliberately absent. Unlike
+                // geography and geometry it has an order and a comparison of its own - SQL Server indexes and sorts it - so
+                // carrying it as opaque bytes the device cannot compare would be the wrong design for it; it needs a mapping
+                // of its own. Until then it is excluded and reported like the types below.
                 // datetime2 and datetimeoffset, which SQL Server added alongside date and time in 2008, are deliberately
                 // absent, and uncommenting them is not the fix. datetime2 mapped onto System.DateTime would be read through
                 // MSSQLDateTime, which truncates every value to whole seconds and floors the range at 1753-01-01 because that
@@ -464,6 +472,11 @@ if not exists (select * from sysdatabases where name = '{0}')
                     return plan.DataTypes.SystemBinary;
                 case "image":
                     return plan.DataTypes.SystemBinary;
+                // No Storage.Length tag for either: SQL Server reports -1 for both, and the device scalar types read none.
+                case "geography":
+                    return (ScalarType) Compiler.ResolveCatalogIdentifier(plan, MSSQLGeographyScalarType, true);
+                case "geometry":
+                    return (ScalarType) Compiler.ResolveCatalogIdentifier(plan, MSSQLGeometryScalarType, true);
                 default:
                     throw new SQLException(SQLException.Codes.UnsupportedImportType, domainName);
             }
@@ -497,9 +510,9 @@ if not exists (select * from sysdatabases where name = '{0}')
         /// 2016 LocalDB on 2026-12-18: hierarchyid 128/240, geometry 129/240, geography 130/240 (user_type_id /
         /// system_type_id), each with is_assembly_type set. Hence the left join and coalesce(snt.name, st.name) at all three
         /// places the query reads snt.name: where there is no system type to fall back from, the column's own type name is
-        /// what the filter and the map are asked about, and neither knows those three names, so the column is now excluded
-        /// and reported by the path that reports every other unmappable column. Making the two spatial types usable is
-        /// feat-sql-server-spatial-types; this query only has to let the column be seen.
+        /// what the filter and the map are asked about. They map geography and geometry to SQLDevice.MSSQLGeography and
+        /// SQLDevice.MSSQLGeometry, and know nothing of hierarchyid, so a hierarchyid column is excluded and reported by the
+        /// path that reports every other unmappable column (ShouldIncludeColumn says why it is not mapped the same way).
         /// </para>
         /// <para>
         /// Do not reach instead for a test on st.user_type_id - the shape that reads

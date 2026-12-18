@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -31,8 +32,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// could take away. Third, what the device makes of a table that already exists on the server, which is how a
 	/// deployment adopts a schema it did not create: SQL Server has had date, time, datetime2 and datetimeoffset since
 	/// 2008 and the device's column filter accepts only the first two, so a schema using the other two loses columns, on
-	/// every version in the matrix - as does one using geography, geometry or hierarchyid, which the filter does not name
-	/// either. Fourth, what the device <em>creates</em> - the ordinary case, a D4 create table in a device - declares and
+	/// every version in the matrix - as does one using hierarchyid, which the filter does not name either, where geography
+	/// and geometry reconcile as the device's two opaque types. Fourth, what the device <em>creates</em> - the ordinary case, a D4 create table in a device - declares and
 	/// can then hold, which is a question about the data definition the device emits and so about the server that has to
 	/// accept it.
 	/// </para>
@@ -132,11 +133,12 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		/// <remarks>
 		/// The last three are the server's own assembly-implemented types, and they are here because a column of one of them
 		/// used not to reach the reconciliation at all rather than be excluded by it; the entry for each in
-		/// <see cref="ExpectedColumns"/> says what that was. They are nullable columns beside the key rather than part of it,
-		/// so that this table keeps a key of its own and the pass reads the column report rather than the refusal of a table
-		/// left with no key - which is the shared predicate TheDeviceRefusesATableWhoseOnlyKeyNamesAnExcludedColumn holds.
-		/// Two of the three could not be key columns anyway: SQL Server refuses a geometry or a geography column as an index
-		/// key column with error 1978. A hierarchyid column can be one, measured on the same server and date as the rest.
+		/// <see cref="ExpectedColumns"/> says what that was and what each reconciles as now. They are nullable columns beside
+		/// the key rather than part of it, so that this table keeps a key of its own and adopts whatever the device makes of
+		/// them: a table with no key of its own holding a shape column is refused, which
+		/// <see cref="TheDeviceRefusesAKeylessTableHoldingAShapeColumn"/> reads over a table of its own. Two of the three could
+		/// not be key columns anyway: SQL Server refuses a geometry or a geography column as an index key column with error
+		/// 1978. A hierarchyid column can be one, measured on the same server and date as the rest.
 		/// </remarks>
 		private const string CreateTheTable =
 			"create table " + TableName + " (" +
@@ -164,6 +166,24 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 				" Id int not null primary key," +
 				" DateTimeColumn datetime null," +
 				" VarcharColumn varchar(30) null" +
+			");";
+
+		/// <summary>A third table, with no unique index of its own and a geography column, which the device must refuse.</summary>
+		private const string KeylessShapeTableName = "MatrixKeylessShape";
+
+		private static string QualifiedKeylessShapeTableName => LibraryName + ".dbo." + KeylessShapeTableName;
+
+		/// <summary>The geography column of that table, which is what the refusal has to name.</summary>
+		private const string KeylessShapeColumnName = "Region";
+
+		/// <summary>
+		/// That table: an int and a geography column, no primary key and no unique index, so the reconciliation has to impose
+		/// a key over both; what TheDeviceRefusesAKeylessTableHoldingAShapeColumn reads.
+		/// </summary>
+		private const string CreateTheKeylessShapeTable =
+			"create table " + KeylessShapeTableName + " (" +
+				" Id int not null," +
+				" " + KeylessShapeColumnName + " geography null" +
 			");";
 
 		/// <summary>
@@ -201,17 +221,17 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		/// string. AnUnboundedColumnTakesNoLengthConstraint below reads what GetDeviceTables then does with it.
 		/// </para>
 		/// <para>
-		/// The three columns at the end - geography, geometry and hierarchyid - are dropped for want of a mapping like the
-		/// datetime2 pair, but their entries are here for a different reason, and they are the reproduction of
-		/// bug-a-spatial-column-vanishes-from-reconciliation. A column of one of those three used to be left out
-		/// <em>without</em> being reported: the device's catalog query joined each column to the system type behind it with
-		/// an inner join, and SQL Server gives all three of those assembly-implemented types the system type id 240, which
-		/// is no type's own id - so the row was dropped before ShouldIncludeColumn ever saw it and the column was invisible
-		/// rather than excluded. So these three entries are asserted twice over: ReconcilesAPreExistingSchema reads them as
-		/// columns that must not reconcile, which held before the fix as well, and NamesTheColumnsItLeftOut reads them
-		/// through ColumnsExpectedToBeExcluded as columns the table variable must <em>name</em>, which is the half that
-		/// failed. feat-sql-server-spatial-types is where a mapping for the two spatial types would come from, and would
-		/// change the first two of these entries.
+		/// The three columns at the end - geography, geometry and hierarchyid - are SQL Server's assembly-implemented types,
+		/// and their entries began as the reproduction of bug-a-spatial-column-vanishes-from-reconciliation. A column of one
+		/// of those three used to be left out <em>without</em> being reported: the device's catalog query joined each column
+		/// to the system type behind it with an inner join, and SQL Server gives all three the system type id 240, which is
+		/// no type's own id - so the row was dropped before ShouldIncludeColumn ever saw it and the column was invisible
+		/// rather than excluded. geography and geometry now reconcile, as SQLDevice.MSSQLGeography and
+		/// SQLDevice.MSSQLGeometry with no Storage.Length (feat-sql-server-spatial-types): SQL Server's own serialization of
+		/// the shape, carried unchanged. hierarchyid is still dropped for want of a mapping, like the datetime2 pair, and its
+		/// entry is asserted twice over: ReconcilesAPreExistingSchema reads it as a column that must not reconcile, and
+		/// NamesTheColumnsItLeftOut reads it through ColumnsExpectedToBeExcluded as a column the table variable must
+		/// <em>name</em>, which is the half the vanishing column failed.
 		/// </para>
 		/// </remarks>
 		private static readonly Dictionary<string, (string D4Type, string StorageLength)> ExpectedColumns =
@@ -227,8 +247,8 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 				{ "NVarcharColumn", ("System.String", "30") },
 				{ "NCharColumn", ("System.String", "10") },
 				{ "NVarcharMaxColumn", ("System.String", "-1") },
-				{ "GeographyColumn", (null, null) },
-				{ "GeometryColumn", (null, null) },
+				{ "GeographyColumn", ("SQLDevice.MSSQLGeography", null) },
+				{ "GeometryColumn", ("SQLDevice.MSSQLGeometry", null) },
 				{ "HierarchyIdColumn", (null, null) }
 			};
 
@@ -239,8 +259,8 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		private string _edition;
 		private string _collation;
 
-		/// <summary>Whatever Reconcile returned, one message per row, read once in the setup because reconciling twice is not the same act.</summary>
-		private List<string> _reconciliationErrors;
+		/// <summary>Whatever Reconcile returned, one error per row, read once in the setup because reconciling twice is not the same act.</summary>
+		private List<Exception> _reconciliationErrors;
 
 		[OneTimeSetUp]
 		public void BuildTheServerAndReconcile()
@@ -298,7 +318,7 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 				);
 
 				// The schema the device did not make, for the reconciliation cases to read.
-				TestEnvironment.ExecuteOnMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), CreateTheTable + CreateTheMappedTable);
+				TestEnvironment.ExecuteOnMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), CreateTheTable + CreateTheMappedTable + CreateTheKeylessShapeTable);
 				_reconciliationErrors = Reconcile();
 
 				// The other half of the fixture, and deliberately after the reconciliation so that the table the device creates
@@ -338,9 +358,9 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 			}
 		}
 
-		private List<string> Reconcile()
+		private List<Exception> Reconcile()
 		{
-			List<string> errors = new List<string>();
+			List<Exception> errors = new List<Exception>();
 			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, LibraryName));
 			try
 			{
@@ -359,7 +379,7 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 					{
 						while (cursor.Next())
 							using (IRow row = cursor.Select())
-								errors.Add(Convert.ToString(row["Error"]));
+								errors.Add((Exception)row["Error"]);
 					}
 					finally
 					{
@@ -424,7 +444,8 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		[Test]
 		public void ReconcilesAPreExistingSchema()
 		{
-			Assert.That(_reconciliationErrors, Is.Empty, "Reconcile reported errors.");
+			// Every error but the one refusal TheDeviceRefusesAKeylessTableHoldingAShapeColumn asserts is exactly there.
+			Assert.That(_reconciliationErrors.Where(error => !IsAbout(error, QualifiedKeylessShapeTableName)), Is.Empty, "Reconcile reported errors.");
 
 			Schema.BaseTableVar tableVar = ReconciledTableVar(QualifiedTableName);
 
@@ -521,6 +542,73 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 			// nvarchar column came back from the device's catalog query twice, and the second row appeared here as a column
 			// called NVarcharColumn of native type sysname that the device had excluded - while the column itself reconciled.
 			Assert.That(ExcludedColumnNames(excludedTag), Is.EquivalentTo(ColumnsExpectedToBeExcluded), String.Format("the tag does not name the columns the device left out; it reads \"{0}\".", excludedTag));
+		}
+
+		/// <summary>
+		/// A table on the server with no unique index of its own and a geography column is refused, with the key-type error
+		/// naming that column, while every other table of the same reconciliation adopts.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The reconciliation imposes a key over every column of a table that has none, and the geography column is on the
+		/// table variable - mapped, neither excluded nor deferred - so the key covers it, and CheckSupported refuses a key over a
+		/// type the device maps no comparison for (UnsupportedKeyType, 113221). That refusal is right: the imposed key reads the
+		/// table with a distinct, and SQL Server cannot de-duplicate a geography column. Before feat-sql-server-spatial-types
+		/// the column was excluded and the same table was refused earlier, with CannotAdoptKeylessTable naming the excluded
+		/// column; the NOTE at SQLDevice.AnImposedKeyWouldCoverPartOfTheTable records why the predicate was not widened to keep
+		/// that message. The remedy is the same either way: a unique index over the columns that identify a row.
+		/// </para>
+		/// <para>
+		/// Read off the fixture's one reconciliation rather than a reconciliation of the one table, because the claim is half
+		/// about the others: Device.Reconcile catches each table's failure and carries on, so the two keyed tables beside it -
+		/// one of them holding a geography and a geometry column of its own - still adopt.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceRefusesAKeylessTableHoldingAShapeColumn()
+		{
+			List<Exception> refusals = _reconciliationErrors.Where(error => IsAbout(error, QualifiedKeylessShapeTableName)).ToList();
+			Assert.That(refusals, Has.Count.EqualTo(1), String.Format("Reconcile did not report exactly one refusal of {0}.", KeylessShapeTableName));
+
+			Assert.That
+			(
+				ErrorCodes(refusals[0]),
+				Does.Contain(UnsupportedKeyTypeErrorCode),
+				String.Format("the refusal is not the key-type error; it reads: {0}", refusals[0])
+			);
+			Assert.That(refusals[0].Message, Does.Contain("\"" + KeylessShapeColumnName + "\""), "the refusal does not name the geography column the imposed key could not hold.");
+
+			Assert.That
+			(
+				_instance.Server.Catalog.IndexOfName(QualifiedKeylessShapeTableName),
+				Is.LessThan(0),
+				String.Format("the device adopted {0} anyway, with a key over a column it cannot compare.", KeylessShapeTableName)
+			);
+
+			ReconciledTableVar(QualifiedTableName);
+			ReconciledTableVar(QualifiedMappedTableName);
+		}
+
+		/// <summary>
+		/// SchemaException.Codes.UnsupportedKeyType, as the number: an error code is a compatibility surface, so the number is
+		/// what a case should be asserting anyway.
+		/// </summary>
+		private const int UnsupportedKeyTypeErrorCode = 113221;
+
+		/// <summary>Whether a reconciliation error is about the table variable of the given name, which its message names.</summary>
+		private static bool IsAbout(Exception error, string qualifiedTableName)
+		{
+			return error.Message.Contains("\"" + qualifiedTableName + "\"", StringComparison.Ordinal);
+		}
+
+		/// <summary>The codes of every Dataphor error in the chain an error and its inner errors make.</summary>
+		private static List<int> ErrorCodes(Exception error)
+		{
+			List<int> codes = new List<int>();
+			for (Exception current = error; current != null; current = current.InnerException)
+				if (current is DataphorException dataphorException)
+					codes.Add(dataphorException.Code);
+			return codes;
 		}
 
 		/// <summary>

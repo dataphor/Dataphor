@@ -3060,6 +3060,17 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// server: a unique index over the columns that do identify a row, or a view exposing the table with the offending
 		/// column cast to a type the device maps. Revisit if a per-table read-only adoption is ever built.
 		/// </para>
+		/// <para>
+		/// NOTE: a column the device maps but cannot compare - a SQL Server geography or geometry column, adopted as
+		/// SQLDevice.MSSQLGeography or SQLDevice.MSSQLGeometry - is neither excluded nor deferred, so this answers false for a
+		/// keyless table holding one, a key over every column is imposed, and CreateDeviceTableInServer's CheckSupported refuses
+		/// that key with UnsupportedKeyType (113221) naming the column, instead of this predicate's CannotAdoptKeylessTable. The
+		/// table is still refused, rightly: the imposed key reads with a distinct, and SQL Server cannot de-duplicate such a
+		/// column. Widening this predicate to "a column the device cannot compare" would give the table the clearer message, but
+		/// it would also change what a keyless table holding a varbinary column (System.Binary, which neither SQL device
+		/// compares) is refused with, which nothing has characterized - so it was decided against in
+		/// feat-sql-server-spatial-types. Revisit if a deployment is confused by the key-type error.
+		/// </para>
 		/// </remarks>
 		private static bool AnImposedKeyWouldCoverPartOfTheTable(TableVar localTableVar)
 		{

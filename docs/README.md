@@ -137,6 +137,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [The memory device](architecture/devices/the-memory-device.md): how a table in memory is stored, which orders it can be read in, and what a plan may claim about the sequence a scan gives.
       - [Altering a table on the memory device](architecture/devices/the-memory-device/altering-a-table.md): what an `alter table` does to the trees a table keeps, and how a rolled-back one is brought back into step.
     - [The PostgreSQL device](architecture/devices/postgresql-device.md): what is proved about that one device, what is not, and how it represents a D4 value.
+    - [SQL Server shape columns](architecture/devices/sql-server-shape-columns.md): how the SQL Server device carries a `geography` or `geometry` value as SQL Server's own bytes, and why it maps no comparison for one.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
     - [How big an element on a form is](architecture/frontend/layout.md): what an element asks for, what the container gives it, and what its control spends on its own frame.
   - [High-resolution displays](architecture/high-resolution.md): how the Windows client sizes itself for the screen's real resolution, and what a size written as a fixed number of dots means.

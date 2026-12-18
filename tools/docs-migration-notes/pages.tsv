@@ -307,7 +307,7 @@ docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
 docs/migration-notes/devices-and-connections.md	9a54ce16402e	A column of the shared `SQLDevice.MSSQLBinary` type on
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	f48577f66898	The SQL Server and PostgreSQL devices now say which
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	59c0e6507037	The SQL Server and PostgreSQL devices now say which
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
@@ -317,7 +317,7 @@ docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	1684
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	b2f1187ebaea	A SQL Server or PostgreSQL device no longer
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	2628c547042d	Writing to a table a PostgreSQL device adopted
-docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	e92757f785aa	A SQL Server or PostgreSQL device no longer
+docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	928714e4b5c6	A SQL Server or PostgreSQL device no longer
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	e26b3dafd915	The PostgreSQL device now recognises the names PostgreSQL
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	cfd6bd7cfb71	A PostgreSQL device now adopts a `time` column,
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	17bbf6cb4a52	A PostgreSQL device no longer takes a `boolean`
@@ -386,8 +386,10 @@ docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Sche
 docs/migration-notes/extensions-engine.md	02d663758c64	`Compiler.IsOrderUnique(Plan, Schema.TableVar, Schema.Order)` answers true for an order
 docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind
-docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	512d4a386ba1	A SQL Server device now says which `geography`,
-docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	05a8e705b64e	`SQLQuery`, the operator that runs a statement of
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	70c8b31839f5	A SQL Server device now says which `hierarchyid`
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	5c3b8e90d173	`SQLQuery`, the operator that runs a statement of
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	a3540cbc853d	A SQL Server device now adopts a `geography`
+docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	dd48c038d854	Two new D4 types for a SQL Server
 docs/migration-notes/d4-language/what-an-error-carries.md	02ac26e30e37	An error's *details* - the text a client's
 docs/migration-notes/d4-language/tables-in-memory.md	2cb0cf7df8df	An `update` that a table on the in-memory
 docs/migration-notes/d4-language/tables-in-memory.md	1c5410f92ffb	An `update` of a table on the in-memory

@@ -151,16 +151,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// from. xml stands for the rest of the types no list names - a column of one is left out, not mapped wrongly.
 		/// </para>
 		/// <para>
-		/// geography, geometry and hierarchyid are left out for want of a mapping, and they are recorded here because for
-		/// a long time that exclusion never happened: a column of one of the three reached neither switch at all. The
-		/// device's catalog query joined each column to the system type behind it with an inner join, and SQL Server gives
-		/// all three of those assembly-implemented types the system type id 240, which is no type's own id - so the row was
-		/// dropped and the column was neither taken nor reported as left out
-		/// (bug-a-spatial-column-vanishes-from-reconciliation). These three cases pass before that query was fixed as well
-		/// as after, and that is what they are for: they pin the half of the contract that has no server in it - the device
-		/// has no mapping for the three names and takes no column of them - which is the record
-		/// feat-sql-server-spatial-types later flips for geography and geometry. The half the fix was needed for is a
-		/// reconciliation against a real server, in MSSQLVersionMatrixTest.
+		/// geography, geometry and hierarchyid are SQL Server's three assembly-implemented types, and for a long time a column
+		/// of one of them reached neither switch at all: the device's catalog query joined each column to the system type
+		/// behind it with an inner join, and SQL Server gives all three the system type id 240, which is no type's own id - so
+		/// the row was dropped and the column was neither taken nor reported as left out
+		/// (bug-a-spatial-column-vanishes-from-reconciliation). These three cases pin the half of the contract that has no
+		/// server in it. geography and geometry map to SQLDevice.MSSQLGeography and SQLDevice.MSSQLGeometry with no
+		/// Storage.Length, because SQL Server reports -1 for both and the device scalar types read no length
+		/// (feat-sql-server-spatial-types); hierarchyid is still left out, for the reason ShouldIncludeColumn gives. The half
+		/// the server is needed for is a reconciliation against a real one, in MSSQLVersionMatrixTest.
 		/// </para>
 		/// </remarks>
 		private static readonly ColumnTypeCase[] MSSQLCases =
@@ -194,8 +193,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ColumnTypeCase.Mapped("image", "System.Binary"),
 			ColumnTypeCase.Excluded("datetime2"),
 			ColumnTypeCase.Excluded("datetimeoffset"),
-			ColumnTypeCase.Excluded("geography"),
-			ColumnTypeCase.Excluded("geometry"),
+			ColumnTypeCase.Mapped("geography", "SQLDevice.MSSQLGeography"),
+			ColumnTypeCase.Mapped("geometry", "SQLDevice.MSSQLGeometry"),
 			ColumnTypeCase.Excluded("hierarchyid"),
 			ColumnTypeCase.Excluded("xml"),
 		];

@@ -44,6 +44,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
             Binary		|	image															|	MSSQLBinary
             SQLText		|	ntext															|	MSSQLText
             MSSQLBinary |	binary(Storage.Length)											|	MSSQLMSSQLBinary
+            MSSQLGeography |	geography													|	MSSQLGeography
+            MSSQLGeometry |	geometry													|	MSSQLGeometry
 
     */
 
@@ -583,6 +585,72 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		protected override string InternalNativeDomainName(MetaData AMetaData)
 		{
 			return String.Format("binary({0})", GetLength(AMetaData)); // todo: what about varbiniary?
+		}
+	}
+
+	/// <summary>
+	/// MSSQL type : geography
+	/// D4 Type : MSSQLGeography
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The value is SQL Server's own serialization of the shape, which the connection reads as bytes (MSSQLCursor) and
+	/// this type writes back unchanged; nothing here interprets it. SQLBinary converts both shapes a D4 Binary value
+	/// takes, a byte array and a StreamID, which is why the class derives from it.
+	/// </para>
+	/// <para>
+	/// The SQL parameter type is a byte array of declared length 0, which both of MSSQLCommand's parameter descriptions
+	/// treat as "the value's own length": DescribedLength grows it to the value, so the server-side cursor path declares
+	/// binary(n) of exactly that length, or varbinary(max) past 8000 bytes or for a null, and the client-side path grows
+	/// SqlDbType.Binary's size the same way (DotNetCommand). Each of those shapes was measured to insert a geography
+	/// value whole and unpadded, from a 22-byte point to a 48,032-byte line string, and a null as null (SQL Server 2016
+	/// LocalDB, 2026-12-18). A declaration wider than the value cannot arise, because nothing declares one. A new SQL
+	/// type binding SqlDbType.VarBinary of size -1 was weighed and declined: it would be a new type in the engine's
+	/// connection surface that every connection class would have to handle or refuse, for nothing these measurements ask
+	/// for. The base class's SQLBinaryType is not usable here: it binds image, which SQL Server refuses for a geography
+	/// parameter ("Operand type clash") and which a server-side cursor cannot declare at all.
+	/// </para>
+	/// <para>
+	/// NOTE: the inherited ToLiteral writes base64 inside a cast, which SQL Server refuses for this type (it does not
+	/// misread it, as it does for binary). It is reached only with the device attribute UseParametersForCursors off, and
+	/// bug-sql-device-binary-literals-are-base64-text owns it for every binary type; do not fix it here.
+	/// </para>
+	/// </remarks>
+	public class MSSQLGeography : SQLBinary
+	{
+		public MSSQLGeography(int AID, string AName) : base(AID, AName) { }
+
+		public override SQLType GetSQLType(MetaData AMetaData)
+		{
+			return new SQLByteArrayType(0);
+		}
+
+		protected override string InternalNativeDomainName(MetaData AMetaData)
+		{
+			return "geography";
+		}
+	}
+
+	/// <summary>
+	/// MSSQL type : geometry
+	/// D4 Type : MSSQLGeometry
+	/// </summary>
+	/// <remarks>
+	/// The twin of <see cref="MSSQLGeography"/>, whose remarks carry the reasons for the parameter type and the NOTE on
+	/// ToLiteral; both apply here unchanged.
+	/// </remarks>
+	public class MSSQLGeometry : SQLBinary
+	{
+		public MSSQLGeometry(int AID, string AName) : base(AID, AName) { }
+
+		public override SQLType GetSQLType(MetaData AMetaData)
+		{
+			return new SQLByteArrayType(0);
+		}
+
+		protected override string InternalNativeDomainName(MetaData AMetaData)
+		{
+			return "geometry";
 		}
 	}
 }

@@ -256,7 +256,24 @@ begin
 		create type SQLDevice.MSSQLBinary class "MSSQLDevice.MSSQLMSSQLBinary" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator SQLDevice.MSSQLBinary.AsBinary(System.Binary) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator SQLDevice.MSSQLBinary.ReadAsBinary(SQLDevice.MSSQLBinary) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator SQLDevice.MSSQLBinary.WriteAsBinary(SQLDevice.MSSQLBinary, System.Binary) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }}, 
+		create operator SQLDevice.MSSQLBinary.WriteAsBinary(SQLDevice.MSSQLBinary, System.Binary) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
+
+		// geography and geometry, as SQL Server's own serialization of the shape (the SQLDevice library's Register.d4 says
+		// what a value of either type is). There is deliberately no iCompare, iEqual, iNotEqual, iLess, iInclusiveLess,
+		// iInclusiveGreater or iGreater map for either type, and that is load-bearing: SQL Server refuses to compare, order,
+		// de-duplicate or index a geography or geometry column. With no map, SQLDevice.SupportsComparison and SupportsEqual
+		// answer no, so CheckSupported refuses a key over such a column (UnsupportedKeyType, 113221) and a comparison, an
+		// order or a distinct over one is evaluated in the engine, over the bytes, through the iCompare and iEqual that
+		// "like System.Binary" generates - never pushed into SQL Server, which would refuse it. That is the difference from
+		// SQLDevice.MSSQLBinary above, which has comparison maps because a T-SQL binary column can be compared.
+		create type SQLDevice.MSSQLGeography class "MSSQLDevice.MSSQLGeography" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeography.AsBinary(System.Binary) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeography.ReadAsBinary(SQLDevice.MSSQLGeography) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeography.WriteAsBinary(SQLDevice.MSSQLGeography, System.Binary) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
+		create type SQLDevice.MSSQLGeometry class "MSSQLDevice.MSSQLGeometry" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeometry.AsBinary(System.Binary) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeometry.ReadAsBinary(SQLDevice.MSSQLGeometry) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.MSSQLGeometry.WriteAsBinary(SQLDevice.MSSQLGeometry, System.Binary) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 
 		// A D4 Guid is a T-SQL uniqueidentifier on this device - MSSQLGuid declares that native domain - which is a type of
 		// its own rather than a character string. T-SQL converts a character string to one implicitly, so the two maps that
@@ -304,7 +321,9 @@ begin
 		create operator System.IsSpecial(System.Name) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.IsSpecial(System.Time) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
 		create operator System.IsSpecial(System.UserID) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
-		create operator SQLDevice.IsSpecial(SQLDevice.MSSQLBinary) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
+		create operator SQLDevice.IsSpecial(SQLDevice.MSSQLBinary) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.IsSpecial(SQLDevice.MSSQLGeography) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }},
+		create operator SQLDevice.IsSpecial(SQLDevice.MSSQLGeometry) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }},
 		create operator System.IsSpecial(System.VersionNumber) class "SQLDevice.SQLVersionNumberIsUndefinedOperator" static tags {{ DAE.IsSystem = "true" }},
 
 		create operator System.ToBoolean(System.Integer) class "MSSQLDevice.MSSQLToBit" static tags {{ DAE.IsSystem = "true" }}, 

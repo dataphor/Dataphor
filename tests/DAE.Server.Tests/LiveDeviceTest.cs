@@ -5,6 +5,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 using NUnit.Framework;
@@ -540,6 +542,148 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table ByteArrayColumnTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		/// <summary>geography::Point(47.62, -122.35, 4326) as SQL Server serializes it, in the base64 a D4 Binary selector takes.</summary>
+		private const string GeographyPointValue = "5hAAAAEMj8L1KFzPR0BmZmZmZpZewA==";
+
+		/// <summary>geometry::Point(1, 2, 0) as SQL Server serializes it.</summary>
+		private const string GeometryPointValue = "AAAAAAEMAAAAAAAA8D8AAAAAAAAAQA==";
+
+		/// <summary>The table the shape-column case creates, unqualified, as it is named on the server and in D4 scripts that set the library.</summary>
+		private const string ShapeTableShortName = "ShapeColumnTest";
+
+		/// <summary>The same table qualified: Evaluate runs on a session with no default library.</summary>
+		private const string ShapeTableName = DeviceLibraryName + "." + ShapeTableShortName;
+
+		/// <summary>
+		/// SQLBinary.CStreamAllocationThreshold: a value read at or above this many bytes is handed to the engine stream-backed.
+		/// Written as the number because this project does not reference the SQLDevice library.
+		/// </summary>
+		private const int StreamAllocationThreshold = 32767;
+
+		/// <summary>
+		/// A line string of 3,000 points, as the well-known text geography::STGeomFromText takes: long enough that its
+		/// serialization (16 bytes a point, 48,032 in all) is past <see cref="StreamAllocationThreshold"/>.
+		/// </summary>
+		private static string LongLineString()
+		{
+			StringBuilder text = new StringBuilder("LINESTRING(");
+			for (int index = 0; index < 3000; index++)
+			{
+				if (index > 0)
+					text.Append(", ");
+				decimal offset = index * 0.0001m;
+				text.Append((-122m + offset).ToString(CultureInfo.InvariantCulture));
+				text.Append(' ');
+				text.Append((47m + offset).ToString(CultureInfo.InvariantCulture));
+			}
+			return text.Append(')').ToString();
+		}
+
+		/// <summary>One value SQL Server computes over the shape table, through the raw connection rather than the device.</summary>
+		private static string QueryTheShapeTable(string expression)
+		{
+			return TestEnvironment.QueryMSSQL(TestEnvironment.MSSQLConnectionStringFor(DatabaseName), expression);
+		}
+
+		/// <summary>
+		/// A geography and a geometry column, typed SQLDevice.MSSQLGeography and SQLDevice.MSSQLGeometry, round-trip through the
+		/// device: what Dataphor writes, SQL Server reads as the shape that was meant, and what SQL Server stores, Dataphor reads
+		/// back byte for byte - including a null and a value past the size at which the engine holds it as a stream.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The round trip feat-sql-server-spatial-types and mssql-cursor-reads-shape-columns-as-bytes exist for. Both cursor
+		/// locations are crossed: MSSQLCommand sends a statement beginning with select through a server-side cursor and
+		/// everything else client-side, so the D4 reads go server-side and the inserts client-side. What SQL Server makes of
+		/// the stored values is asked of SQL Server itself, through the raw connection, so that a value the device wrote
+		/// wrong but read back the same wrong way cannot pass.
+		/// </para>
+		/// <para>
+		/// Row 3 is written by SQL Server directly and is 48,032 bytes, so the read hands the engine a stream-backed value;
+		/// row 4 is a copy of it made in D4 through a variable, so that the value crosses the engine and the device is given a
+		/// stream-backed value to write rather than a statement it could push down whole. The comparison of row 4 with row 3
+		/// is made in SQL Server, by STEquals, because the device maps no comparison for these types - SQL Server has none.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TheDeviceRoundTripsShapeColumns()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("write and read geography and geometry columns on a SQL Server device"));
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, Shape : SQLDevice.MSSQLGeography {{ nil }}, Outline : SQLDevice.MSSQLGeometry {{ nil }}, key {{ ID }} }};\r\n" +
+						"insert table\r\n" +
+						"{{\r\n" +
+						"\trow {{ 1 ID, SQLDevice.MSSQLGeography(\"{3}\") Shape, SQLDevice.MSSQLGeometry(\"{4}\") Outline }},\r\n" +
+						"\trow {{ 2 ID, nil as SQLDevice.MSSQLGeography Shape, nil as SQLDevice.MSSQLGeometry Outline }}\r\n" +
+						"}} into {1};\r\n",
+					DeviceLibraryName,
+					ShapeTableShortName,
+					DeviceUnderTestName,
+					GeographyPointValue,
+					GeometryPointValue
+				)
+			);
+			try
+			{
+				TestEnvironment.ExecuteOnMSSQL
+				(
+					TestEnvironment.MSSQLConnectionStringFor(DatabaseName),
+					String.Format("insert into {0} (ID, Shape, Outline) values (3, geography::STGeomFromText('{1}', 4326), null)", ShapeTableShortName, LongLineString())
+				);
+
+				Assert.That(_instance.Evaluate(String.Format("{0}[1 by {{ ID }}].Shape", ShapeTableName)), Is.EqualTo(Convert.FromBase64String(GeographyPointValue)), "the geography value read back is not the bytes that were written.");
+				Assert.That(_instance.Evaluate(String.Format("{0}[1 by {{ ID }}].Outline", ShapeTableName)), Is.EqualTo(Convert.FromBase64String(GeometryPointValue)), "the geometry value read back is not the bytes that were written.");
+				Assert.That(_instance.Evaluate(String.Format("IsNil({0}[2 by {{ ID }}].Shape) and IsNil({0}[2 by {{ ID }}].Outline)", ShapeTableName)), Is.True, "a nil written to the two shape columns did not read back as nil.");
+
+				long longLength = (long)_instance.Evaluate(String.Format("Length({0}[3 by {{ ID }}].Shape.AsBinary)", ShapeTableName));
+				Assert.That(longLength, Is.GreaterThan(StreamAllocationThreshold), "the long line string is not long enough to be read stream-backed, so this case does not cover that path.");
+				Assert.That(longLength.ToString(CultureInfo.InvariantCulture), Is.EqualTo(QueryTheShapeTable(String.Format("select datalength(Shape) from {0} where ID = 3", ShapeTableShortName))), "the long value read through the device is not the length SQL Server stores.");
+
+				_instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}');\r\n" +
+							"begin\r\n" +
+							"\tvar LShape : SQLDevice.MSSQLGeography := {1}[3 by {{ ID }}].Shape;\r\n" +
+							"\tinsert table {{ row {{ 4 ID, LShape Shape, nil as SQLDevice.MSSQLGeometry Outline }} }} into {1};\r\n" +
+							"end;\r\n",
+						DeviceLibraryName,
+						ShapeTableShortName
+					)
+				);
+
+				Assert.That(QueryTheShapeTable(String.Format("select Shape.STAsText() from {0} where ID = 1", ShapeTableShortName)), Is.EqualTo("POINT (-122.35 47.62)"), "SQL Server does not read the geography Dataphor wrote as the point it was.");
+				Assert.That(QueryTheShapeTable(String.Format("select Shape.STSrid from {0} where ID = 1", ShapeTableShortName)), Is.EqualTo("4326"), "the geography Dataphor wrote lost its coordinate system.");
+				Assert.That(QueryTheShapeTable(String.Format("select Outline.STAsText() from {0} where ID = 1", ShapeTableShortName)), Is.EqualTo("POINT (1 2)"), "SQL Server does not read the geometry Dataphor wrote as the point it was.");
+				Assert.That(QueryTheShapeTable(String.Format("select case when Shape is null and Outline is null then 1 else 0 end from {0} where ID = 2", ShapeTableShortName)), Is.EqualTo("1"), "a nil Dataphor wrote did not reach SQL Server as null.");
+				Assert.That
+				(
+					QueryTheShapeTable
+					(
+						String.Format
+						(
+							"select case when copied.Shape.STEquals(original.Shape) = 1 and cast(copied.Shape as varbinary(max)) = cast(original.Shape as varbinary(max)) then 1 else 0 end" +
+								" from {0} copied, {0} original where copied.ID = 4 and original.ID = 3",
+							ShapeTableShortName
+						)
+					),
+					Is.EqualTo("1"),
+					"the long line string Dataphor copied is not, byte for byte, the shape it was copied from."
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, ShapeTableShortName));
 			}
 		}
 

@@ -96,6 +96,8 @@ MSSQLDevice.MSSQLDayOfWeek	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLDayOfYear	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLDevice	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLFrac	MSSQLDevice	AlphoraMSSQLDevice
+MSSQLDevice.MSSQLGeography	MSSQLDevice	AlphoraMSSQLDevice
+MSSQLDevice.MSSQLGeometry	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLGraphic	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLGuid	MSSQLDevice	AlphoraMSSQLDevice
 MSSQLDevice.MSSQLIndexOf	MSSQLDevice	AlphoraMSSQLDevice

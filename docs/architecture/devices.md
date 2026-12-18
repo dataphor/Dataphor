@@ -18,6 +18,8 @@ A device translates plan nodes it claims to support into a native command and le
 
 **The PostgreSQL device has a page of its own.** What its translation is pinned by, what the live passes against real servers prove and what they do not reach, and the three decisions about its own representation that are settled: [devices/postgresql-device.md](devices/postgresql-device.md).
 
+**SQL Server's shape columns have a page of their own:** [devices/sql-server-shape-columns.md](devices/sql-server-shape-columns.md).
+
 A device emits the same statement down two paths, and the goldens are taken off the shorter one. The `D4ToSQL` operator emits a device plan node's statement as the compiler left it; a real cursor open does not, because `SQLTable` rebuilds that statement first and can change it on the way (a deferred column becomes a `case` expression, a cursor restart appends a key condition). The golden corpus's query half goes through `D4ToSQL`, so one case reads a device table through the engine for real and asserts that what the connection was handed is the text `D4ToSQL` emits - otherwise a change to the rebuild would leave every query golden green while what a database server receives had moved.
 
 A device's operator map is a D4 script in its own library (`Source/SystemCatalog.d4`), run once when the device registers, and each `create operator System.iFoo(table) class "SQLDevice.SQLFoo"` in it resolves its operator against the catalog before anything is translated (`Compiler.CompileDeviceOperatorMap`). A mapping that names an operator the engine no longer declares therefore fails the whole script, and the device does not register - which is why retiring a built-in operator means editing every device that maps it, in the same change.

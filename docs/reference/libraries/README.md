@@ -13,7 +13,7 @@ The core library, `System`, is documented separately and at much greater length,
 | [Connection](Connection.md) | The connectivity layer the SQL devices use to reach a target system: the SQL Server and OLE DB connection classes, and `ClearAllPools`. |
 | [Frontend](Frontend.md) | The server half of the user-interface layer: the Applications and Documents tables, form derivation, and the operators a client calls to load, save and derive form documents. |
 | [General](General.md) | A library with no contents of its own: no files, no D4, nothing but a descriptor that pins no version and requires `System`. |
-| [MSSQLDevice](MSSQLDevice.md) | The SQL device for Microsoft SQL Server: its own settings, the `MSSQLBinary` scalar type and the comparison operators on it. |
+| [MSSQLDevice](MSSQLDevice.md) | The SQL device for Microsoft SQL Server: its own settings, the `MSSQLBinary` scalar type and the comparison operators on it, and the `MSSQLGeography` and `MSSQLGeometry` types it carries SQL Server shapes as. |
 | [ODBCConnection](ODBCConnection.md) | An ODBC connection class for the SQL devices. |
 | [PGSQLConnection](PGSQLConnection.md) | The Npgsql-based connection class the PostgreSQL device uses. |
 | [PGSQLDevice](PGSQLDevice.md) | The SQL device for PostgreSQL: its own settings, and the namespace its classes are registered in. |

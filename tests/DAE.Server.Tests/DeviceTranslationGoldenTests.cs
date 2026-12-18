@@ -128,6 +128,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// statement, the folder its goldens live in and the expressions it refuses. The two subclasses are
 	/// MSSQLDeviceTranslationGoldenTests and PGSQLDeviceTranslationGoldenTests, and the corpus is deliberately shared: a
 	/// case one device covers and the other does not is how a device quietly ends up with less of a net than its sibling.
+	/// The one exception is a case naming a type only one device has, which the other could not compile; a subclass adds
+	/// those through <see cref="DeviceCases"/>.
 	/// </para>
 	/// <para>
 	/// <b>Two cases here are about behaviour rather than translation</b>, and are here because both subclasses then hold the
@@ -653,10 +655,27 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			new TranslationCase("Connection", TranslationCaseKind.Connection, String.Empty),
 		];
 
+		/// <summary>
+		/// This device's own cases, beyond the shared corpus, for a type only this device has: a case naming one cannot go
+		/// into the shared corpus, because the other device would then have to compile it too. Statement and query cases may
+		/// be mixed here; <see cref="Cases"/> puts each after the shared cases of its kind, so a device's statement cases run
+		/// after the shared ones they may depend on.
+		/// </summary>
+		/// <remarks>
+		/// Only for what the shared corpus cannot hold. A case both devices could translate belongs in the shared corpus, for
+		/// the reason the class remarks give.
+		/// </remarks>
+		protected virtual TranslationCase[] DeviceCases => [];
+
 		/// <summary>Every case this pass covers, in the order the statement cases have to run in.</summary>
-		private static IEnumerable<TranslationCase> Cases()
+		private IEnumerable<TranslationCase> Cases()
 		{
-			return StatementCases.Concat(QueryCases).Concat(ConnectionCases);
+			return
+				StatementCases
+					.Concat(DeviceCases.Where(translationCase => translationCase.Kind == TranslationCaseKind.Statement))
+					.Concat(QueryCases)
+					.Concat(DeviceCases.Where(translationCase => translationCase.Kind == TranslationCaseKind.Query))
+					.Concat(ConnectionCases);
 		}
 
 		private static bool Updating => Environment.GetEnvironmentVariable(UpdateVariable) == "1";
