@@ -34,7 +34,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 			_securityMode = securityMode;
 			_overrideListenerPortNumber = overrideListenerPortNumber;
 			_listenerSecurityMode = listenerSecurityMode;
-			_serverCertificateName = serverCertificateName;
+			_serverCertificateName = serverCertificateName == null ? String.Empty : serverCertificateName;
 		}
 
 		public NativeCLIClient(string hostName, string instanceName, string endpointConfigurationName) : base(endpointConfigurationName)

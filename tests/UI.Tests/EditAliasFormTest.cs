@@ -38,6 +38,7 @@ namespace Alphora.Dataphor.UI.Tests
 			opened.OverrideListenerPortNumber = 8076;
 			opened.ListenerSecurityMode = ConnectionSecurityMode.Transport;
 			opened.ServerCertificateName = "certificate.example.com";
+			opened.ClientConfigurationName = "DataphorEndpoint";
 			opened.ClientSideLoggingEnabled = true;
 
 			ConnectionAlias saved;
@@ -59,6 +60,7 @@ namespace Alphora.Dataphor.UI.Tests
 					Assert.That(saved.OverrideListenerPortNumber, Is.EqualTo(8076), "OverrideListenerPortNumber");
 					Assert.That(saved.ListenerSecurityMode, Is.EqualTo(ConnectionSecurityMode.Transport), "ListenerSecurityMode");
 					Assert.That(saved.ServerCertificateName, Is.EqualTo("certificate.example.com"), "ServerCertificateName");
+					Assert.That(saved.ClientConfigurationName, Is.EqualTo("DataphorEndpoint"), "ClientConfigurationName");
 					Assert.That(saved.ClientSideLoggingEnabled, Is.True, "ClientSideLoggingEnabled");
 				}
 			);

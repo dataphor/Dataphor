@@ -379,6 +379,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// port, and stops it.
 		/// </summary>
 		/// <param name="configure">Fills in the certificate settings; everything else about the instance is set here.</param>
+		// NOTE: this helper, Install and Uninstall are this fixture's own, and an encrypting instance is a thing only this
+		// fixture needs so far - security-transport, the one ticket left in the chain, refuses to *start* and wants no
+		// certificate. If a second fixture ever needs an encrypting instance, lift these three into tests/TestFixtures
+		// beside HostedInstance rather than copying them; until then a shared fixture would be one caller's abstraction.
 		private static void WithAProtectedHost(string instanceName, Action<ServerConfiguration> configure, Action<int> body)
 		{
 			string directory = TestEnvironment.NewDirectory(instanceName);

@@ -266,7 +266,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.tbEndpointConfigurationName.Location = new System.Drawing.Point(87, 329);
 			this.tbEndpointConfigurationName.Name = "tbEndpointConfigurationName";
 			this.tbEndpointConfigurationName.Size = new System.Drawing.Size(174, 20);
-			this.tbEndpointConfigurationName.TabIndex = 27;
+			this.tbEndpointConfigurationName.TabIndex = 30;
 			// 
 			// label9
 			// 
@@ -274,7 +274,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.label9.Location = new System.Drawing.Point(6, 332);
 			this.label9.Name = "label9";
 			this.label9.Size = new System.Drawing.Size(68, 13);
-			this.label9.TabIndex = 28;
+			this.label9.TabIndex = 31;
 			this.label9.Text = "Config Name";
 			// 
 			// label5
@@ -304,7 +304,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.labelServerCertificateName.Location = new System.Drawing.Point(6, 228);
 			this.labelServerCertificateName.Name = "labelServerCertificateName";
 			this.labelServerCertificateName.Size = new System.Drawing.Size(61, 13);
-			this.labelServerCertificateName.TabIndex = 31;
+			this.labelServerCertificateName.TabIndex = 28;
 			this.labelServerCertificateName.Text = "Certificate";
 			// 
 			// tbServerCertificateName
@@ -314,7 +314,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.tbServerCertificateName.Location = new System.Drawing.Point(87, 225);
 			this.tbServerCertificateName.Name = "tbServerCertificateName";
 			this.tbServerCertificateName.Size = new System.Drawing.Size(174, 20);
-			this.tbServerCertificateName.TabIndex = 30;
+			this.tbServerCertificateName.TabIndex = 27;
 			// 
 			// cbListenerSecurityMode
 			// 

@@ -152,6 +152,10 @@ namespace Alphora.Common.WCF
 		protected internal T GetInterface()
 		{
 			T channel = _channelHolder.GetChannel();
+			// The state first, so that a client with a hint composes it once per channel rather than once per operation: only
+			// a channel still reporting Created has a connect left to describe, and every later call takes this line and no more.
+			if (((ICommunicationObject)channel).State != CommunicationState.Created)
+				return channel;
 			string hint = ConnectionFailureHint;
 			return hint == null ? channel : Connected(channel, hint);
 		}
@@ -167,8 +171,9 @@ namespace Alphora.Common.WCF
 		/// <para>
 		/// Under a lock of this client's own, because two threads can hold one of these objects - the shipped client's
 		/// keep-alive calls alongside the application's own - and the second to arrive must wait for the connect rather
-		/// than attempt a second one, which the communication object refuses outright. That is the wait WCF's own
-		/// implicit connect makes a concurrent caller do.
+		/// than attempt a second one, which the communication object refuses outright. The state is tested inside the lock
+		/// and not before it, so the second caller waits and is then handed a channel that is connected rather than one
+		/// still connecting. That is the wait WCF's own implicit connect makes a concurrent caller do.
 		/// </para>
 		/// <para>
 		/// The failure is re-raised as a CommunicationException carrying the original: the type every caller of this
@@ -180,9 +185,6 @@ namespace Alphora.Common.WCF
 		private T Connected(T channel, string hint)
 		{
 			ICommunicationObject communicationObject = (ICommunicationObject)channel;
-			if (communicationObject.State != CommunicationState.Created)
-				return channel;
-
 			lock (_connectSyncHandle)
 			{
 				if (communicationObject.State == CommunicationState.Created)

@@ -40,6 +40,10 @@ Two decisions belong to whoever takes this and are deliberately not made here:
 
 Whatever shape it takes, the existing behaviour must not change: a page over its limit still fails, the limits still live in the one place `check_size.py` names, and the near-limit report must not become a reason to raise a cap instead of splitting a page.
 
+## It happened again, on a page that was not on the list
+
+`security-transport-client` met it on 2026-12-18. The entry that ticket owed `docs/migration-notes/extensions-client-and-protocol/client-and-provider.md` replaced a 133-word row with a 331-word one, and was trimmed twice to fit; the page came out of it at **3,988 of its 4,000 words**, so the next ticket that owes that page an entry has to cut a child first. Nothing warned anybody, and the page was not one of the three the table above names - the three pages that were close in December have since been split or have grown slack (measured 2026-12-18: `operand-ownership.md` 830, `devices-and-connections.md` 3,775, `d4-language.md` 3,821), while a page nobody was watching filled up instead. That is the shape of the problem: which page is nearly full changes with every ticket, so a hand-kept list of the full ones is always the previous answer, and only a run of the tool knows today's.
+
 ## Related
 
 - `debt-split-the-operand-ownership-architecture-page` is the architecture page's own split, filed from the first instance of this. It is the work this would have scheduled rather than ambushed; it is not blocked by this and does not block it.

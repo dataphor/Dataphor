@@ -174,7 +174,7 @@ docs/migration-notes/extensions-client-and-protocol.md	d3f9a672b475	A non-embedd
 docs/migration-notes/extensions-client-and-protocol.md	cff411203291	A host program that stops an in-process server
 docs/migration-notes/extensions-client-and-protocol.md	2f12f06411ff	`DataphorServiceHost` has the new read-only property `UnsetAdministratorPasswordWarning`: the
 docs/migration-notes/extensions-client-and-protocol.md	942fe1b4694b	The host hook DataphorServiceHostHooks.BuildBindingCall is Func<bool,
-docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	6ab887931639	A client connection whose security mode is `Transport`
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	c05feb5705c7	A client connection whose security mode is `Transport`
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e39ae94b801d	A client process can be pointed at an
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	0c372b4a3e0e	`NativeCLIClient`'s and `NativeSessionCLIClient`'s four-argument constructor `(hostName, instanceName, overridePortNumber,
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e3431b9caf79	A parameterized statement run through `IServerProcess.Execute(statement, params)` over
