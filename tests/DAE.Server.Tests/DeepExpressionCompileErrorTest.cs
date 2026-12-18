@@ -24,10 +24,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <c>dataphor d4 eval --in-process</c>, the program and the engine a user runs - and the case reads its exit code.
 	/// </para>
 	/// <para>
-	/// Measured 2026-12-18 on this program's main thread: before the fix an unknown identifier at the head of
+	/// Measured 2026-12-18 on this program's main thread, Release: before the fix an unknown identifier at the head of
 	/// <c>NoSuchThing + 1 + ... + 1</c> was reported at 175 terms and overflowed the stack at 200, while the same
 	/// expression without the error compiled at 1,500 terms. After it, both report at 1,500 and both overflow at 2,000,
-	/// so the error costs no more stack than the expression does.
+	/// so the error costs no more stack than the expression does. A Debug build has larger frames: after the fix both
+	/// paths compile at 700 terms and overflow at 1,000, and before it the error overflowed at 400.
 	/// </para>
 	/// </remarks>
 	// [Parallelizable]: the case starts no engine in this process and shares nothing with another fixture - the program
@@ -36,8 +37,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	[TestFixture]
 	public class DeepExpressionCompileErrorTest
 	{
-		/// <summary>Five times the depth that overflowed before the fix, and well inside the depth the expression itself compiles at.</summary>
-		private const int Terms = 1000;
+		/// <summary>Twice the depth that overflowed before the fix in Release, and about half the depth the expression itself compiles at in Debug.</summary>
+		private const int Terms = 400;
 
 		private const string ProgramFileName = "dataphor.exe";
 
