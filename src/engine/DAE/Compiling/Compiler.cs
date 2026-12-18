@@ -862,6 +862,23 @@ namespace Alphora.Dataphor.DAE.Compiling
 		//	return planNode;
 		//}
 
+		/// <summary>Fills in the locator and the source text of a compile error from the script being compiled, where it does not already carry them.</summary>
+		/// <remarks>
+		/// The innermost catch wins for both, its position being the useful one. The line is still relative to the script here;
+		/// Compiler.Compile shifts it into the locator's document afterwards, which is why the source window is cut now and not there.
+		/// </remarks>
+		private static void FillLocationFromPlan(CompilerException exception, Plan plan)
+		{
+			if ((plan == null) || (plan.SourceContext == null))
+				return;
+			
+			if (String.IsNullOrEmpty(exception.Locator) && (plan.SourceContext.Locator != null))
+				exception.Locator = plan.SourceContext.Locator.Locator;
+			
+			if (String.IsNullOrEmpty(exception.Context))
+				exception.Context = SourceUtility.CopyContext(plan.SourceContext.Script, exception.Line);
+		}
+		
 		#if USESTATEMENTENTRIES		
 		public delegate PlanNode CompileStatementCallback(Plan APlan, Statement AStatement);
 		
@@ -1024,12 +1041,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 						exception.Line = statement.Line;
 						exception.LinePos = statement.LinePos;
 					}
-					if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
-						exception.Locator = plan.SourceContext.Locator.Locator;
-					// The innermost catch wins, as the locator fill above does: its position is the useful one. The line is still
-					// relative to the script here - Compiler.Compile shifts it into the locator's document afterwards.
-					if (String.IsNullOrEmpty(exception.Context) && plan != null && plan.SourceContext != null)
-						exception.Context = SourceUtility.CopyContext(plan.SourceContext.Script, exception.Line);
+					FillLocationFromPlan(exception, plan);
 					throw;
 				}
 				catch (Exception exception)
@@ -11684,12 +11696,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 						exception.Line = expression.Line;
 						exception.LinePos = expression.LinePos;
 					}
-					if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
-						exception.Locator = plan.SourceContext.Locator.Locator;
-					// The innermost catch wins, as the locator fill above does: its position is the useful one. The line is still
-					// relative to the script here - Compiler.Compile shifts it into the locator's document afterwards.
-					if (String.IsNullOrEmpty(exception.Context) && plan != null && plan.SourceContext != null)
-						exception.Context = SourceUtility.CopyContext(plan.SourceContext.Script, exception.Line);
+					FillLocationFromPlan(exception, plan);
 					throw;
 				}
 				catch (Exception exception)

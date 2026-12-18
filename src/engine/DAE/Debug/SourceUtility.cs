@@ -49,6 +49,12 @@ namespace Alphora.Dataphor.DAE.Debug
 		public const int MaxContextLineLength = 500;
 
 		/// <summary>The longest a whole context window is shown; it is cut on a line boundary.</summary>
+		/// <remarks>
+		/// NOTE: the window is cut from its end, so the failing line - the last of the three a window ever keeps once the lines
+		/// are at their longest - survives only because three maximal entries fit here: ContextLines + 1 lines of
+		/// MaxContextLineLength, each with its ellipsis, its line number and two separators, must stay under this cap. Raising
+		/// either of the other two constants without raising this one would start dropping the line the error is about.
+		/// </remarks>
 		public const int MaxContextLength = 2000;
 
 		/// <summary>
@@ -133,6 +139,12 @@ namespace Alphora.Dataphor.DAE.Debug
 		}
 
 		/// <summary>The lines of a script, taking \r\n, \n and a lone \r as a line break and keeping none of them.</summary>
+		/// <remarks>
+		/// NOTE: this splits the whole script to take five lines of it, so an error in a large script allocates every line of
+		/// that script - once per message in CompilerMessages.SetContext, and once per enclosing compile frame where the window
+		/// comes back empty. Only the error path pays it. If a script large enough to notice ever shows up, scan forward for the
+		/// line breaks bounding the window instead of materializing the list.
+		/// </remarks>
 		private static List<string> SplitLines(string script)
 		{
 			List<string> result = new List<string>();
