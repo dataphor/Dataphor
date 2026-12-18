@@ -196,6 +196,18 @@ CheckErrorCode('insert table { row { 1 A, 2 B } } into TestUnenforcedClusteringK
 
 drop table TestUnenforcedClusteringKey;
 
+// The same table declared as a session table, which the compiler creates under a generated global name while the name the
+// application wrote stays beside it as the session object name. The shape of that global name is what the report uses to
+// tell a private buffer from a table a reader can look up, so a session table looks like a buffer by its name alone and
+// reported the buffer's message - naming no table, and telling the reader the rows came from an expression nobody wrote.
+// Found in review of name-the-key-a-duplicate-row-breaks; the assertion is that it is the named-table code.
+create session table TestUnenforcedSessionKey in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 A, 1 B } } into TestUnenforcedSessionKey;
+CheckErrorCode('insert table { row { 1 A, 2 B } } into TestUnenforcedSessionKey;', 104241);
+
+drop table TestUnenforcedSessionKey;
+
 // The other half of the same report, which is the one case of it that needs no table at all: a private buffer, which a
 // table literal materializes into as much as a sort does, has a generated name nothing can look up, so the message names
 // what could not be told apart and nothing else. The two rows of this literal are identical, so the key the compiler gives

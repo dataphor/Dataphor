@@ -382,6 +382,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// duplicate in a named table's key whether or not the key carries the tag. It is the only part that says the refusal is
 		/// the application's own declaration being broken rather than a fault in the engine, which is why it is worth its length.
 		/// </remarks>
+		// NOTE: being half a message, this sentence sits in code rather than in RuntimeException.resx, which is where every other
+		// word the engine reports lives. Nothing in the tree is translated - there is one resx per exception class and no culture
+		// satellite anywhere - so it costs nothing today; if the messages are ever translated, this is one of the strings a
+		// translator would not be handed.
 		private const string UnenforcedKeyPromise = " That key is declared DAE.Enforced = \"false\", which promises that its values identify a row.";
 		
 		/// <summary>The error for the given tree of this table refusing a row whose key it already holds.</summary>
@@ -401,13 +405,21 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// carrying one, which is why both messages name whatever the refusing tree is keyed on the same way - the table variable's
 		/// own key where the tree is keyed on exactly that, and the tree's order otherwise.
 		/// </para>
+		/// <para>
+		/// A generated name is not on its own enough to call a table variable private, which is why
+		/// <see cref="Schema.Object.IsSessionObject"/> is asked as well: a session table is created under a generated global
+		/// name too, with the name the application wrote kept beside it as the session object name
+		/// (Compiler.CompileCreateTableStatement), and that is the name its own session resolves and the one DisplayName gives.
+		/// Measured 2026-12-18 on the name alone, an insert of a duplicate into a session table declaring such a key reported the
+		/// private-buffer message, which names no table and tells the reader the rows came from an expression they never wrote.
+		/// </para>
 		/// </remarks>
 		private Exception DuplicateKeyError(NativeRowTree index, IndexException exception)
 		{
 			Schema.Key key = KeyRefusedBy(index);
 			string refused = key == null ? index.Key.Name : key.Name;
 
-			if (Schema.Object.IsUniqueName(TableVar.Name))
+			if (Schema.Object.IsUniqueName(TableVar.Name) && !TableVar.IsSessionObject)
 				return new RuntimeException(RuntimeException.Codes.RowsCannotBothBeKept, exception, refused);
 
 			return new RuntimeException
@@ -590,6 +602,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// the two keys first and updates the data in place where they are equal, so the calls below that pass the old key as the
 		/// new one cannot reach its duplicate check and are left calling the tree directly.
 		/// </remarks>
+		// NOTE: the refusal this reports arrives after the entry has already been removed - NativeRowTree.Update deletes the old
+		// entry before it looks for the new key - so the row the statement was moving is gone from the table, and the device has
+		// no undo entry for an operation that threw. Measured 2026-12-18 and filed as
+		// bug-a-refused-update-loses-the-row-it-was-moving; read that before changing anything here.
 		private void IndexUpdate(IValueManager manager, NativeRowTree index, NativeRow oldKey, NativeRow newKey, NativeRow newData)
 		{
 			try

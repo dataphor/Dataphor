@@ -216,9 +216,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// That the error carries the code a violated constraint the engine compiled raises, and that its text is the key's own
 		/// message. The code is the assertion that says which layer refused the row - the in-memory device's index refusal
-		/// arrives as the generic runtime error wrapping Internal Index Error: "Duplicate key violation.", which is what this
-		/// case saw before the fix - and the text is what says the engine refused it over the key rather than over anything
-		/// else.
+		/// carries a code of its own (RowCannotBeStored, 104241, wrapping Internal Index Error: "Duplicate key violation.",
+		/// which is the only thing it carried when this case saw it before the fix) - and the text is what says the engine
+		/// refused it over the key rather than over anything else.
 		/// </summary>
 		private static void AssertTheEngineRefusedItOverTheKey(Exception refusal, string what)
 		{
