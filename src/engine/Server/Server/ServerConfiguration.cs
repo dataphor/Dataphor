@@ -77,8 +77,9 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <summary>The same requirement as <see cref="RequireSecureConnection"/>, for the connection a client makes to the computer's listener.</summary>
 		/// <remarks>
 		/// Refused the same way and in the same place, with the one carve-out stated there: an instance whose own
-		/// configuration would serve a protected listener but which finds the computer's shared listener port already
-		/// taken warns instead, not being able to see what the listener that is running serves.
+		/// configuration would serve a protected listener but which is not the one hosting the computer's shared listener
+		/// - the port was already taken, or it asks to host none - warns instead, not being able to see what the listener
+		/// that is running serves.
 		/// </remarks>
 		[DefaultValue(false)]
 		public bool RequireSecureListenerConnection

@@ -318,6 +318,8 @@ namespace Alphora.Dataphor.DAE.Service
 							if (!_listenerServiceHost.IsStarted)
 								_server.LogMessage(LogEntryType.Warning, ListenerNotRunningWarning(instance));
 						}
+						else if (instance.RequireSecureListenerConnection && _secureTransport)
+							_server.LogMessage(LogEntryType.Warning, NotHostingTheListenerWarning);
 					}
 					catch (Exception exception)
 					{
@@ -360,10 +362,10 @@ namespace Alphora.Dataphor.DAE.Service
 		/// certificate is resolved before this runs rather than after it.
 		/// </para>
 		/// <para>
-		/// This asks about the <em>configuration</em>, so it is answered before anything starts. The one carve-out - an
-		/// instance that requires a secured listener connection and finds the computer's shared listener port already taken
-		/// - asks about what <em>happened</em>, so it can only be answered once the listener host has tried for that port;
-		/// it is in <see cref="ListenerNotRunningWarning"/>, and it warns. Keep that sequencing.
+		/// This asks about the <em>configuration</em>, so it is answered before anything listens. The one carve-out - an
+		/// instance that requires a secured listener connection and is not itself hosting the computer's shared listener -
+		/// asks about what <em>happened</em>, so it can only be answered once the listener host has tried for its port; it
+		/// is <see cref="UnseenListenerNote"/>, and it warns. Keep that sequencing.
 		/// </para>
 		/// </remarks>
 		// NOTE: an InvalidOperationException rather than an error code of its own, as DataphorServiceHostHooks.BuildBinding
@@ -388,6 +390,11 @@ namespace Alphora.Dataphor.DAE.Service
 					? " requiresecurelistenerconnection is refused this way whether or not this instance hosts the computer's listener itself (shouldlisten), because it is the connection a client of this instance makes that the setting requires to be encrypted, and a client that discovers this instance through that listener is the case it is about."
 					: String.Empty;
 
+			// NOTE: accepted tradeoff - the file is named rather than the path it resolves to, which
+			// InstanceManager.InstanceDirectory would give without creating anything (GetInstanceDirectory is the one that
+			// creates). Start(ServerConfiguration) is also reached with a configuration that never came from that file - the
+			// test fixtures, and any host application that builds one - where a resolved path would name a file the setting is
+			// not in. Revisit if an operator is ever found hunting for the list.
 			throw new InvalidOperationException
 			(
 				String.Format
@@ -400,29 +407,42 @@ namespace Alphora.Dataphor.DAE.Service
 			);
 		}
 
-		/// <summary>The warning for a listener that could not take its port, with the sentence an instance requiring a secured listener connection adds to it.</summary>
+		/// <summary>The sentence both listener warnings carry, where the instance requires a secured listener connection.</summary>
 		/// <remarks>
 		/// The one place in this design where a setting named <em>require</em> does not refuse, which is why the operator's
 		/// guide states it in those terms rather than leaving it to be discovered. There is one listener per computer, shared
-		/// by every instance on it, so whichever server starts first decides what that listener serves: this instance's own
-		/// configuration is consistent - the listener it would itself host would be protected - and all
-		/// that has happened is that another process already holds the port. Refusing to start the second instance on a
-		/// computer would be a worse failure than the one it guards against, and this server cannot see what the running
-		/// listener serves.
+		/// by every instance on it, so whichever server starts first decides what that listener serves, and an instance that
+		/// is not the one hosting it cannot see what it serves. That state is reached two ways - another process already
+		/// holds the port, or this instance asks to host no listener (shouldlisten) - and both leave this instance's own
+		/// configuration consistent: the listener it would itself host would be protected. Refusing the start over a
+		/// listener another process is serving would be a worse failure than the one the setting guards against.
 		/// </remarks>
-		// NOTE: the added sentence is deliberately untested. Reproducing it needs two hosts racing for one listener port,
-		// which this suite treats as environment-dependent (the known test case is the instance port, not the listener's),
-		// and what the carve-out adds is a sentence rather than a decision. If it ever has to become a refusal, it needs a
-		// two-host fixture first.
+		// NOTE: neither warning is tested. The port-already-held one needs two hosts racing for one listener port, which
+		// this suite treats as environment-dependent (the known test case is the instance port, not the listener's); the
+		// shouldlisten one needs securetransport, and so a certificate the suite does not have. What the carve-out adds is
+		// a sentence rather than a decision. If it ever has to become a refusal, it needs a two-host fixture first.
+		private const string UnseenListenerNote =
+			" This instance requires a secured listener connection (requiresecurelistenerconnection) and cannot tell whether the listener that is running provides one, it being another process's; an instance that is not itself hosting the computer's listener is the one case where that setting warns instead of refusing to serve.";
+
+		/// <summary>The warning for an instance that hosts no listener of its own, and so is served by one it cannot see.</summary>
+		/// <remarks>
+		/// Its own endpoints are protected - nothing without securetransport reaches here, the check above having refused it
+		/// - but a client that discovers this instance does so through another process's listener, which is the connection
+		/// <see cref="ServerConfiguration.RequireSecureListenerConnection"/> is about. Said where the port-already-held case
+		/// is said, and for the same reason: the two are one carve-out reached two ways, and silence in either would leave an
+		/// operator believing a requirement was being kept that nothing here can keep.
+		/// </remarks>
+		private const string NotHostingTheListenerWarning =
+			"This instance does not host the computer's listener (shouldlisten is not set), so a client discovers it through the listener another process serves this computer with." + UnseenListenerNote;
+
+		/// <summary>The warning for a listener that could not take its port, with the sentence an instance requiring a secured listener connection adds to it.</summary>
 		private string ListenerNotRunningWarning(ServerConfiguration instance)
 		{
 			return
 				String.Format
 				(
 					"The listener service is not running: its port is already in use, usually by the listener of another instance on this machine. This machine's instances are then discoverable through that listener rather than through this server.{0} The error reported was: {1}",
-					instance.RequireSecureListenerConnection
-						? " This instance requires a secured listener connection (requiresecurelistenerconnection) and cannot tell whether the listener that is running provides one, it being another process's; this is the one place where that setting warns instead of refusing to serve."
-						: String.Empty,
+					instance.RequireSecureListenerConnection ? UnseenListenerNote : String.Empty,
 					_listenerServiceHost.StartFailureMessage
 				);
 		}

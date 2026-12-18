@@ -221,6 +221,16 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		/// confirming. The server resolves the certificate as it starts and says exactly what is wrong, in five messages
 		/// that each name a remedy, which is where that check belongs.
 		/// </para>
+		/// <para>
+		/// NOTE: accepted tradeoff - <strong>Require Secure Connection</strong> with <strong>Secure Transport</strong>
+		/// cleared is not refused, although such an instance does not start either
+		/// (<c>DataphorServiceHost.CheckSecuritySettingsCanBeHonoured</c>), which reads against the principle above. It is
+		/// the one combination that is <em>correct</em> for a site whose own host application supplies the connection
+		/// through <c>DataphorServiceHostHooks.BuildBindingCall</c>, and this dialog has no way to know that a site does:
+		/// refusing it would stop a working deployment from editing its own instance. Said instead in the operator's guide,
+		/// under Service Configuration Utility. Revisit if the server ever grows a setting that records the site's own
+		/// channel, which this dialog could then read.
+		/// </para>
 		/// </remarks>
 		protected override void OnClosing(CancelEventArgs args)
 		{
