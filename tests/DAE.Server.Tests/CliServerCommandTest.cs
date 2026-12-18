@@ -349,8 +349,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			configured.InstanceDirectory = Path.Combine(directory, "Instance");
 			configured.CatalogStoreClassName = "Alphora.Dataphor.DAE.Store.MSSQL.MSSQLStore,Alphora.Dataphor.DAE.MSSQL";
 			configured.CatalogStoreConnectionString = "Data Source=NoSuchHost;Password=" + ConnectionStringMarker;
-			// Set here and false on the other instance: nothing acts on either, but a listing is how an operator finds
-			// the instances that carry one, the instance's log having told them to take it out.
+			// Set here and false on the other instance, which is the difference the listing cases read. Nothing here starts
+			// a server - an instance carrying one of these and serving unencrypted connections would refuse to start - and a
+			// listing is how an operator finds which instances carry one.
 			configured.RequireSecureConnection = true;
 			configured.RequireSecureListenerConnection = true;
 			configuration.Instances.Add(configured);

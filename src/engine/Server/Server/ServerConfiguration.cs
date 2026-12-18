@@ -44,6 +44,12 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <summary>
 		/// Indicates whether or not the server will require all remote connections to use a secure channel.
 		/// </summary>
+		/// <remarks>
+		/// <em>Do not serve at all unless the connection is encrypted</em>, where <see cref="SecureTransport"/> says
+		/// <em>serve encrypted</em>. An instance that sets this and has nothing protecting its connections
+		/// <strong>does not start</strong>; the check is DataphorServiceHost's, in the hosting assembly, because these
+		/// settings only mean anything once something is listening.
+		/// </remarks>
 		[DefaultValue(false)]
 		public bool RequireSecureConnection
 		{
@@ -68,6 +74,12 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 		
 		private bool _requireSecureListenerConnection;
+		/// <summary>The same requirement as <see cref="RequireSecureConnection"/>, for the connection a client makes to the computer's listener.</summary>
+		/// <remarks>
+		/// Refused the same way and in the same place, with the one carve-out stated there: an instance whose own
+		/// configuration would serve a protected listener but which finds the computer's shared listener port already
+		/// taken warns instead, not being able to see what the listener that is running serves.
+		/// </remarks>
 		[DefaultValue(false)]
 		public bool RequireSecureListenerConnection
 		{

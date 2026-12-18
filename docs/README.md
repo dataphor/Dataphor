@@ -139,6 +139,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [High-resolution displays in the development environment](architecture/high-resolution-dataphoria.md): the same question for the IDE, which answers it by a different convention.
     - [The query plan diagram](architecture/high-resolution-dataphoria/plan-diagram.md): the one surface that computes its own coordinates, and the rule it follows.
   - [Hosting, protocol, discovery](architecture/hosting-protocol-discovery.md): what loads an instance and what it serves, on which addresses.
+  - [Transport security](architecture/transport-security.md): what encrypts a connection when an instance is configured for it, where the certificate comes from, and what refuses to serve without one.
   - [Command-line tools](architecture/command-line-tools.md): the programs a deployment runs from a prompt - the four 3.1 executables, kept with their names and switches, and `dataphor`, the one tool new commands are added to - and the exit codes a script reads.
     - [How a dataphor command reaches a server](architecture/command-line-tools/connecting.md): the two shapes a command gets a session in, and where the configuration of the engine it starts itself comes from.
     - [The command groups of the dataphor tool](architecture/command-line-tools/command-groups.md): what each group of commands is for, one page per group.

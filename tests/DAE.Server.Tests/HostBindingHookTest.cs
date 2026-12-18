@@ -20,7 +20,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
 	/// The host's half of the protocol's extension points, <see cref="DataphorServiceHostHooks"/>: a deployment can
-	/// replace what a Dataphor server listens with, which is the only route there has ever been to a secured connection.
+	/// replace what a Dataphor server listens with, which was the only route to a secured connection until the product
+	/// grew one of its own, and which still takes the question over wherever a site uses it.
 	/// </summary>
 	/// <remarks>
 	/// A fixture of its own rather than more cases in CoreWcfProtocolTest, whose one shared host is started before any
@@ -179,6 +180,36 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		/// <summary>
+		/// The requirement the two settings have always stated and nothing has ever enforced: an instance that requires a
+		/// secured connection and has nothing securing one does not serve. The second half is the escape this fixture owns -
+		/// a site that has supplied connection settings of its own is not refused, the product having no way to know what
+		/// such a channel protects.
+		/// </summary>
+		/// <remarks>
+		/// Here rather than beside the certificate cases because that escape is <c>HasCustomBinding</c>'s, which is this
+		/// fixture's subject, and because both halves need a host started over a configuration of their own. The refusal is
+		/// raised before anything listens, so neither half costs a connection. There is deliberately no case for the one
+		/// carve-out - an instance requiring a secured listener connection that finds the shared listener port already taken,
+		/// which warns - and the note at <c>DataphorServiceHost.ListenerNotRunningWarning</c> says why.
+		/// </remarks>
+		[Test]
+		public void TestAnInstanceRequiringASecuredConnectionWithoutOneDoesNotStart()
+		{
+			Exception error = TryStart("HostRequiresSecureConnection", false, configuration => configuration.RequireSecureConnection = true);
+			Assert.That(error, Is.Not.Null, "An instance configured to require a secured connection started with nothing securing one.");
+			// The attribute's own spelling, which is what the operator has to find in the instance list; the message is the
+			// whole of what a refused start tells anybody, there being no error code behind it.
+			Assert.That(error.ToString(), Does.Contain("requiresecureconnection"), "The refusal does not name the setting that caused it. Actual: " + error);
+
+			// A lambda, so it is not the default delegate and HasCustomBinding holds, while what it returns is the product's
+			// own binding - the question is whether the check stands aside, not what the replacement serves.
+			DataphorServiceHostHooks.BuildBindingCall = secureTransport => DataphorServiceHostBinding.Build(secureTransport);
+			Assert.That(DataphorServiceHostHooks.HasCustomBinding, Is.True, "A replaced BuildBindingCall is still reported as the product's own binding, so the case below proves nothing.");
+			Exception siteError = TryStart("HostRequiresSecureConnectionSiteBinding", false, configuration => configuration.RequireSecureConnection = true);
+			Assert.That(siteError, Is.Null, "The same instance was refused the start at a site that had supplied its own connection settings. Reported: " + siteError);
+		}
+
 		/// <summary>The host binding with the text message encoder in place of the binary one: a wire no shipped client speaks.</summary>
 		private static CoreWCF.Channels.Binding TextEncodedBinding()
 		{
@@ -213,21 +244,43 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>Starts a server over a configuration of its own and returns what starting it threw; fails the case if it started.</summary>
 		private static Exception StartAndCatch(string instanceName, bool shouldListen)
 		{
+			Exception error = TryStart(instanceName, shouldListen, null);
+			Assert.That(error, Is.Not.Null, "The server started, where this case is about a start that does not.");
+			return error;
+		}
+
+		/// <summary>
+		/// Starts a server over a configuration of this fixture's own, with <paramref name="configure"/> applied to that
+		/// configuration first, and returns what starting it threw - null when it started.
+		/// </summary>
+		/// <remarks>
+		/// Null rather than an assertion, because a case here asserts a start that succeeds as readily as one that fails.
+		/// Its own instance directory and its own reserved ports, as every server in this suite has.
+		/// </remarks>
+		private static Exception TryStart(string instanceName, bool shouldListen, Action<ServerConfiguration> configure)
+		{
 			string directory = TestEnvironment.NewDirectory(instanceName);
 			try
 			{
 				TestEnvironment.CopyLibraries(Path.Combine(directory, TestServerInstance.LibrariesFolderName), new string[0]);
 
 				int[] ports = HostedInstance.ReserveLoopbackPorts(2);
+				ServerConfiguration configuration = HostedInstance.Configuration(instanceName, directory, ports[0], shouldListen, ports[1]);
+				if (configure != null)
+					configure(configuration);
 				DataphorServiceHost host = HostedInstance.NewHost();
 				try
 				{
-					return Assert.Catch(() => host.Start(HostedInstance.Configuration(instanceName, directory, ports[0], shouldListen, ports[1])));
+					host.Start(configuration);
+					return null;
+				}
+				catch (Exception exception)
+				{
+					return exception;
 				}
 				finally
 				{
-					// Start's own failure path has already stopped everything it built; this is for the case where it did
-					// not fail, which Assert.Catch has then already reported.
+					// Start's own failure path has already stopped everything it built; this is for the case where it started.
 					host.Stop();
 				}
 			}

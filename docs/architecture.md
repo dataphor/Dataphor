@@ -65,7 +65,7 @@ Both Windows programs draw at the display's real resolution rather than being st
 
 ## Hosting, protocol, discovery
 
-What loads an instance and serves it: three WCF services on one binary-over-TCP binding, the CoreWCF hosts and the host program around them, the shutdown order and the contract declarations - [hosting-protocol-discovery.md](architecture/hosting-protocol-discovery.md).
+What loads an instance and serves it: three WCF services on one binary-over-TCP binding, the CoreWCF hosts and the host program around them, the shutdown order and the contract declarations - [hosting-protocol-discovery.md](architecture/hosting-protocol-discovery.md). What protects those connections where an instance is configured for it - the one binding element each side adds, the certificate out of the computer's store, the three client surfaces and the refusal to serve without one - is [transport-security.md](architecture/transport-security.md).
 
 ## Command-line tools
 

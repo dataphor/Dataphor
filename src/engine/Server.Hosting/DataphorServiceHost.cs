@@ -290,7 +290,7 @@ namespace Alphora.Dataphor.DAE.Service
 						if (_secureTransport)
 							_serverCertificate = InstanceCertificate.Resolve(instance, _server.LogMessage);
 
-						ReportUnhonouredSecuritySettings(instance);
+						CheckSecuritySettingsCanBeHonoured(instance);
 						ReportUnsetAdministratorPassword();
 
 						_server.LogMessage("Creating WCF Service...");
@@ -316,15 +316,7 @@ namespace Alphora.Dataphor.DAE.Service
 							// a protected discovery connection too, which is why the client keeps two settings.
 							_listenerServiceHost = new ListenerServiceHost(_hostName, instance.OverrideListenerPortNumber, _secureTransport, _serverCertificate);
 							if (!_listenerServiceHost.IsStarted)
-								_server.LogMessage
-								(
-									LogEntryType.Warning,
-									String.Format
-									(
-										"The listener service is not running: its port is already in use, usually by the listener of another instance on this machine. This machine's instances are then discoverable through that listener rather than through this server. The error reported was: {0}",
-										_listenerServiceHost.StartFailureMessage
-									)
-								);
+								_server.LogMessage(LogEntryType.Warning, ListenerNotRunningWarning(instance));
 						}
 					}
 					catch (Exception exception)
@@ -345,37 +337,39 @@ namespace Alphora.Dataphor.DAE.Service
 			}
 		}
 
-		/// <summary>Writes one warning to the server's log when the instance asks for a secured connection, which this server cannot give it.</summary>
+		/// <summary>Refuses the start when this instance asks for a secured connection and nothing is securing one.</summary>
 		/// <remarks>
 		/// <para>
-		/// Neither <see cref="ServerConfiguration.RequireSecureConnection"/> nor
-		/// <see cref="ServerConfiguration.RequireSecureListenerConnection"/> has ever reached a binding, here or in 3.1,
-		/// and the settings were kept because they are the vocabulary a designed transport security would want (see
-		/// decision D17 in docs/modernization-plan.md). They keep that meaning now that there is one:
-		/// <see cref="ServerConfiguration.SecureTransport"/> says <em>serve encrypted</em>, and these two say <em>do not
-		/// serve at all unless the connection is encrypted</em>.
+		/// One rule covers both settings: a configuration that asks for a protected connection and cannot get one does not
+		/// serve. <see cref="ServerConfiguration.SecureTransport"/> says <em>serve encrypted</em>, and
+		/// <see cref="ServerConfiguration.RequireSecureConnection"/> and
+		/// <see cref="ServerConfiguration.RequireSecureListenerConnection"/> say <em>do not serve at all unless the
+		/// connection is encrypted</em>. Neither of those two had ever reached a binding, here or in 3.1 (decision D17 in
+		/// docs/modernization-plan.md), and until the transport-security capability landed this warned and started anyway.
+		/// The refusal is the owner's decision of 2026-12-17, taken without a transitional period - carrying an existing
+		/// server or catalog forward is not wanted - so it lands in the same release as the warning it replaces.
 		/// </para>
 		/// <para>
-		/// Warned rather than refused, which is the opposite of the client's response to the same request: refusing to
-		/// start would take the instance down for every client of it on upgrade, over a setting that has never worked. The
-		/// cost, plainly: an operator who does not read the log still gets an unsecured server. Refusing is now the right
-		/// answer, an instance having a working secured configuration to move to, and it is security-transport's - the
-		/// last ticket of this chain - rather than this one's.
-		/// </para>
-		/// <para>
-		/// Silent when a site has supplied its own binding, because that binding may well secure the transport and the
-		/// product must not report a channel it did not build as unsecured.
+		/// Silent when a site has supplied its own binding, and for the unchanged reason: that binding may well protect the
+		/// transport, and the product must not judge a channel it did not build.
 		/// </para>
 		/// <para>
 		/// Silent too for an instance that sets securetransport, whose connections - its own endpoints and the listener it
-		/// hosts - really are secured, so there is nothing unhonoured to report. What is still not acted on is the
-		/// <em>requirement</em>: an instance that asks for a secured connection and has not been given a certificate is warned
-		/// here and starts. Turning that into a refusal is security-transport's, the last ticket of this chain, along with
-		/// the one carve-out it needs - an instance requiring a secured listener that finds the shared listener port
-		/// already taken cannot see what the running listener serves.
+		/// hosts - really are protected. An instance that sets securetransport and cannot load its certificate is refused by
+		/// <see cref="InstanceCertificate"/> instead, whose message is the more specific of the two; that is why the
+		/// certificate is resolved before this runs rather than after it.
+		/// </para>
+		/// <para>
+		/// This asks about the <em>configuration</em>, so it is answered before anything starts. The one carve-out - an
+		/// instance that requires a secured listener connection and finds the computer's shared listener port already taken
+		/// - asks about what <em>happened</em>, so it can only be answered once the listener host has tried for that port;
+		/// it is in <see cref="ListenerNotRunningWarning"/>, and it warns. Keep that sequencing.
 		/// </para>
 		/// </remarks>
-		private void ReportUnhonouredSecuritySettings(ServerConfiguration instance)
+		// NOTE: an InvalidOperationException rather than an error code of its own, as DataphorServiceHostHooks.BuildBinding
+		// raises for a hook that returns no binding: this assembly has no error-code table, and the failure reaches an
+		// operator as the service failing to start, with the message in the server's log from Start's own catch.
+		private void CheckSecuritySettingsCanBeHonoured(ServerConfiguration instance)
 		{
 			if (_secureTransport || DataphorServiceHostHooks.HasCustomBinding || !(instance.RequireSecureConnection || instance.RequireSecureListenerConnection))
 				return;
@@ -386,15 +380,51 @@ namespace Alphora.Dataphor.DAE.Service
 					? (instance.RequireSecureListenerConnection ? "requiresecureconnection and requiresecurelistenerconnection" : "requiresecureconnection")
 					: "requiresecurelistenerconnection";
 
-			_server.LogMessage
+			// Said in the message rather than made a special case of: the setting is about the connection a client of this
+			// instance makes, and a client that found this instance through the computer's listener is exactly what it is
+			// about, so an instance hosting no listener of its own is refused on it just the same.
+			string listenerNote =
+				instance.RequireSecureListenerConnection
+					? " requiresecurelistenerconnection is refused this way whether or not this instance hosts the computer's listener itself (shouldlisten), because it is the connection a client of this instance makes that the setting requires to be encrypted, and a client that discovers this instance through that listener is the case it is about."
+					: String.Empty;
+
+			throw new InvalidOperationException
 			(
-				LogEntryType.Warning,
 				String.Format
 				(
-					"This instance is configured to require a secured connection ({0}), and nothing is securing one: connections to this instance are not encrypted. The remedy is to set securetransport on this instance and name the certificate to serve with (certificatethumbprint, or certificatesubjectname), which encrypts both this instance's own connections and the listener it hosts; or to remove what is set from the instance configuration; or to supply a binding of your own through DataphorServiceHostHooks.BuildBindingCall from this host application's start-up code before the server is started.",
-					settings
+					"This instance is configured to require a secured connection ({0}, set on this instance in this computer's instance list, {1}), and nothing is securing one, so it does not serve: its connections would not be encrypted, which is what that setting exists to prevent. There are two ways out. Set securetransport on this instance and name the certificate to serve with (certificatethumbprint, or certificatesubjectname), which encrypts both this instance's own connections and the listener it hosts; or remove what is set from the instance configuration, which changes nothing else about how the instance runs.{2} A host application that supplies a binding of its own through DataphorServiceHostHooks.BuildBindingCall is left alone by this check, the product having no way to know what such a channel protects.",
+					settings,
+					InstanceManager.InstanceConfigurationFileName,
+					listenerNote
 				)
 			);
+		}
+
+		/// <summary>The warning for a listener that could not take its port, with the sentence an instance requiring a secured listener connection adds to it.</summary>
+		/// <remarks>
+		/// The one place in this design where a setting named <em>require</em> does not refuse, which is why the operator's
+		/// guide states it in those terms rather than leaving it to be discovered. There is one listener per computer, shared
+		/// by every instance on it, so whichever server starts first decides what that listener serves: this instance's own
+		/// configuration is consistent - the listener it would itself host would be protected - and all
+		/// that has happened is that another process already holds the port. Refusing to start the second instance on a
+		/// computer would be a worse failure than the one it guards against, and this server cannot see what the running
+		/// listener serves.
+		/// </remarks>
+		// NOTE: the added sentence is deliberately untested. Reproducing it needs two hosts racing for one listener port,
+		// which this suite treats as environment-dependent (the known test case is the instance port, not the listener's),
+		// and what the carve-out adds is a sentence rather than a decision. If it ever has to become a refusal, it needs a
+		// two-host fixture first.
+		private string ListenerNotRunningWarning(ServerConfiguration instance)
+		{
+			return
+				String.Format
+				(
+					"The listener service is not running: its port is already in use, usually by the listener of another instance on this machine. This machine's instances are then discoverable through that listener rather than through this server.{0} The error reported was: {1}",
+					instance.RequireSecureListenerConnection
+						? " This instance requires a secured listener connection (requiresecurelistenerconnection) and cannot tell whether the listener that is running provides one, it being another process's; this is the one place where that setting warns instead of refusing to serve."
+						: String.Empty,
+					_listenerServiceHost.StartFailureMessage
+				);
 		}
 
 		/// <summary>Writes one warning to the server's log when this instance's administrator account has no password.</summary>
@@ -419,12 +449,12 @@ namespace Alphora.Dataphor.DAE.Service
 		/// already exist whichever way it is settled.
 		/// </para>
 		/// </remarks>
-		// NOTE: unlike ReportUnhonouredSecuritySettings above, this has no DataphorServiceHostHooks.HasCustomBinding escape,
-		// and the asymmetry is deliberate: that warning reports the channel, which a site-supplied binding may well have
-		// secured, whereas a blank administrator password is weak over any channel, secured or not.
-		// NOTE: written before the endpoints open, as ReportUnhonouredSecuritySettings is, so a start that then fails to
-		// take its port leaves this warning in the log for an instance that never came up. Harmless while both reports sit
-		// here together; if an operator is ever misled by one, move both after _host.Start() rather than only this one.
+		// NOTE: unlike CheckSecuritySettingsCanBeHonoured above, this has no DataphorServiceHostHooks.HasCustomBinding escape,
+		// and the asymmetry is deliberate: that check judges the channel, which a site-supplied binding may well have
+		// protected, whereas a blank administrator password is weak over any channel, protected or not.
+		// NOTE: written before the endpoints open, where the check above also runs, so a start that then fails to take its
+		// port leaves this warning in the log for an instance that never came up. Harmless, and now the only report left
+		// here, the other having become a refusal; if an operator is ever misled by it, move it after _host.Start().
 		private void ReportUnsetAdministratorPassword()
 		{
 			// The same test Server.SaveSecurity makes to decide whether a catalog rebuild script has to carry the

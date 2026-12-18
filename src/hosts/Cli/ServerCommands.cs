@@ -783,8 +783,8 @@ namespace Alphora.Dataphor.Cli
 				WriteField(writer, "library directories", TextOrDefault(instance.LibraryDirectories));
 				WriteField(writer, "instance directory", TextOrDefault(instance.InstanceDirectory));
 				WriteField(writer, "catalog store class", TextOrDefault(instance.CatalogStoreClassName));
-				// Reported although nothing in this server acts on either requirement yet - the instance's own log says so
-				// when one is set; a listing is how an operator finds which instances carry one.
+				// An instance carrying either requirement and serving unencrypted connections refuses to start, so a listing
+				// is how an operator finds which instances carry one - read beside the certificate settings below.
 				WriteField(writer, "secure connection", RequiredText(instance.RequireSecureConnection));
 				WriteField(writer, "secure listener", RequiredText(instance.RequireSecureListenerConnection));
 				// An operator reads this listing exactly when a server has refused to start over its certificate, so the
