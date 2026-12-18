@@ -749,6 +749,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					isNew = true;
 				}
 				
+				// The source the error came from, once the exception to throw is known: built here because this is the one place that
+				// knows both the failing node and the exception, and only on the error path - nothing above costs the success path
+				// anything. Guarded on an empty Context so an enclosing frame leaves the innermost frame's source alone, which is the
+				// one the error was actually raised in.
+				IContextException contextException = toThrow as IContextException;
+				if ((contextException != null) && String.IsNullOrEmpty(contextException.Context))
+					contextException.Context = program.GetSourceContext(this);
+				
 				if (isNew)
 					program.ReportThrow();
 					

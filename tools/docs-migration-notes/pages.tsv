@@ -7,7 +7,7 @@ docs/migration-notes/d4-language.md	c7f44eb08714	A `System.Internet` `Dynamic` (
 docs/migration-notes/d4-language.md	5034a857d4ec	Changing the expression of a constraint on a
 docs/migration-notes/d4-language.md	9ab241ff4f22	Stopping a process straight after running something on
 docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row)` and `iRedefine(table)` no longer
-docs/migration-notes/d4-language.md	e6fff9a980e1	A client program can read a `System.Error` value
+docs/migration-notes/d4-language/what-an-error-carries.md	e6fff9a980e1	A client program can read a `System.Error` value
 docs/migration-notes/d4-language.md	edbfb091ddfe	The classes `RedefineNode`, `RowRedefineNode` and `RedefineTable`, the D4
 docs/migration-notes/d4-language.md	de08eb996d3e	`alter ... alter class { drop "X" }`
 docs/migration-notes/d4-language.md	235bbc9272ce	A `Decimal` literal written in scientific notation -
@@ -381,4 +381,4 @@ docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Sche
 docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	512d4a386ba1	A SQL Server device now says which `geography`,
-docs/migration-notes/d4-language.md	6ddc10bb6a02	An error's *details* - the text a client's
+docs/migration-notes/d4-language/what-an-error-carries.md	02ac26e30e37	An error's *details* - the text a client's

@@ -1889,7 +1889,9 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 						// rather than the translated name set above. Nothing stores or scripts it: an A/T object is never serialized
 						// (ShouldSerializeCatalogObject) and has no library, so ScriptLibrary and ScriptCatalog pass it over (measured
 						// 2026-12-18). Only Script of an A/T operator by its generated name would show the source operator's create
-						// statement; if anything ever needs to script one, the text has to be renamed as the statement is.
+						// statement; if anything ever needs to script one, the text has to be renamed as the statement is. A run-time error
+						// raised inside a translated operator does show it now, since an error carries the text of the operator it is inside
+						// (Program.GetSourceContext) - the source operator's text, which is the text its author would recognise.
 						if (sourceContext != null)
 							plan.PushSourceContext(sourceContext);
 						try

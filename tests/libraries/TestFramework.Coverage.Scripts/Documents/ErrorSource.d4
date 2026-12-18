@@ -4,14 +4,14 @@
 */
 
 /*
-	The source a compile error came from
+	The source an error came from
 
-	A compile error reports a line and a column. That is enough for a developer who is looking at the script in an editor,
+	An error reports a line and a column. That is enough for a developer who is looking at the script in an editor,
 	and useless for everyone else: most of the D4 a running system compiles is text nobody is looking at - a statement an
 	application built and handed to Execute, a library's upgrade script, an operator the catalog re-emitted while loading
 	it - and a line number alone names a line of a script the person reading the error has never seen.
 
-	So a compile error now carries the source around the position it was raised at: the failing line with up to two either
+	So an error now carries the source around the position it was raised at: the failing line with up to two either
 	side, each prefixed with its 1-based number, under a "Source:" heading in the error's details. The details are what
 	every consumer shows - both client dialogs print them under "---- Details ----", and the D4 operator
 	GetDetailedErrorDescription returns the same text - so this case reads them through that operator.
@@ -20,6 +20,11 @@
 	at. The assertion that matters is the line *above* the failing one: the error's own message names the unknown
 	identifier, so finding that in the details proves nothing, while the line above it can only have come from the source
 	window.
+
+	Two cases: a script that fails while it is being compiled, and one that fails while it is running. Both are windowed
+	round the failing line, which is what these pin. A run-time error raised inside an *operator* carries that operator's
+	whole declaration instead and is covered by RuntimeErrorSourceTest in tests/DAE.Server.Tests, which is also where the
+	case that the text survives a restart lives, the stored text being the one nobody is looking at.
 
 	ErrorSourceWindowTest in tests/DAE.Server.Tests covers the window's boundaries - a position past the end of the
 	script, no position at all, an overlong line - which no D4 script can produce, and
@@ -54,4 +59,37 @@ begin
 	// The numbering, which is what makes the window readable against the script it came from.
 	if IndexOf(LCaught, '1: begin') < 0 then
 		raise Error('The source a compile error carried is not numbered by line: ' + LCaught);
+end;
+
+// The run-time half: a statement that compiles and then fails while it is running. A run-time error used to carry no
+// source at all in this case - the node had a line, so SetContext recorded the line and stopped there - and the line it
+// reported belongs to a script the program built and nobody has.
+begin
+	var LCaught := '';
+	try
+		Execute
+		(
+			'begin
+				var LErrorSourceRunNeighbour := 1;
+				var LErrorSourceRunFailure := ToByte(300);
+			end;'
+		);
+	except on E : Error do
+		LCaught := E.GetDetailedErrorDescription();
+	end;
+
+	// The error itself first, for the same reason as above: the assertions that follow are about the source it carries.
+	if IndexOf(LCaught, 'outside the range of System.Byte values') < 0 then
+		raise Error('A statement converting 300 to a Byte did not fail at run time: ' + LCaught);
+
+	if IndexOf(LCaught, 'Source:') < 0 then
+		raise Error('A run-time error carried no source text: ' + LCaught);
+
+	// The line above the failing one, which can only have come from the window: the error's own message names neither.
+	if IndexOf(LCaught, 'LErrorSourceRunNeighbour') < 0 then
+		raise Error('A run-time error carried no source text for the line above the failing one: ' + LCaught);
+
+	// And the numbering, counted from the start of the script the statement was built as.
+	if IndexOf(LCaught, '1: begin') < 0 then
+		raise Error('The source a run-time error carried is not numbered by line: ' + LCaught);
 end;

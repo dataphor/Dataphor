@@ -81,6 +81,36 @@ namespace Alphora.Dataphor.DAE.Debug
 			}
 		}
 
+		/// <summary>
+		/// The whole of <paramref name="script"/> as the source to show with an error raised somewhere in it, capped at
+		/// <see cref="MaxContextLength"/> characters. Returns null where there is nothing useful to show, and never throws.
+		/// </summary>
+		/// <remarks>
+		/// The total form of <see cref="CopyContext"/>, for source a position cannot be indexed into: it shows the text from
+		/// its start rather than a window round the failing line, and numbers no line, because a number counted from the start
+		/// of this text is not the number the error reports. Text longer than the cap is cut at it and ends in an ellipsis, so
+		/// that what an error carries stays bounded whatever it was handed.
+		/// </remarks>
+		public static string CopySource(string script)
+		{
+			// The same rule as CopyContext: this runs while an error is being described, so anything that goes wrong in it
+			// answers null rather than replacing the error it was asked to describe.
+			try
+			{
+				if (String.IsNullOrEmpty(script) || (script.Trim().Length == 0))
+					return null;
+
+				if (script.Length > MaxContextLength)
+					return script.Substring(0, MaxContextLength) + "...";
+
+				return script;
+			}
+			catch
+			{
+				return null;
+			}
+		}
+
 		private static string InternalCopyContext(string script, int line)
 		{
 			if (String.IsNullOrEmpty(script))

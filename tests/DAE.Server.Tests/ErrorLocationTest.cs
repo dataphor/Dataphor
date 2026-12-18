@@ -72,6 +72,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						// window, which is the enclosing window with a locator, and carries the failing node's line.
 						Assert.That(error.Locator, Does.StartWith(Debug.DebugLocator.ProgramLocatorPrefix + ":"));
 						Assert.That(error.Line, Is.GreaterThan(0));
+						// And the source it carries was built under that same window: the walk for the operator an error is inside
+						// dereferences a window's originator (RuntimeStackWindow.GetOriginatingOperator), which this window has none of,
+						// so a walk that did not skip it would have thrown inside the handler describing the error and replaced it. No
+						// window here was pushed for an operator call, so the source is the program's own expression, windowed at the
+						// failing line - which is the whole of it, numbered, since the expression is one line.
+						Assert.That(error.Context, Is.EqualTo("1: ToByte(300)"), "the error does not carry the source it was raised in");
 					}
 					finally
 					{

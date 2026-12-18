@@ -290,6 +290,18 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _bodyText = value; }
 		}
 		
+		/// <summary>The text the operator was written with - its declaration and its body - or null where none was kept.</summary>
+		/// <remarks>
+		/// What <see cref="EmitStatement"/> writes the operator back out as, and what a run-time error raised inside the body
+		/// carries as the source it came from (Program.GetSourceContext). Null for an operator whose body is a host class rather
+		/// than D4, which has no text to keep, and for one compiled with no source context to copy the text out of.
+		/// <see cref="AggregateOperator"/> keeps its text in four pieces and overrides this.
+		/// </remarks>
+		public virtual string SourceText
+		{
+			get { return _declarationText == null ? null : _declarationText + _bodyText; }
+		}
+		
 		// Locator
 		private DebugLocator _locator;
 		public DebugLocator Locator
@@ -530,7 +542,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				if ((mode != EmitMode.ForRemote) && (_declarationText != null))
 				{
 					SourceStatement statement = new SourceStatement();
-					statement.Source = _declarationText + _bodyText;
+					statement.Source = SourceText;
 					result = statement;
 				}
 				else
@@ -644,6 +656,12 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _finalizationText = value; }
 		}
 		
+		/// <summary>The text an aggregate operator was written with: its declaration and its three blocks, in the order they were written.</summary>
+		public override string SourceText
+		{
+			get { return DeclarationText == null ? null : DeclarationText + InitializationText + AggregationText + FinalizationText; }
+		}
+		
         // IsOrderDependent
         private bool _isOrderDependent;
         public bool IsOrderDependent
@@ -671,7 +689,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				if ((mode != EmitMode.ForRemote) && (DeclarationText != null))
 				{
 					SourceStatement statement = new SourceStatement();
-					statement.Source = DeclarationText + InitializationText + AggregationText + FinalizationText;
+					statement.Source = SourceText;
 					result = statement;
 				}
 				else

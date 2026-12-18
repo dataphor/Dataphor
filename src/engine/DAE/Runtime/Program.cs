@@ -169,6 +169,15 @@ namespace Alphora.Dataphor.DAE.Runtime
 			} 
 		}
 		
+		/// <summary>The source text set for this program, or null where it has none; never the emission of its own code.</summary>
+		/// <remarks>
+		/// What <see cref="Source"/> answers before its fallbacks, and the form the error path reads: a program that has a script
+		/// of its own - which is to say one executed dynamically or ad hoc, whose source context carried no locator - gives that
+		/// script, and every other program gives null rather than emitting the whole of its compiled code, which on an error path
+		/// would be an unbounded cost paid to describe a single failing line.
+		/// </remarks>
+		public string SourceText { get { return _source; } }
+		
 		// Locator
 		protected DebugLocator _locator;
 		/// <summary>
@@ -467,6 +476,43 @@ namespace Alphora.Dataphor.DAE.Runtime
 				// in place of the error and everything under it. A locator with no line costs precision in the reported
 				// position, which is what Program.Locator itself falls back to; throwing costs the error.
 				return new DebugLocator(DebugLocator.ProgramLocator(_iD), -1, -1);
+			}
+		}
+		
+		/// <summary>The source around the given node, as text to show with an error raised there; null where none is available.</summary>
+		/// <remarks>
+		/// <para>
+		/// Three sources, nearest first. The operator the error is inside, where the stack is inside one and that operator kept
+		/// the text it was written with; failing that the program's own script, which is the dynamic or ad-hoc case - a statement
+		/// the program built and ran, the one a position alone says least about - windowed round the failing line; failing that
+		/// nothing, which leaves whatever RuntimeException.SetContext already put there.
+		/// </para>
+		/// <para>
+		/// Total, like GetLocation above it and for the same reason: it is called to describe an error, so a failure in it must
+		/// never replace the error it was describing.
+		/// </para>
+		/// </remarks>
+		public string GetSourceContext(PlanNode planNode)
+		{
+			try
+			{
+				Schema.Operator originatingOperator = _stack.CurrentOriginatingOperator;
+				if (originatingOperator != null)
+				{
+					// NOTE: the operator's whole declaration rather than the lines around the failure: a node inside an operator body
+					// carries a line relative to the declaration where SetLineInfo set it and an absolute one where the compiler's two
+					// fallback sites did (bug-an-error-inside-an-operator-body-is-reported-at-the-wrong-line), so no single offset
+					// indexes the text for every node kind. Window this the way the script case below is windowed once that is fixed.
+					string operatorSource = SourceUtility.CopySource(originatingOperator.SourceText);
+					if (operatorSource != null)
+						return operatorSource;
+				}
+
+				return SourceUtility.CopyContext(SourceText, planNode == null ? -1 : planNode.Line);
+			}
+			catch
+			{
+				return null;
 			}
 		}
 		

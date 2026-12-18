@@ -147,6 +147,29 @@ namespace Alphora.Dataphor.DAE.Runtime
 			}
 		}
 		
+		/// <summary>The operator the innermost window pushed for an operator call was pushed for, or null where no window on the stack was.</summary>
+		/// <remarks>
+		/// Which operator an error raised under the current node is inside, and so whose text is the nearest source to show with
+		/// it (Program.GetSourceContext). Walks outward exactly as <see cref="CurrentLocator"/> does, and for the same reason:
+		/// the windows PushWindow(int) pushes carry no originator, and a node failing under one of those belongs to the operator
+		/// body or script the comparison or the cursor was written in, which is the next window out. Those windows are also why
+		/// the originator is tested before GetOriginatingOperator is called rather than after - it dereferences the originator
+		/// unconditionally, and this is asked while an error is being described, where a throw costs the error itself.
+		/// </remarks>
+		public Schema.Operator CurrentOriginatingOperator
+		{
+			get
+			{
+				for (int index = 0; index < _windows.Count; index++)
+				{
+					RuntimeStackWindow window = _windows[index] as RuntimeStackWindow;
+					if ((window != null) && (window.Originator != null))
+						return window.GetOriginatingOperator();
+				}
+				return null;
+			}
+		}
+		
 		protected object _errorVar;
 		public object ErrorVar
 		{
