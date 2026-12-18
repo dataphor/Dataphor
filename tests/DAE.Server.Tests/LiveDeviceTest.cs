@@ -606,6 +606,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// row 4 is a copy of it made in D4 through a variable, so that the value crosses the engine and the device is given a
 		/// stream-backed value to write rather than a statement it could push down whole. The comparison of row 4 with row 3
 		/// is made in SQL Server, by STEquals, because the device maps no comparison for these types - SQL Server has none.
+		/// Last, row 2's two nils are replaced by an update, once from a selector over a literal and once from a variable,
+		/// because an update binds its values through a statement of its own rather than the insert's.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -680,6 +682,24 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Is.EqualTo("1"),
 					"the long line string Dataphor copied is not, byte for byte, the shape it was copied from."
 				);
+
+				_instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}');\r\n" +
+							"update {1} where ID = 2 set {{ Outline := SQLDevice.MSSQLGeometry(\"{2}\") }};\r\n" +
+							"begin\r\n" +
+							"\tvar LShape : SQLDevice.MSSQLGeography := {1}[1 by {{ ID }}].Shape;\r\n" +
+							"\tupdate {1} where ID = 2 set {{ Shape := LShape }};\r\n" +
+							"end;\r\n",
+						DeviceLibraryName,
+						ShapeTableShortName,
+						GeometryPointValue
+					)
+				);
+				Assert.That(QueryTheShapeTable(String.Format("select Outline.STAsText() from {0} where ID = 2", ShapeTableShortName)), Is.EqualTo("POINT (1 2)"), "SQL Server does not read the geometry a D4 update wrote as the point it was.");
+				Assert.That(QueryTheShapeTable(String.Format("select Shape.STAsText() from {0} where ID = 2", ShapeTableShortName)), Is.EqualTo("POINT (-122.35 47.62)"), "SQL Server does not read the geography a D4 update wrote from a variable as the point it was.");
 			}
 			finally
 			{

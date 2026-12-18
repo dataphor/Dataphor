@@ -73,11 +73,9 @@ grant usage on iInclusiveGreater(MSSQLBinary, MSSQLBinary) to role User;
 grant usage on iGreater(MSSQLBinary, MSSQLBinary) to role User;
 
 // A value of MSSQLGeography or MSSQLGeometry is a SQL Server geography or geometry value as SQL Server itself serializes
-// it: the shape and its coordinate system id, in SQL Server's own format. Another back end stores the same shape as
-// different bytes, so a value of either type means something only to a SQL Server device, which reads and writes the
-// bytes unchanged. MSSQLDevice maps both types and maps no comparison for either, because SQL Server cannot compare,
-// order, de-duplicate or index these types: comparing two values in D4 compares their bytes, in the engine, and never in
-// SQL Server. The five operators and the seven grants are the MSSQLBinary block's, for the reasons its comment gives.
+// it, which a SQL Server device reads and writes unchanged. MSSQLDevice maps no comparison for either, because SQL Server
+// cannot compare, order, de-duplicate or index these types: comparing two values in D4 compares their bytes, in the
+// engine. The five operators and the seven grants are the MSSQLBinary block's, for the reasons its comment gives.
 // NOTE: accepted tradeoff - the names System.Geo.Geography and System.Geo.Geometry, proposed in 2016, were declined: they
 // claim a meaning across back ends that the value does not have (PostGIS stores the same shape in a different format),
 // and a System.Geo library with no operators would add a library to the install image for nothing. If D4 ever gains
