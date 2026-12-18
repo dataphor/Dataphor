@@ -35,6 +35,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
                 //= GetCatalogStoreClassNames();
 			FStatusBar.Visible = false;
 			SetAcceptReject(true, false);
+			// The longer of the two sentences a refused accept shows, so that the label is as wide as the wider of them
+			// from the moment it is built - which is the width the UI.Tests geometry pass measures against the group box
+			// drawing it, and the label is hidden rather than empty for exactly that reason. Set from the constant rather
+			// than written into the designer region so that the sentence has one spelling.
+			FCertificateMessageLabel.Text = CertificateNotNamedMessage;
 		}
 
         
@@ -256,12 +261,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		/// </para>
 		/// <para>
 		/// The server strips every character that is not a hexadecimal digit before it compares
-		/// (<c>InstanceCertificate.NormalizeThumbprint</c>), so nothing refused here would have been accepted there. The
-		/// reverse is deliberately not true, and is what this refusal is for: a sentence typed into the field is read by
-		/// the server as a thumbprint made of whatever hexadecimal letters it happens to contain, which it then reports
-		/// as a certificate the store has not got - where this says what is wrong while the operator is still looking at
-		/// the field they typed in. Length is deliberately not checked: that a thumbprint is forty digits is a property
-		/// of the hash the platform computes, not of this setting.
+		/// (<c>InstanceCertificate.NormalizeThumbprint</c>), so it is the more permissive of the two and this is
+		/// deliberately the narrower rule rather than the same one written twice: a value carrying a character no tool
+		/// that prints a thumbprint emits is refused here, where the server would quietly drop that character and compare
+		/// whatever hexadecimal digits were left. That narrowing is what the refusal is for: a sentence typed into the
+		/// field is read by the server as a thumbprint made of whatever hexadecimal letters it happens to contain, which
+		/// it then reports as a certificate the store has not got - where this says what is wrong while the operator is
+		/// still looking at the field they typed in. Length is deliberately not checked: that a thumbprint is forty
+		/// digits is a property of the hash the platform computes, not of this setting.
 		/// </para>
 		/// </remarks>
 		private static bool IsThumbprint(string thumbprint)

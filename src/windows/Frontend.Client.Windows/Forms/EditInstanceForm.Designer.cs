@@ -64,7 +64,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 		// unencrypted connection" where Secure Transport says "serve encrypted" - and because the listener group box
 		// carries a check box with the identical caption. Two boxes both reading "Require Secure Connection" tell an
 		// operator nothing apart; one of them under "Transport Security" and the other under "Advanced Network
-		// Configuration" do.
+		// Configuration" do. NOTE: moving it out left groupBox4 an empty band beside the port number, where it used to
+		// sit - the same gap FGroupBox5 carries below, and for WS6 to close with that one rather than on its own.
 		private GroupBox FTransportSecurityGroupBox;
 		private System.Windows.Forms.CheckBox FSecureTransportCheckBox;
 		private Label FCertificateStoreLocationLabel;
@@ -699,15 +700,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// FCertificateMessageLabel
 			// 
-			// What a refused accept says, on a line of its own under the fields so that showing it moves nothing. Its text
-			// is one of the two sentences OnClosing sets, and the longer of them is the one written here, so that the
-			// UI.Tests pass that holds every child inside its parent measures the wider of the two. AutoSize and
-			// unpinned, like the caption above it, with the whole width of the group box to grow into.
+			// What a refused accept says, on a line of its own under the fields so that showing it moves nothing. AutoSize
+			// and unpinned, like the caption above it, with the whole width of the group box to grow into. Its text is
+			// deliberately not written here: it is one of the two sentences OnClosing sets, and the constructor puts the
+			// longer of those two constants in it so that the UI.Tests pass that holds every child inside its parent
+			// measures the wider of the two without a third copy of the sentence to keep in step with them.
 			this.FCertificateMessageLabel.AutoSize = true;
 			this.FCertificateMessageLabel.Location = new System.Drawing.Point(14, 133);
 			this.FCertificateMessageLabel.Name = "FCertificateMessageLabel";
 			this.FCertificateMessageLabel.TabIndex = 11;
-			this.FCertificateMessageLabel.Text = "Secure transport needs a certificate thumbprint or subject name.";
 			this.FCertificateMessageLabel.Visible = false;
 			// 
 			// FNewInstanceNoticeLabel
@@ -744,8 +745,14 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// working-area limit, and it cannot be running for this form or the window would collapse to its border,
 			// OnGetNaturalSize answering Size.Empty where no Frontend form interface is attached. So on a display
 			// shorter than the window the bottom of the content panel is off it; the accept and reject buttons are in
-			// the toolbar at the top, so the dialog is still answerable. If another setting ever has to go on this form,
-			// take the room out of the empty band in FGroupBox5 that its own NOTE records rather than growing it again.
+			// the toolbar at the top, so the dialog is still answerable. What goes off the bottom is slack rather than
+			// settings, as far down as a surprisingly small screen: BaseForm centres the window in the working area, so
+			// the clipped band is split between the two ends and the slack below the content is what it eats first.
+			// Re-measured on the live form 2026-12-18: the lowest thing drawn - the new-instance notice - stays on
+			// screen until the working area is under about 656 dots at 96 dots per inch and 1287 at 192, and the
+			// transport-security box itself until about 568 and 1111, all below any display this product is run on.
+			// If another setting ever has to go on this form, take the room out of the empty band in FGroupBox5 that its
+			// own NOTE records rather than growing it again.
 			this.ClientSize = new System.Drawing.Size(687, 745);
 			this.ControlBox = false;
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
