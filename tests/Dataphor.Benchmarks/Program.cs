@@ -20,9 +20,9 @@ namespace DAE.Benchmarks
 {
 	/// <summary>
 	/// The benchmark program's entry point and the BenchmarkDotNet configuration every measurement runs under.
-	/// <see cref="EngineBenchmarks"/> and <see cref="CatalogLoadBenchmarks"/> hold the measurements themselves; README.md
-	/// says how to run this and what a run costs, and docs/perf-baseline.md and docs/precompilation-research.md carry the
-	/// numbers, one document per benchmark class.
+	/// <see cref="EngineBenchmarks"/>, <see cref="ColumnReferenceBenchmarks"/> and <see cref="CatalogLoadBenchmarks"/> hold
+	/// the measurements themselves; README.md says how to run this and what a run costs, and docs/perf-baseline.md and
+	/// docs/precompilation-research.md carry the numbers, one document per benchmark class.
 	/// </summary>
 	public static class Program
 	{
@@ -85,12 +85,14 @@ namespace DAE.Benchmarks
 		// NOTE: a class measured after CatalogLoadBenchmarks' eighteen catalog-loading cases pays for the heap they leave
 		// behind. WS14's removed expression-compilation class was ordered ahead of it for that reason: its untimed setup cost
 		// about 11 s in a fresh process and about 155 s in one that had already run the catalog class - 2 1/2 minutes of a
-		// run's wall clock for nothing, the measured work itself moving by only a few per cent. If a third class is added
-		// here, order it ahead of CatalogLoadBenchmarks or measure what the position costs it. README.md and
-		// docs/precompilation-research.md record what that class measured.
+		// run's wall clock for nothing, the measured work itself moving by only a few per cent. ColumnReferenceBenchmarks
+		// builds the same server and the same 30,000-row table that class did, so it is ordered ahead of
+		// CatalogLoadBenchmarks for exactly that reason; a fourth class added here owes the same choice or a measurement of
+		// what the position costs it. README.md and docs/precompilation-research.md record what the removed class measured.
 		private static readonly (Type BenchmarkClass, int IterationCount)[] EveryBenchmarkClass =
 			[
 				(typeof(EngineBenchmarks), IterationCount),
+				(typeof(ColumnReferenceBenchmarks), ColumnReferenceBenchmarks.IterationCount),
 				(typeof(CatalogLoadBenchmarks), CatalogLoadBenchmarks.IterationCount)
 			];
 
@@ -115,7 +117,17 @@ namespace DAE.Benchmarks
 					// and the classes run different counts; each states its own. A filter that matches nothing in one of
 					// them is not a failure - the check below counts what all of them measured.
 					foreach ((Type benchmarkClass, int iterationCount) in EveryBenchmarkClass)
-						summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(iterationCount)));
+						try
+						{
+							summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(iterationCount)));
+						}
+						finally
+						{
+							// ColumnReferenceBenchmarks' server, catalog and 30,000-row table go as soon as its own cases are
+							// over, rather than at the end of the run: a class measured after it should not be measured beside
+							// them. A no-op for every other class, which is why it is not conditioned on which one just ran.
+							ColumnReferenceBenchmarks.DisposeTheSharedServer();
+						}
 			}
 			finally
 			{

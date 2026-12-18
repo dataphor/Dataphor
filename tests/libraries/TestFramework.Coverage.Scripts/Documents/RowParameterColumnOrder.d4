@@ -69,3 +69,54 @@ drop operator Test_Insert(var typeof(row from Test), var Boolean);
 drop table TestAudit;
 
 drop table Test;
+
+// The cases below are about one plan node: the one that reads a column by name out of a row sitting in a stack slot -
+// the node behind a bare column name in a restriction or an extend. Since remember-a-columns-position-per-row-type it
+// remembers where that column was found, per row type, so that a scan resolves the name once rather than once a row,
+// and these cases are what says that remembering it cannot answer with the wrong column. They belong in this script
+// because the invariant a remembered position could break is the one this whole script is about.
+//
+// What they can pin, and what they cannot: D4 cannot say which instance of a row type a node is handed, so nothing
+// here can force a remembered answer to be replaced mid-plan. What it can do is run the same compiled body - and so
+// the same node instances - over rows whose columns are written in different orders and over rows from two different
+// sources, which is what a read bound to a position rather than to a name would answer wrongly.
+
+create table TestRowSource { ID : String, Name : String, key { ID } };
+
+insert table { row { 'Carlos' Name, 'CAR' ID } } into TestRowSource;
+
+create operator TestColumnRead(const ARow : row { ID : String, Name : String }) : String
+begin
+	// Two bare column references - the nodes under test - each reading a column out of the row the extend's row
+	// context holds. They are concatenated in a fixed order, so a read that came back with the other column shows up
+	// as 'Carlos-CAR' in the failure rather than as a failure with nothing to read.
+	result := Tag from row from (table { ARow } add { ID + '-' + Name Tag });
+end;
+
+begin
+	var LTag : String;
+
+	LTag := TestColumnRead(row { 'CAR' ID, 'Carlos' Name });
+	if LTag <> 'CAR-Carlos' then
+		raise Error("A column read respects column order on the first call: " + LTag);
+
+	// The same operator again, so the same compiled body and the same node instances, with the columns written the
+	// other way round.
+	LTag := TestColumnRead(row { 'Carlos' Name, 'CAR' ID });
+	if LTag <> 'CAR-Carlos' then
+		raise Error("A column read respects column order on a repeated call: " + LTag);
+
+	// A row read out of a table rather than written as a row selector, so that the same nodes are handed a row from a
+	// second source in between calls handed rows from the first.
+	LTag := TestColumnRead(row from TestRowSource);
+	if LTag <> 'CAR-Carlos' then
+		raise Error("A column read respects column order when the row comes from a table: " + LTag);
+
+	LTag := TestColumnRead(row { 'Carlos' Name, 'CAR' ID });
+	if LTag <> 'CAR-Carlos' then
+		raise Error("A column read respects column order on a call after one whose row came from a table: " + LTag);
+end;
+
+drop operator TestColumnRead(row { ID : String, Name : String });
+
+drop table TestRowSource;

@@ -2,7 +2,7 @@
 
 How fast the engine is, recorded so that a change which makes it much slower shows up as a difference rather than as a hunch. There are two sources, each with its own sections below, and everything here is hand-written: `PerfBaselineTest` in `tests/DAE.Server.Tests` runs the coverage corpus's timing scripts on every test run and writes the machine-readable copy of their numbers to `tests/goldens/perf/perf-baseline.json`; the benchmark program `DAE.Benchmarks` in `tests/Dataphor.Benchmarks` is run by hand and measures what a script inside a running server cannot reach. This document says where every number came from, what it means and what it does not.
 
-One of that program's two benchmark classes publishes elsewhere: `CatalogLoadBenchmarks`' numbers are a decision record for the modernization plan's WS14 rather than a tripwire on the engine's speed, and they are in [precompilation-research.md](precompilation-research.md) — together with those of a third class that measured WS14's scalar expression compilation prototype and was removed with it when the owner decided against the prototype on 2026-12-17. Nothing below needs either set, and the places where they meet what is below are noted where they happen — that document reads the `Timing` figure in the table under it against what the prototype removed.
+One of that program's three benchmark classes publishes elsewhere: `CatalogLoadBenchmarks`' numbers are a decision record for the modernization plan's WS14 rather than a tripwire on the engine's speed, and they are in [precompilation-research.md](precompilation-research.md) — together with those of a fourth class that measured WS14's scalar expression compilation prototype and was removed with it when the owner decided against the prototype on 2026-12-17. Nothing below needs either set, and the places where they meet what is below are noted where they happen — that document reads the `Timing` figure in the table under it against what the prototype removed, and the section below on what remembering a column's position was worth is the follow-up its recommendation asked for.
 
 This is a tripwire, not a performance measurement of the product. Nothing in the suite gates on these numbers unless a run explicitly asks it to.
 
@@ -107,7 +107,7 @@ Nothing runs it automatically. `dotnet test` does not discover it (it is not a t
 | Configuration | **Release**, .NET 10, Windows x64 |
 | Machine | the same machine class as the table at the top of this document: one slow development laptop, nothing deliberately competing - the slower of the two classes the root [AGENTS.md](../AGENTS.md) quotes suite timings for. "Quiet" means no other work was started on purpose, not that the machine was idle |
 | Measured by | `DAE.Benchmarks --filter '*EngineBenchmarks*'`: all four of this class's benchmarks, one warmup iteration and ten measured iterations each, one invocation per iteration |
-| Wall clock of the run | about 100 seconds for these four (99 s, 104 s and 100 s on the three runs below). A run with no arguments also measures `CatalogLoadBenchmarks` and takes about five and a half minutes; `tests/Dataphor.Benchmarks/README.md` has the breakdown |
+| Wall clock of the run | about 100 seconds for these four (99 s, 104 s and 100 s on the three runs below). A run with no arguments also measures `ColumnReferenceBenchmarks` and `CatalogLoadBenchmarks` and takes about six minutes; `tests/Dataphor.Benchmarks/README.md` has the breakdown |
 
 The table below is BenchmarkDotNet's own GitHub-markdown export, carried in by hand from `artifacts/benchmarks/results/DAE.Benchmarks.EngineBenchmarks-report-github.md`, the way [coverage-report.md](coverage-report.md) carries the coverage tool's output in by hand. `Mean` is the arithmetic mean of all ten iterations, `Error` half of the 99.9 % confidence interval and `StdDev` the standard deviation. The run's output also names the iterations it considers outliers; under `RunStrategy.Monitoring` BenchmarkDotNet reports them without removing them, so they are inside the means above (checked by adding up one benchmark's ten iterations by hand). The export's own environment header - the exact processor model, the Windows build and the SDK build - is **not** carried in, for the same reason this document uses a label rather than a machine name: the repository is public. It is in the run's log under `artifacts/benchmarks/`, which is git-ignored.
 
@@ -146,7 +146,53 @@ dotnet build Dataphor.slnx -c Release
 artifacts/bin/DAE.Benchmarks/release/DAE.Benchmarks.exe
 ```
 
-Release, not Debug - the program says so on standard error if it was built in Debug. The run takes about five and a half minutes, because it measures both benchmark classes, and prints a table per class at the end; add `--filter '*EngineBenchmarks*'` for the four above alone, which is about 100 seconds. The tables, and the CSV and HTML versions, land under `artifacts/benchmarks/` - one file per class - which is inside the git-ignored `artifacts/` folder on purpose, so a run leaves nothing in the tree. Copy `DAE.Benchmarks.EngineBenchmarks-report-github.md`'s table and the configuration line into the section above, and replace the head table's date, configuration and wall clock. Leave BenchmarkDotNet's environment header out, as above. The other class's export belongs in [precompilation-research.md](precompilation-research.md), which says so.
+Release, not Debug - the program says so on standard error if it was built in Debug. The run takes about six minutes, because it measures all three benchmark classes, and prints a table per class at the end; add `--filter '*EngineBenchmarks*'` for the four above alone, which is about 100 seconds. The tables, and the CSV and HTML versions, land under `artifacts/benchmarks/` - one file per class - which is inside the git-ignored `artifacts/` folder on purpose, so a run leaves nothing in the tree. Copy `DAE.Benchmarks.EngineBenchmarks-report-github.md`'s table and the configuration line into the section above, and replace the head table's date, configuration and wall clock. Leave BenchmarkDotNet's environment header out, as above. `DAE.Benchmarks.ColumnReferenceBenchmarks-report-github.md` belongs in the section below this one, and `CatalogLoadBenchmarks`' export in [precompilation-research.md](precompilation-research.md), which says so.
+
+## What remembering a column's position was worth
+
+A separate before-and-after, on one narrow change to the engine rather than on the engine as a whole, kept here because what it measures is the shipped interpreter's own speed. WS14's research found that `StackColumnReferenceNode` - the plan node behind every bare column name in a restriction or an `extend` - resolved its column **by name on every execution**, and that `Schema.Columns.IndexOf(string)` is not a dictionary probe: it takes a lock on the column list, allocates a name list for the ambiguity report and a match list, and does a dictionary lookup per namespace depth. [precompilation-research.md](precompilation-research.md) measured that at 0.28 to 0.36 microseconds a column read per row, but it measured it *inside* a compiled prototype that has since been reverted, so `remember-a-columns-position-per-row-type` - which made the node remember where the column was found, per row type - owed its own measurement on the interpreter. This is it.
+
+| | |
+|---|---|
+| Label | `dev-slow` |
+| Date | 2026-12-18 |
+| Configuration | **Release**, .NET 10, Windows x64 |
+| Machine | the same machine class as the tables above: one slow development laptop, nothing deliberately competing |
+| Measured by | `DAE.Benchmarks --filter '*ColumnReferenceBenchmarks*'`: both of that class's cases, one warmup iteration and fifteen measured iterations each, one invocation per iteration |
+| Wall clock of the run | about 16 seconds for the class on its own, run twice before the change and twice after it |
+
+What the class scans is deliberately what the reverted prototype was scanned against, so that the two documents' figures are figures for the same work: one table of 30,000 rows on the in-memory device with an integer key and three other integer columns, read to the last row through a cursor, through a restriction whose predicate is 25 plan nodes and an `extend` whose column expression is 7. 29,645 of the 30,000 rows pass the predicate, so **one iteration does 388,935 column reads** - ten a row in the predicate, which D4's `and` does not short-circuit, and three more for each row that passed, in the extend. A **bare scan** of the same table is measured beside it in the same run, which is what the cursor, the device and the row marshalling cost with no expression in the plan; subtracting it is what turns a scan's wall clock into the expressions' share of it, and a change that moved both figures would have moved something other than the expressions. Every iteration counts its rows and sums the extend's column, and fails unless both match what the class works out in C# from the same arithmetic, so an iteration that did less work - or a read that came back with the wrong column - fails instead of publishing a number.
+
+Two runs of each state. The tables are BenchmarkDotNet's own GitHub-markdown export, carried in by hand from `artifacts/benchmarks/results/DAE.Benchmarks.ColumnReferenceBenchmarks-report-github.md` with its environment header left out, as above. `Error` is half of the 99.9 % confidence interval and `StdDev` the standard deviation of the fifteen iterations; under `RunStrategy.Monitoring` outliers are reported and not removed, so they are inside the means.
+
+Before - the engine resolving the column by name on every read:
+
+| Method                          | Mean     | Error    | StdDev   |
+|-------------------------------- |---------:|---------:|---------:|
+| ScanWithARestrictionAndAnExtend | 364.3 ms | 94.80 ms | 88.68 ms |
+| BareScan                        | 114.8 ms | 40.25 ms | 37.65 ms |
+
+and the second run 365.3 ms and 120.2 ms. After - the same build with the index remembered per row type:
+
+| Method                          | Mean     | Error    | StdDev   |
+|-------------------------------- |---------:|---------:|---------:|
+| ScanWithARestrictionAndAnExtend | 238.5 ms | 62.03 ms | 58.02 ms |
+| BareScan                        | 116.4 ms | 47.43 ms | 44.36 ms |
+
+and the second run 253.0 ms and 120.1 ms.
+
+**What they say.** The bare scan did not move - 114.8 and 120.2 ms before, 116.4 and 120.1 ms after, well inside its own spread - which is the control doing its job. Subtracting it, the expressions' share of the scan was 249.5 and 245.1 ms before and 122.1 and 132.9 ms after: **about half the expression time of this plan was the name lookup**, 112 to 127 ms of it. Over 388,935 column reads an iteration that is **0.29 to 0.33 microseconds a read**, which falls inside the 0.28 to 0.36 the research measured from the other side, the two measurements sharing no code. The whole scan is about 1.5 times faster.
+
+Three cautions. The means are two runs apiece, not the three the tables above quote, and the scan's own standard deviation is 50 to 90 ms - so read the 112-to-127 figure as "about half, and well outside the spread" rather than as its digits; what makes it more than a hunch is that the saving is four to five times the whole movement of the bare scan beside it, and that the per-read figure agrees with a measurement taken a different way. The gain is a **per-column-read** gain, so it is this large only where a plan reads columns many times a row over many rows; a plan that reads one column of one row saves one lookup. And the change is worth having on its own terms whatever a run of this class says - a lock and about four allocations removed from a path that runs once per column read per row - so a run that had come out inside the spread would not have been a reason to take it back.
+
+Regenerate it the way the section above says, with the filter for these two cases alone:
+
+```
+dotnet build Dataphor.slnx -c Release
+artifacts/bin/DAE.Benchmarks/release/DAE.Benchmarks.exe --filter '*ColumnReferenceBenchmarks*'
+```
+
+**A before-and-after cannot be regenerated after the fact**, which is why both halves are recorded here rather than only the current one: the "before" half needs an engine without the change in it, and the only copy of that is the branch's history from before `remember-a-columns-position-per-row-type`. A later change to this class's table, row count or expressions invalidates both halves - re-record, do not compare.
 
 ## The comparison with 3.1
 

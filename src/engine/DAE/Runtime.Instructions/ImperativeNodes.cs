@@ -2236,6 +2236,81 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			#endif
 		}
 
+		#if !USECOLUMNLOCATIONBINDING
+		/// <summary>Where this node's column was found, and the row type it was found in; see <see cref="_rememberedColumn"/>.</summary>
+		/// <remarks>
+		/// Immutable, with readonly fields, so that it can be installed whole in one reference assignment: that is what lets
+		/// the memo be written without a lock.
+		/// </remarks>
+		private sealed class ColumnOfARowType
+		{
+			public ColumnOfARowType(Schema.IRowType rowType, int index)
+			{
+				RowType = rowType;
+				Index = index;
+			}
+
+			public readonly Schema.IRowType RowType;
+
+			public readonly int Index;
+		}
+
+		/// <summary>
+		/// Where this node's column sits in the row type it was last asked about, so that a scan resolves the name once
+		/// rather than once a row. Null until the first execution; a clone starts with none, the memo being per node
+		/// instance and <see cref="InternalClone"/> deliberately not copying it.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The branch that would have bound a column position at compile time is compiled out of this engine (see the
+		/// USECOLUMNLOCATIONBINDING sections above), so without this the node calls Schema.Columns.IndexOf(string) on every
+		/// execution - which takes a lock on the column list, allocates a name list for the ambiguity report and a match
+		/// list, and does a dictionary lookup per namespace depth. docs/precompilation-research.md measured that at 0.28 to
+		/// 0.36 microseconds a column read per row; docs/perf-baseline.md records what remembering it is worth.
+		/// </para>
+		/// <para>
+		/// <b>The race is benign, which is why there is no lock.</b> A plan node is shared by every execution of a cached
+		/// plan, concurrent ones included. Two executions racing here compute the same index for the same row type and one
+		/// assignment wins; no reader can see a half-written answer, because <see cref="ColumnOfARowType"/> is immutable and
+		/// installed whole.
+		/// </para>
+		/// <para>
+		/// <b>Reference identity of the row type is the whole test</b>, and the index needs no second check. A row sizes its
+		/// storage from its type when it is constructed (new NativeRow(DataType.Columns.Count), Runtime.Data/RowValue.cs), so
+		/// a row type instance whose column list changed while rows of it were alive would already have broken those rows,
+		/// memo or no memo. Nothing re-validates the name either: a resolving identifier may be unqualified where the column
+		/// it resolves to is qualified, so comparing the two would make the memo miss on exactly the reads it is for.
+		/// </para>
+		/// <para>
+		/// <b>Only a found index is ever remembered</b>, so an ambiguous name - which IndexOf throws on - and an unknown one
+		/// take the identical path on every execution, as often as they do with no memo at all.
+		/// </para>
+		/// </remarks>
+		// NOTE: one entry, matched by reference, so a site handed a row whose type is a fresh instance every time - the
+		// native CLI's per-call row marshalling and the browse tables' per-seek key rows build rows that way - misses every
+		// time and pays one small allocation and a reference comparison on top of the lookup this removes. That is against a
+		// lookup which already takes a lock and allocates about four objects, so no fallback and no self-disabling second
+		// mechanism is warranted and none is here; the cost of that case is unmeasured. If the replacement path ever shows up
+		// in a profile, the remedies are a memo keyed on the column object, or a fall back to the plain lookup after repeated
+		// replacement.
+		private ColumnOfARowType _rememberedColumn;
+
+		/// <summary>Resolves the column by name, remembers where it was found and returns the index; raises if the name does not resolve.</summary>
+		/// <remarks>
+		/// Separate from <see cref="InternalExecute"/> so that the per-row path there is a field read and a reference
+		/// comparison, and the lookup, the raise and the allocation are all out of it.
+		/// </remarks>
+		private int ResolveTheColumnAndRememberIt(Schema.IRowType rowType)
+		{
+			int columnIndex = rowType.Columns.IndexOf(_resolvingIdentifier);
+			if (columnIndex < 0)
+				throw new CompilerException(CompilerException.Codes.UnknownIdentifier, _resolvingIdentifier);
+
+			_rememberedColumn = new ColumnOfARowType(rowType, columnIndex);
+			return columnIndex;
+		}
+		#endif
+
 		// Execute
 		public override object InternalExecute(Program program)
 		{
@@ -2251,9 +2326,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			else
 				return null;
 			#else
-			int columnIndex = row.DataType.Columns.IndexOf(_resolvingIdentifier);
-			if (columnIndex < 0)
-				throw new CompilerException(CompilerException.Codes.UnknownIdentifier, _resolvingIdentifier);
+			// Read the memo once into a local: another execution of this same shared node may replace the field at any point.
+			Schema.IRowType rowType = row.DataType;
+			ColumnOfARowType rememberedColumn = _rememberedColumn;
+			int columnIndex =
+				((rememberedColumn != null) && ReferenceEquals(rememberedColumn.RowType, rowType))
+					? rememberedColumn.Index
+					: ResolveTheColumnAndRememberIt(rowType);
 			if (row.HasValue(columnIndex))
 				return ByReference ? row[columnIndex] : DataValue.CopyValue(program.ValueManager, row[columnIndex]);
 			else
@@ -2282,7 +2361,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		public override void DetermineCharacteristics(Plan plan)
 		{
-			var column =
 			IsLiteral = false;
 			IsFunctional = true;
 			IsDeterministic = true;
