@@ -11506,9 +11506,11 @@ namespace Alphora.Dataphor.DAE.Compiling
 			// NOTE: the route that reached this was an operator loaded from the catalog store, which carried no declaration text
 			// until fix-a-nested-compile-hides-the-script-being-compiled gave the catalog load its source context back. Such an
 			// operator now emits the text it was written with, so what is left reaching the rebuild is an operator compiled with
-			// no source context at all, which only the engine itself does - no test takes that route, so this wrapping has no
-			// coverage of its own any more. GrantInOperatorReloadTest.AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScript-
-			// RunsBackIn still passes but no longer reaches it. If a reachable route to the rebuild appears again, pin it there.
+			// no source context at all, which only the engine itself does: remote emission ignores declaration text and always
+			// rebuilds from these nodes, but an operator whose body grants is never remotable (measured 2026-12-18) and a
+			// non-remotable operator emits an empty block for a remote. So this wrapping has no coverage of its own any more -
+			// GrantInOperatorReloadTest.AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScriptRunsBackIn still passes but no
+			// longer reaches it. If a reachable route to the rebuild appears again, pin it there.
 			for (int index = 0; index < node.NodeCount; index++)
 			{
 				ExpressionStatementNode statementNode = new ExpressionStatementNode(node.Nodes[index]);

@@ -88,9 +88,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// the development environment and library registration both use (DocumentDesignBuffer.GetLocatorName,
 				// LibraryUtility.RegisterDocumentLocator). The operator starts on the script's third line, so the position
 				// recorded for it is the locator's own line plus two.
-				ExecuteScript
+				instance.ExecuteScript
 				(
-					instance,
 					"// A script standing in for a document a client would have given the server.\r\n" +
 					"// The operator below starts on the next line.\r\n" +
 					"create operator ProbeLocated() : Integer\r\n" +
@@ -113,36 +112,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Is.EqualTo("doc:General:ProbeDocument@3:1"),
 					"The operator loaded from the catalog store did not keep the position it was stored with."
 				);
-			}
-		}
-
-		/// <summary>Runs D4 on a session and process of its own, as the instance's own helper does, but with a debug locator for the script.</summary>
-		private static void ExecuteScript(TestServerInstance instance, string script, Debug.DebugLocator locator)
-		{
-			IServerSession session = instance.Connect();
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					IServerScript localScript = process.PrepareScript(script, locator);
-					try
-					{
-						localScript.Execute(null);
-					}
-					finally
-					{
-						process.UnprepareScript(localScript);
-					}
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				instance.Server.Disconnect(session);
 			}
 		}
 

@@ -162,8 +162,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		/// <summary>Runs D4 on a session and process of its own.</summary>
-		public void ExecuteScript(string script)
+		/// <summary>
+		/// Runs D4 on a session and process of its own. A locator gives the script the document position a client would have
+		/// given it, which is the position the operators it creates record as their own; without one the script has no position,
+		/// as an ad-hoc one sent by a client does not.
+		/// </summary>
+		public void ExecuteScript(string script, Debug.DebugLocator locator = null)
 		{
 			IServerSession session = Connect();
 			try
@@ -171,7 +175,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 				try
 				{
-					process.ExecuteScript(script);
+					IServerScript localScript = process.PrepareScript(script, locator);
+					try
+					{
+						localScript.Execute(null);
+					}
+					finally
+					{
+						process.UnprepareScript(localScript);
+					}
 				}
 				finally
 				{

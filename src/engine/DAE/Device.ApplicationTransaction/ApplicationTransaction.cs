@@ -1884,6 +1884,12 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					process.IsInsert = false;
 					try
 					{
+						// NOTE: since fix-a-nested-compile-hides-the-script-being-compiled this context reaches ProcessSourceContext, so the
+						// translated operator carries the source operator's declaration and body text - text that names the source operator
+						// rather than the translated name set above. Nothing stores or scripts it: an A/T object is never serialized
+						// (ShouldSerializeCatalogObject) and has no library, so ScriptLibrary and ScriptCatalog pass it over (measured
+						// 2026-12-18). Only Script of an A/T operator by its generated name would show the source operator's create
+						// statement; if anything ever needs to script one, the text has to be renamed as the statement is.
 						if (sourceContext != null)
 							plan.PushSourceContext(sourceContext);
 						try
