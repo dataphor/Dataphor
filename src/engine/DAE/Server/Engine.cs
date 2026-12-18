@@ -948,11 +948,14 @@ namespace Alphora.Dataphor.DAE.Server
 		/// reversible, and a one-way stored password can be recovered to nothing, so the trust this path was always
 		/// exercising is now stated instead of simulated - which also keeps a recovered password out of a SessionInfo that
 		/// is handed to a session.
-		/// <para>That password was readable downstream, and in one configuration reached a back end: Schema.Device's
-		/// GetDeviceSessionInfo falls back to the session's own user ID and password for a device with no device user for
-		/// that account and no UserID of its own, so a SQL device on that path connected as the library's owner for the
-		/// length of an upgrade and now gets the empty string UpgradeLibrary put in the SessionInfo. That is in the
-		/// catalog-and-libraries migration notes; hashing the stored password removes the possibility either way.</para>
+		/// <para>That password was readable downstream, by two paths that now read the empty string UpgradeLibrary put in
+		/// the SessionInfo. Schema.Device's GetDeviceSessionInfo falls back to the session's own user ID and password for a
+		/// device with no device user for that account and no UserID of its own, so a SQL device on that path connected as
+		/// the library's owner for the length of an upgrade. And the two-argument ExecuteMultiple opens its sessions with
+		/// the running session's own credentials, so an upgrade script that calls it now fails with InvalidPassword where
+		/// the owner has a password, and has to use the four-argument form (measured against the 3.1 body, which passes).
+		/// Both are in the catalog-and-libraries migration notes; hashing the stored password removes the recoverable
+		/// password these paths were passing on, so neither can be answered by recovering it again.</para>
 		/// </remarks>
 		protected internal IServerSession ConnectAs(SessionInfo sessionInfo)
 		{
