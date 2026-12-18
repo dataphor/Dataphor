@@ -305,7 +305,7 @@ docs/migration-notes/extensions-user-interface.md	a2019dafb97e	`BOP.Deserializer
 docs/migration-notes/catalog-and-libraries.md	1c7e6c6b1cc6	A client told which files it needs in
 docs/migration-notes/devices-and-connections.md	5307a93d9aeb	Every device has a `RequiresAuthentication` setting, which says
 docs/migration-notes/devices-and-connections.md	9a54ce16402e	A column of the shared `SQLDevice.MSSQLBinary` type on
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	da4ab07a8afa	The SQL Server and PostgreSQL devices now say which
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	f48577f66898	The SQL Server and PostgreSQL devices now say which
 docs/migration-notes/extensions-user-interface.md	975649ec166b	**`Notebook.ActivePage` answers the page the author chose, and
 docs/migration-notes/forms-and-the-windows-client/element-sizes.md	1126cbca7b4f	**An element whose width a form document declares
 docs/migration-notes/extensions-user-interface.md	f1d158b89a88	**`Element.GetAverageCharPixelWidth` is rounded up, and `Element.GetCharacterWidths` is what
@@ -379,4 +379,4 @@ docs/migration-notes/extensions-engine.md	1129cf9da6e6	`Alphora.Dataphor.DAE.Sch
 docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Schema.SecurityUtility's EncryptPassword and DecryptPassword are the session
 docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind
-docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	69e380b7ea9c	A SQL Server device now says which `geography`,
+docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	512d4a386ba1	A SQL Server device now says which `geography`,

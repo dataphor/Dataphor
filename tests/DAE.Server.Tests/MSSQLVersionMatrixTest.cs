@@ -132,8 +132,11 @@ insert table {{ row {{ 1 ID, ""{2}"" Name, ""{2}"" Legacy }} }} into {0};
 		/// <remarks>
 		/// The last three are the server's own assembly-implemented types, and they are here because a column of one of them
 		/// used not to reach the reconciliation at all rather than be excluded by it; the entry for each in
-		/// <see cref="ExpectedColumns"/> says what that was. None of the three can sit in an index key - SQL Server refuses
-		/// such a column as a key column outright - so they are nullable columns beside the key and not part of it.
+		/// <see cref="ExpectedColumns"/> says what that was. They are nullable columns beside the key rather than part of it,
+		/// so that this table keeps a key of its own and the pass reads the column report rather than the refusal of a table
+		/// left with no key - which is the shared predicate TheDeviceRefusesATableWhoseOnlyKeyNamesAnExcludedColumn holds.
+		/// Two of the three could not be key columns anyway: SQL Server refuses a geometry or a geography column as an index
+		/// key column with error 1978. A hierarchyid column can be one, measured on the same server and date as the rest.
 		/// </remarks>
 		private const string CreateTheTable =
 			"create table " + TableName + " (" +
