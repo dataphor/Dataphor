@@ -340,6 +340,7 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	ae226baded3c	**Subtracting one `DateTime` from another on a SQL
 docs/migration-notes/devices-and-connections/positions-inside-a-value.md	a78f3bcaa7f5	**`SubString` and `Remove` over a `String` or unbounded-text
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	b86a1ec84e1b	**A truth value a SQL device computed is
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	018cf801f9fe	**A string concatenation pushed into a SQL Server
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	f8662ac1a4eb	**Text a SQL Server device reads back for
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	c3828e37dbcc	**Text both SQL devices read back for a

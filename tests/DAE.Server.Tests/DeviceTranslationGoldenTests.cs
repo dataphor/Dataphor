@@ -527,6 +527,12 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			new TranslationCase("Query.Project", TranslationCaseKind.Query, "Employee over { ID, Name }"),
 			new TranslationCase("Query.Rename", TranslationCaseKind.Query, "Employee rename { ID EmployeeID, Name EmployeeName }"),
 			new TranslationCase("Query.Extend", TranslationCaseKind.Query, "Employee add { (Salary + $1.00) * 2 Adjusted }"),
+			// String concatenation, as a chain of two so that the golden shows how the map nests (#109). The SQL Server device
+			// casts the left operand of every + to nvarchar(max): T-SQL types the + of two non-max nvarchar operands as at most
+			// nvarchar(4000) and cuts a longer result down to that without an error. The live fixture's
+			// AConcatenationPastWhatNVarCharCanNameComesBackWhole is what proves the value; this is what proves the cast is in
+			// the SQL the device sends.
+			new TranslationCase("Query.Extend.StringConcatenation", TranslationCaseKind.Query, "Employee add { Name + \" \" + Nickname FullName }"),
 			// The operator maps whose answer depends on counting the characters of a value, in one case because one defect ran
 			// through all of them: bug-mssql-device-counts-bytes-where-d4-counts-characters. Each of these was written around a
 			// byte count on the SQL Server device - T-SQL's DATALENGTH - which stopped being a character count when a D4 String
