@@ -368,3 +368,4 @@ docs/migration-notes/catalog-and-libraries.md	0e6dd2ead65b	The `TestFramework` a
 docs/migration-notes/catalog-and-libraries.md	4e962a13d46c	An operator whose body grants, revokes or reverts a
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	a03a148fb762	A comparison the engine has no way of
+docs/migration-notes/catalog-and-libraries.md	002a20616ef0	**A library's upgrade scripts no longer carry the

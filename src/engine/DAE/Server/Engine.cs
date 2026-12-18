@@ -391,6 +391,20 @@ namespace Alphora.Dataphor.DAE.Server
 			return _systemUser;
 		}
 
+		/// <summary>
+		/// The user a trusted internal connect (ConnectAs) runs as: the resolution ValidateLogin performs, without its
+		/// password check. The system user is refused because ValidateLogin's refusal of it is the only thing keeping it
+		/// unconnectable from outside, and a path that skips ValidateLogin must not become the way around that. The one
+		/// caller never asks for it: UpgradeLibrary substitutes Admin for a library the system user owns.
+		/// </summary>
+		private Schema.User ResolveTrustedUser(string userID)
+		{
+			if (String.Equals(userID, SystemUserID, StringComparison.OrdinalIgnoreCase))
+				throw new ServerException(ServerException.Codes.CannotLoginAsSystemUser);
+
+			return _systemProcess.CatalogDeviceSession.ResolveUser(userID);
+		}
+
 		#endregion
 		
 		#region Execution
@@ -864,6 +878,15 @@ namespace Alphora.Dataphor.DAE.Server
 		// Connect
 		public IServerSession Connect(SessionInfo sessionInfo)
 		{
+			return Connect(sessionInfo, false);
+		}
+		
+		/// <summary>
+		/// The body of both Connect and ConnectAs. <paramref name="trusted"/> is false for an ordinary connect, whose user
+		/// comes from ValidateLogin, and true for a trusted internal connect, which has no password to validate.
+		/// </summary>
+		private IServerSession Connect(SessionInfo sessionInfo, bool trusted)
+		{
 			BeginCall();
 			try
 			{
@@ -873,7 +896,7 @@ namespace Alphora.Dataphor.DAE.Server
 				CheckState(ServerState.Started);
 				if (String.IsNullOrEmpty(sessionInfo.HostName))
 					sessionInfo.HostName = System.Environment.MachineName;
-				return (IServerSession)InternalConnect(GetNextSessionID(), sessionInfo);
+				return (IServerSession)InternalConnect(GetNextSessionID(), sessionInfo, trusted);
 			}
 			catch (Exception E)
 			{
@@ -915,15 +938,30 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 		
+		/// <summary>
+		/// A session for a user the engine has already decided on, with no password involved: what the library upgrade
+		/// machinery needs in order to run a library's upgrade scripts with its owner's rights.
+		/// </summary>
+		/// <remarks>
+		/// 3.1 did this by recovering the owner's password from the catalog, assigning it to the SessionInfo and letting
+		/// Connect validate it against the same stored value. That round trip only worked because the stored form was
+		/// reversible, and a one-way stored password can be recovered to nothing, so the trust this path was always
+		/// exercising is now stated instead of simulated - which also keeps a recovered password out of a SessionInfo that
+		/// is handed to a session.
+		/// <para>That password was readable downstream, and in one configuration reached a back end: Schema.Device's
+		/// GetDeviceSessionInfo falls back to the session's own user ID and password for a device with no device user for
+		/// that account and no UserID of its own, so a SQL device on that path connected as the library's owner for the
+		/// length of an upgrade and now gets the empty string UpgradeLibrary put in the SessionInfo. That is in the
+		/// catalog-and-libraries migration notes; hashing the stored password removes the possibility either way.</para>
+		/// </remarks>
 		protected internal IServerSession ConnectAs(SessionInfo sessionInfo)
 		{
-			sessionInfo.Password = Schema.SecurityUtility.DecryptPassword(_systemProcess.CatalogDeviceSession.ResolveUser(sessionInfo.UserID).Password);
-			return ((IServer)this).Connect(sessionInfo);
+			return Connect(sessionInfo, true);
 		}
 		
-		private ServerSession InternalConnect(int sessionID, SessionInfo sessionInfo)
+		private ServerSession InternalConnect(int sessionID, SessionInfo sessionInfo, bool trusted)
 		{
-			Schema.User user = ValidateLogin(sessionID, sessionInfo);
+			Schema.User user = trusted ? ResolveTrustedUser(sessionInfo.UserID) : ValidateLogin(sessionID, sessionInfo);
 			ServerSession session = new ServerSession(this, sessionID, sessionInfo, user);
 			try
 			{
@@ -1273,7 +1311,9 @@ namespace Alphora.Dataphor.DAE.Server
 				_systemSession.Dispose();
 				_systemProcess = null;
 			}
-			_systemSession = (ServerSession)InternalConnect(SystemSessionID, new SessionInfo(_systemUser.ID, _systemUser.Password, SystemLibraryName));
+			// Not the trusted path: the system session is the one login ValidateLogin admits as the system user, and it is
+			// the only one - ResolveTrustedUser refuses that user outright.
+			_systemSession = (ServerSession)InternalConnect(SystemSessionID, new SessionInfo(_systemUser.ID, _systemUser.Password, SystemLibraryName), false);
 			_systemSession.SessionInfo.UsePlanCache = false;
 			_systemProcess = (ServerProcess)((IServerSession)_systemSession).StartProcess(new ProcessInfo(_systemSession.SessionInfo));
 			_systemProcess.SuppressWarnings = true;
