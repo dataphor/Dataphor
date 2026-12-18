@@ -569,9 +569,8 @@ drop table TestAlterCreateClusteredOrder;
 
 // A rebuild that a row refuses. Dropping { A } leaves { B } as the key the rows are kept by, the server was told not to check
 // it, and two rows tie in it, so the alteration is refused under the code an insert of the second row would be. The rows had
-// been read out and the trees dropped by then, so the table was left without them and, its declaration having gone back to
-// what it was, without an index that declaration could be read in: the count below failed instead of answering. Found while
-// fixing bug-a-refused-insert-leaves-a-row-in-another-tree; the rule it broke is the same one.
+// been read out and the trees dropped by then, so the table was left without them and the count below failed instead of
+// answering. Found while fixing bug-a-refused-insert-leaves-a-row-in-another-tree; the rule it broke is the same one.
 create table TestAlterRebuildRefused in System.Temp { A : Byte, B : Byte, key { A }, key { B } tags { DAE.Enforced = "false" } };
 
 insert table { row { 1 A, 10 B }, row { 2 A, 10 B }, row { 3 A, 30 B } } into TestAlterRebuildRefused;
@@ -580,6 +579,18 @@ CheckCount('TestAlterRebuildRefused', 3);
 CheckCount('TestAlterRebuildRefused where A = 2', 1);
 
 drop table TestAlterRebuildRefused;
+
+// The same refusal where the rows stay in the order they are kept in. That order already contains both keys, so dropping { A }
+// rebuilds nothing: it only exchanges the trees kept for the keys for one keyed on { C } alone, which refuses the second row.
+// The old trees had been dropped and the new one was left holding the rows put in it so far, and the table was counted through
+// it: 1, for a table of three rows, with no error.
+create table TestAlterReconcileRefused in System.Temp { A : Byte, B : Byte, C : Byte, key { A }, key { C } tags { DAE.Enforced = "false" }, order { B, A, C } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 10 B, 5 C }, row { 2 A, 10 B, 5 C }, row { 3 A, 30 B, 7 C } } into TestAlterReconcileRefused;
+CheckErrorCode('alter table TestAlterReconcileRefused { drop key { A } };', 104241);
+CheckCount('TestAlterReconcileRefused', 3);
+
+drop table TestAlterReconcileRefused;
 
 // An order dropped from a table that already holds rows - the mirror of the three above, and the half this could silently
 // get wrong, by dropping a tree the table is still read through. The table can still be read in that order, from the

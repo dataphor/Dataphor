@@ -117,7 +117,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			// AccessPaths, which is also the lookup IndexFor makes, so every access path is served by one of these trees
 			// whether or not it got one of its own.
 			for (int index = 1; index < accessPaths.Count; index++)
-				if (!IsKept(accessPaths[index]))
+				if (!IsKept(accessPaths[index], NonClusteredIndexes))
 					NonClusteredIndexes.Add(NewNonClusteredIndex(accessPaths[index]));
 		}
 
@@ -141,11 +141,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				);
 		}
 
-		/// <summary>Whether a tree of this table can be read in the given order - the lookup <see cref="IndexFor"/> makes, asked
-		/// without its lock or its error, by a caller that holds the lock itself or is still building the trees.</summary>
-		private bool IsKept(Schema.Order accessPath)
+		/// <summary>Whether the clustered tree or one of the given trees can be read in the given order - the lookup
+		/// <see cref="IndexFor"/> makes, asked without its lock or its error, by a caller that holds the lock itself or is still
+		/// building the trees.</summary>
+		private bool IsKept(Schema.Order accessPath, NativeRowTreeList nonClusteredIndexes)
 		{
-			return accessPath.Equivalent(ClusteredIndex.Key) || NonClusteredIndexes.Contains(accessPath);
+			return accessPath.Equivalent(ClusteredIndex.Key) || nonClusteredIndexes.Contains(accessPath);
 		}
 
 		/// <summary>
@@ -958,7 +959,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		// in MemoryDeviceSession - so an alteration that is rolled back leaves the trees as the alteration made them. Where it
 		// added an order, that is a tree maintained on every write that nothing reads. Where it took one away, or changed the order
 		// the rows are kept in, the table variable offers an order again that no tree keeps and a read in it fails (measured
-		// 2026-12-18); filed as bug-rolling-back-an-alteration-leaves-a-memory-table-unreadable.
+		// 2026-12-18). The reverse happens where an alteration this refuses is caught and its transaction committed: the trees
+		// stay as they were and the catalog keeps the altered definition. Both are filed as
+		// bug-rolling-back-an-alteration-leaves-a-memory-table-unreadable.
 		public void Reconcile(IValueManager manager)
 		{
 			_lock.EnterWriteLock();
@@ -985,29 +988,45 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				return;
 			}
 
-			for (int index = NonClusteredIndexes.Count - 1; index >= 0; index--)
-				if (!accessPaths.Contains(NonClusteredIndexes[index].Key))
-				{
-					NonClusteredIndexes[index].Drop(manager);
-					NonClusteredIndexes.RemoveAt(index);
-				}
+			NativeRowTreeList reconciled = new NativeRowTreeList();
+			foreach (NativeRowTree tree in NonClusteredIndexes)
+				if (accessPaths.Contains(tree.Key))
+					reconciled.Add(tree);
 
 			// The rule Create builds trees by, asked of the trees that are left: one for each access path no remaining tree can
-			// be read in, filled from the rows the table already holds.
-			for (int index = 1; index < accessPaths.Count; index++)
-				if (!IsKept(accessPaths[index]))
-				{
-					NativeRowTree tree = NewNonClusteredIndex(accessPaths[index]);
-					NonClusteredIndexes.Add(tree);
-					InternalPopulate(manager, tree);
-				}
+			// be read in, filled from the rows the table already holds. Filled before any tree is dropped, for the reason
+			// InternalRebuild gives: dropping the clustering key can leave a key the server was told not to check as the new
+			// one without moving the clustered tree, and the tree then built on that key can refuse a row.
+			int remainingCount = reconciled.Count;
+			try
+			{
+				for (int index = 1; index < accessPaths.Count; index++)
+					if (!IsKept(accessPaths[index], reconciled))
+					{
+						NativeRowTree tree = NewNonClusteredIndex(accessPaths[index]);
+						reconciled.Add(tree);
+						InternalPopulate(manager, tree);
+					}
+			}
+			catch
+			{
+				for (int index = remainingCount; index < reconciled.Count; index++)
+					reconciled[index].Drop(manager);
+				throw;
+			}
+
+			foreach (NativeRowTree tree in NonClusteredIndexes)
+				if (!accessPaths.Contains(tree.Key))
+					tree.Drop(manager);
+			NonClusteredIndexes = reconciled;
 		}
 
 		/// <summary>Builds every tree afresh from the table variable, fills them from the rows the table holds, and replaces the old ones.</summary>
 		/// <remarks>
 		/// The new trees are filled before the old ones are dropped, because a row can be refused on the way: an alteration can make
 		/// the clustering key one the server was told not to check, and the rows need not keep that promise. The error then leaves
-		/// this table as it was, which is what the alteration it fails goes back to. Call with the write lock held.
+		/// this table as it was, which is what its definition goes back to when the alteration's transaction is rolled back. Call
+		/// with the write lock held.
 		/// </remarks>
 		private void InternalRebuild(IValueManager manager)
 		{
