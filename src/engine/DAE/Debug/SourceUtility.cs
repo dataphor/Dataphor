@@ -97,7 +97,7 @@ namespace Alphora.Dataphor.DAE.Debug
 			// answers null rather than replacing the error it was asked to describe.
 			try
 			{
-				if (String.IsNullOrEmpty(script) || (script.Trim().Length == 0))
+				if (String.IsNullOrWhiteSpace(script))
 					return null;
 
 				if (script.Length > MaxContextLength)

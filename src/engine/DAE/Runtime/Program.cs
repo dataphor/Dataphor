@@ -484,8 +484,9 @@ namespace Alphora.Dataphor.DAE.Runtime
 		/// <para>
 		/// Three sources, nearest first. The operator the error is inside, where the stack is inside one and that operator kept
 		/// the text it was written with; failing that the program's own script, which is the dynamic or ad-hoc case - a statement
-		/// the program built and ran, the one a position alone says least about - windowed round the failing line; failing that
-		/// nothing, which leaves whatever RuntimeException.SetContext already put there.
+		/// the program built and ran, the one a position alone says least about - windowed round the failing line, and only where
+		/// the stack is still inside that script rather than inside a text of its own; failing that nothing, which leaves whatever
+		/// RuntimeException.SetContext already put there.
 		/// </para>
 		/// <para>
 		/// Total, like GetLocation above it and for the same reason: it is called to describe an error, so a failure in it must
@@ -507,6 +508,19 @@ namespace Alphora.Dataphor.DAE.Runtime
 					if (operatorSource != null)
 						return operatorSource;
 				}
+
+				// The program's script only where the innermost window's locator is the program's own. A plan node's line indexes
+				// the text that window's locator names, and the stack can be running nodes of another text entirely while this
+				// program has a script: the private stack a cursor runs its operations on carries the locator current where the
+				// cursor was created and no originator, so for a cursor created in an operator body the walk above finds no
+				// operator and the node's line is a line of that operator. Windowing the script at it showed lines of the calling script under a
+				// location naming the document the operator was created from - two different sources on one error, measured
+				// 2026-12-18, and worse than showing none. Answering null here does not cost the error its source: the Context
+				// stays empty, so the first enclosing frame that is back on the program's own stack fills it, and for the cursor
+				// case that frame is inside the operator the cursor was created in - whose text is what its locator names.
+				DebugLocator currentLocator = _stack.CurrentLocator;
+				if ((currentLocator != null) && (currentLocator.Locator != Locator.Locator))
+					return null;
 
 				return SourceUtility.CopyContext(SourceText, planNode == null ? -1 : planNode.Line);
 			}

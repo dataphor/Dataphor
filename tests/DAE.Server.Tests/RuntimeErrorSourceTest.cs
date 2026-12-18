@@ -72,7 +72,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// And it reaches what a person actually reads: every client shows the details, and so does GetDetailedErrorDescription.
 				Assert.That(error.GetDetails(), Does.Contain("Source:"));
 				Assert.That(error.GetDetails(), Does.Contain("The author's own comment"));
-				}
+			}
 		}
 	}
 }

@@ -26,6 +26,10 @@
 	whole declaration instead and is covered by RuntimeErrorSourceTest in tests/DAE.Server.Tests, which is also where the
 	case that the text survives a restart lives, the stored text being the one nobody is looking at.
 
+	A third case holds the window to the text its line actually indexes: a cursor created in an operator body, failing while
+	the calling program has a script of its own, carries that operator's declaration rather than a window of the caller's
+	script.
+
 	ErrorSourceWindowTest in tests/DAE.Server.Tests covers the window's boundaries - a position past the end of the
 	script, no position at all, an overlong line - which no D4 script can produce, and
 	CompileErrorSourceClientTest covers the same error read by a client program.
@@ -92,4 +96,49 @@ begin
 	// And the numbering, counted from the start of the script the statement was built as.
 	if IndexOf(LCaught, '1: begin') < 0 then
 		raise Error('The source a run-time error carried is not numbered by line: ' + LCaught);
+end;
+
+// A cursor created in an operator body, called from a dynamically executed script: the one place the window above could be
+// cut out of the wrong text. The private stack a cursor runs its operations on carries the locator of where the cursor was
+// created and no originator, so the walk for the operator an error is inside finds nothing there, while the failing node
+// belongs to this operator's text and its line indexes this document rather than the caller's script. Windowing the caller's
+// script at that line showed lines of the calling script under a location naming this document - two different sources on one
+// error - which is why the program's script is taken only while the innermost stack window's locator is the program's own.
+//
+// What the error carries instead is this operator's own declaration, filled by the first enclosing frame that is back on the
+// program's stack and inside the operator the cursor was created in. Both halves are asserted: the declaration is text only
+// the operator's own source can supply, and the calling script's line is text only the wrong window can.
+create operator TestErrorSourceCursorOperator()
+begin
+	var LCursor := cursor(table { row { 300 V } } add { ToByte(V) B });
+	try
+		if LCursor.Next() then
+			var LRow := LCursor.Select();
+	finally
+		LCursor.Close();
+	end;
+end;
+
+begin
+	var LCaught := '';
+	try
+		Execute
+		(
+			'begin
+				var LErrorSourceCursorNeighbour := 1;
+				TestErrorSourceCursorOperator();
+			end;'
+		);
+	except on E : Error do
+		LCaught := E.GetDetailedErrorDescription();
+	end;
+
+	if IndexOf(LCaught, 'outside the range of System.Byte values') < 0 then
+		raise Error('A cursor over a value that will not fit a Byte did not fail at run time: ' + LCaught);
+
+	if IndexOf(LCaught, 'create operator TestErrorSourceCursorOperator') < 0 then
+		raise Error('A run-time error raised inside a cursor created in an operator body carried no source from that operator: ' + LCaught);
+
+	if IndexOf(LCaught, 'LErrorSourceCursorNeighbour') >= 0 then
+		raise Error('A run-time error raised inside a cursor created in an operator body carried the source of the script that called the operator, which is not the text its line indexes: ' + LCaught);
 end;
