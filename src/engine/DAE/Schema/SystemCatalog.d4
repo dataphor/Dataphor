@@ -704,6 +704,7 @@ begin
 	create operator SetEncryptedPassword(const AUserID : UserID, const AEncryptedPassword : String) class "System.SystemSetEncryptedPasswordNode" static tags { DAE.IsRemotable = "False", DAE.IsFunctional = "False" };
 	create operator ChangePassword(const AOldPassword : String, const ANewPassword : String) class "System.SystemChangePasswordNode" static tags { DAE.IsRemotable = "False", DAE.IsFunctional = "False" };
 	create operator EncryptPassword(const APassword : String) : String class "System.SystemEncryptPasswordNode" static tags { DAE.IsRemotable = "False", DAE.IsDeterministic = "False" };
+	create operator HashPassword(const APassword : String) : String class "System.SystemHashPasswordNode" static tags { DAE.IsRemotable = "False", DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
 	create operator EncryptString(const AUnencrypted : String) : String class "System.SystemEncryptStringNode" static tags { DAE.IsDeterministic = "False", DAE.IsRepeatable = "False" };
 	create operator DecryptString(const AEncrypted : String) : String class "System.SystemDecryptStringNode";
 	create operator SetUserName(const AUserID : UserID, const AUserName : String) class "System.SystemSetUserNameNode" static tags { DAE.IsRemotable = "False", DAE.IsFunctional = "False" };

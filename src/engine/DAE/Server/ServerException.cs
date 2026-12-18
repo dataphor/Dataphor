@@ -354,7 +354,10 @@ namespace Alphora.Dataphor.DAE.Server
 
 			/// <summary>Error code 106215: "The expression ""{0}"" is not a {1}, so there is no {1} algorithm to report."</summary>
 			NoAlgorithmNode = 106215,
-			
+
+			/// <summary>Error code 106216: "The value given is not a stored account password. Produce one with the HashPassword operator, or pass the empty string for no password; the value EncryptPassword returns is no longer one a login can match."</summary>
+			InvalidStoredPassword = 106216,
+
 		}
 		
 		// Resource manager for this exception class

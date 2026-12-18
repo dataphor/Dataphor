@@ -46,7 +46,7 @@ if not exists (UserRoles where User_ID = 'TestUser' and Role_Name = 'System.User
 	
 DropUser('TestUser');
 
-CreateUserWithEncryptedPassword('TestUser', 'TestUser', EncryptPassword('TestUser'));
+CreateUserWithEncryptedPassword('TestUser', 'TestUser', HashPassword('TestUser'));
 if not exists (Users where ID = 'TestUser') then
 	raise Error('CreateUserWithEncryptedPassword failed');
 //if (Group_Name from row from (Users where ID = 'TestUser')) <> 'User' then
@@ -91,7 +91,7 @@ ExecuteAs('if UserName() <> "TestUserName" then raise Error("UserName failed");'
 SetPassword('TestUser', 'TestUserPassword');
 ExecuteAs("ChangePassword('TestUserPassword', 'TestUser');", 'TestUser', 'TestUserPassword');
 
-SetEncryptedPassword('TestUser', EncryptPassword('TestPassword'));
+SetEncryptedPassword('TestUser', HashPassword('TestPassword'));
 ExecuteAs("ChangePassword('TestPassword', 'TestUser');", 'TestUser', 'TestPassword');
 
 CreateUser('TestPeerUser', 'TestPeerUser', 'TestPeerUser'); //, 'TestGroup');

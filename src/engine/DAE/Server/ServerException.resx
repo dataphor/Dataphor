@@ -452,4 +452,7 @@
   <data name="106215" xml:space="preserve">
     <value>The expression "{0}" is not a {1}, so there is no {1} algorithm to report.</value>
   </data>
+  <data name="106216" xml:space="preserve">
+    <value>The value given is not a stored account password. Produce one with the HashPassword operator, or pass the empty string for no password; the value EncryptPassword returns is no longer one a login can match.</value>
+  </data>
 </root>

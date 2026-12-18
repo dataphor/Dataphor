@@ -1842,7 +1842,21 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return Schema.SecurityUtility.EncryptPassword((string)arguments[0]);
 		}
 	}
-    
+
+    /// <remarks>operator System.HashPassword(const APassword : System.String) : System.String;</remarks>
+    /// <remarks>
+    /// The stored form of an account's login password, which is one-way: this is what the operators taking an already-stored
+    /// password accept, where EncryptPassword above - still the way a device user's, a server link user's or a device's own
+    /// password is produced, those having to stay recoverable - no longer produces anything a login will match.
+    /// </remarks>
+    public class SystemHashPasswordNode : InstructionNode
+    {
+		public override object InternalExecute(Program program, object[] arguments)
+		{
+			return Schema.SecurityUtility.HashPassword((string)arguments[0]);
+		}
+	}
+
     /// <remarks>operator CreateServerLinkUser(AUserID : string, AServerLinkName : System.Name, AServerUserID : string, AServerPassword : string); </remarks>
     public class SystemCreateServerLinkUserNode : InstructionNode
     {

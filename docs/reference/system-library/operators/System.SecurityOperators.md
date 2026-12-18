@@ -19,6 +19,7 @@
 - [System.EncryptString](System.EncryptString.md)
 - [System.GrantRightToRole](System.GrantRightToRole.md)
 - [System.GrantRightToUser](System.GrantRightToUser.md)
+- [System.HashPassword](System.HashPassword.md)
 - [System.RemoveUserFromRole](System.RemoveUserFromRole.md)
 - [System.RevertRightForRole](System.RevertRightForRole.md)
 - [System.RevertRightForUser](System.RevertRightForUser.md)

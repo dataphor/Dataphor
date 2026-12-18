@@ -121,7 +121,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			string userID = (string)arguments[0];
 			if (((ServerCatalogDeviceSession)program.CatalogDeviceSession).UserExists(userID))
 				throw new Schema.SchemaException(Schema.SchemaException.Codes.DuplicateUserID, userID);
-			Schema.User user = new Schema.User(userID, (string)arguments[1], Schema.SecurityUtility.EncryptPassword((string)arguments[2]));
+			Schema.User user = new Schema.User(userID, (string)arguments[1], Schema.SecurityUtility.HashPassword((string)arguments[2]));
 			((ServerCatalogDeviceSession)program.CatalogDeviceSession).InsertUser(user);
 			((ServerCatalogDeviceSession)program.CatalogDeviceSession).InsertUserRole(user.ID, program.ServerProcess.ServerSession.Server.UserRole.ID);
 			return null;
@@ -138,6 +138,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			string userID = (string)arguments[0];
 			if (((ServerCatalogDeviceSession)program.CatalogDeviceSession).UserExists(userID))
 				throw new Schema.SchemaException(Schema.SchemaException.Codes.DuplicateUserID, userID);
+			// The two operators that take an already-stored password accept what HashPassword produces, and the empty string
+			// for no password, and nothing else. A script carrying the form EncryptPassword produces - a rebuild script written
+			// against 3.1, say - would otherwise create an account no login could ever match, silently; this is what makes it
+			// fail where it stands. SetEncryptedPassword below makes the same check.
+			if (!Schema.SecurityUtility.IsStoredPasswordForm((string)arguments[2]))
+				throw new ServerException(ServerException.Codes.InvalidStoredPassword);
 			Schema.User user = new Schema.User(userID, (string)arguments[1], (string)arguments[2]);
 			((ServerCatalogDeviceSession)program.CatalogDeviceSession).InsertUser(user);
 			((ServerCatalogDeviceSession)program.CatalogDeviceSession).InsertUserRole(user.ID, program.ServerProcess.ServerSession.Server.UserRole.ID);
@@ -152,7 +158,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			string userID = (string)arguments[0];
 			program.Plan.CheckAuthorized(userID);
-			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetUserPassword(userID, Schema.SecurityUtility.EncryptPassword((string)arguments[1]));
+			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetUserPassword(userID, Schema.SecurityUtility.HashPassword((string)arguments[1]));
 			return null;
 		}
     }
@@ -164,6 +170,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			string userID = (string)arguments[0];
 			program.Plan.CheckAuthorized(userID);
+			// Narrowed with CreateUserWithEncryptedPassword above, for the reason stated there.
+			if (!Schema.SecurityUtility.IsStoredPasswordForm((string)arguments[1]))
+				throw new ServerException(ServerException.Codes.InvalidStoredPassword);
 			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetUserPassword(userID, (string)arguments[1]);
 			return null;
 		}
@@ -175,10 +184,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		public override object InternalExecute(Program program, object[] arguments)
 		{
 			Schema.User user = program.ServerProcess.ServerSession.User;
-			if (String.Compare((string)arguments[0], Schema.SecurityUtility.DecryptPassword(user.Password), true) != 0)
+			// Verified against the stored hash rather than compared with a password recovered from it, and so
+			// case-sensitively and in fixed time, where this ignored case. An account whose stored value is neither empty
+			// nor a hash cannot change its password either, for the reason Server.ValidateLogin cannot log it in.
+			if (!Schema.SecurityUtility.VerifyPassword((string)arguments[0], user.Password))
 				throw new ServerException(ServerException.Codes.InvalidPassword);
 
-			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetUserPassword(user.ID, Schema.SecurityUtility.EncryptPassword((string)arguments[1]));
+			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetUserPassword(user.ID, Schema.SecurityUtility.HashPassword((string)arguments[1]));
 			return null;
 		}
     }

@@ -4,6 +4,7 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Collections;
@@ -31,16 +32,17 @@ namespace Alphora.Dataphor.DAE.Schema
 		// (src/protocol/NativeCLI/SecurityUtility.cs). The two copies are one protocol - a client encrypts the
 		// login password with them and the server decrypts it - so they must move together or every login over
 		// the native call-level interface stops working. The pair does a second job here that the copy does
-		// not: through EncryptPassword and DecryptPassword below it is also the form every password takes in
-		// the catalog store - an account's, a device user's, a server link user's and a device's own - which is
-		// why a stored password is recoverable by anyone holding a copy of the product, and what
-		// security-password-hash and security-instance-key change. The exchange half stays as it is: it is
-		// symmetric by construction (the client has to produce what the server consumes), so neither a hash nor
-		// a per-instance key can serve it, and both ends are [DataMember]s on serialized contracts, so changing
-		// the format breaks client/server version mixing in both directions. What the pair provides is
-		// obfuscation and not confidentiality, the key shipping in every copy of the product; for the exchange
-		// the answer to that is transport security - plan decision D17 and the ticket security-transport-design
-		// - and not a different key here.
+		// not: through EncryptPassword and DecryptPassword below it is also the form three of the four stored
+		// secrets still take in the catalog store - a device user's, a server link user's and a device's own -
+		// which is why each of those is recoverable by anyone holding a copy of the product, and what
+		// security-instance-key changes. The fourth, an account's own login password, left this pair for the
+		// one-way hash below, so EncryptPassword no longer produces anything a login will accept. The exchange
+		// half stays as it is: it is symmetric by construction (the client has to produce what the server
+		// consumes), so neither a hash nor a per-instance key can serve it, and both ends are [DataMember]s on
+		// serialized contracts, so changing the format breaks client/server version mixing in both directions.
+		// What the pair provides is obfuscation and not confidentiality, the key shipping in every copy of the
+		// product; for the exchange the answer to that is transport security - plan decision D17 and the ticket
+		// security-transport-design - and not a different key here.
 		private static byte[] _key = new byte[]
 		{
 			0x34, 0x4B, 0x3B, 0x52, 0xFB, 0x96, 0xF4, 0x1F,
@@ -119,6 +121,146 @@ namespace Alphora.Dataphor.DAE.Schema
 		{
 			return Decrypt(password, _key, _iV);
 		}
+
+		#region Account password hashing
+
+		/// <summary>The marker that opens the one-way stored form of an account login password.</summary>
+		/// <remarks>
+		/// The form is <c>$D4P1$&lt;iterations&gt;$&lt;base64 salt&gt;$&lt;base64 derived key&gt;</c>, 82 characters at the iteration
+		/// count below, which fits the 200-character Data column of DAEUsers in all three catalog stores with room to spare.
+		/// <para>The leading <c>$</c> is the discriminator against the form EncryptPassword produces, which is pure base64
+		/// (A-Za-z0-9+/=) and so can never begin with one. security-instance-key reuses the convention with <c>$D4S1$</c> for the
+		/// secrets that have to stay recoverable, which is why TryParsePasswordHash below is the only place a stored password is
+		/// taken apart - extend that method rather than writing a second parser.</para>
+		/// </remarks>
+		public const string PasswordHashPrefix = "$D4P1$";
+
+		// NOTE: every login with a non-empty password now costs one derivation - 164 ms at the count below, as its remarks
+		// record - where it cost one AES decryption before. Nothing in the product opens a session per request, and the
+		// coverage run, which logs in 82 times, grew by about 10 seconds. If a deployment that opens short-lived sessions
+		// in bulk ever reports login latency, this count is the dial, and lowering it leaves every value already written
+		// verifying at the count that value carries.
+		/// <summary>The PBKDF2 iteration count a value written now carries.</summary>
+		/// <remarks>
+		/// Measured on .NET 10, Release, an Intel Xeon E3-1505M v6 at 3.00 GHz, 2026-12-02, as the cost of one login: 100,000
+		/// iterations 87 ms, 210,000 164 ms, 600,000 474 ms, 1,000,000 776 ms. The owner weighed 600,000 against 210,000 and took
+		/// the cheaper one.
+		/// <para>Every value carries the count it was written with, so a later build can raise this and every value written by this
+		/// one keeps verifying - there is no migration to perform, which is why this number is a choice and not a commitment.</para>
+		/// </remarks>
+		private const int PasswordHashIterations = 210000;
+
+		/// <summary>The length in bytes of the random salt a new value is written with.</summary>
+		private const int PasswordSaltLength = 16;
+
+		/// <summary>The length in bytes of the key a new value derives; a value being verified carries its own length.</summary>
+		private const int PasswordKeyLength = 32;
+
+		/// <summary>
+		/// The stored form of <paramref name="password"/>: a fresh salt, and the key PBKDF2 derives from the password exactly as
+		/// it was typed - so the comparison a login makes is case-sensitive, where every comparison before this change was not.
+		/// </summary>
+		/// <remarks>
+		/// The empty password stores as the empty string, which is the one password this does not hash, and that is load-bearing
+		/// rather than tidy: Server.SaveSecurity decides whether to script the administrator's password, and DataphorServiceHost
+		/// decides whether to warn that the administrator has none, by testing the stored value against String.Empty. Hashing no
+		/// password into a $D4P1$ value would silently switch that warning off.
+		/// </remarks>
+		public static string HashPassword(string password)
+		{
+			if (String.IsNullOrEmpty(password))
+				return String.Empty;
+
+			byte[] salt = RandomNumberGenerator.GetBytes(PasswordSaltLength);
+			return
+				String.Concat
+				(
+					PasswordHashPrefix,
+					PasswordHashIterations.ToString(CultureInfo.InvariantCulture),
+					"$",
+					Convert.ToBase64String(salt),
+					"$",
+					Convert.ToBase64String(Rfc2898DeriveBytes.Pbkdf2(password, salt, PasswordHashIterations, HashAlgorithmName.SHA256, PasswordKeyLength))
+				);
+		}
+
+		/// <summary>
+		/// Whether <paramref name="password"/> is the password <paramref name="storedPassword"/> was made from. The empty stored
+		/// value matches the empty password and nothing else; a stored value this cannot parse matches nothing at all, so a store
+		/// edited by hand refuses the login rather than raising a format or cryptographic error out of here.
+		/// </summary>
+		public static bool VerifyPassword(string password, string storedPassword)
+		{
+			if (String.IsNullOrEmpty(storedPassword))
+				return String.IsNullOrEmpty(password);
+
+			int iterations;
+			byte[] salt;
+			byte[] derivedKey;
+			if (!TryParsePasswordHash(storedPassword, out iterations, out salt, out derivedKey))
+				return false;
+
+			// FixedTimeEquals rather than a byte-by-byte comparison: one that stops at the first difference tells a caller guessing
+			// a byte at a time how far it got.
+			return
+				CryptographicOperations.FixedTimeEquals
+				(
+					Rfc2898DeriveBytes.Pbkdf2(password ?? String.Empty, salt, iterations, HashAlgorithmName.SHA256, derivedKey.Length),
+					derivedKey
+				);
+		}
+
+		/// <summary>
+		/// Whether <paramref name="storedPassword"/> is something a login could ever accept: the empty string, or a value
+		/// HashPassword produced. What the operators that take a stored password check, so that a script carrying the form
+		/// EncryptPassword produces fails where it stands rather than creating an account nobody can log in as.
+		/// </summary>
+		public static bool IsStoredPasswordForm(string storedPassword)
+		{
+			int iterations;
+			byte[] salt;
+			byte[] derivedKey;
+			return String.IsNullOrEmpty(storedPassword) || TryParsePasswordHash(storedPassword, out iterations, out salt, out derivedKey);
+		}
+
+		/// <summary>
+		/// The three fields of a stored hash, or false for everything that is not one - the empty string and the form
+		/// EncryptPassword produces included. The only place a stored password is taken apart.
+		/// </summary>
+		private static bool TryParsePasswordHash(string storedPassword, out int iterations, out byte[] salt, out byte[] derivedKey)
+		{
+			iterations = 0;
+			salt = null;
+			derivedKey = null;
+
+			if ((storedPassword == null) || !storedPassword.StartsWith(PasswordHashPrefix, StringComparison.Ordinal))
+				return false;
+
+			string[] fields = storedPassword.Substring(PasswordHashPrefix.Length).Split('$');
+			return
+				(fields.Length == 3)
+					&& Int32.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out iterations)
+					&& (iterations > 0)
+					&& TryDecodeBase64(fields[1], PasswordSaltLength, out salt)
+					&& TryDecodeBase64(fields[2], PasswordKeyLength, out derivedKey);
+		}
+
+		/// <summary>The bytes <paramref name="encoded"/> is the base64 of, when there are exactly <paramref name="length"/> of them.</summary>
+		private static bool TryDecodeBase64(string encoded, int length, out byte[] bytes)
+		{
+			byte[] decoded = new byte[length];
+			int written;
+			if (Convert.TryFromBase64String(encoded, decoded, out written) && (written == length))
+			{
+				bytes = decoded;
+				return true;
+			}
+
+			bytes = null;
+			return false;
+		}
+
+		#endregion
 		
 		// NOTE: accepted tradeoff - this second key pair, which backs the D4 operators EncryptString and
 		// DecryptString, keeps its built-in key. Three remedies were weighed and declined. A per-instance

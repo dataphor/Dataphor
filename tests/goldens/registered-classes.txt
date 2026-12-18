@@ -1235,6 +1235,7 @@ System.SystemGrantRightToUserNode	System	AlphoraDataphorServer
 System.SystemGuidReadAccessorNode	System	Alphora.Dataphor.DAE
 System.SystemGuidSelectorNode	System	Alphora.Dataphor.DAE
 System.SystemGuidWriteAccessorNode	System	Alphora.Dataphor.DAE
+System.SystemHashPasswordNode	System	Alphora.Dataphor.DAE
 System.SystemHostNameNode	System	AlphoraDataphorServer
 System.SystemInTransactionNode	System	Alphora.Dataphor.DAE
 System.SystemIsCatalogObjectLoadedNode	System	AlphoraDataphorServer

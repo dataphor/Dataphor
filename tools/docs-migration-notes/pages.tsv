@@ -369,3 +369,5 @@ docs/migration-notes/catalog-and-libraries.md	4e962a13d46c	An operator whose bod
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	a03a148fb762	A comparison the engine has no way of
 docs/migration-notes/catalog-and-libraries.md	e12b715865c5	**A library's upgrade scripts no longer carry the
+docs/migration-notes/d4-language.md	03f6b9da95e5	An account's own login password is stored as
+docs/migration-notes/extensions-engine.md	0facf72f7431	`Alphora.Dataphor.DAE.Schema.SecurityUtility` gains `HashPassword(string)`, which returns the stored form

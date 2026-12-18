@@ -243,6 +243,7 @@ System.Guid.ReadAsString	1	undocumented
 System.Guid.ReadValue	1	undocumented
 System.Guid.WriteAsString	1	undocumented
 System.Guid.WriteValue	1	undocumented
+System.HashPassword	1	documented
 System.HostName	1	documented
 System.IfNil	1	documented
 System.InTransaction	1	documented

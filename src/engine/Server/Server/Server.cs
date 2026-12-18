@@ -1031,7 +1031,7 @@ namespace Alphora.Dataphor.DAE.Server
 			// process.
 			if (_administratorPassword != null)
 			{
-				catalogSession.SetUserPassword(AdminUserID, Schema.SecurityUtility.EncryptPassword(_administratorPassword));
+				catalogSession.SetUserPassword(AdminUserID, Schema.SecurityUtility.HashPassword(_administratorPassword));
 				_administratorPassword = null;
 			}
 			
@@ -1139,7 +1139,13 @@ namespace Alphora.Dataphor.DAE.Server
 			else
 			{
 				Schema.User user = ((ServerCatalogDeviceSession)_systemProcess.CatalogDeviceSession).ResolveUser(sessionInfo.UserID);
-				if (String.Compare(Schema.SecurityUtility.DecryptPassword(user.Password), sessionInfo.Password, true) != 0)
+
+				// The stored password is one-way, so there is nothing to recover and compare: VerifyPassword derives the key
+				// again from what was offered. It matches the empty stored value against the empty password and nothing else,
+				// compares a hashed value in fixed time and case-sensitively, and matches a stored value that is neither -
+				// reachable only by editing the catalog store by hand, the operators that write one refusing everything else -
+				// against nothing at all, so such an account is refused here rather than failing inside the verifier.
+				if (!Schema.SecurityUtility.VerifyPassword(sessionInfo.Password, user.Password))
 					throw new ServerException(ServerException.Codes.InvalidPassword);
 
 				return user;
