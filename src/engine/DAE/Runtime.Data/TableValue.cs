@@ -277,6 +277,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         }
         
         // Open        
+        /// <summary>Takes whatever the cursor reads through: source cursors, rows, working buffers.</summary>
+        /// <remarks>Need not release what it has taken when it throws part-way: Open then calls InternalClose over the
+        /// half-open cursor before the error reaches the caller.</remarks>
         protected abstract void InternalOpen();
         public void Open()
         {
@@ -285,7 +288,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				#if USETABLEEVENTS
                 DoBeforeOpen();
                 #endif
-                InternalOpen();
+                try
+                {
+                    InternalOpen();
+                }
+                catch
+                {
+                    CloseAfterFailedOpen();
+                    throw;
+                }
                 _active = true;
                 #if USETABLEEVENTS
                 DoAfterOpen();
@@ -293,7 +304,34 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
             }
         }
         
+        // The cursor stays inactive, so the Close or Dispose a caller makes next does not run the teardown a second time. The
+        // open's error is the one the caller gets: a failure here is logged where the cursor has a program to reach the server
+        // log through, and is otherwise dropped, as is a failure to log it.
+        private void CloseAfterFailedOpen()
+        {
+            try
+            {
+                InternalClose();
+            }
+            catch (Exception closeError)
+            {
+                if (_program != null)
+                {
+                    try
+                    {
+                        _program.ServerProcess.ServerSession.Server.LogError(closeError);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
+        
         // Close
+        /// <summary>Releases what InternalOpen took.</summary>
+        /// <remarks>Also called after an InternalOpen that threw, over a cursor that may be only partly open: test each field
+        /// before releasing it, and set it to null afterwards.</remarks>
         protected abstract void InternalClose();
         public void Close()
         {

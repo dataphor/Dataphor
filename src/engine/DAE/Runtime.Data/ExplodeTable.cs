@@ -59,39 +59,59 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		
 		protected void PushSourceTable(IRow currentRow)
 		{
+			// What the cursor stacks have not taken is released in the finally blocks below - an empty cursor and its parent row,
+			// or whatever was taken before a failure, which InternalClose would never see because it only pops the stacks.
 			if (currentRow == null)
 			{
 				// Open the root expression, if it is not empty, save it on the cursor stack
-				_rootTable = (ITable)Node.Nodes[1].Execute(Program);
-				if (!_rootTable.IsEmpty())
-					_sourceTables.Push(_rootTable);
-				else
-					_rootTable.Dispose();
+				ITable rootTable = (ITable)Node.Nodes[1].Execute(Program);
+				try
+				{
+					if (!rootTable.IsEmpty())
+					{
+						_sourceTables.Push(rootTable);
+						_rootTable = rootTable;
+						rootTable = null;
+					}
+				}
+				finally
+				{
+					if (rootTable != null)
+						rootTable.Dispose();
+				}
 			}
 			else
 			{
 				// Otherwise, use the given row to build a parent row and open a new cursor for the child expression with that row to parameterize it
 				IRow parentRow = NewParentRow(currentRow);
-				Program.Stack.Push(parentRow);
+				ITable table = null;
 				try
 				{
-					ITable table = (ITable)Node.Nodes[2].Execute(Program);
-					
-					// If it is not empty, save it on the cursor stack, and save the parent row on the parent row stack
-					if (!table.IsEmpty())
+					Program.Stack.Push(parentRow);
+					try
 					{
-						_sourceTables.Push(table);
-						_parentRows.Push(parentRow);
+						table = (ITable)Node.Nodes[2].Execute(Program);
+
+						// If it is not empty, save it on the cursor stack, and save the parent row on the parent row stack
+						if (!table.IsEmpty())
+						{
+							_sourceTables.Push(table);
+							table = null;
+							_parentRows.Push(parentRow);
+							parentRow = null;
+						}
 					}
-					else
+					finally
 					{
-						table.Dispose();
-						parentRow.Dispose();
+						Program.Stack.Pop();
 					}
 				}
 				finally
 				{
-					Program.Stack.Pop();
+					if (table != null)
+						table.Dispose();
+					if (parentRow != null)
+						parentRow.Dispose();
 				}
 			}
 		}
@@ -151,8 +171,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		
 		protected override void InternalClose()
 		{
-			while (_sourceTables.Count > 0)
-				PopSourceTable();
+			if (_sourceTables != null)
+				while (_sourceTables.Count > 0)
+					PopSourceTable();
 
 			if (_sourceRow != null)
 			{				

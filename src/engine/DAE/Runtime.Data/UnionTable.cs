@@ -36,16 +36,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         {
 			_sourceRow = new Row(Manager, Node.DataType.RowType);
 			_leftTable = (ITable)Node.Nodes[0].Execute(Program);
-			try
-			{
-				_rightTable = (ITable)Node.Nodes[1].Execute(Program);
-			}
-			catch
-			{
-				_leftTable.Dispose();
-				throw;
-			}
-			
+			_rightTable = (ITable)Node.Nodes[1].Execute(Program);
+
 			Schema.TableType tableType = new Schema.TableType();
 			Schema.BaseTableVar tableVar = new Schema.BaseTableVar(Program.Plan.GetNextObjectID(), tableType, Program.TempDevice);
 			Schema.TableVarColumn newColumn;

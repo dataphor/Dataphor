@@ -53,8 +53,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		
 		protected override void InternalClose()
 		{
-			_scan.Dispose();
-			_scan = null;
+			if (_scan != null)
+			{
+				_scan.Dispose();
+				_scan = null;
+			}
 		}
 		
 		protected override void InternalReset()

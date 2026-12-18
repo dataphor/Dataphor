@@ -390,3 +390,4 @@ docs/migration-notes/d4-language/tables-in-memory.md	1c5410f92ffb	An `update` of
 docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` that a table on the
 docs/migration-notes/d4-language/tables-in-memory.md	39ab6c2379b1	An `alter table` that a table on
 docs/migration-notes/d4-language/tables-in-memory.md	89b49fdd2abd	Rolling back an `alter table` on a table
+docs/migration-notes/extensions-engine/value-ownership.md	f871fb877d33	`Alphora.Dataphor.DAE.Runtime.Data.Table.Open` now calls the cursor's `InternalClose` when its

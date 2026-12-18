@@ -12,6 +12,7 @@
 { "script": "Conversions", "status": "pass" },
 { "script": "CreateTableFrom", "status": "pass" },
 { "script": "CursorLibrary", "status": "pass" },
+{ "script": "CursorOpenFailure", "status": "pass" },
 { "script": "Cursors", "status": "pass" },
 { "script": "DAE", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "Hiding object name allowed" },
 { "script": "DML", "status": "pass" },

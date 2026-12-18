@@ -1,0 +1,123 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	A Cursor That Fails To Open
+
+	A cursor that materializes its input - a union, a sort - fills a working buffer while it opens. When an error is
+	raised part-way through that, the rows already in the buffer have to be given back like those of a cursor that opened
+	and was closed. Table.Open does that for every kind of cursor: it closes a cursor whose open threw before the error
+	reaches the caller. Before it did, a union whose right side raised an error kept the left side's rows for the life of
+	the server process, and so did every other cursor that took something before its open failed; a division by zero in a
+	restriction, an operator that raises, a duplicate refused by an unenforced key and a cancelled query are each enough.
+	An explode also holds a parent row and a child cursor in no field while it tests the child for rows, which no close
+	can see, so it gives those back itself; the two explode cases below are for that.
+
+	Diagnostics.StreamCount() is the instrument, read before and after each case. A value has to be stream-backed for the
+	count to see it, and a Binary stored in a column of a memory-device table is not: a union over such a column leaks
+	exactly as much and the count does not move. So each case carries a Binary variable into the rows with add, and every
+	row a cursor holds then holds a stream. Each case also asserts that its error was raised, because a case whose
+	restriction stopped failing would otherwise pass without having tested anything, and the last case is the control: the
+	same union with nothing failing, which holds streams while it is open and gives them all back when it is closed.
+*/
+
+create table CursorOpenFailureLeft in System.Temp { ID : Integer, key { ID } };
+create table CursorOpenFailureRight in System.Temp { ID : Integer, key { ID } };
+create table CursorOpenFailureTree in System.Temp { ID : Integer, ParentID : Integer { nil }, key { ID } };
+insert table { row { 1 ID }, row { 2 ID }, row { 3 ID } } into CursorOpenFailureLeft;
+insert table { row { 0 ID }, row { 11 ID }, row { 12 ID } } into CursorOpenFailureRight;
+insert table { row { 1 ID, nil as Integer ParentID }, row { 2 ID, 1 ParentID }, row { 0 ID, 2 ParentID } } into CursorOpenFailureTree;
+
+// A union whose right side divides by zero at ID 0, after the left side's rows are in the union's buffer.
+begin
+	var LValue : Binary := Binary('qrvM3Q==');
+	var LBefore : Integer := StreamCount();
+	var LRaised : Boolean := false;
+	try
+		var LCursor : cursor(typeof(CursorOpenFailureLeft add { LValue X })) :=
+			cursor((CursorOpenFailureLeft add { LValue X }) union ((CursorOpenFailureRight where (10 div ID) > 0) add { LValue X }));
+		LCursor.Close();
+	except
+		LRaised := true;
+	end;
+	if not LRaised then
+		raise Error('A union whose right side divides by zero opened without an error.');
+	if StreamCount() <> LBefore then
+		raise Error('A union that failed to open left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+// The engine's sort, whose source divides by zero at ID 3, after IDs 1 and 2 are in the sort's buffer.
+begin
+	var LValue : Binary := Binary('qrvM3Q==');
+	var LBefore : Integer := StreamCount();
+	var LRaised : Boolean := false;
+	try
+		var LCursor : cursor(typeof(CursorOpenFailureLeft add { LValue X })) :=
+			cursor(((CursorOpenFailureLeft where (10 div (ID - 3)) > -100) add { LValue X }) order by { ID desc });
+		LCursor.Close();
+	except
+		LRaised := true;
+	end;
+	if not LRaised then
+		raise Error('A sort whose source divides by zero opened without an error.');
+	if StreamCount() <> LBefore then
+		raise Error('A sort that failed to open left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+// An explode whose child expression divides by zero at ID 0 while the first child cursor is tested for rows.
+begin
+	var LValue : Binary := Binary('qrvM3Q==');
+	var LBefore : Integer := StreamCount();
+	var LRaised : Boolean := false;
+	try
+		var LCursor : cursor(typeof((CursorOpenFailureTree add { LValue X }) explode by (10 div ID) > 0 and ParentID = parent.ID where IsNil(ParentID))) :=
+			cursor((CursorOpenFailureTree add { LValue X }) explode by (10 div ID) > 0 and ParentID = parent.ID where IsNil(ParentID));
+		LCursor.Close();
+	except
+		LRaised := true;
+	end;
+	if not LRaised then
+		raise Error('An explode whose child expression divides by zero opened without an error.');
+	if StreamCount() <> LBefore then
+		raise Error('An explode whose child expression failed left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+// An explode whose root expression divides by zero at ID 0 while it is tested for rows.
+begin
+	var LValue : Binary := Binary('qrvM3Q==');
+	var LBefore : Integer := StreamCount();
+	var LRaised : Boolean := false;
+	try
+		var LCursor : cursor(typeof((CursorOpenFailureTree add { LValue X }) explode by ParentID = parent.ID where (10 div ID) > 0)) :=
+			cursor((CursorOpenFailureTree add { LValue X }) explode by ParentID = parent.ID where (10 div ID) > 0);
+		LCursor.Close();
+	except
+		LRaised := true;
+	end;
+	if not LRaised then
+		raise Error('An explode whose root expression divides by zero opened without an error.');
+	if StreamCount() <> LBefore then
+		raise Error('An explode whose root expression failed left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+// The control: the first union over a restriction that raises nothing.
+begin
+	var LValue : Binary := Binary('qrvM3Q==');
+	var LBefore : Integer := StreamCount();
+	var LCursor : cursor(typeof(CursorOpenFailureLeft add { LValue X })) :=
+		cursor((CursorOpenFailureLeft add { LValue X }) union ((CursorOpenFailureRight where ID > 0) add { LValue X }));
+	try
+		if StreamCount() <= LBefore then
+			raise Error('An open union over a stream-backed value holds no stream the count can see.');
+	finally
+		LCursor.Close();
+	end;
+	if StreamCount() <> LBefore then
+		raise Error('A union that opened and closed left ' + ToString(StreamCount() - LBefore) + ' stream(s) behind.');
+end;
+
+drop table CursorOpenFailureTree;
+drop table CursorOpenFailureRight;
+drop table CursorOpenFailureLeft;

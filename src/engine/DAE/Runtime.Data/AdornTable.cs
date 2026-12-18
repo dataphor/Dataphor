@@ -33,15 +33,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         protected override void InternalOpen()
         {
 			_sourceTable = (ITable)Node.Nodes[0].Execute(Program);
-			try
-			{
-				_sourceRow = new Row(Manager, _sourceTable.DataType.RowType);
-			}
-			catch
-			{
-				_sourceTable.Dispose();
-				throw;
-			}
+			_sourceRow = new Row(Manager, _sourceTable.DataType.RowType);
 			_bOF = true;
         }
         

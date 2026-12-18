@@ -39,27 +39,18 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         protected override void InternalOpen()
         {
 			_sourceTable = (ITable)Node.Nodes[0].Execute(Program);
-			try
-			{
-				_compareRow = new Row(Manager, new Schema.RowType(Node.Order.Columns));
-				_lastCompareRow = new Row(Manager, _compareRow.DataType);
-				_hasLastCompareRow = false;
-				object objectValue = Node.Nodes[1].Execute(Program);
-				#if NILPROPOGATION
-				_sourceCount = objectValue == null ? 0 : (int)objectValue;
-				#else
-				if (objectValue == null)
-					throw new RuntimeException(RuntimeException.Codes.NilEncountered, Node);
-				FSourceCount = (int)objectValue;
-				#endif
-				_sourceCounter = 0;
-			}
-			catch
-			{
-				_sourceTable.Dispose();
-				_sourceTable = null;
-				throw;
-			}
+			_compareRow = new Row(Manager, new Schema.RowType(Node.Order.Columns));
+			_lastCompareRow = new Row(Manager, _compareRow.DataType);
+			_hasLastCompareRow = false;
+			object objectValue = Node.Nodes[1].Execute(Program);
+			#if NILPROPOGATION
+			_sourceCount = objectValue == null ? 0 : (int)objectValue;
+			#else
+			if (objectValue == null)
+				throw new RuntimeException(RuntimeException.Codes.NilEncountered, Node);
+			FSourceCount = (int)objectValue;
+			#endif
+			_sourceCounter = 0;
         }
         
         protected override void InternalClose()

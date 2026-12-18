@@ -214,8 +214,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				_sourceRow.Dispose();
                 _sourceRow = null;
 			}
+
+			if (_map != null)
+			{
+				_map.Drop(Manager);
+				_map = null;
+			}
         }
-        
+
         protected override void InternalReset()
         {
             _sourceTable.Reset();
