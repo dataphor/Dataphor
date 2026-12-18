@@ -201,6 +201,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			Tree.RowsMoved(Node, entryNumber, Node.EntryCount - 2, Node, 1);
 		}
 		
+		public void UpdateKey(NativeRow key, int entryNumber)
+		{
+			Tree.DisposeKey(Manager, DataNode.Keys[entryNumber]);
+			DataNode.Keys[entryNumber] = key;
+		}
+		
 		public void UpdateData(NativeRow data, int entryNumber)
 		{
 			Tree.DisposeData(Manager, DataNode.Rows[entryNumber]);
@@ -215,12 +221,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public void DeleteData(int entryNumber)
 		{
 			Tree.DisposeData(Manager, DataNode.Rows[entryNumber]);
+			RemoveData(entryNumber);
+		}
+		
+		/// <summary>Removes the entry at the given index and returns its data, which is not disposed: it is being moved to another key.</summary>
+		public NativeRow RemoveData(int entryNumber)
+		{
+			NativeRow data = DataNode.Rows[entryNumber];
 			Tree.DisposeKey(Manager, DataNode.Keys[entryNumber]);
 			
 			DataNode.Delete(entryNumber);
 			
 			Tree.RowDeleted(Node, entryNumber);
 			Tree.RowsMoved(Node, entryNumber + 1, Node.EntryCount, Node, -1);
+			return data;
 		}
 		
 		public void DeleteRouting(int entryNumber)
@@ -496,7 +510,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			Update(manager, oldKey, newKey, null);
 		}
 		
-		/// <summary>Updates the entry given by AOldKey to the entry given by ANewKey and ANewData.  If AOldKey == ANewKey, the data for the entry is updated in place, otherwise it is moved to the location given by ANewKey.</summary>
+		/// <summary>Updates the entry given by AOldKey to the entry given by ANewKey and ANewData.  If AOldKey == ANewKey, the entry is updated in place, otherwise it is moved to the location given by ANewKey.</summary>
 		public override void Update(IValueManager manager, NativeRow oldKey, NativeRow newKey, NativeRow newData)
 		{
 			int entryNumber;
@@ -508,24 +522,28 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 					
 				if (Compare(manager, KeyRowType, oldKey, KeyRowType, newKey) == 0)
 				{
+					// Two keys that compare equal need not hold the same values - a sort may ignore case - so the new key is
+					// stored as well as the new data. A caller changing only the data passes its old key as both.
+					if (newKey != oldKey)
+						rowTreeSearchPath.DataNode.UpdateKey(newKey, entryNumber);
 					if (newData != null)
 						rowTreeSearchPath.DataNode.UpdateData(newData, entryNumber);
 				}
 				else
 				{
+					// Asked before the old entry is removed, so that a refused update leaves the tree as it found it. The find
+					// below would answer the same question without a second descent for the new key, but by then the old entry
+					// is gone and its data may be disposed, so there is nothing left to put back: the row is lost.
+					if (ContainsKey(manager, newKey))
+						throw new IndexException(IndexException.Codes.DuplicateKey);
+
 					if (newData == null)
-					{
-						newData = rowTreeSearchPath.DataNode.DataNode.Rows[entryNumber];
-						rowTreeSearchPath.DataNode.DataNode.Delete(entryNumber); // Don't dispose here this is a move
-					}
+						newData = rowTreeSearchPath.DataNode.RemoveData(entryNumber); // Don't dispose here this is a move
 					else
 						InternalDelete(manager, rowTreeSearchPath, entryNumber); // Dispose here this is not a move
 
 					rowTreeSearchPath.Dispose();
-					result = FindKey(manager, KeyRowType, newKey, rowTreeSearchPath, out entryNumber);
-					if (result)
-						throw new IndexException(IndexException.Codes.DuplicateKey);
-						
+					FindKey(manager, KeyRowType, newKey, rowTreeSearchPath, out entryNumber);
 					InternalInsert(manager, rowTreeSearchPath, entryNumber, newKey, newData);
 				}
 			}
@@ -563,6 +581,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		public bool FindKey(IValueManager manager, Schema.IRowType keyRowType, NativeRow key, RowTreeSearchPath rowTreeSearchPath, out int entryNumber)
 		{
 			return new RowTreeNode(manager, this, Root, LockMode.Shared).FindKey(keyRowType, key, rowTreeSearchPath, out entryNumber);
+		}
+		
+		/// <summary>Whether the tree holds an entry for the given key.</summary>
+		public bool ContainsKey(IValueManager manager, NativeRow key)
+		{
+			using (RowTreeSearchPath rowTreeSearchPath = new RowTreeSearchPath())
+			{
+				int entryNumber;
+				return FindKey(manager, KeyRowType, key, rowTreeSearchPath, out entryNumber);
+			}
 		}
 		
 		public int Compare(IValueManager manager, Schema.IRowType indexKeyRowType, NativeRow indexKey, Schema.IRowType compareKeyRowType, NativeRow compareKey)

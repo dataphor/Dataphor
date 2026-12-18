@@ -37,4 +37,6 @@ The claim a plain scan makes stays a *key* order for that second reason. D4 leav
 
 `NativeTable` serializes access to its trees with a reader-writer lock, held for one call and never between calls, so a cursor left open never blocks a writer. Insert, update, delete, truncate and drop hold it for writing; `HasRow` and every call on a scan hold it for reading. A scan keeps its position valid through the trees' row-moved and row-deleted events, which run on the writer's thread inside the write lock. Every table has one, including the private buffers, whose lock is never contended.
 
+An update refused for a duplicate key changes nothing in any of the table's trees: every tree is asked whether it holds the new key before any is written, because which tree refuses depends on the declaration (K63). That covers a duplicate key only; a write that fails part-way for another reason, such as a sort operator that raises, can still leave the trees disagreeing.
+
 That lock serializes statements and not transactions. The device keeps no transaction log of its own - the code for one is behind `USEMEMORYDEVICETRANSACTIONS` and is not compiled - so a transaction on a memory table is not isolated from another session's: what one session writes inside one, another sees at once.

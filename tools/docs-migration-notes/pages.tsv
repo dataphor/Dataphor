@@ -385,3 +385,5 @@ docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuil
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	512d4a386ba1	A SQL Server device now says which `geography`,
 docs/migration-notes/d4-language/what-an-error-carries.md	02ac26e30e37	An error's *details* - the text a client's
+docs/migration-notes/d4-language/tables-in-memory.md	2cb0cf7df8df	An `update` that a table on the in-memory
+docs/migration-notes/d4-language/tables-in-memory.md	a39506742012	An `update` of a table on the in-memory

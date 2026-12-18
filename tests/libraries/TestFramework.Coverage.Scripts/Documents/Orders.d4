@@ -203,6 +203,105 @@ CheckErrorCode('insert table { row { 1 A, 2 B } } into TestUnenforcedSessionKey;
 
 drop table TestUnenforcedSessionKey;
 
+// The three blocks below are the reproduction of bug-a-refused-update-loses-the-row-it-was-moving. An update that moves a row
+// onto a key another row already holds is refused by the same trees, under the same code, and used to take the row it was
+// moving with it: the tree removed the old entry before it looked for the new key, so the refusal an application may catch
+// and continue from left the table a row short. What each block asserts is that a refused update leaves the table as it was.
+//
+// One tree first, which is the loss itself.
+create table TestUnenforcedUpdateRefused in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 A, 10 B }, row { 2 A, 20 B } } into TestUnenforcedUpdateRefused;
+CheckErrorCode('update TestUnenforcedUpdateRefused set { A := 1 } where B = 20;', 104241);
+CheckCount('TestUnenforcedUpdateRefused', 2);
+CheckCount('TestUnenforcedUpdateRefused where A = 2', 1);
+
+drop table TestUnenforcedUpdateRefused;
+
+// A declared order beside it gives the table a second tree, keyed on { B, A }, which is written before the clustered one. The
+// clustered tree is the one that refuses, so by then the second tree had been moved and a read in its order gave (1,20) - a
+// row that was never in the table. The read is a cursor rather than a CheckCount because Count's argument grammar does not
+// accept an order by clause.
+create table TestUnenforcedUpdateTrees in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" }, order { B } };
+
+insert table { row { 1 A, 10 B }, row { 2 A, 20 B } } into TestUnenforcedUpdateTrees;
+CheckErrorCode('update TestUnenforcedUpdateTrees set { A := 1 } where B = 20;', 104241);
+begin
+	var LRows : String := '';
+	var LCursor : cursor(typeof(TestUnenforcedUpdateTrees)) := cursor(TestUnenforcedUpdateTrees order by { B, A });
+	try
+		while LCursor.Next() do
+			LRows := LRows + '(' + LCursor.Select().A.ToString() + ',' + LCursor.Select().B.ToString() + ')';
+	finally
+		LCursor.Close();
+	end;
+	if LRows <> '(1,10)(2,20)' then
+		raise Error('TestUnenforcedUpdateTrees order by { B, A } gave ' + LRows + ', not (1,10)(2,20).');
+end;
+
+drop table TestUnenforcedUpdateTrees;
+
+// The same two trees with the tag that makes { B, A } the clustered one, which leaves the tree keyed on { A } - the one that
+// refuses - as the first tree written rather than the last. Which tree refuses depends on the declaration, so writing the
+// trees in some other sequence is not a fix, and this is the block that fails for a change that tries it. The count is served
+// by the tree that refused; the ordered read is the control, served by the tree that did not.
+create table TestUnenforcedUpdateClustered in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" }, order { B } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 10 B }, row { 2 A, 20 B } } into TestUnenforcedUpdateClustered;
+CheckErrorCode('update TestUnenforcedUpdateClustered set { A := 1 } where B = 20;', 104241);
+CheckCount('TestUnenforcedUpdateClustered where A = 2', 1);
+begin
+	var LRows : String := '';
+	var LCursor : cursor(typeof(TestUnenforcedUpdateClustered)) := cursor(TestUnenforcedUpdateClustered order by { B, A });
+	try
+		while LCursor.Next() do
+			LRows := LRows + '(' + LCursor.Select().A.ToString() + ',' + LCursor.Select().B.ToString() + ')';
+	finally
+		LCursor.Close();
+	end;
+	if LRows <> '(1,10)(2,20)' then
+		raise Error('TestUnenforcedUpdateClustered order by { B, A } gave ' + LRows + ', not (1,10)(2,20).');
+end;
+
+drop table TestUnenforcedUpdateClustered;
+
+// Two more defects of the same update, found beside that one and needing no unenforced key. The first: a value changed to one
+// its sort treats as the same - here by case alone, under CompareText - left the index holding the old key, so a read in that
+// order went on giving the old value. Where the table's rows are kept in that order the change was lost from every read of it
+// that needs the rows themselves. N is what makes this one such a read: without a column outside both indexes it is answered
+// from the one keyed on { ID }, which did hold the new value, and the block would pass with the defect in place.
+create table TestUpdateWithinTie in System.Temp { ID : Byte, Name : String, N : Byte, key { ID }, order { Name sort CompareText(left.value, right.value) } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 ID, 'abc' Name, 0 N }, row { 2 ID, 'def' Name, 0 N } } into TestUpdateWithinTie;
+update TestUpdateWithinTie set { Name := 'ABC' } where ID = 1;
+CheckCount('TestUpdateWithinTie where Name = "ABC"', 1);
+
+drop table TestUpdateWithinTie;
+
+// The second: where every column of the table is in its key, the moved row has no data to replace and took a path that did not
+// tell an open cursor the rows after it had shifted, so the cursor stepped over one of them. Row 3 is the one it missed.
+create table TestUpdateUnderCursor in System.Temp { A : Byte, B : Byte, key { A, B } };
+
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B }, row { 3 A, 3 B }, row { 4 A, 4 B } } into TestUpdateUnderCursor;
+begin
+	var LRows : String := '';
+	var LCursor : cursor(typeof(TestUpdateUnderCursor)) := cursor(TestUpdateUnderCursor order by { A, B } capabilities { navigable, backwardsnavigable, searchable } type dynamic);
+	try
+		while LCursor.Next() do
+		begin
+			LRows := LRows + LCursor.Select().A.ToString();
+			if LCursor.Select().A = 2 then
+				update TestUpdateUnderCursor set { A := 9 } where A = 1;
+		end;
+	finally
+		LCursor.Close();
+	end;
+	if LRows <> '12349' then
+		raise Error('TestUpdateUnderCursor gave the rows in the sequence ' + LRows + ', not 12349.');
+end;
+
+drop table TestUpdateUnderCursor;
+
 // The other half of the same report, which is the one case of it that needs no table at all: a private buffer, which a
 // table literal materializes into as much as a sort does, has a generated name nothing can look up, so the message names
 // what could not be told apart and nothing else. The two rows of this literal are identical, so the key the compiler gives

@@ -583,11 +583,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			IRow key = GetIndexData(manager, ClusteredIndex.KeyRowType, new IRow[]{row});
 			try
 			{
-				using (RowTreeSearchPath searchPath = new RowTreeSearchPath())
-				{
-					int entryNumber;
-					return ClusteredIndex.FindKey(manager, ClusteredIndex.KeyRowType, (NativeRow)key.AsNative, searchPath, out entryNumber);
-				}
+				return ClusteredIndex.ContainsKey(manager, (NativeRow)key.AsNative);
 			}
 			finally
 			{
@@ -611,13 +607,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// <summary>Moves an entry of the given tree of this table from one key to another, reporting a key the tree already holds.</summary>
 		/// <remarks>
 		/// Only the forms that move the entry to a different key come through here. <see cref="NativeRowTree.Update"/> compares
-		/// the two keys first and updates the data in place where they are equal, so the calls below that pass the old key as the
+		/// the two keys first and updates the entry in place where they are equal, so the calls below that pass the old key as the
 		/// new one cannot reach its duplicate check and are left calling the tree directly.
 		/// </remarks>
-		// NOTE: the refusal this reports arrives after the entry has already been removed - NativeRowTree.Update deletes the old
-		// entry before it looks for the new key - so the row the statement was moving is gone from the table, and the device has
-		// no undo entry for an operation that threw. Measured 2026-12-18 and filed as
-		// bug-a-refused-update-loses-the-row-it-was-moving; read that before changing anything here.
 		private void IndexUpdate(IValueManager manager, NativeRowTree index, NativeRow oldKey, NativeRow newKey, NativeRow newData)
 		{
 			try
@@ -627,6 +619,63 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			catch (IndexException exception) when (exception.Code == (int)IndexException.Codes.DuplicateKey)
 			{
 				throw DuplicateKeyError(index, exception);
+			}
+		}
+		
+		/// <summary>Whether an update to the given row writes to any tree of this table besides the clustered one.</summary>
+		/// <remarks>A clustered key that changes is written to every non-clustered tree, being the data those trees hold.</remarks>
+		private bool IsNonClusteredIndexWritten(IRow newRow, bool isClusteredIndexKeyAffected)
+		{
+			foreach (NativeRowTree tree in NonClusteredIndexes)
+				if (isClusteredIndexKeyAffected || GetIsIndexAffected(tree.KeyRowType, newRow))
+					return true;
+			return false;
+		}
+		
+		/// <summary>Raises for the first tree of this table that already holds the key an update would move its entry to.</summary>
+		/// <remarks>
+		/// Every tree is asked before any is written, because which of them refuses depends on what the table declares: the trees
+		/// are written one at a time, and one that refused after another had been written would leave the table's orders
+		/// disagreeing about the rows it holds. The device has no undo entry for an update that threw, so nothing above this
+		/// would put the written trees back.
+		/// </remarks>
+		// NOTE: this holds the trees together against a duplicate key only. An update that fails part-way through for another
+		// reason - a key's sort operator raising from D4, memory running out - still leaves the trees written before it changed,
+		// and can lose the entry the failing tree was moving. If a library ever declares a sort that can raise, find every
+		// position the update needs before writing to any tree.
+		private void CheckUpdatedKeys(IValueManager manager, IRow newRow, Row oldClusteredKey, Row oldClusteredData)
+		{
+			foreach (NativeRowTree tree in NonClusteredIndexes)
+				CheckUpdatedKey(manager, tree, newRow, oldClusteredKey, oldClusteredData);
+			CheckUpdatedKey(manager, ClusteredIndex, newRow, oldClusteredKey, oldClusteredData);
+		}
+		
+		private void CheckUpdatedKey(IValueManager manager, NativeRowTree tree, IRow newRow, Row oldClusteredKey, Row oldClusteredData)
+		{
+			if (!GetIsIndexAffected(tree.KeyRowType, newRow))
+				return;
+
+			Row oldKey = GetIndexData(manager, tree.KeyRowType, new IRow[]{oldClusteredKey, oldClusteredData});
+			try
+			{
+				Row newKey = GetIndexData(manager, tree.KeyRowType, new IRow[]{newRow, oldClusteredKey, oldClusteredData});
+				try
+				{
+					if
+					(
+						(tree.Compare(manager, tree.KeyRowType, (NativeRow)oldKey.AsNative, tree.KeyRowType, (NativeRow)newKey.AsNative) != 0)
+							&& tree.ContainsKey(manager, (NativeRow)newKey.AsNative)
+					)
+						throw DuplicateKeyError(tree, new IndexException(IndexException.Codes.DuplicateKey));
+				}
+				finally
+				{
+					newKey.Dispose();
+				}
+			}
+			finally
+			{
+				oldKey.Dispose();
 			}
 		}
 		
@@ -654,6 +703,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 						Row oldClusteredData = new Row(manager, ClusteredIndex.DataRowType, searchPath.DataNode.DataNode.Rows[entryNumber]);
 						try
 						{
+							// Where the clustered tree is the only one written, its own check is all the atomicity there is to have
+							if (IsNonClusteredIndexWritten(newRow, isClusteredIndexKeyAffected))
+								CheckUpdatedKeys(manager, newRow, oldClusteredKey, oldClusteredData);
+
+							// The clustered tree is written last, after this loop: oldClusteredData is its own entry, and every
+							// other tree's keys are built from it.
 							bool isIndexAffected;
 							foreach (NativeRowTree tree in NonClusteredIndexes)
 							{
