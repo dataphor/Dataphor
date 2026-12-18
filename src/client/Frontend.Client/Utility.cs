@@ -42,26 +42,26 @@ namespace Alphora.Dataphor.Frontend.Client
 					enlistWithATID = source.DataView.ApplicationTransactionServer.ApplicationTransactionID;
 
 				DAE.IServerProcess process = session.DataSession.ServerSession.StartProcess(new DAE.ProcessInfo(session.DataSession.ServerSession.SessionInfo));
-				try
-				{
-					if (enlistWithATID != Guid.Empty)
-						process.JoinApplicationTransaction(enlistWithATID, false);
-
-					// Prepare arguments
-					DAE.Runtime.DataParams paramsValue = new DAE.Runtime.DataParams();
-					foreach (DAE.Schema.Column column in fromRow.DataType.Columns)
+				ExceptionUtility.RunThenCleanup
+				(
+					() =>
 					{
-						paramsValue.Add(new DAE.Runtime.DataParam("AFromRow." + column.Name, column.DataType, DAE.Language.Modifier.In, fromRow[column.Name]));
-						paramsValue.Add(new DAE.Runtime.DataParam("AToRow." + column.Name, column.DataType, DAE.Language.Modifier.In, toRow[column.Name]));
-					}
-					paramsValue.Add(new DAE.Runtime.DataParam("AAbove", source.DataView.Process.DataTypes.SystemBoolean, DAE.Language.Modifier.In, above));
+						if (enlistWithATID != Guid.Empty)
+							process.JoinApplicationTransaction(enlistWithATID, false);
 
-					session.ExecuteScript(process, script, paramsValue);
-				}
-				finally
-				{
-					session.DataSession.ServerSession.StopProcess(process);
-				}
+						// Prepare arguments
+						DAE.Runtime.DataParams paramsValue = new DAE.Runtime.DataParams();
+						foreach (DAE.Schema.Column column in fromRow.DataType.Columns)
+						{
+							paramsValue.Add(new DAE.Runtime.DataParam("AFromRow." + column.Name, column.DataType, DAE.Language.Modifier.In, fromRow[column.Name]));
+							paramsValue.Add(new DAE.Runtime.DataParam("AToRow." + column.Name, column.DataType, DAE.Language.Modifier.In, toRow[column.Name]));
+						}
+						paramsValue.Add(new DAE.Runtime.DataParam("AAbove", source.DataView.Process.DataTypes.SystemBoolean, DAE.Language.Modifier.In, above));
+
+						session.ExecuteScript(process, script, paramsValue);
+					},
+					() => session.DataSession.ServerSession.StopProcess(process)
+				);
 
 				source.DataView.Refresh();
 			}

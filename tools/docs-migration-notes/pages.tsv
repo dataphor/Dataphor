@@ -238,7 +238,7 @@ docs/migration-notes/extensions-platform.md	58affc6d7504	The Dataphor assemblies
 docs/migration-notes/extensions-platform.md	b4bb0dc2ecd3	Third-party components used by an extension need versions
 docs/migration-notes/extensions-platform.md	71597e5c379f	`PathUtility.GetInstallationDirectory()` returns the folder one level above the
 docs/migration-notes/extensions-platform.md	5d416e6530bf	`PathUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor.Windows`) gained the overload
-docs/migration-notes/extensions-platform.md	872b33e29c7f	`ExceptionUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor`) gained
+docs/migration-notes/extensions-platform.md	eba56379cc24	`ExceptionUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor`) gained
 docs/migration-notes/extensions-platform.md	80053c33604c	.NET APIs that no longer exist or throw
 docs/migration-notes/extensions-platform.md	f1bb641d1c9c	Code that reaches through a Dataphor connection to
 docs/migration-notes/extensions-platform.md	2256298e8bd3	Dataphor references Newtonsoft.Json 13 instead of 9 (the

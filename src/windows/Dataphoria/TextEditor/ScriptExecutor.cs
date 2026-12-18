@@ -108,14 +108,11 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 			try
 			{
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					process.Execute("StopProcess(" + processID + ")", null);
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
+				ExceptionUtility.RunThenCleanup
+				(
+					() => process.Execute("StopProcess(" + processID + ")", null),
+					() => session.StopProcess(process)
+				);
 			}
 			catch
 			{

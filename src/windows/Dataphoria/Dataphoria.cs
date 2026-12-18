@@ -426,34 +426,62 @@ namespace Alphora.Dataphor.Dataphoria
 								EnsureScratchPad();
 								_explorer.Focus();
 							}
-							catch
+							catch (Exception failure)
 							{
-								_serverNode = null;
-								_explorer.Nodes.Clear();
+								ExceptionUtility.CleanupAfterFailure
+								(
+									failure,
+									() =>
+									{
+										_serverNode = null;
+										_explorer.Nodes.Clear();
+									}
+								);
 								throw;
 							}
 						}
-						catch
+						catch (Exception failure)
 						{
-							_frontendSession.Dispose();
-							_frontendSession = null;
+							ExceptionUtility.CleanupAfterFailure
+							(
+								failure,
+								() =>
+								{
+									_frontendSession.Dispose();
+									_frontendSession = null;
+								}
+							);
 							throw;
 						}
 					}
-					catch
+					catch (Exception failure)
 					{
-						if (_utilityProcess != null)
-						{
-							_dataSession.ServerSession.StopProcess(_utilityProcess);
-							_utilityProcess = null;
-						}
+						ExceptionUtility.CleanupAfterFailure
+						(
+							failure,
+							() =>
+							{
+								if (_utilityProcess != null)
+								{
+									_dataSession.ServerSession.StopProcess(_utilityProcess);
+									_utilityProcess = null;
+								}
+							}
+						);
 						throw;
 					}
 				}
-				catch
-				{						
-					_dataSession.Dispose();
-					_dataSession = null;						
+				catch (Exception failure)
+				{
+					ExceptionUtility.CleanupAfterFailure
+					(
+						failure,
+						() =>
+						{
+							_dataSession.Dispose();
+							_dataSession = null;
+						}
+					);
 					throw;
 				}
 			}
@@ -478,21 +506,27 @@ namespace Alphora.Dataphor.Dataphoria
 			{
 				if (_dataSession != null)
 				{
-					try
-					{
-						Text = Strings.DataphoriaTitle;
-						FConnectToolStripMenuItem.Visible = true;
-						FDisconnectToolStripMenuItem.Visible = false;						
-						_dockContentExplorer.Hide();
+					// Every step runs whatever the ones before it did, and the first failure is the one raised, with each later
+					// one attached to it: a nest of finally blocks would raise the last.
+					CleanupErrors errors = new CleanupErrors();
+					errors.Run
+					(
+						() =>
+						{
+							Text = Strings.DataphoriaTitle;
+							FConnectToolStripMenuItem.Visible = true;
+							FDisconnectToolStripMenuItem.Visible = false;						
+							_dockContentExplorer.Hide();
 
-						_explorer.Nodes.Clear();
-						_serverNode = null;
-						
-						OnDisconnected(EventArgs.Empty);
-					}
-					finally
-					{
-						try
+							_explorer.Nodes.Clear();
+							_serverNode = null;
+							
+							OnDisconnected(EventArgs.Empty);
+						}
+					);
+					errors.Run
+					(
+						() =>
 						{
 							if (_utilityProcess != null)
 							{
@@ -500,39 +534,37 @@ namespace Alphora.Dataphor.Dataphoria
 								_utilityProcess = null;
 							}
 						}
-						finally
+					);
+					errors.Run
+					(
+						() =>
 						{
-							try
+							if (_frontendSession != null)
 							{
-								if (_frontendSession != null)
-								{
-									_frontendSession.Dispose();	// Will dispose the connection
-									_frontendSession = null;
-								}
+								_frontendSession.Dispose();	// Will dispose the connection
+								_frontendSession = null;
 							}
-							finally
-							{
-								try
-								{
-									if (_dataSession != null)
-									{
-										DataSession dataSession = _dataSession;
-										_dataSession = null;
-										dataSession.Dispose(); // Set the DataSession null before the close to ensure the Dataphoria appears disconnected and cleanup executes properly.
-									}
-								}
-								finally
-								{
-									// The debug items the debugger's own state drives were brought up to date by the clear-state the
-									// Disconnected event ran, but that runs while the session is still open, so the four gated on
-									// IsConnected alone were left enabled on a disconnected shell (measured). Here the session is gone,
-									// so this is the first point at which asking again gives the right answer - and it is a finally of its
-									// own because a shell whose connection failed to close is still a shell with no connection.
-									UpdateDebugItems();
-								}
-							}							
 						}
-					}
+					);
+					errors.Run
+					(
+						() =>
+						{
+							if (_dataSession != null)
+							{
+								DataSession dataSession = _dataSession;
+								_dataSession = null;
+								dataSession.Dispose(); // Set the DataSession null before the close to ensure the Dataphoria appears disconnected and cleanup executes properly.
+							}
+						}
+					);
+					// The debug items the debugger's own state drives were brought up to date by the clear-state the
+					// Disconnected event ran, but that runs while the session is still open, so the four gated on
+					// IsConnected alone were left enabled on a disconnected shell (measured). Here the session is gone,
+					// so this is the first point at which asking again gives the right answer - and it is a step of its
+					// own because a shell whose connection failed to close is still a shell with no connection.
+					errors.Run(UpdateDebugItems);
+					errors.ThrowIfAny();
 				}
 			}
 		}

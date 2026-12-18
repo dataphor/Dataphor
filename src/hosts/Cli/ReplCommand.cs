@@ -62,32 +62,44 @@ namespace Alphora.Dataphor.Cli
 			TextWriter error = parseResult.InvocationConfiguration.Error;
 			try
 			{
-				using (ConnectedSession session = connection.Connect(parseResult))
-				{
-					IServerProcess process = session.Session.StartProcess(new ProcessInfo(session.Session.SessionInfo));
-					try
-					{
-						Repl repl =
-							new Repl
-							(
-								LineSource.New(outputWriter),
-								process,
-								outputWriter,
-								error,
-								parseResult.GetValue(output),
-								connection.Where(parseResult)
-							);
-						return repl.Run();
-					}
-					finally
-					{
-						// Said before the process goes: stopping it rolls the transaction back, and an operator who
-						// left one open has to know that the work in it is gone.
-						if (process.InTransaction)
-							error.WriteLine("A transaction is still open; leaving rolls it back.");
-						session.Session.StopProcess(process);
-					}
-				}
+				// The session's teardown is a cleanup of the same nest as the stop, so it is not a using: a using's teardown that
+				// failed would replace the error before it.
+				ConnectedSession session = connection.Connect(parseResult);
+				return
+					ExceptionUtility.RunThenCleanup
+					(
+						() =>
+						{
+							IServerProcess process = session.Session.StartProcess(new ProcessInfo(session.Session.SessionInfo));
+							return
+								ExceptionUtility.RunThenCleanup
+								(
+									() =>
+									{
+										Repl repl =
+											new Repl
+											(
+												LineSource.New(outputWriter),
+												process,
+												outputWriter,
+												error,
+												parseResult.GetValue(output),
+												connection.Where(parseResult)
+											);
+										return repl.Run();
+									},
+									() =>
+									{
+										// Said before the process goes: stopping it rolls the transaction back, and an operator who
+										// left one open has to know that the work in it is gone.
+										if (process.InTransaction)
+											error.WriteLine("A transaction is still open; leaving rolls it back.");
+										session.Session.StopProcess(process);
+									}
+								);
+						},
+						session.Dispose
+					);
 			}
 			catch (Exception exception)
 			{

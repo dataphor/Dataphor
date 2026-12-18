@@ -412,14 +412,11 @@ namespace Alphora.Dataphor.Frontend.Client
 			{
 				// Stop the current process
 				IServerProcess process = _serverSession.StartProcess(new ProcessInfo(_serverSession.SessionInfo));
-				try
-				{
-					process.Execute("StopProcess(" + ((int)state).ToString() + ")", null);
-				}
-				finally
-				{
-					_serverSession.StopProcess(process);
-				}
+				ExceptionUtility.RunThenCleanup
+				(
+					() => process.Execute("StopProcess(" + ((int)state).ToString() + ")", null),
+					() => _serverSession.StopProcess(process)
+				);
 			}
 			catch
 			{

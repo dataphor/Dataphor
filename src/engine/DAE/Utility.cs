@@ -14,31 +14,33 @@ namespace Alphora.Dataphor.DAE
 		/// <summary> Executes a D4 script. </summary>
 		public static void ExecuteScript(string script, IServer server, SessionInfo sessionInfo) 
 		{
+			// An engine's log receives a cleanup failure that follows the script's error; any other server keeps only the attachment.
+			Action<Exception> reportCleanupFailure = server is Server.Engine engine ? engine.LogError : (Action<Exception>)null;
 			IServerSession session = server.Connect(sessionInfo);
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(sessionInfo));
-				try
+			ExceptionUtility.RunThenCleanup
+			(
+				() =>
 				{
-					IServerScript localScript = process.PrepareScript(script);
-					try
-					{
-						localScript.Execute(null);
-					}
-					finally
-					{
-						process.UnprepareScript(localScript);
-					}
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				server.Disconnect(session);
-			}
+					IServerProcess process = session.StartProcess(new ProcessInfo(sessionInfo));
+					ExceptionUtility.RunThenCleanup
+					(
+						() =>
+						{
+							IServerScript localScript = process.PrepareScript(script);
+							ExceptionUtility.RunThenCleanup
+							(
+								() => localScript.Execute(null),
+								() => process.UnprepareScript(localScript),
+								reportCleanupFailure
+							);
+						},
+						() => session.StopProcess(process),
+						reportCleanupFailure
+					);
+				},
+				() => server.Disconnect(session),
+				reportCleanupFailure
+			);
 		}
 	}
 

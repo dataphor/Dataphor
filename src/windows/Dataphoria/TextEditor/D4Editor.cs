@@ -314,92 +314,91 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 						DateTime startTime = DateTime.Now;
 						try
 						{
-							IServerScript script;
 							IServerProcess process =
 								DataSession.ServerSession.StartProcess(
 									new ProcessInfo(DataSession.ServerSession.SessionInfo));
-							try
-							{
-								script = process.PrepareScript(GetTextToExecute());
-								try
+							ExceptionUtility.RunThenCleanup
+							(
+								() =>
 								{
-									if (ScriptExecutionUtility.ConvertParserErrors(script.Messages, errors))
-									{
-										foreach (IServerBatch batch in script.Batches)
+									IServerScript script = process.PrepareScript(GetTextToExecute());
+									ExceptionUtility.RunThenCleanup
+									(
+										() =>
 										{
-											if (batch.IsExpression())
+											if (ScriptExecutionUtility.ConvertParserErrors(script.Messages, errors))
 											{
-												IServerExpressionPlan plan = batch.PrepareExpression(null);
-												try
+												foreach (IServerBatch batch in script.Batches)
 												{
-													attemptExecute &=
-														ScriptExecutionUtility.ConvertCompilerErrors(plan.Messages,
-																									 errors);
-													if (attemptExecute)
+													if (batch.IsExpression())
 													{
-														result.AppendFormat
+														IServerExpressionPlan plan = batch.PrepareExpression(null);
+														ExceptionUtility.RunThenCleanup
 														(
-															Strings.PrepareSuccessful,
-															new object[]
+															() =>
 															{
-																plan.PlanStatistics.PrepareTime.ToString(),
-																plan.PlanStatistics.CompileTime.ToString(),
-																plan.PlanStatistics.OptimizeTime.ToString(),
-																plan.PlanStatistics.BindingTime.ToString()
-															}
+																attemptExecute &=
+																	ScriptExecutionUtility.ConvertCompilerErrors(plan.Messages,
+																												 errors);
+																if (attemptExecute)
+																{
+																	result.AppendFormat
+																	(
+																		Strings.PrepareSuccessful,
+																		new object[]
+																		{
+																			plan.PlanStatistics.PrepareTime.ToString(),
+																			plan.PlanStatistics.CompileTime.ToString(),
+																			plan.PlanStatistics.OptimizeTime.ToString(),
+																			plan.PlanStatistics.BindingTime.ToString()
+																		}
+																	);
+																	result.Append("\r\n");
+																}
+															},
+															() => batch.UnprepareExpression(plan)
 														);
-														result.Append("\r\n");
 													}
-												}
-												finally
-												{
-													batch.UnprepareExpression(plan);
-												}
-											}
-											else
-											{
-												IServerStatementPlan plan = batch.PrepareStatement(null);
-												try
-												{
-													attemptExecute &=
-														ScriptExecutionUtility.ConvertCompilerErrors(plan.Messages,
-																									 errors);
-													if (attemptExecute)
+													else
 													{
-														result.AppendFormat
+														IServerStatementPlan plan = batch.PrepareStatement(null);
+														ExceptionUtility.RunThenCleanup
 														(
-															Strings.PrepareSuccessful,
-															new object[]
+															() =>
 															{
-																plan.PlanStatistics.PrepareTime.ToString(),
-																plan.PlanStatistics.CompileTime.ToString(),
-																plan.PlanStatistics.OptimizeTime.ToString(),
-																plan.PlanStatistics.BindingTime.ToString()
-															}
+																attemptExecute &=
+																	ScriptExecutionUtility.ConvertCompilerErrors(plan.Messages,
+																												 errors);
+																if (attemptExecute)
+																{
+																	result.AppendFormat
+																	(
+																		Strings.PrepareSuccessful,
+																		new object[]
+																		{
+																			plan.PlanStatistics.PrepareTime.ToString(),
+																			plan.PlanStatistics.CompileTime.ToString(),
+																			plan.PlanStatistics.OptimizeTime.ToString(),
+																			plan.PlanStatistics.BindingTime.ToString()
+																		}
+																	);
+																	result.Append("\r\n");
+																}
+															},
+															() => batch.UnprepareStatement(plan)
 														);
-														result.Append("\r\n");
 													}
-												}
-												finally
-												{
-													batch.UnprepareStatement(plan);
-												}
-											}
 
-											AppendResultPanel(result.ToString());
-											result.Length = 0;
-										}
-									}
-								}
-								finally
-								{
-									process.UnprepareScript(script);
-								}
-							}
-							finally
-							{
-								DataSession.ServerSession.StopProcess(process);
-							}
+													AppendResultPanel(result.ToString());
+													result.Length = 0;
+												}
+											}
+										},
+										() => process.UnprepareScript(script)
+									);
+								},
+								() => DataSession.ServerSession.StopProcess(process)
+							);
 						}
 						finally
 						{
@@ -664,36 +663,36 @@ namespace Alphora.Dataphor.Dataphoria.TextEditor
 							{
 								var process =
 									DataSession.ServerSession.StartProcess(new ProcessInfo(DataSession.ServerSession.SessionInfo));
-								try
-								{
-									connection.Open(DataSession.Server, DataSession.ServerSession, process);
-									try
+								ExceptionUtility.RunThenCleanup
+								(
+									() =>
 									{
-										switch (exportType)
-										{
-											case ExportType.Data:
-												adapter.Fill(dataSet);
-												dataSet.WriteXml(fileName, XmlWriteMode.IgnoreSchema);
-												break;
-											case ExportType.Schema:
-												adapter.FillSchema(dataSet, SchemaType.Source);
-												dataSet.WriteXmlSchema(fileName);
-												break;
-											default:
-												adapter.Fill(dataSet);
-												dataSet.WriteXml(fileName, XmlWriteMode.WriteSchema);
-												break;
-										}
-									}
-									finally
-									{
-										connection.Close();
-									}
-								}
-								finally
-								{
-									DataSession.ServerSession.StopProcess(process);
-								}
+										connection.Open(DataSession.Server, DataSession.ServerSession, process);
+										ExceptionUtility.RunThenCleanup
+										(
+											() =>
+											{
+												switch (exportType)
+												{
+													case ExportType.Data:
+														adapter.Fill(dataSet);
+														dataSet.WriteXml(fileName, XmlWriteMode.IgnoreSchema);
+														break;
+													case ExportType.Schema:
+														adapter.FillSchema(dataSet, SchemaType.Source);
+														dataSet.WriteXmlSchema(fileName);
+														break;
+													default:
+														adapter.Fill(dataSet);
+														dataSet.WriteXml(fileName, XmlWriteMode.WriteSchema);
+														break;
+												}
+											},
+											() => connection.Close()
+										);
+									},
+									() => DataSession.ServerSession.StopProcess(process)
+								);
 							}
 						}
 					}

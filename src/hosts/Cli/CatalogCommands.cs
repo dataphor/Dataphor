@@ -1178,14 +1178,7 @@ namespace Alphora.Dataphor.Cli
 		private static T OnAProcess<T>(IServerSession session, Func<IServerProcess, T> work)
 		{
 			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				return work(process);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			return ExceptionUtility.RunThenCleanup(() => work(process), () => session.StopProcess(process));
 		}
 
 		/// <summary>Evaluates an expression on a process of its own and reads its value, or answers <paramref name="whereNil"/>.</summary>

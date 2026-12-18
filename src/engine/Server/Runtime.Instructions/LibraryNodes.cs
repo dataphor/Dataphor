@@ -1082,32 +1082,35 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				{
 					SessionInfo sessionInfo = new SessionInfo(loadedLibrary.Owner.ID == Server.SystemUserID ? Server.AdminUserID : loadedLibrary.Owner.ID, "", loadedLibrary.Name);
 					sessionInfo.DefaultUseImplicitTransactions = false;
-					IServerSession session = ((Server)program.ServerProcess.ServerSession.Server).ConnectAs(sessionInfo);
-					try
-					{
-						ServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo)) as ServerProcess;
-						try
+					// The server log receives a cleanup failure that follows the upgrade's error, because the attachment that carries
+					// it does not cross the wire.
+					Server server = (Server)program.ServerProcess.ServerSession.Server;
+					IServerSession session = server.ConnectAs(sessionInfo);
+					ExceptionUtility.RunThenCleanup
+					(
+						() =>
 						{
-							Program localProgram = new Program(process);
-							localProgram.Start(null);
-							try
-							{
-								InternalUpgradeLibrary(localProgram, library.Name, currentVersion, library.Version);
-							}
-							finally
-							{
-								localProgram.Stop(null);
-							}
-						}
-						finally
-						{
-							session.StopProcess(process);
-						}
-					}
-					finally
-					{
-						((IServer)program.ServerProcess.ServerSession.Server).Disconnect(session);
-					}
+							ServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo)) as ServerProcess;
+							ExceptionUtility.RunThenCleanup
+							(
+								() =>
+								{
+									Program localProgram = new Program(process);
+									localProgram.Start(null);
+									ExceptionUtility.RunThenCleanup
+									(
+										() => InternalUpgradeLibrary(localProgram, library.Name, currentVersion, library.Version),
+										() => localProgram.Stop(null),
+										server.LogError
+									);
+								},
+								() => session.StopProcess(process),
+								server.LogError
+							);
+						},
+						() => ((IServer)server).Disconnect(session),
+						server.LogError
+					);
 					((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetCurrentLibraryVersion(libraryName, library.Version);
 				}
 			}				

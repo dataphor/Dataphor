@@ -274,61 +274,60 @@ namespace Alphora.Dataphor.Frontend.Client
 					enlistWithATID = _enlistWith.DataView.ApplicationTransactionServer.ApplicationTransactionID;
 				
 				DAE.IServerProcess process = HostNode.Session.DataSession.ServerSession.StartProcess(new DAE.ProcessInfo(HostNode.Session.DataSession.ServerSession.SessionInfo));
-				try
-				{
-					if (enlistWithATID != Guid.Empty)
-						process.JoinApplicationTransaction(enlistWithATID, false);
-						
-					ErrorList errors = new ErrorList();
-
-					DAE.IServerScript script = process.PrepareScript(_script);
-					try
+				ExceptionUtility.RunThenCleanup
+				(
+					() =>
 					{
-						foreach (DAE.IServerBatch batch in script.Batches)
-							if (batch.IsExpression())
-							{
-								DAE.IServerExpressionPlan plan = batch.PrepareExpression(localParamsValue);
-								try
-								{
-									errors.AddRange(plan.Messages);
+						if (enlistWithATID != Guid.Empty)
+							process.JoinApplicationTransaction(enlistWithATID, false);
+							
+						ErrorList errors = new ErrorList();
 
-									if (plan.DataType is DAE.Schema.TableType)
-										plan.Close(plan.Open(localParamsValue));
+						DAE.IServerScript script = process.PrepareScript(_script);
+						ExceptionUtility.RunThenCleanup
+						(
+							() =>
+							{
+								foreach (DAE.IServerBatch batch in script.Batches)
+									if (batch.IsExpression())
+									{
+										DAE.IServerExpressionPlan plan = batch.PrepareExpression(localParamsValue);
+										ExceptionUtility.RunThenCleanup
+										(
+											() =>
+											{
+												errors.AddRange(plan.Messages);
+
+												if (plan.DataType is DAE.Schema.TableType)
+													plan.Close(plan.Open(localParamsValue));
+												else
+													plan.Evaluate(localParamsValue).Dispose();
+											},
+											() => batch.UnprepareExpression(plan)
+										);
+									}
 									else
-										plan.Evaluate(localParamsValue).Dispose();
-								}
-								finally
-								{
-									batch.UnprepareExpression(plan);
-								}
-							}
-							else
-							{
-								DAE.IServerStatementPlan plan = batch.PrepareStatement(localParamsValue);
-								try
-								{
-									errors.AddRange(plan.Messages);
+									{
+										DAE.IServerStatementPlan plan = batch.PrepareStatement(localParamsValue);
+										ExceptionUtility.RunThenCleanup
+										(
+											() =>
+											{
+												errors.AddRange(plan.Messages);
 
-									plan.Execute(localParamsValue);
-								}
-								finally
-								{
-									batch.UnprepareStatement(plan);
-								}
-							}
-					}
-					finally
-					{
-						process.UnprepareScript(script);
-					}
-					
-					HostNode.Session.ReportErrors(HostNode, errors);
-					
-				}
-				finally
-				{
-					HostNode.Session.DataSession.ServerSession.StopProcess(process);
-				}
+												plan.Execute(localParamsValue);
+											},
+											() => batch.UnprepareStatement(plan)
+										);
+									}
+							},
+							() => process.UnprepareScript(script)
+						);
+						
+						HostNode.Session.ReportErrors(HostNode, errors);
+					},
+					() => HostNode.Session.DataSession.ServerSession.StopProcess(process)
+				);
 
 				BaseArgument.ApplyArguments(this, localParamsValue);
 			}
@@ -365,36 +364,36 @@ namespace Alphora.Dataphor.Frontend.Client
 			{
 				DAE.Runtime.DataParams localParamsValue = BaseArgument.CollectArguments(this);
 				DAE.IServerProcess process = HostNode.Session.DataSession.ServerSession.StartProcess(new DAE.ProcessInfo(HostNode.Session.DataSession.ServerSession.SessionInfo));
-				try
-				{
-					ErrorList errors = new ErrorList();
-					DAE.IServerScript script = process.PrepareScript(String.Format("select {0}", Condition));
-					try
+				ExceptionUtility.RunThenCleanup
+				(
+					() =>
 					{
-						DAE.IServerBatch batch = script.Batches[0];
-						DAE.IServerExpressionPlan plan = batch.PrepareExpression(localParamsValue);
-						try
-						{
-							errors.AddRange(plan.Messages);
-							using (IDataValue dataValue = plan.Evaluate(localParamsValue))
-								result = dataValue == null ? false : (bool)dataValue.AsNative;
-						}
-						finally
-						{
-							batch.UnprepareExpression(plan);
-						}
-					}
-					finally
-					{
-						process.UnprepareScript(script);
-					}
+						ErrorList errors = new ErrorList();
+						DAE.IServerScript script = process.PrepareScript(String.Format("select {0}", Condition));
+						ExceptionUtility.RunThenCleanup
+						(
+							() =>
+							{
+								DAE.IServerBatch batch = script.Batches[0];
+								DAE.IServerExpressionPlan plan = batch.PrepareExpression(localParamsValue);
+								ExceptionUtility.RunThenCleanup
+								(
+									() =>
+									{
+										errors.AddRange(plan.Messages);
+										using (IDataValue dataValue = plan.Evaluate(localParamsValue))
+											result = dataValue == null ? false : (bool)dataValue.AsNative;
+									},
+									() => batch.UnprepareExpression(plan)
+								);
+							},
+							() => process.UnprepareScript(script)
+						);
 
-					HostNode.Session.ReportErrors(HostNode, errors);
-				}
-				finally
-				{
-					HostNode.Session.DataSession.ServerSession.StopProcess(process);
-				}
+						HostNode.Session.ReportErrors(HostNode, errors);
+					},
+					() => HostNode.Session.DataSession.ServerSession.StopProcess(process)
+				);
 
 				BaseArgument.ApplyArguments(this, localParamsValue);
 			}

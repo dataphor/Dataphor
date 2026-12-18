@@ -1860,14 +1860,7 @@ namespace Alphora.Dataphor.Cli
 		private static T OnAProcess<T>(IServerSession session, Func<IServerProcess, T> work)
 		{
 			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				return work(process);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			return ExceptionUtility.RunThenCleanup(() => work(process), () => session.StopProcess(process));
 		}
 
 		/// <summary>Opens a cursor over <paramref name="expression"/> and hands each row to <paramref name="read"/>.</summary>

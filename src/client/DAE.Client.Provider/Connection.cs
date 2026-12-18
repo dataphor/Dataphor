@@ -316,48 +316,40 @@ namespace Alphora.Dataphor.DAE.Client.Provider
 				}
 				else
 				{
-					try					
-					{
-						try
+					// Every step runs whatever the ones before it did, and the first failure is the one raised, with each later
+					// one attached to it: a nest of finally blocks would raise the last.
+					CleanupErrors errors = new CleanupErrors();
+					errors.Run(OnBeforeClose);
+					errors.Run
+					(
+						() =>
 						{
-							try
-							{
-								try
-								{
-									try
-									{
-										OnBeforeClose();
-									}
-									finally
-									{
-										if (_serverProcess != null)
-											_session.StopProcess(_serverProcess);
-									}
-								}
-								finally
-								{
-									_serverProcess = null;
-									if (_session != null)
-										_server.Disconnect(_session);
-								}
-							}
-							finally
-							{
-								_session = null;
-								//DAE.Server.ServerFactory.Disconnect(FServer);
-							}
+							if (_serverProcess != null)
+								_session.StopProcess(_serverProcess);
 						}
-						finally
+					);
+					_serverProcess = null;
+					errors.Run
+					(
+						() =>
 						{
-							_server = null;
+							if (_session != null)
+								_server.Disconnect(_session);
+						}
+					);
+					_session = null;
+					//DAE.Server.ServerFactory.Disconnect(FServer);
+					_server = null;
+					errors.Run
+					(
+						() =>
+						{
 							if (_connection != null)
 								_connection.Dispose();
 						}
-					}
-					finally
-					{
-						_connection = null;
-					}
+					);
+					_connection = null;
+					errors.ThrowIfAny();
 					OnAfterClose();
 				}
 			}

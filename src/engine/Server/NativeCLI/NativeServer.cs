@@ -32,9 +32,12 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 				nativeSession.Process = nativeSession.Session.StartProcess(new ProcessInfo(nativeSession.SessionInfo));
 				return nativeSession;
 			}
-			catch
+			catch (Exception failure)
 			{
-				StopNativeSession(nativeSession);
+				// The server log receives a cleanup failure that follows the start's error, because the attachment that carries
+				// it does not cross the wire.
+				Alphora.Dataphor.DAE.Server.Engine engine = _server as Alphora.Dataphor.DAE.Server.Engine;
+				ExceptionUtility.CleanupAfterFailure(failure, () => StopNativeSession(nativeSession), engine != null ? engine.LogError : (Action<Exception>)null);
 				throw;
 			}
 		}

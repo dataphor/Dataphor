@@ -63,14 +63,7 @@ namespace Alphora.Dataphor.Cli
 		public static bool WriteOnItsOwnProcess(IScriptResultWriter writer, IServerSession session, string script, DebugLocator locator)
 		{
 			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				return writer.Write(process, script, locator);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			return ExceptionUtility.RunThenCleanup(() => writer.Write(process, script, locator), () => session.StopProcess(process));
 		}
 
 		public static IScriptResultWriter New(string format, TextWriter output, TextWriter error, ScriptExecuteOption options)

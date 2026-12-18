@@ -34,14 +34,16 @@ namespace Alphora.Dataphor.DAE.Client
 		public static void ExecuteScript(IServerSession session, string script, ScriptExecuteOption options, out ErrorList errors, out TimeSpan timeElapsed, ReportScriptProgressHandler reportScriptProgress, DebugLocator locator)
 		{
 			IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-			try
-			{
-				ExecuteScript(process, script, options, out errors, out timeElapsed, reportScriptProgress, locator);
-			}
-			finally
-			{
-				session.StopProcess(process);
-			}
+			// Locals, because a lambda cannot assign an out parameter.
+			ErrorList scriptErrors = null;
+			TimeSpan scriptTimeElapsed = TimeSpan.Zero;
+			ExceptionUtility.RunThenCleanup
+			(
+				() => ExecuteScript(process, script, options, out scriptErrors, out scriptTimeElapsed, reportScriptProgress, locator),
+				() => session.StopProcess(process)
+			);
+			errors = scriptErrors;
+			timeElapsed = scriptTimeElapsed;
 		}
 
 		public static void ExecuteScript(IServerProcess process, string script, ScriptExecuteOption options, out ErrorList errors, out TimeSpan timeElapsed, ReportScriptProgressHandler reportScriptProgress, DebugLocator locator)

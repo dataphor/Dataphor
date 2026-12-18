@@ -1496,23 +1496,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		public static void ExecuteScript(ServerProcess process, Program program, PlanNode node, string script, SessionInfo sessionInfo, IRow inParams, IRow outParams)
 		{
-			IServerSession session = ((IServer)process.ServerSession.Server).Connect(sessionInfo);
-			try
-			{
-				IServerProcess localProcess = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
+			// The server log receives a cleanup failure that follows the script's error, because the attachment that carries it
+			// does not cross the wire.
+			Engine server = process.ServerSession.Server;
+			IServerSession session = ((IServer)server).Connect(sessionInfo);
+			ExceptionUtility.RunThenCleanup
+			(
+				() =>
 				{
-					SystemExecuteNode.ExecuteScript((ServerProcess)localProcess, program, node, script, inParams, outParams, null);
-				}
-				finally
-				{
-					session.StopProcess(localProcess);
-				}
-			}
-			finally
-			{
-				((IServer)process.ServerSession.Server).Disconnect(session);
-			}
+					IServerProcess localProcess = session.StartProcess(new ProcessInfo(session.SessionInfo));
+					ExceptionUtility.RunThenCleanup
+					(
+						() => SystemExecuteNode.ExecuteScript((ServerProcess)localProcess, program, node, script, inParams, outParams, null),
+						() => session.StopProcess(localProcess),
+						server.LogError
+					);
+				},
+				() => ((IServer)server).Disconnect(session),
+				server.LogError
+			);
 		}
 		
 		public override object InternalExecute(Program program, object[] arguments)
@@ -1572,26 +1574,43 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	{
 		private static void ExecuteResults(IServerScript script)
 		{
+			// Read before the stop, after which the process may have no session left to reach the server through.
+			Engine server = null;
 			try
 			{
-				IServerProcess process = script.Process;
+				ServerProcess process = ((ServerScript)script).Process;
 				if (process != null)
 				{
-					try
-					{
-						process.UnprepareScript(script);
-					}
-					finally
-					{
-						if (((ServerScript)script).ShouldCleanupProcess)
-							process.Session.StopProcess(process);
-					}
+					server = process.ServerSession.Server;
+					// No report callback: the catch below logs the unprepare's error, and the log prints what is attached to it.
+					ExceptionUtility.RunThenCleanup
+					(
+						() => ((IServerProcess)process).UnprepareScript(script),
+						() =>
+						{
+							if (((ServerScript)script).ShouldCleanupProcess)
+								((IServerProcess)process).Session.StopProcess(process);
+						}
+					);
 				}
+			}
+			catch (Exception exception)
+			{
+				// Swallowed, because this runs on a worker thread, where an unhandled exception would end the program.
+				LogSwallowedError(server, exception);
+			}
+		}
+
+		/// <summary> Writes an error that a worker or a cleanup loop swallows to the server log; never throws. </summary>
+		internal static void LogSwallowedError(Engine server, Exception exception)
+		{
+			try
+			{
+				server?.LogError(exception);
 			}
 			catch
 			{
-				// do nothing, we are on a worker thread and an unhandled exception will bring down the application.
-				// Cause that's what you'd want to do if you got an unhandled exception on a thread. Crash.
+				// The log refused it as well, and there is nowhere left to put it.
 			}
 		}
 		
@@ -1752,7 +1771,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						if (sessions[index] != null)
 							server.Disconnect(sessions[index]);
 					}
-					catch { }
+					catch (Exception exception)
+					{
+						// Swallowed, so that every session is cleaned up and an error from preparing them is not replaced.
+						SystemExecuteAsyncNode.LogSwallowedError(program.ServerProcess.ServerSession.Server, exception);
+					}
 				}
 			}
 		}
