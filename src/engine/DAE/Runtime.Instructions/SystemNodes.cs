@@ -1,4 +1,4 @@
-/*
+﻿/*
 	Dataphor
 	© Copyright 2000-2008 Alphora
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
@@ -1887,8 +1887,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
     /// <remarks>
     /// Narrowed by security-instance-key: the value it is handed must be the empty string or one this instance's own key sealed.
     /// It is not checked here but at the catalog-write seam CreateServerLinkUser below is - one place checks, and the operators
-    /// taking a plain password seal before reaching it - which is also what makes the check run again on every catalog load, a
-    /// link's users being replayed through this operator out of the link's own stored create script.
+    /// taking a plain password seal before reaching it. This operator is also how a link's users come back out of the link's own
+    /// stored create script when the catalog is loaded, which is why that seam exempts a loading context; its remarks say why.
     /// </remarks>
     public class SystemCreateServerLinkUserWithEncryptedPasswordNode : InstructionNode
     {

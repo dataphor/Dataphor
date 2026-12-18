@@ -40,15 +40,22 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		/// only checks. So an operator taking an already-sealed value and one taking a plain password reach the store by the same
 		/// path and a value that this instance's key did not seal is refused in one place, however it arrived. A seam that
 		/// sometimes seals and sometimes does not is the shape the double-encrypted Schema.Device.Password came out of.
+		/// <para>
+		/// A loading context is exempt, and that is load-bearing rather than a saving. The value is coming back out of this
+		/// instance's own store, where it was checked when it was written, and a server link's users come back by being replayed
+		/// through CreateServerLinkUserWithEncryptedPassword out of the link's own stored create script - so checking here would
+		/// make a catalog whose key file has been lost refuse to deserialize the link at all, reported as a failure to
+		/// deserialize an object id and leaving the link with no users, which is precisely the state in which the remedy the key
+		/// errors name - set each server link user's password again - cannot be carried out. Recovering a secret is where a lost
+		/// key has to be reported, because that is the operation it actually stops: Unseal names the key file, at the device
+		/// session or the outbound link session that needed the password.
+		/// </para>
 		/// </remarks>
-		// NOTE: the check unseals, so it costs one AES-GCM decryption of at most 144 bytes per write of a non-empty secret - and
-		// one per server link user on every catalog load, a link's users being replayed through
-		// CreateServerLinkUserWithEncryptedPassword out of the link's own stored script. Nothing measurable today: a catalog with
-		// a dozen link users pays a dozen decryptions once, against a load that reads thousands of rows. If a catalog ever holds
-		// enough link users for that to show up in a load profile, check the form without unsealing on the loading path only -
-		// the value came out of this instance's own store there, so it has already been checked once.
 		protected void CheckStoredSecret(string storedSecret)
 		{
+			if (ServerProcess.InLoadingContext())
+				return;
+
 			ServerProcess.ServerSession.Server.SecretProtector.CheckStoredSecret(storedSecret);
 		}
 

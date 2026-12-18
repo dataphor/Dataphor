@@ -16,8 +16,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The passwords the server has to be able to send on again - a device user's and a server link user's - sealed under a key
 	/// belonging to the instance alone rather than encrypted with one built into the product: that they still reach a back end
 	/// as the password they are, that a value from another instance is refused as such, that a secret too long for the catalog's
-	/// column is refused before it is written, and that a rolled-back change to a device's own password leaves the device able
-	/// to log in.
+	/// column is refused before it is written, that a rolled-back change to a device's own password leaves the device able to
+	/// log in, and that a catalog restored without its key file still loads and can have its passwords set again.
 	/// </summary>
 	/// <remarks>
 	/// Each case starts a server of its own rather than sharing one, because the subject is per-instance: the key file lives in
@@ -233,6 +233,41 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				Assert.That(instance.Evaluate("ServerLinkUserExists('Admin', Name('ReloadLink'))"), Is.True, "the link user did not survive the reload");
 				Assert.That(LinkPassword(instance, "ReloadLink", "Admin"), Is.EqualTo("linksecret"));
+			}
+		}
+
+		/// <summary>
+		/// A catalog restored without its key file still loads, and the passwords in it can be set again - which is the remedy
+		/// the key errors name, and which a server link whose users refused to deserialize would make impossible. A server
+		/// link's users come back out of the link's own stored create script through the same operator an administrator calls,
+		/// so the catalog-write guard would otherwise refuse them on the way in.
+		/// </summary>
+		[Test]
+		public void CatalogRestoredWithoutItsKeyFileStillLoadsAndCanBeRepassworded()
+		{
+			using (TestServerInstance source = new TestServerInstance(nameof(CatalogRestoredWithoutItsKeyFileStillLoadsAndCanBeRepassworded) + ".Source"))
+			{
+				source.Server.Start();
+				source.ExecuteScript
+				(
+					"create server LostKeyLink tags { HostName = \"localhost\", InstanceName = \"Nowhere\", OverridePortNumber = \"1\" };"
+						+ " CreateServerLinkUser('Admin', Name('LostKeyLink'), 'Remote', 'linksecret');"
+				);
+				Assert.That(File.Exists(KeyFile(source)), Is.True, "the source sealed nothing");
+				source.Server.Stop();
+
+				// A backup of the instance directory that left the key file out of it, which is the case the key errors tell an
+				// operator to recover from by setting each password again.
+				using (TestServerInstance restored = new TestServerInstance(nameof(CatalogRestoredWithoutItsKeyFileStillLoadsAndCanBeRepassworded) + ".Restored", source))
+				{
+					File.Delete(KeyFile(restored));
+					restored.Server.Start();
+
+					Assert.That(restored.Evaluate("ServerLinkUserExists('Admin', Name('LostKeyLink'))"), Is.True, "the link did not load without its key file");
+
+					restored.ExecuteScript("SetServerLinkUserPassword('Admin', Name('LostKeyLink'), 'again');");
+					Assert.That(LinkPassword(restored, "LostKeyLink", "Admin"), Is.EqualTo("again"));
+				}
 			}
 		}
 

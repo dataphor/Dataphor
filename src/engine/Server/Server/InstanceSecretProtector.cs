@@ -1,4 +1,4 @@
-/*
+﻿/*
 	Dataphor
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
@@ -55,6 +55,11 @@ namespace Alphora.Dataphor.DAE.Server
 		private readonly object _keyLock = new object();
 		private byte[] _key;
 
+		// NOTE: accepted tradeoff - the key is asked for before SealSecret refuses an over-long secret, so a refused *write* on an
+		// instance that has never sealed anything leaves a key file behind where a refused *stored value* (CheckStoredSecret)
+		// leaves none. Making the two alike would mean exposing the length rule from SecurityUtility as well as enforcing it
+		// there, and that type is reached by custom extensions, so a public member of it is a surface this buys nothing for: a key
+		// file with nothing sealed under it is inert and the next secret would create it anyway. Kept.
 		public string Seal(string secret)
 		{
 			if (String.IsNullOrEmpty(secret))
