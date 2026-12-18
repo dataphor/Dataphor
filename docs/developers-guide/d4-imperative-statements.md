@@ -47,7 +47,7 @@ Variable declaration statements in D4 have the following syntax:
 
 Each \<variable definition\> includes an optional initialization expression which is the initial value for the variable. If no initialization expression is specified, the variable is assigned the default value for the type. If no default is specified, the variable is [nil](d4-language-elements.md#nil-semantics), or has no value.
 
-The [\<type specifier](d4-language-elements.md#types)\> is optional if and only if an initialization expression is specified. In this case, the compiler uses the type of the initialization expression to determine the type of the variable.
+The [\<type specifier\>](d4-language-elements.md#types) is optional if and only if an initialization expression is specified. In this case, the compiler uses the type of the initialization expression to determine the type of the variable.
 
 ### Assignment Statement
 
@@ -61,7 +61,7 @@ Assignment statements in D4 have the following syntax:
     <expression>
 ```
 
-The expression specified by \<target\> must be a valid assignment target. This includes properties of representations of scalar values, and updatable expressions like table expressions. The expression specified by [\<expression](d4-language-elements.md#expressions)\> must be *assignment-compatible* with the assignment target. For a definition of assignment-compatibility, refer to the [Operator Resolution](d4-catalog.md#operator-resolution) discussion.
+The expression specified by \<target\> must be a valid assignment target. This includes properties of representations of scalar values, and updatable expressions like table expressions. The expression specified by [\<expression\>](d4-language-elements.md#expressions) must be *assignment-compatible* with the assignment target. For a definition of assignment-compatibility, refer to the [Operator Resolution](d4-catalog.md#operator-resolution) discussion.
 
 ## Blocks and Scoping
 
@@ -149,7 +149,7 @@ If statements in D4 have the following syntax:
     [else <statement>]
 ```
 
-The expression specified by [\<expression](d4-language-elements.md#expressions)\> must be boolean-valued. If the expression evaluates to true, the statement given by [\<statement](d4-language-elements.md#statements)\> is executed. The if statement may include an optional else clause which specifies a statement to be executed if the expression evaluates to false or nil. Note that if an else clause is specified, it is part of the if statement, so the statement separator ([;](d4-scripts-and-execution.md#summary)) is invalid before the **else** keyword.
+The expression specified by [\<expression\>](d4-language-elements.md#expressions) must be boolean-valued. If the expression evaluates to true, the statement given by [\<statement\>](d4-language-elements.md#statements) is executed. The if statement may include an optional else clause which specifies a statement to be executed if the expression evaluates to false or nil. Note that if an else clause is specified, it is part of the if statement, so the statement separator ([;](d4-scripts-and-execution.md#summary)) is invalid before the **else** keyword.
 
 The following example illustrates the use of the if statement:
 
@@ -331,7 +331,7 @@ Do while statements in D4 have the following syntax:
     do <terminated statement list> while <expression>
 ```
 
-The expression specified by [\<expression](d4-language-elements.md#expressions)\> must be boolean-valued.
+The expression specified by [\<expression\>](d4-language-elements.md#expressions) must be boolean-valued.
 
 The following example illustrates the use of the do-while statement:
 
@@ -530,7 +530,7 @@ Raise statements in D4 have the following syntax:
     raise [<expression>]
 ```
 
-The [error value](../reference/system-library/types/System.Error.md) given by [\<expression](d4-language-elements.md#expressions)\> must be error-valued. The expression is optional only if the raise is invoked within an exception handler, in which case the error being handled is re-raised.
+The [error value](../reference/system-library/types/System.Error.md) given by [\<expression\>](d4-language-elements.md#expressions) must be error-valued. The expression is optional only if the raise is invoked within an exception handler, in which case the error being handled is re-raised.
 
 The following example illustrates the use of the raise statement:
 

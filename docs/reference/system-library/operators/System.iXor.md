@@ -4,9 +4,8 @@
 
 `xor` is the parser recognized symbol for this operator is . The `xor` operator is a logical exclusive or. Only one of the operands can be true for the result to be true.
 
-|           |            |        |
-|-----------|------------|--------|
 | Left Side | Right Side | Result |
+|-----------|------------|--------|
 | False     | False      | False  |
 | False     | True       | True   |
 | True      | False      | True   |

@@ -67,10 +67,19 @@ System.Byte is the set of all integer values in the range 0 through positive 255
 System.Boolean consists of the truth values **true** and **false**.
 
 **[System.String](../reference/system-library/types/System.String.md)**  
-System.String is the set of all character strings. The physical representation for values of this type is a Unicode string with a maximum length of 2<sup>31</sup>-1. The comparison operators for this type are defined case-sensitively. [System.Guid](../reference/system-library/types/System.Guid.md)::System.Guid is the set of all possible Globally Unique Identifiers (GUIDs). The physical representation for values of this type is a 128-bit unsigned integer. The operator NewGuid() generates a new globally unique identifier.
+System.String is the set of all character strings. The physical representation for values of this type is a Unicode string with a maximum length of 2<sup>31</sup>-1. The comparison operators for this type are defined case-sensitively.
+
+**[System.Guid](../reference/system-library/types/System.Guid.md)**  
+System.Guid is the set of all possible Globally Unique Identifiers (GUIDs). The physical representation for values of this type is a 128-bit unsigned integer. The operator NewGuid() generates a new globally unique identifier.
 
 **[System.TimeSpan](../reference/system-library/types/System.TimeSpan.md)**  
-System.TimeSpan is the set of all possible lengths of time. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks in the time value. This means that the range of values for this type is from negative 10675199 days, 2 hours, 48 minutes, 5.4775808 seconds through positive 10675199 days, 2 hours, 48 minutes, 5.4775807 seconds. The granularity for values of this type is one tick. [System.DateTime](../reference/system-library/types/System.DateTime.md)::System.DateTime is the set of all possible dates, with a time component specified, from a fixed point. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks since 12:00 midnight, January 1, 1 C.E. (Common Era) in the Gregorian calendar. This means that the range of values for this type is from 12:00:00 midnight, January 1, 0001 C.E. to 11:59:59 P.M., December 31, 9999 C.E. The granularity for values of this type is 1 second. [^1] [System.Date](../reference/system-library/types/System.Date.md)::System.Date is the set of all possible dates from a fixed point. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks since January 1, 1 C.E. (Common Era) in the Gregorian calendar. This means that the range of values for this type is from January 1, 0001 C.E. to December 31, 9999 C.E.
+System.TimeSpan is the set of all possible lengths of time. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks in the time value. This means that the range of values for this type is from negative 10675199 days, 2 hours, 48 minutes, 5.4775808 seconds through positive 10675199 days, 2 hours, 48 minutes, 5.4775807 seconds. The granularity for values of this type is one tick.
+
+**[System.DateTime](../reference/system-library/types/System.DateTime.md)**  
+System.DateTime is the set of all possible dates, with a time component specified, from a fixed point. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks since 12:00 midnight, January 1, 1 C.E. (Common Era) in the Gregorian calendar. This means that the range of values for this type is from 12:00:00 midnight, January 1, 0001 C.E. to 11:59:59 P.M., December 31, 9999 C.E. The granularity for values of this type is 1 second. [^1]
+
+**[System.Date](../reference/system-library/types/System.Date.md)**  
+System.Date is the set of all possible dates from a fixed point. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks since January 1, 1 C.E. (Common Era) in the Gregorian calendar. This means that the range of values for this type is from January 1, 0001 C.E. to December 31, 9999 C.E.
 
 **[System.Time](../reference/system-library/types/System.Time.md)**  
 System.Time is the set of all possible times. The physical representation for values of this type is a 64-bit signed integer representing the number of ticks since 12:00 midnight. This means that the range of values for this type is from 12:00:00 midnight to 11:59:59 P.M. The granularity for values of this type is 1 second.
@@ -90,9 +99,8 @@ A conversion operator is a unary operator which converts a value from one type t
 
 The following matrix describes the validity and availabity of conversion operators. The presence of an E indicates the existence of an operator of the form ToXXX(AValue : YYY) where XXX represents the name of the data type across the table, and YYY represents the name of the data type down the table, which can be used to perform the desired conversion. The presence of a W indicates that a widening conversion operator exists, and that the compiler will implicitly perform the conversion as needed. The presence of an N indicates that a narrowing conversion operator exists, and that the compiler will implicitly perform the conversion as needed. Note that this table only identifies the default conversions. New operators and implicit conversions may be defined to change this behavior.
 
-|  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-|----|----|----|----|----|----|----|----|----|----|----|----|----|----|
 | From\To | Boolean | Byte | Short | Integer | Long | Decimal | Money | String | DateTime | Date | Time | TimeSpan | Guid |
+|----|----|----|----|----|----|----|----|----|----|----|----|----|----|
 | Boolean | N/A | E | E | E | E | \- | \- | E | \- | \- | \- | \- | \- |
 | Byte | E | N/A | W | W | E | \- | \- | E | \- | \- | \- | \- | \- |
 | Short | E | N | N/A | W | E | \- | \- | E | \- | \- | \- | \- | \- |

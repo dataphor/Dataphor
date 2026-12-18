@@ -387,7 +387,7 @@ The update statement in D4 has the following syntax:
 
 The update must not violate any constraint of the database.
 
-The variable or expression given by [\<expression](d4-language-elements.md#expressions)\> need not be a table variable. The target can be a table expression of arbitrary complexity. In this case, the updatability mechanism for views is used to perform the update. For more information on how modifications are made to views, refer to the documentation for each table operator in this guide.
+The variable or expression given by [\<expression\>](d4-language-elements.md#expressions) need not be a table variable. The target can be a table expression of arbitrary complexity. In this case, the updatability mechanism for views is used to perform the update. For more information on how modifications are made to views, refer to the documentation for each table operator in this guide.
 
 The update target may also be a row variable. In this case the update is a row update, and the where clause may not be specified.
 
@@ -414,7 +414,7 @@ The delete statement in D4 has the following syntax:
 
 The delete must not violate any constraint of the database.
 
-The variable or expression given by [\<expression](d4-language-elements.md#expressions)\> need not be a table variable. The target can be a table expression of arbitrary complexity. In this case, the updatability mechanism for views is used to perform the delete. For more information on how modifications are made to views, refer to the documentation for each table operator in this guide.
+The variable or expression given by [\<expression\>](d4-language-elements.md#expressions) need not be a table variable. The target can be a table expression of arbitrary complexity. In this case, the updatability mechanism for views is used to perform the delete. For more information on how modifications are made to views, refer to the documentation for each table operator in this guide.
 
 The following examples illustrate the use of the D4 delete statement:
 

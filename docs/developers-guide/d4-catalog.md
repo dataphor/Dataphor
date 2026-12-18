@@ -378,7 +378,7 @@ Regardless of whether a given type has a system-provided representation, at leas
 
 Note that a logical representation must be capable of representing all the values of a given scalar type. Indeed, if it were not, it would not be a logical representation for the scalar type.
 
-The definition of a scalar type may omit the definition of a representation if that scalar type is defined to be *[like](#like-types)* some other scalar type. The [\<like clause](#scalar-types)\> is shorthand for a \<representation definition\> in terms of the like type, and the definition of implicit conversions to and from the like type. Like type definitions will be discussed with [implicit conversions](#conversions) later in this guide.
+The definition of a scalar type may omit the definition of a representation if that scalar type is defined to be *[like](#like-types)* some other scalar type. The [\<like clause\>](#scalar-types) is shorthand for a \<representation definition\> in terms of the like type, and the definition of implicit conversions to and from the like type. Like type definitions will be discussed with [implicit conversions](#conversions) later in this guide.
 
 A logical representation definition in D4 has the following syntax:
 
@@ -421,13 +421,13 @@ An alter logical representation definition in D4 has the following syntax:
 
 A *selector* is a D4 operator that allows the values of a type to be selected based on values for the properties of that representation.
 
-The [\<selector definition](#logical-representations)\> for the representation defines the implementation of the selector operator. There are three possibilities. First, the \<selector definition\> may be omitted if this is the system-provided representation for the type. Second, the selector may be specified in terms of a [\<class definition](#class-definitions)\> which designates a host implementation. Third, the selector may be written in D4 as either a simple [\<expression](d4-language-elements.md#expressions)\>, or a [\<block](d4-imperative-statements.md#blocks-and-scoping)\>.
+The [\<selector definition\>](#logical-representations) for the representation defines the implementation of the selector operator. There are three possibilities. First, the \<selector definition\> may be omitted if this is the system-provided representation for the type. Second, the selector may be specified in terms of a [\<class definition\>](#class-definitions) which designates a host implementation. Third, the selector may be written in D4 as either a simple [\<expression\>](d4-language-elements.md#expressions), or a [\<block\>](d4-imperative-statements.md#blocks-and-scoping).
 
 If the \<selector definition\> is omitted, the representation must be the system-provided representation for the type, meaning that this representation was used by the compiler to determine a system-provided conveyor, or physical representation for the type. If the representation has only one property and that property is of some simple scalar type, the system will use the class System.ScalarSelectorNode registered in the System library to provide the selector implementation. In this case, the type is said to be a *simple* scalar type.
 
 If the representation has multiple properties, or the type of the single property is not a simple scalar type, the compiler will provide a compound selector using the class System.CompoundScalarSelectorNode. In this case, the type is said to be a *compound* scalar type. Note that the distinction between simple and compound scalar types is only introduced to allow the compiler to provide default physical representations for scalar types. There is no logical difference between a simple and a compound scalar type, they behave the same in every respect in the logical model.
 
-If the [\<accessor block](#logical-representations)\> is a D4 expression or block, then the type must have at least one host-implemented representation. The selector and accessors for the host-implemented representation will be available within the D4 code implementing the selector. Note that the host-implemented representation may or may not be system-provided.
+If the [\<accessor block\>](#logical-representations) is a D4 expression or block, then the type must have at least one host-implemented representation. The selector and accessors for the host-implemented representation will be available within the D4 code implementing the selector. Note that the host-implemented representation may or may not be system-provided.
 
 The selector operator is built based on the accessor block determined above with the following header:
 
@@ -488,7 +488,7 @@ An alter property definition in D4 has the following syntax:
 
 The read accessor is a special-purpose operator built by the compiler to allow read access to the given property.
 
-The [read \\\<accessor block\\](#properties)\> for the property defines the implementation of the read accessor. If no read accessor definition is provided, the representation must be the system-provided representation for the type, and the compiler will provide a default implementation. If the type is a simple scalar type, the system will use the class System.ScalarReadAccessorNode registered in the System library to provide the read accessor implementation. If the type is a compound scalar type, the system will use the class System.CompoundScalarReadAccessorNode.
+The [read \<accessor block\>](#properties) for the property defines the implementation of the read accessor. If no read accessor definition is provided, the representation must be the system-provided representation for the type, and the compiler will provide a default implementation. If the type is a simple scalar type, the system will use the class System.ScalarReadAccessorNode registered in the System library to provide the read accessor implementation. If the type is a compound scalar type, the system will use the class System.CompoundScalarReadAccessorNode.
 
 The read accessor is built based on the class definition determined above with the following header:
 
@@ -510,7 +510,7 @@ LInteger := LTimeSpan.Day;
 
 The write accessor is a special-purpose operator built by the compiler to allow write access to the given property.
 
-The [write \\\<accessor block\\](#properties)\> for the property defines the implementation of the write accessor. If no write accessor definition is provided, the representation must be the system-provided representation for the type, and the compiler will provide a default implementation. If the type is a simple scalar type, the system will use the class System.ScalarWriteAccessorNode registered in the System library to provide the write accessor implementation. If the type is a compound scalar type, the system will use the class System.CompoundScalarWriteAccessorNode.
+The [write \<accessor block\>](#properties) for the property defines the implementation of the write accessor. If no write accessor definition is provided, the representation must be the system-provided representation for the type, and the compiler will provide a default implementation. If the type is a simple scalar type, the system will use the class System.ScalarWriteAccessorNode registered in the System library to provide the write accessor implementation. If the type is a compound scalar type, the system will use the class System.CompoundScalarWriteAccessorNode.
 
 The write accessor is built based on the class definition determined above with the following header:
 
@@ -544,9 +544,8 @@ When the data access layer requests a value in terms of some native representati
 
 The Dataphor Server defines the following native representations:
 
-|  |  |  |
-|----|----|----|
 | [Native Accessor](../reference/data-access-components.md) | Native (.NET) Type | [Metadata Tag Name](#metadata) |
+|----|----|----|
 | AsBoolean | System.Boolean | DAE.AsBoolean |
 | AsByte | System.Byte | DAE.AsByte |
 | AsInt16 | System.Int16 | DAE.AsInt16 |
@@ -1931,7 +1930,7 @@ This statement causes the operator specified by \<operator name\> on the event s
 
 ## Sorts
 
-A *sort* is associated with a scalar type definition and provides the default sort expression for columns defined on the given scalar type. A given scalar type may only have one sort associated with it. Note that this sort serves only as a default for ordering, and can always be changed for a given result set using the sort clause of the order column definition with an [\<order definition](#orders)\> or [\\\<order clause\\](d4-data-manipulation.md#select-statement)\>.
+A *sort* is associated with a scalar type definition and provides the default sort expression for columns defined on the given scalar type. A given scalar type may only have one sort associated with it. Note that this sort serves only as a default for ordering, and can always be changed for a given result set using the sort clause of the order column definition with an [\<order definition\>](#orders) or [\<order clause\>](d4-data-manipulation.md#select-statement).
 
 The create sort statement in D4 has the following syntax:
 

@@ -5,17 +5,21 @@
 
 ## Introduction
 
-ll connections to a Dataphor Server begin with the process of selecting an *alias*. Aliases provide a named connection configuration for a Dataphor Server. They allow for the management of different connection configurations on a given client machine, or for different users on the machine. There are two types of aliases, *in-process*, and *out-of-process*.
+All connections to a Dataphor Server begin with the process of selecting an *alias*. Aliases provide a named connection configuration for a Dataphor Server. They allow for the management of different connection configurations on a given client machine, or for different users on the machine. There are two types of aliases, *in-process*, and *out-of-process*.
 
-In-processIn-process aliases allow for the configuration of a complete Dataphor Server instance to be hosted within the client process. Typically, an in-process alias is used when connecting with Dataphoria in development scenarios.
+**In-process**  
+In-process aliases allow for the configuration of a complete Dataphor Server instance to be hosted within the client process. Typically, an in-process alias is used when connecting with Dataphoria in development scenarios.
 
-Out-of-processOut-of-process aliases allow for connection to an existing Dataphor Server instance. The instance can be hosted in a Windows Service, or an in-process instance in Dataphoria running on the same machine, or another machine on the network.
+**Out-of-process**  
+Out-of-process aliases allow for connection to an existing Dataphor Server instance. The instance can be hosted in a Windows Service, or an in-process instance in Dataphoria running on the same machine, or another machine on the network.
 
 Both types of aliases include session configuration information, which supplies the credentials for the user and governs the behavior of the session. Once the session has been established, changing these settings has no effect. The System library provides operators for manipulating the configuration settings of an open session where appropriate.
 
 Each alias is specified as either a machine-specific alias, or a user-specific alias. If a given user-specific alias has the same name as a machine-specific alias, the user-specific alias will be used.
 
-Dataphoria and the Frontend Clients provide the ability to select an alias using the Connect To Server dialog: image::../Images/DataphorServerLogin.bmp\[Dataphoria Server Login\]
+Dataphoria and the Frontend Clients provide the ability to select an alias using the Connect To Server dialog:
+
+![Dataphoria Server Login](../images/dataphor-server-login.png)
 
 This interface provides for the selection and management of server aliases. It also functions as a login screen, allowing the default credentials specified in the alias to be given. Clicking Add… or Edit… displays the alias edit screen.
 

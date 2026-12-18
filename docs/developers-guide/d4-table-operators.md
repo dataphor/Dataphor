@@ -104,7 +104,7 @@ The where clause in D4 has the following syntax:
     where <expression term> [<language modifiers>]
 ```
 
-The expression specified by [\<expression term](d4-language-elements.md#expressions)\> must be boolean-valued. Within the expression, access to the values of the input row are available by column name.
+The expression specified by [\<expression term\>](d4-language-elements.md#expressions) must be boolean-valued. Within the expression, access to the values of the input row are available by column name.
 
 The result of a **where** has the same columns, orders, references, and metadata as the input table value. The restriction condition becomes a constraint of the result. If the restriction condition uses an equality test (=) against a key column, that column will be removed from the key if the equality comparison is part of a conjunction of comparisons (\<comparison\> **and** \<comparison\> **and**…) that constitute the entire restriction condition.
 
@@ -699,7 +699,7 @@ The union clause in D4 has the following syntax:
     union <expression term> [<language modifiers>]
 ```
 
-The expression given by [\<expression term](d4-language-elements.md#expressions)\> must be table-valued. Both inputs to the **union** operation must be of the same table type.
+The expression given by [\<expression term\>](d4-language-elements.md#expressions) must be table-valued. Both inputs to the **union** operation must be of the same table type.
 
 The result of a **union** operation has the same type as the inputs. The key of the result is all columns of the table. The result has the orders, references, and metadata from both inputs.
 
@@ -966,7 +966,7 @@ ID Name   Phone
 
 The conditioned join allows the join condition to be specified as part of the join. The input tables must have no column names in common.
 
-The expression specified within the by clause by [\<expression term](d4-language-elements.md#expressions)\> must be boolean-valued and must specify an equi-join. These requirements are enforced by the compiler. Within the expression, the current values of both rows are accessible by column name.
+The expression specified within the by clause by [\<expression term\>](d4-language-elements.md#expressions) must be boolean-valued and must specify an equi-join. These requirements are enforced by the compiler. Within the expression, the current values of both rows are accessible by column name.
 
 The following example illustrates the use of the conditioned **join** operator:
 
