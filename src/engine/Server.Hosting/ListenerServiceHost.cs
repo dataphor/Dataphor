@@ -5,6 +5,7 @@
 */
 
 using System;
+using System.Security.Cryptography.X509Certificates;
 
 using Microsoft.Extensions.Hosting;
 
@@ -28,7 +29,21 @@ namespace Alphora.Dataphor.DAE.Service
 	{
 		/// <param name="hostName">The host name of both the listening address and the endpoint address; see DataphorServiceHost.HostName.</param>
 		/// <param name="overridePortNumber">0 for the default listener port, 8060.</param>
+		/// <remarks>Serves unprotected connections; see the other constructor for the instance settings that protect them.</remarks>
 		public ListenerServiceHost(string hostName, int overridePortNumber)
+			: this(hostName, overridePortNumber, false, null)
+		{
+		}
+
+		/// <param name="hostName">The host name of both the listening address and the endpoint address; see DataphorServiceHost.HostName.</param>
+		/// <param name="overridePortNumber">0 for the default listener port, 8060.</param>
+		/// <param name="secureTransport">Whether this listener's connections are encrypted; the hosting instance's securetransport setting.</param>
+		/// <param name="serverCertificate">The certificate to serve them with when they are, which is the hosting instance's own; null when they are not.</param>
+		/// <remarks>
+		/// One computer's listener and its instances are the same computer, and one certificate names it, which is why
+		/// the listener has no certificate settings of its own and is handed the hosting instance's.
+		/// </remarks>
+		public ListenerServiceHost(string hostName, int overridePortNumber, bool secureTransport, X509Certificate2 serverCertificate)
 		{
 			// NOTE: the constant, not DataphorServiceUtility.ListenerPortNumber. That member is the port a *client* looks
 			// on, deliberately the client half of the protocol only; a server's own listener port is an instance setting
@@ -39,7 +54,7 @@ namespace Alphora.Dataphor.DAE.Service
 			// Built outside the try on purpose: the only way building this host fails is a DataphorServiceHostHooks
 			// binding hook that throws or returns nothing, and reporting that as "the listener port is already taken"
 			// would bury a misconfiguration behind the one failure this class is written to tolerate.
-			_listenerHost = BuildHost(hostName, listenerPort);
+			_listenerHost = BuildHost(hostName, listenerPort, secureTransport, serverCertificate);
 			try
 			{
 				_listenerHost.Start();
@@ -52,9 +67,9 @@ namespace Alphora.Dataphor.DAE.Service
 			}
 		}
 
-		private static IHost BuildHost(string hostName, int listenerPort)
+		private static IHost BuildHost(string hostName, int listenerPort, bool secureTransport, X509Certificate2 serverCertificate)
 		{
-			CoreWCF.Channels.Binding binding = DataphorServiceHostHooks.BuildBinding();
+			CoreWCF.Channels.Binding binding = DataphorServiceHostHooks.BuildBinding(secureTransport);
 
 			return
 				NetTcpServiceHost.Build
@@ -68,6 +83,9 @@ namespace Alphora.Dataphor.DAE.Service
 						// per session exactly as "new ServiceHost(typeof(ListenerService))" did.
 						builder.AddService<ListenerService>();
 						builder.AddServiceEndpoint<ListenerService, IListenerService>(binding, new Uri(DataphorServiceUtility.BuildListenerURI(hostName, listenerPort)));
+						// Before the site's hook below, so that a site can still override what the product installed; nothing
+						// at all when there is no certificate.
+						InstanceCertificate.InstallInto(builder, serverCertificate);
 						// NOTE: this runs while the host is starting, which on this class is inside the try above, so a
 						// builder hook that throws here is swallowed as a listener that did not start. Harmless as things
 						// stand - the instance's host is built and started first, so a hook that throws fails the whole

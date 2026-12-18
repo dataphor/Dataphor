@@ -7,6 +7,7 @@
 using System;
 using System.IO;
 using System.ComponentModel;
+using System.Security.Cryptography.X509Certificates;
 
 using Alphora.Dataphor.Windows;
 
@@ -35,7 +36,7 @@ namespace Alphora.Dataphor.DAE.Server
 			set { _portNumber = value; }
 		}
 		
-		// NOTE: the [DefaultValue] attributes on the four properties below decide what a saved instance list contains -
+		// NOTE: the [DefaultValue] attributes on the nine properties below decide what a saved instance list contains -
 		// BOP omits a property whose value equals its default - and the user guide's instance-configuration section
 		// documents that. Adding or removing one changes the file an operator sees, so amend
 		// docs/users-guide/dataphor-service.md in the same change.
@@ -72,6 +73,90 @@ namespace Alphora.Dataphor.DAE.Server
 		{
 			get { return _requireSecureListenerConnection; }
 			set { _requireSecureListenerConnection = value; }
+		}
+		
+		private bool _secureTransport;
+		/// <summary>Whether this instance serves its connections encrypted, with the certificate the four settings below name.</summary>
+		/// <remarks>
+		/// <para>
+		/// This says <em>serve encrypted</em>, where <see cref="RequireSecureConnection"/> says <em>do not serve at all
+		/// unless the connection is encrypted</em>; the two are separate so that an instance can be given a certificate
+		/// before anything is made to depend on it. An instance list written before this setting existed carries neither
+		/// it nor a certificate, so it reads as False and the instance behaves exactly as it did.
+		/// </para>
+		/// <para>
+		/// An instance that sets this and cannot load its certificate <strong>does not start</strong>: serving unprotected
+		/// connections out of a configuration that asked for encryption is the silent downgrade this setting exists to
+		/// end. The refusals, and what each one means, are InstanceCertificate's in the hosting assembly.
+		/// </para>
+		/// </remarks>
+		[DefaultValue(false)]
+		public bool SecureTransport
+		{
+			get { return _secureTransport; }
+			set { _secureTransport = value; }
+		}
+		
+		/// <summary>The store <see cref="CertificateStoreName"/> names, when the instance's own list does not say.</summary>
+		public const StoreLocation DefaultCertificateStoreLocation = StoreLocation.LocalMachine;
+		
+		/// <summary>The store the server looks in when the instance's own list does not say; the personal store.</summary>
+		public const string DefaultCertificateStoreName = "My";
+		
+		private StoreLocation _certificateStoreLocation = DefaultCertificateStoreLocation;
+		/// <summary>Which of the computer's two certificate stores the certificate is in.</summary>
+		/// <remarks>
+		/// The machine's own store by default, which is where a certificate a service can read is kept: the Windows
+		/// service normally runs as the computer rather than as a person, and a person's store is unreadable from it.
+		/// The <see cref="StoreLocation"/> enumeration rather than a string, so that a value the instance list cannot
+		/// mean is refused when the file is read rather than when the server starts.
+		/// </remarks>
+		[DefaultValue(DefaultCertificateStoreLocation)]
+		public StoreLocation CertificateStoreLocation
+		{
+			get { return _certificateStoreLocation; }
+			set { _certificateStoreLocation = value; }
+		}
+		
+		private string _certificateStoreName = DefaultCertificateStoreName;
+		/// <summary>Which store inside <see cref="CertificateStoreLocation"/> the certificate is in; "My", the personal store, by default.</summary>
+		/// <remarks>
+		/// A string rather than the <see cref="StoreName"/> enumeration, so that a custom store an administrator created
+		/// and opens by name works; the enumeration's own names ("My", "Root", "TrustedPeople", ...) are accepted because
+		/// they are what that name is.
+		/// </remarks>
+		[DefaultValue(DefaultCertificateStoreName)]
+		public string CertificateStoreName
+		{
+			get { return _certificateStoreName; }
+			set { _certificateStoreName = value; }
+		}
+		
+		private string _certificateThumbprint = String.Empty;
+		/// <summary>The certificate, named exactly; empty to find it by <see cref="CertificateSubjectName"/> instead.</summary>
+		/// <remarks>
+		/// Wins over <see cref="CertificateSubjectName"/> where both are given, and the server says so in its log once.
+		/// The value is compared with spaces, invisible marks and letter case disregarded, because the thumbprint an
+		/// operator copies out of the Windows certificate dialog carries all three.
+		/// </remarks>
+		[DefaultValue("")]
+		public string CertificateThumbprint
+		{
+			get { return _certificateThumbprint; }
+			set { _certificateThumbprint = value; }
+		}
+		
+		private string _certificateSubjectName = String.Empty;
+		/// <summary>The name the certificate is issued to, used when no <see cref="CertificateThumbprint"/> is given.</summary>
+		/// <remarks>
+		/// Among the certificates in the store whose name this is, the one that expires latest of those currently valid
+		/// is taken, so that the overlap every renewal creates is not a refusal; the server logs which it took.
+		/// </remarks>
+		[DefaultValue("")]
+		public string CertificateSubjectName
+		{
+			get { return _certificateSubjectName; }
+			set { _certificateSubjectName = value; }
 		}
 		
 		private string _libraryDirectories;

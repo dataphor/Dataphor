@@ -5,6 +5,7 @@
 
 using System;
 using System.IO;
+using System.Security.Cryptography.X509Certificates;
 
 using NUnit.Framework;
 
@@ -55,6 +56,63 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(instance.InstanceDirectory, Is.EqualTo(@"C:\Legacy\Instances"));
 				Assert.That(instance.CatalogStoreClassName, Is.EqualTo("Alphora.Dataphor.DAE.Store.SQLite.SQLiteStore,Alphora.Dataphor.DAE.Store.SQLite"));
 				Assert.That(instance.CatalogStoreConnectionString, Is.Empty);
+			}
+			finally
+			{
+				if (!TestEnvironment.KeepFiles)
+					Directory.Delete(directory, true);
+			}
+		}
+
+		/// <summary>
+		/// A setting at its default is left out of a saved file, so adding one does not change the file an operator already
+		/// has; a setting that is set is written with the attribute spelling an operator searches the file for.
+		/// </summary>
+		/// <remarks>
+		/// Asserted of the five certificate settings transport security added, because they are what an existing instance
+		/// list would have gained had any of their [DefaultValue] attributes been missing or disagreed with the field's own
+		/// initial value, and because certificatestorelocation is the first enumeration setting this file format has ever
+		/// carried - it is written as the name of the value, which nothing else here would catch.
+		/// </remarks>
+		[Test]
+		public void SavingLeavesOutASettingAtItsDefaultAndWritesOneThatIsSet()
+		{
+			string directory = TestEnvironment.NewDirectory(nameof(SavingLeavesOutASettingAtItsDefaultAndWritesOneThatIsSet));
+			try
+			{
+				string fileName = Path.Combine(directory, InstanceManager.InstanceConfigurationFileName);
+
+				InstanceConfiguration configuration = new InstanceConfiguration();
+				configuration.Instances.Add(ServerConfiguration.DefaultInstance("Plain"));
+				configuration.Save(fileName);
+
+				string saved = File.ReadAllText(fileName);
+				foreach (string setting in new[] { "securetransport", "certificatestorelocation", "certificatestorename", "certificatethumbprint", "certificatesubjectname" })
+					Assert.That(saved, Does.Not.Contain(setting), "A setting at its default was written to the instance list, so an operator's file changes shape over a setting nobody set. Saved: " + saved);
+
+				ServerConfiguration protectedInstance = ServerConfiguration.DefaultInstance("Protected");
+				protectedInstance.SecureTransport = true;
+				protectedInstance.CertificateStoreLocation = StoreLocation.CurrentUser;
+				protectedInstance.CertificateStoreName = "WebHosting";
+				protectedInstance.CertificateSubjectName = "dataphor.example.com";
+				configuration.Instances.Add(protectedInstance);
+				configuration.Save(fileName);
+
+				saved = File.ReadAllText(fileName);
+				Assert.That(saved, Does.Contain("securetransport=\"True\""), "Saved: " + saved);
+				Assert.That(saved, Does.Contain("certificatestorelocation=\"CurrentUser\""), "The store location was not written as the name of the enumeration value. Saved: " + saved);
+				Assert.That(saved, Does.Contain("certificatestorename=\"WebHosting\""), "Saved: " + saved);
+				Assert.That(saved, Does.Contain("certificatesubjectname=\"dataphor.example.com\""), "Saved: " + saved);
+				// Still absent on the instance that leaves it empty, which is what an instance named by thumbprint alone relies on.
+				Assert.That(saved, Does.Not.Contain("certificatethumbprint"), "Saved: " + saved);
+
+				// And the file reads back as what was written, the enumeration included.
+				ServerConfiguration reloaded = InstanceConfiguration.Load(fileName).Instances.GetInstance("Protected");
+				Assert.That(reloaded.SecureTransport, Is.True);
+				Assert.That(reloaded.CertificateStoreLocation, Is.EqualTo(StoreLocation.CurrentUser));
+				Assert.That(reloaded.CertificateStoreName, Is.EqualTo("WebHosting"));
+				Assert.That(reloaded.CertificateSubjectName, Is.EqualTo("dataphor.example.com"));
+				Assert.That(reloaded.CertificateThumbprint, Is.Empty);
 			}
 			finally
 			{

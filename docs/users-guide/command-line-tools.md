@@ -195,22 +195,26 @@ Lists the instances in this machine's instance list, with the state of each one'
 ```
 > dataphor server list
 Dataphor
-  port                  8061
-  listens               yes
-  listener port         (default)
-  library directories   C:\Program Files\Alphora\Dataphor 4\Libraries
-  instance directory    (default)
-  catalog store class   (default)
-  secure connection     not required
-  secure listener       not required
-  service               Alphora Dataphor (Dataphor): running
+  port                    8061
+  listens                 yes
+  listener port           (default)
+  library directories     C:\Program Files\Alphora\Dataphor 4\Libraries
+  instance directory      (default)
+  catalog store class     (default)
+  secure connection       not required
+  secure listener         not required
+  secure transport        no
+  certificate store       LocalMachine\My
+  certificate thumbprint  (default)
+  certificate subject     (default)
+  service                 Alphora Dataphor (Dataphor): running
 ```
 
 `(default)` means the instance leaves that setting empty; [Instance Configuration](dataphor-service.md#instance-configuration) says what each one then falls back to. The service state is `none` where no service is registered for the instance, `running` or `stopped`, one of `start-pending`, `stop-pending`, `pause-pending`, `continue-pending` or `paused` while it is in that state, and `unknown` where this account may not query the Windows service control manager at all — in which case the instances are still listed, because the instance list is a file the tool reads for itself.
 
 A machine with no instance list at all has an **empty listing and exit code 0**, not an error. Listing the instances never creates anything: it does not create the instance folder, and it reaches no server.
 
-Two of an instance's settings are deliberately left out of both output formats: `catalogstoreconnectionstring`, because it can carry a password and a listing is what an operator pastes into a support request, and `devicesettings`, which is a list of per-device property values and does not fit a field. The `secure connection` and `secure listener` fields report `requiresecureconnection` and `requiresecurelistenerconnection`, which nothing in the server acts on — they are listed because an instance whose log has told an operator to take one out is otherwise found only by reading the file by hand.
+Two of an instance's settings are deliberately left out of both output formats: `catalogstoreconnectionstring`, because it can carry a password and a listing is what an operator pastes into a support request, and `devicesettings`, which is a list of per-device property values and does not fit a field. Everything else is here, including the four settings that say which certificate an instance encrypting its connections serves with — an operator reads this listing exactly when a server has refused to start over its certificate, and none of the four carries a secret. The `secure connection` and `secure listener` fields report `requiresecureconnection` and `requiresecurelistenerconnection`, which nothing in the server acts on yet; `secure transport` reports `securetransport`, which is the setting that actually encrypts. [Instance Configuration](dataphor-service.md#instance-configuration) describes all of them.
 
 ### `dataphor server set-admin-password`
 
@@ -478,6 +482,8 @@ A console that is still configured for a legacy raster font may show a box or a 
     "libraryDirectories": "C:\\Program Files\\Alphora\\Dataphor\\Libraries",
     "instanceDirectory": null, "catalogStoreClassName": null,
     "requireSecureConnection": false, "requireSecureListenerConnection": false,
+    "secureTransport": false, "certificateStoreLocation": "LocalMachine", "certificateStoreName": "My",
+    "certificateThumbprint": null, "certificateSubjectName": null,
     "serviceName": "Alphora Dataphor (Dataphor)", "serviceState": "running" }
 ]
 ```

@@ -379,6 +379,27 @@ namespace Alphora.Dataphor.DAE.Server
 			/// <summary>Error code 106223: "This engine has no instance directory, so it has no instance key and no back-end password can be sealed or recovered on it. Only a configured server instance holds one."</summary>
 			NoInstanceSecretKey = 106223,
 
+			// The five refusals of an instance that is configured to serve encrypted connections (securetransport) and
+			// cannot load the certificate to serve them with. Each names what to do about it rather than only what failed,
+			// because the four that follow the first are told apart by the remedy and not by the symptom: every one of them
+			// looks like "the certificate is missing" to the operator who meets it. InstanceCertificate in the hosting
+			// assembly is where they are raised, and docs/users-guide/dataphor-service.md says the same thing to an
+			// operator who has not got as far as a log.
+			/// <summary>Error code 106224: "Instance "{0}" is configured to serve encrypted connections ... but names no certificate ..."</summary>
+			ServerCertificateNotConfigured = 106224,
+
+			/// <summary>Error code 106225: "No certificate matching {0} is in the {1}\{2} certificate store ..."</summary>
+			ServerCertificateNotFound = 106225,
+
+			/// <summary>Error code 106226: "The certificate ... has no private key ..."</summary>
+			ServerCertificateHasNoPrivateKey = 106226,
+
+			/// <summary>Error code 106227: "The private key of the certificate ... cannot be read by the account this server runs as ..."</summary>
+			ServerCertificatePrivateKeyUnreadable = 106227,
+
+			/// <summary>Error code 106228: "The certificate ... is valid from {4} until {5}, which does not include now ..."</summary>
+			ServerCertificateNotCurrentlyValid = 106228,
+
 		}
 		
 		// Resource manager for this exception class

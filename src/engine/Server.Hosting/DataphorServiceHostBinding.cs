@@ -8,9 +8,11 @@ using System;
 namespace Alphora.Dataphor.DAE.Service
 {
 	using Alphora.Dataphor.DAE.Contracts;
+	using Alphora.Dataphor.DAE.Server;
 
 	/// <summary>
-	/// The host's half of the one binding the protocol is specified by. The client's half, which is the original, is
+	/// The host's half of the one binding the protocol is specified by, in its unprotected and its protected form. The
+	/// client's half, which is the original, is
 	/// DataphorServiceUtility.DefaultBuildBinding; the two stacks have unrelated Binding types, so the settings are
 	/// necessarily written twice and this copy has to be changed with that one. Every number here is read from
 	/// DataphorServiceUtility, and CoreWcfProtocolTest.TestHostBindingMatchesTheClientBinding compares the rest.
@@ -20,7 +22,12 @@ namespace Alphora.Dataphor.DAE.Service
 	public static class DataphorServiceHostBinding
 	{
 		/// <summary>Builds the binding; each host builds one and uses it for all of its endpoints.</summary>
-		public static CoreWCF.Channels.Binding Build()
+		/// <param name="secureTransport">
+		/// Whether the connection is protected: true adds the one element that encrypts it, which is the element the
+		/// client's protected binding carries. The instance's <see cref="ServerConfiguration.SecureTransport"/> setting
+		/// is what reaches here, for both of this process's hosts.
+		/// </param>
+		public static CoreWCF.Channels.Binding Build(bool secureTransport)
 		{
 			CoreWCF.Channels.BinaryMessageEncodingBindingElement messageEncodingElement = new CoreWCF.Channels.BinaryMessageEncodingBindingElement();
 			messageEncodingElement.ReaderQuotas.MaxArrayLength = DataphorServiceUtility.MaxMessageLength;
@@ -30,7 +37,15 @@ namespace Alphora.Dataphor.DAE.Service
 			transportElement.MaxBufferSize = DataphorServiceUtility.MaxMessageLength;
 			transportElement.MaxReceivedMessageSize = DataphorServiceUtility.MaxMessageLength;
 
-			CoreWCF.Channels.CustomBinding binding = new CoreWCF.Channels.CustomBinding(messageEncodingElement, transportElement);
+			CoreWCF.Channels.CustomBinding binding =
+				secureTransport
+					// One element, between the encoding and the transport, which is where a stream upgrade sits; the client
+					// half adds the matching element on its side, and CoreWcfProtocolTest compares the two element lists.
+					// The certificate it serves is not part of the binding: it is installed into the host's service
+					// credentials, by DataphorServiceHost and ListenerServiceHost through the same extension point a site
+					// uses.
+					? new CoreWCF.Channels.CustomBinding(messageEncodingElement, new CoreWCF.Channels.SslStreamSecurityBindingElement(), transportElement)
+					: new CoreWCF.Channels.CustomBinding(messageEncodingElement, transportElement);
 			// NOTE: accepted tradeoff - the send and receive time-outs are infinite, and stay so. A D4 script may
 			// legitimately run for hours, so a time-out short enough to cut off a call that has wedged would also cut off
 			// correct work, which is the worse defect of the two; and the host must not be the side that gives up on a

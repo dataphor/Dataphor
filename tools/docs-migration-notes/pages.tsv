@@ -161,7 +161,7 @@ docs/migration-notes/extensions-client-and-protocol.md	8130e3fd1331	`InstanceMan
 docs/migration-notes/extensions-client-and-protocol.md	03d9c3811eb1	`ListenerServiceHost`'s constructor is now `ListenerServiceHost(string hostName, int overridePortNumber)`.
 docs/migration-notes/extensions-client-and-protocol.md	a27d32eca039	`DataphorServiceHost` has three new properties and one new
 docs/migration-notes/extensions-client-and-protocol.md	538e331e2af8	`DataphorServiceHost` has the new property `ConnectionIdleTimeInSeconds` (settable while
-docs/migration-notes/extensions-client-and-protocol.md	e1e80de807e3	The binding the server's endpoints are served on
+docs/migration-notes/extensions-client-and-protocol.md	bdcb57752da3	The binding the server's endpoints are served on
 docs/migration-notes/extensions-client-and-protocol.md	c42aaf3726cc	`DataphorServiceUtility.RevertHooksToDefault()` also discards the binding the client memoized
 docs/migration-notes/extensions-client-and-protocol.md	126e4f0a0ad4	`DataphorServiceHost.Stop()` waits up to ten seconds for open
 docs/migration-notes/extensions-client-and-protocol.md	93e26e20fe13	`DataphorService`, `ListenerService` and `NativeCLIService` throw `CoreWCF.FaultException<T>` and carry
@@ -173,6 +173,7 @@ docs/migration-notes/extensions-client-and-protocol.md	b2a7f87e0e8a	`Alphora.Dat
 docs/migration-notes/extensions-client-and-protocol.md	d3f9a672b475	A non-embedded in-process connection alias - an alias
 docs/migration-notes/extensions-client-and-protocol.md	cff411203291	A host program that stops an in-process server
 docs/migration-notes/extensions-client-and-protocol.md	2f12f06411ff	`DataphorServiceHost` has the new read-only property `UnsetAdministratorPasswordWarning`: the
+docs/migration-notes/extensions-client-and-protocol.md	0dac480c7699	The host hook DataphorServiceHostHooks.BuildBindingCall is Func<bool,
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e3f8112db66d	A client connection whose security mode is `Transport`
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	e39ae94b801d	A client process can be pointed at an
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	0c372b4a3e0e	`NativeCLIClient`'s and `NativeSessionCLIClient`'s four-argument constructor `(hostName, instanceName, overridePortNumber,
@@ -264,6 +265,7 @@ docs/migration-notes/deployment-and-hosting.md	2f5603a11e03	An instance whose bu
 docs/migration-notes/deployment-and-hosting.md	c3f3e39cc4c9	A hosted server can be run without writing
 docs/migration-notes/deployment-and-hosting.md	0496070b32c4	The development environment asks for an administrator password when
 docs/migration-notes/deployment-and-hosting.md	b3961f2a50b0	An instance now keeps a secret key beside its catalog, and
+docs/migration-notes/deployment-and-hosting.md	3815060be66d	An instance can now serve its connections encrypted
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	52d410816c07	The Windows service is registered by the service
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	324616eba447	Installing and uninstalling the Windows service no longer
 docs/migration-notes/deployment-and-hosting/installing-and-the-service.md	140de03dfc1c	The installer puts the product in `%ProgramFiles%\Alphora\Dataphor 4\`,
@@ -331,6 +333,7 @@ docs/migration-notes/forms-and-the-windows-client/element-sizes.md	23d872155a0e	
 docs/migration-notes/extensions-user-interface.md	82706e625e97	**`AlignedElement` owns what a control spends on its
 docs/migration-notes/extensions-user-interface.md	c868a6818360	**`ITextEditor` (assembly `Alphora.Dataphor.Frontend.Client`) gains a `Width` member**, a
 docs/migration-notes/extensions-user-interface.md	765a59366945	**Three members of BOP's serializer are reachable from
+docs/migration-notes/extensions-user-interface.md	654832bb86e3	EditInstanceForm.CreateConfiguration() is replaced by ApplyToConfiguration(ServerConfiguration), which writes the
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	852e9c6910c0	A long value in a PostgreSQL `text` column
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	85240b0e6b5b	A `CompareText` over two `String` values on a
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	9c0f0c362518	A `StartsWith` or `EndsWith` over two `String` values

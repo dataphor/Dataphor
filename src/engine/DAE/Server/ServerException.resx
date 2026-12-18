@@ -476,4 +476,19 @@
   <data name="106223" xml:space="preserve">
     <value>This engine has no instance directory, so it has no instance key and no back-end password can be sealed or recovered on it. Only a configured server instance holds one.</value>
   </data>
+  <data name="106224" xml:space="preserve">
+    <value>Instance "{0}" is configured to serve encrypted connections (securetransport), but names no certificate to serve them with. Set either certificatethumbprint or certificatesubjectname on the instance, or clear securetransport and its connections are served unencrypted as before.</value>
+  </data>
+  <data name="106225" xml:space="preserve">
+    <value>Instance "{0}" is configured to serve encrypted connections with the certificate named by {1}, and the {2}\{3} certificate store holds no such certificate. Import the certificate into that store, or correct the store, the thumbprint or the subject name on the instance.</value>
+  </data>
+  <data name="106226" xml:space="preserve">
+    <value>The certificate "{1}" ({2}) in the {3}\{4} certificate store, which instance "{0}" is configured to serve encrypted connections with, has no private key at all: only the public half of it was imported. Import it again from the .pfx file that carries its private key.</value>
+  </data>
+  <data name="106227" xml:space="preserve">
+    <value>The private key of the certificate "{1}" ({2}) in the {3}\{4} certificate store, which instance "{0}" is configured to serve encrypted connections with, cannot be read by the account this server runs as. The certificate is there and so is its private key; what is missing is this account's permission on the key, which a certificate imported by hand does not grant. Grant it - in the Certificates console, right-click the certificate, All Tasks, Manage Private Keys, and add the account the service runs as with read permission - and start the instance again.</value>
+  </data>
+  <data name="106228" xml:space="preserve">
+    <value>The certificate "{1}" ({2}) in the {3}\{4} certificate store, which instance "{0}" is configured to serve encrypted connections with, is valid from {5} until {6}, and that does not include now. Renew it, or name a certificate that is currently valid.</value>
+  </data>
 </root>

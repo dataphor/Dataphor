@@ -55,7 +55,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TestAReplacedBindingChangesWhatTheServerAccepts()
 		{
-			DataphorServiceHostHooks.BuildBindingCall = TextEncodedBinding;
+			DataphorServiceHostHooks.BuildBindingCall = secureTransport => TextEncodedBinding();
 			Assert.That(DataphorServiceHostHooks.HasCustomBinding, Is.True, "A replaced BuildBindingCall is still reported as the product's own binding.");
 			using (HostedInstance host = new HostedInstance("HostBindingHookReplaced", false, 0))
 			{
@@ -109,12 +109,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			int calls = 0;
 			DataphorServiceHostHooks.BuildBindingCall =
-				() =>
+				secureTransport =>
 				{
 					calls++;
 					if (calls > 1)
 						throw new InvalidOperationException(ThrowingHookMessage);
-					return DataphorServiceHostBinding.Build();
+					return DataphorServiceHostBinding.Build(secureTransport);
 				};
 
 			Exception error = StartAndCatch("HostBindingHookListenerThrows", true);
@@ -135,7 +135,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void TestANullBindingIsRefusedByName()
 		{
-			DataphorServiceHostHooks.BuildBindingCall = () => null;
+			DataphorServiceHostHooks.BuildBindingCall = secureTransport => null;
 			int port = HostedInstance.ReserveLoopbackPorts(1)[0];
 			Exception error = Assert.Catch(() => { using (new ListenerServiceHost(HostedInstance.LoopbackAddress, port)) { } });
 			Assert.That(error.ToString(), Does.Contain("DataphorServiceHostHooks.BuildBindingCall"), "The failure does not name the hook that caused it. Actual: " + error);

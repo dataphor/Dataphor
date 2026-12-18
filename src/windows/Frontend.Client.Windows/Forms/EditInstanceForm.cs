@@ -79,7 +79,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				form.SetFromConfiguration(configuration);
 				if (form.ShowDialog() != DialogResult.OK)
 					throw new AbortException();
-				return form.CreateConfiguration();
+				form.ApplyToConfiguration(configuration);
+				return configuration;
 			}
 		}
 		
@@ -125,9 +126,24 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 				FDeviceSettingsListBox.Items.Add(deviceSetting);
 		}
 		
-		public ServerConfiguration CreateConfiguration()
+		/// <summary>Writes this dialog's fields onto <paramref name="result"/>, leaving every other setting on it as it was.</summary>
+		/// <remarks>
+		/// <para>
+		/// Applied onto the configuration the dialog was opened on, rather than a fresh one built from the fields, and
+		/// that is the whole point of the method: a <see cref="ServerConfiguration"/> setting this dialog does not
+		/// represent used to be silently dropped the moment an operator edited that instance here. Nothing was lost while
+		/// every setting had a field, which was true until an instance gained its certificate settings; the fix is the
+		/// representation rather than a field per setting, so that the next setting added inherits it.
+		/// </para>
+		/// <para>
+		/// The caller's own object is what is written, so an operator who cancels gets a configuration untouched - the
+		/// cancel is reported before this is called - and one who accepts gets the same object back, renamed if they
+		/// renamed it. Both callers take the instance out of the list before opening the dialog and add the result back,
+		/// which is what makes a rename work either way.
+		/// </para>
+		/// </remarks>
+		public void ApplyToConfiguration(ServerConfiguration result)
 		{
-			ServerConfiguration result = new ServerConfiguration();
 			result.Name = FInstanceNameTextBox.Text;
 			result.PortNumber = Int32.Parse(FPortNumberTextBox.Text);
 			result.RequireSecureConnection = FRequireSecureConnectionComboBox.Checked;
@@ -145,9 +161,12 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			result.LibraryDirectories = libraryDirectories.ToString();
 			result.CatalogStoreClassName = FCatalogStoreClassNameTextBox.Text;
 			result.CatalogStoreConnectionString = FCatalogStoreConnectionStringTextBox.Text;
+			// Cleared first: the list box was filled from this same collection, so appending to it would double every
+			// setting the operator did not touch. The collection is read-only as a property and mutable as a list, which
+			// is why it is emptied rather than replaced.
+			result.DeviceSettings.Clear();
 			for (int index = 0; index < FDeviceSettingsListBox.Items.Count; index++)
 				result.DeviceSettings.Add((DeviceSetting)FDeviceSettingsListBox.Items[index]);
-			return result;
 		}
 
 		private void tbPortNumber_TextChanged(object sender, EventArgs e)

@@ -6,6 +6,7 @@
 
 using System;
 using System.Runtime.ExceptionServices;
+using System.Security.Cryptography.X509Certificates;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -67,6 +68,13 @@ namespace Alphora.Dataphor.DAE.Service
 		private NativeSessionManager _nativeSessionManager;
 		private IHost _host;
 		private ListenerServiceHost _listenerServiceHost;
+		private bool _secureTransport;
+
+		// NOTE: never disposed, and must not be. It is handed to both of this process's hosts, and CoreWCF holds it for as
+		// long as either is serving or tearing down; disposing it on the way out of Stop would be a race against an
+		// in-flight handshake for no gain, the certificate's handle being released by the finalizer of the safe handle
+		// behind it. Dropping the reference in Stop is all this class does with it.
+		private X509Certificate2 _serverCertificate;
 
 		public bool IsActive { get { return _server != null; } }
 
@@ -274,6 +282,14 @@ namespace Alphora.Dataphor.DAE.Service
 					_server.Start();
 					try
 					{
+						// Whether this process's hosts protect their connections, and the certificate they protect them with,
+						// are settled once here - before either host is built, so that a certificate this server cannot use
+						// refuses the start before anything is listening rather than between the two hosts. The listener's host
+						// is built even when the instance's own start later fails, which is what makes the order load-bearing.
+						_secureTransport = instance.SecureTransport && !DataphorServiceHostHooks.HasCustomBinding;
+						if (_secureTransport)
+							_serverCertificate = InstanceCertificate.Resolve(instance, _server.LogMessage);
+
 						ReportUnhonouredSecuritySettings(instance);
 						ReportUnsetAdministratorPassword();
 
@@ -294,7 +310,11 @@ namespace Alphora.Dataphor.DAE.Service
 						if (instance.ShouldListen)
 						{
 							_server.LogMessage("Starting Listener Service...");
-							_listenerServiceHost = new ListenerServiceHost(_hostName, instance.OverrideListenerPortNumber);
+							// The same certificate as the instance's own host, and deliberately: one computer's listener and
+							// its instances are the same computer, and one certificate names it, which is why there is no
+							// second certificate setting. A client that discovers through a protected listener therefore needs
+							// a protected discovery connection too, which is why the client keeps two settings.
+							_listenerServiceHost = new ListenerServiceHost(_hostName, instance.OverrideListenerPortNumber, _secureTransport, _serverCertificate);
 							if (!_listenerServiceHost.IsStarted)
 								_server.LogMessage
 								(
@@ -330,24 +350,34 @@ namespace Alphora.Dataphor.DAE.Service
 		/// <para>
 		/// Neither <see cref="ServerConfiguration.RequireSecureConnection"/> nor
 		/// <see cref="ServerConfiguration.RequireSecureListenerConnection"/> has ever reached a binding, here or in 3.1,
-		/// and the settings are kept because they are the vocabulary a later, designed transport security will want (see
-		/// decision D17 in docs/modernization-plan.md). What is new is that the server says so.
+		/// and the settings were kept because they are the vocabulary a designed transport security would want (see
+		/// decision D17 in docs/modernization-plan.md). They keep that meaning now that there is one:
+		/// <see cref="ServerConfiguration.SecureTransport"/> says <em>serve encrypted</em>, and these two say <em>do not
+		/// serve at all unless the connection is encrypted</em>.
 		/// </para>
 		/// <para>
 		/// Warned rather than refused, which is the opposite of the client's response to the same request: refusing to
-		/// start would take the instance down for every client of it on upgrade, over a setting that has never worked, and
-		/// this server has no security to offer in place of what it would be demanding. The cost, plainly: an operator who
-		/// does not read the log still gets an unsecured server. Refusing becomes the right answer once an instance has a
-		/// working secured configuration to move to, which is WS11's to deliver.
+		/// start would take the instance down for every client of it on upgrade, over a setting that has never worked. The
+		/// cost, plainly: an operator who does not read the log still gets an unsecured server. Refusing is now the right
+		/// answer, an instance having a working secured configuration to move to, and it is security-transport's - the
+		/// last ticket of this chain - rather than this one's.
 		/// </para>
 		/// <para>
 		/// Silent when a site has supplied its own binding, because that binding may well secure the transport and the
 		/// product must not report a channel it did not build as unsecured.
 		/// </para>
+		/// <para>
+		/// Silent too for an instance that sets securetransport, whose connections - its own endpoints and the listener it
+		/// hosts - really are secured, so there is nothing unhonoured to report. What is still not acted on is the
+		/// <em>requirement</em>: an instance that asks for a secured connection and has not been given a certificate is warned
+		/// here and starts. Turning that into a refusal is security-transport's, the last ticket of this chain, along with
+		/// the one carve-out it needs - an instance requiring a secured listener that finds the shared listener port
+		/// already taken cannot see what the running listener serves.
+		/// </para>
 		/// </remarks>
 		private void ReportUnhonouredSecuritySettings(ServerConfiguration instance)
 		{
-			if (DataphorServiceHostHooks.HasCustomBinding || !(instance.RequireSecureConnection || instance.RequireSecureListenerConnection))
+			if (_secureTransport || DataphorServiceHostHooks.HasCustomBinding || !(instance.RequireSecureConnection || instance.RequireSecureListenerConnection))
 				return;
 
 			// The file's own attribute spellings, which is what an operator searches the instance list for.
@@ -361,7 +391,7 @@ namespace Alphora.Dataphor.DAE.Service
 				LogEntryType.Warning,
 				String.Format
 				(
-					"This instance is configured to require a secured connection ({0}), but nothing in this server acts on that: connections to this instance are not secured. The remedy is to remove what is set from the instance configuration, or to secure the transport by supplying a binding through DataphorServiceHostHooks.BuildBindingCall from this host application's own start-up code before the server is started.",
+					"This instance is configured to require a secured connection ({0}), and nothing is securing one: connections to this instance are not encrypted. The remedy is to set securetransport on this instance and name the certificate to serve with (certificatethumbprint, or certificatesubjectname), which encrypts both this instance's own connections and the listener it hosts; or to remove what is set from the instance configuration; or to supply a binding of your own through DataphorServiceHostHooks.BuildBindingCall from this host application's start-up code before the server is started.",
 					settings
 				)
 			);
@@ -427,7 +457,8 @@ namespace Alphora.Dataphor.DAE.Service
 		// be served rather than starting on it.
 		private IHost BuildHost(ServerConfiguration instance)
 		{
-			CoreWCF.Channels.Binding binding = DataphorServiceHostHooks.BuildBinding();
+			CoreWCF.Channels.Binding binding = DataphorServiceHostHooks.BuildBinding(_secureTransport);
+			X509Certificate2 certificate = _serverCertificate;
 			DataphorService service = _service;
 			NativeCLIService nativeService = _nativeService;
 
@@ -450,6 +481,9 @@ namespace Alphora.Dataphor.DAE.Service
 						builder.AddServiceEndpoint<DataphorService, IDataphorService>(binding, new Uri(DataphorServiceUtility.BuildInstanceURI(_hostName, instance.PortNumber, instance.Name)));
 						builder.AddService<NativeCLIService>();
 						builder.AddServiceEndpoint<NativeCLIService, INativeCLIService>(binding, new Uri(DataphorServiceUtility.BuildNativeInstanceURI(_hostName, instance.PortNumber, instance.Name)));
+						// Before the site's hook, so that a site can still override what the product installed; nothing at all
+						// when there is no certificate, which is every instance that does not set securetransport.
+						InstanceCertificate.InstallInto(builder, certificate);
 						DataphorServiceHostHooks.ServiceBuilderHook(builder);
 					}
 				);
@@ -514,6 +548,10 @@ namespace Alphora.Dataphor.DAE.Service
 			_nativeService = null;
 			_nativeServer = null;
 			_unsetAdministratorPasswordWarning = null;
+			// Dropped rather than disposed; the field's own note says why. After both hosts above, so that nothing lets go
+			// of it while a host could still be serving on it.
+			_serverCertificate = null;
+			_secureTransport = false;
 
 			if (_remoteServer != null)
 			{

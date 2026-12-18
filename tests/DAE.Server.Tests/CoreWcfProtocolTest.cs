@@ -738,7 +738,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// serves an unprotected connection, and the protected client binding carries an element this host's has no
 			// counterpart for, so comparing that one would fail on the element list.
 			System.ServiceModel.Channels.Binding clientBinding = DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Default);
-			CoreWCF.Channels.Binding hostBinding = DataphorServiceHostBinding.Build();
+			CoreWCF.Channels.Binding hostBinding = DataphorServiceHostBinding.Build(false);
 
 			System.ServiceModel.Channels.BindingElementCollection clientElements = clientBinding.CreateBindingElements();
 			CoreWCF.Channels.BindingElementCollection hostElements = hostBinding.CreateBindingElements();

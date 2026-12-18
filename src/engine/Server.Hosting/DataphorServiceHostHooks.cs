@@ -16,10 +16,13 @@ namespace Alphora.Dataphor.DAE.Service
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Supplying a binding from a host application's own start-up code is the only route there has ever been to a secured
-	/// Dataphor connection: none of the product's own secured-connection settings reaches a binding. The client hook alone
-	/// stopped being enough when the server's binding moved into this assembly, CoreWCF's Binding type being unrelated to
-	/// System.ServiceModel's, and these members are what replaces the host half of it.
+	/// Supplying a binding from a host application's own start-up code was for a long while the only route there was to a
+	/// secured Dataphor connection, none of the product's own secured-connection settings reaching a binding. An instance
+	/// that sets securetransport now serves one of its own, built by <see cref="DataphorServiceHostBinding"/> and served
+	/// with the certificate <see cref="InstanceCertificate"/> resolves, so what these hooks are for is a site whose channel
+	/// the product's settings cannot express - a different transport, a credential the product does not offer. The two
+	/// must not be mixed: where <see cref="HasCustomBinding"/> holds, the product builds no protection, reads none of the
+	/// certificate settings and refuses nothing.
 	/// </para>
 	/// <para>
 	/// The hooks are process-wide, and each is read while a host is being built and started, so install them before
@@ -35,14 +38,21 @@ namespace Alphora.Dataphor.DAE.Service
 		// initialisers in textual order and the other order would leave both hooks null. Each is one delegate instance so
 		// that HasCustomBinding can compare by reference; naming the method again would build a second delegate and make
 		// "is this still ours" a question about delegate equality rather than identity.
-		private static readonly Func<CoreWCF.Channels.Binding> _defaultBuildBindingCall = DataphorServiceHostBinding.Build;
+		private static readonly Func<bool, CoreWCF.Channels.Binding> _defaultBuildBindingCall = DataphorServiceHostBinding.Build;
 		private static readonly Action<IServiceBuilder> _defaultServiceBuilderHook = DefaultServiceBuilderHook;
 
 		/// <summary>Builds the binding every endpoint of a host in this process is served on.</summary>
-		public static Func<CoreWCF.Channels.Binding> BuildBindingCall = _defaultBuildBindingCall;
+		/// <remarks>
+		/// Called with true for a host whose connections are protected - the instance's securetransport setting, which both
+		/// of this process's hosts get - and false for
+		/// one whose are not, so that a site's own hook can serve both from one process. A hook that ignores the argument
+		/// serves both kinds of caller with one binding, which is exactly what a hook taking no argument did.
+		/// </remarks>
+		public static Func<bool, CoreWCF.Channels.Binding> BuildBindingCall = _defaultBuildBindingCall;
 
 		/// <summary>A last look at each host's service builder, after that host's endpoints have been added.</summary>
 		/// <remarks>
+		/// <para>
 		/// Where service credentials - a server certificate, for one - are installed: CoreWCF reaches them through the
 		/// ConfigureServiceHostBase&lt;TService&gt; and ConfigureAllServiceHostBase extension methods on IServiceBuilder
 		/// (declared in CoreWCF.Configuration.ServiceBuilderExtensions, so a hook that calls them needs that namespace),
@@ -52,6 +62,13 @@ namespace Alphora.Dataphor.DAE.Service
 		/// the application-pipeline callback, after the host's dependency-injection container is built. The builder is
 		/// the unit rather than the endpoint, unlike the client's ServiceEndpointHook, because CoreWCF's
 		/// AddServiceEndpoint returns the builder and there is no endpoint object to hand out.
+		/// </para>
+		/// <para>
+		/// The product installs the certificate of an instance that serves protected connections through this same route,
+		/// and does it <em>before</em> calling this hook, so that a site can still override what the product installed.
+		/// Where a site has replaced the binding instead (<see cref="HasCustomBinding"/>), the product installs no
+		/// certificate at all - that site's channel is its own, and the product must not second-guess it.
+		/// </para>
 		/// </remarks>
 		public static Action<IServiceBuilder> ServiceBuilderHook = _defaultServiceBuilderHook;
 
@@ -93,9 +110,9 @@ namespace Alphora.Dataphor.DAE.Service
 		/// listener's are separate servers on separate ports, each builds its own binding as each does today, and a hook is
 		/// entitled to return a different one per call. Keep it that way.
 		/// </remarks>
-		internal static CoreWCF.Channels.Binding BuildBinding()
+		internal static CoreWCF.Channels.Binding BuildBinding(bool secureTransport)
 		{
-			CoreWCF.Channels.Binding binding = BuildBindingCall();
+			CoreWCF.Channels.Binding binding = BuildBindingCall(secureTransport);
 			// Refused here rather than inside CoreWCF, which would fail while an endpoint was being added with nothing in
 			// the message to say that a hook produced the null.
 			if (binding == null)

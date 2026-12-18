@@ -767,7 +767,7 @@ namespace Alphora.Dataphor.Cli
 		// switch of its own rather than adding it to the default listing.
 		private static void WriteAsText(TextWriter writer, InstanceConfiguration configuration)
 		{
-			// A block per instance rather than a line: ten fields, one of them a semicolon-separated list of absolute
+			// A block per instance rather than a line: fourteen fields, one of them a semicolon-separated list of absolute
 			// paths, do not fit a line anybody can read. --output json is the format for a script.
 			bool first = true;
 			foreach (ServerConfiguration instance in configuration.Instances.Values)
@@ -783,17 +783,29 @@ namespace Alphora.Dataphor.Cli
 				WriteField(writer, "library directories", TextOrDefault(instance.LibraryDirectories));
 				WriteField(writer, "instance directory", TextOrDefault(instance.InstanceDirectory));
 				WriteField(writer, "catalog store class", TextOrDefault(instance.CatalogStoreClassName));
-				// Reported although nothing in this server acts on either - the instance's own log says so when one is
-				// set, and tells the operator to take it out; a listing is how they find which instances carry one.
+				// Reported although nothing in this server acts on either requirement yet - the instance's own log says so
+				// when one is set; a listing is how an operator finds which instances carry one.
 				WriteField(writer, "secure connection", RequiredText(instance.RequireSecureConnection));
 				WriteField(writer, "secure listener", RequiredText(instance.RequireSecureListenerConnection));
+				// An operator reads this listing exactly when a server has refused to start over its certificate, so the
+				// four settings that decide which certificate it looked for are here. None of them carries a secret - a
+				// certificate's thumbprint and subject are public - so none needs a switch of its own to print.
+				WriteField(writer, "secure transport", instance.SecureTransport ? "yes" : "no");
+				WriteField(writer, "certificate store", instance.CertificateStoreLocation + "\\" + TextOrDefault(instance.CertificateStoreName));
+				WriteField(writer, "certificate thumbprint", TextOrDefault(instance.CertificateThumbprint));
+				WriteField(writer, "certificate subject", TextOrDefault(instance.CertificateSubjectName));
 				WriteField(writer, "service", ServiceUtility.GetServiceName(instance.Name) + ": " + ServiceStateOf(instance.Name));
 			}
 		}
 
+		/// <summary>One field of an instance's block: the name in a fixed column, then the value.</summary>
+		/// <remarks>
+		/// The column is wide enough for the longest field name plus a gap - "certificate thumbprint" is 22 characters, so
+		/// 24. Widen it with the next longer name rather than letting a name run into its own value.
+		/// </remarks>
 		private static void WriteField(TextWriter writer, string name, string value)
 		{
-			writer.WriteLine(String.Format("  {0,-22}{1}", name, value));
+			writer.WriteLine(String.Format("  {0,-24}{1}", name, value));
 		}
 
 		private static string TextOrDefault(string value)
@@ -827,6 +839,11 @@ namespace Alphora.Dataphor.Cli
 						WriteStringOrNull(writer, "catalogStoreClassName", instance.CatalogStoreClassName);
 						writer.WriteBoolean("requireSecureConnection", instance.RequireSecureConnection);
 						writer.WriteBoolean("requireSecureListenerConnection", instance.RequireSecureListenerConnection);
+						writer.WriteBoolean("secureTransport", instance.SecureTransport);
+						writer.WriteString("certificateStoreLocation", instance.CertificateStoreLocation.ToString());
+						WriteStringOrNull(writer, "certificateStoreName", instance.CertificateStoreName);
+						WriteStringOrNull(writer, "certificateThumbprint", instance.CertificateThumbprint);
+						WriteStringOrNull(writer, "certificateSubjectName", instance.CertificateSubjectName);
 						writer.WriteString("serviceName", ServiceUtility.GetServiceName(instance.Name));
 						writer.WriteString("serviceState", ServiceStateOf(instance.Name));
 						writer.WriteEndObject();
