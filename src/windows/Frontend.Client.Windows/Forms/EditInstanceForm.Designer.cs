@@ -58,6 +58,25 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
         private Button FSelectLibraryDirectoryButton;
         private System.Windows.Forms.TextBox FLibraryDirectoriesTextBox;
         private System.Windows.Forms.CheckBox FRequireSecureConnectionComboBox;
+		// The instance's transport security: whether its connections are encrypted, and which certificate they are
+		// encrypted with. FRequireSecureConnectionComboBox is drawn in this group box rather than beside the instance
+		// name and port where it used to be, because it is the other half of the same setting - it says "do not serve an
+		// unencrypted connection" where Secure Transport says "serve encrypted" - and because the listener group box
+		// carries a check box with the identical caption. Two boxes both reading "Require Secure Connection" tell an
+		// operator nothing apart; one of them under "Transport Security" and the other under "Advanced Network
+		// Configuration" do.
+		private GroupBox FTransportSecurityGroupBox;
+		private System.Windows.Forms.CheckBox FSecureTransportCheckBox;
+		private Label FCertificateStoreLocationLabel;
+		private ComboBox FCertificateStoreLocationComboBox;
+		private Label FCertificateStoreNameLabel;
+		private System.Windows.Forms.TextBox FCertificateStoreNameTextBox;
+		private Label FCertificateThumbprintLabel;
+		private System.Windows.Forms.TextBox FCertificateThumbprintTextBox;
+		private Label FCertificateSubjectNameLabel;
+		private System.Windows.Forms.TextBox FCertificateSubjectNameTextBox;
+		private Label FCertificatePrecedenceLabel;
+		private Label FCertificateMessageLabel;
 		// NOTE: FGroupBox5 still has the size it had when it also held "Use Service Configuration?" and "Allow
 		// Silverlight Clients?", so there is an empty band where those two checkboxes were; both settings were
 		// removed by protocol-corewcf-host-prepare. WS6 owns this form's layout and should close the gap.
@@ -126,24 +145,38 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.FRequireSecureListenerConnectionComboBox = new System.Windows.Forms.CheckBox();
 			this.FLabel9 = new System.Windows.Forms.Label();
 			this.FOverrideListenerPortNumberTextBox = new System.Windows.Forms.TextBox();
+			this.FTransportSecurityGroupBox = new System.Windows.Forms.GroupBox();
+			this.FSecureTransportCheckBox = new System.Windows.Forms.CheckBox();
+			this.FCertificateStoreLocationLabel = new System.Windows.Forms.Label();
+			this.FCertificateStoreLocationComboBox = new System.Windows.Forms.ComboBox();
+			this.FCertificateStoreNameLabel = new System.Windows.Forms.Label();
+			this.FCertificateStoreNameTextBox = new System.Windows.Forms.TextBox();
+			this.FCertificateThumbprintLabel = new System.Windows.Forms.Label();
+			this.FCertificateThumbprintTextBox = new System.Windows.Forms.TextBox();
+			this.FCertificateSubjectNameLabel = new System.Windows.Forms.Label();
+			this.FCertificateSubjectNameTextBox = new System.Windows.Forms.TextBox();
+			this.FCertificatePrecedenceLabel = new System.Windows.Forms.Label();
+			this.FCertificateMessageLabel = new System.Windows.Forms.Label();
 			this.FContentPanel.SuspendLayout();
 			this.groupBox1.SuspendLayout();
 			this.groupBox2.SuspendLayout();
 			this.groupBox3.SuspendLayout();
 			this.groupBox4.SuspendLayout();
 			this.FGroupBox5.SuspendLayout();
+			this.FTransportSecurityGroupBox.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// FContentPanel
 			// 
 			this.FContentPanel.AutoScroll = true;
 			this.FContentPanel.Controls.Add(this.FNewInstanceNoticeLabel);
+			this.FContentPanel.Controls.Add(this.FTransportSecurityGroupBox);
 			this.FContentPanel.Controls.Add(this.FGroupBox5);
 			this.FContentPanel.Controls.Add(this.groupBox4);
 			this.FContentPanel.Controls.Add(this.groupBox3);
 			this.FContentPanel.Controls.Add(this.groupBox2);
 			this.FContentPanel.Controls.Add(this.groupBox1);
-			this.FContentPanel.Size = new System.Drawing.Size(687, 514);
+			this.FContentPanel.Size = new System.Drawing.Size(687, 674);
 			// 
 			// FInstanceNameTextBox
 			// 
@@ -454,7 +487,6 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// 
 			// groupBox4
 			// 
-			this.groupBox4.Controls.Add(this.FRequireSecureConnectionComboBox);
 			this.groupBox4.Controls.Add(this.FInstanceNameTextBox);
 			this.groupBox4.Controls.Add(this.label1);
 			this.groupBox4.Controls.Add(this.label13);
@@ -471,10 +503,10 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// FRequireSecureConnectionComboBox
 			// 
 			this.FRequireSecureConnectionComboBox.AutoSize = true;
-			this.FRequireSecureConnectionComboBox.Location = new System.Drawing.Point(110, 72);
+			this.FRequireSecureConnectionComboBox.Location = new System.Drawing.Point(160, 22);
 			this.FRequireSecureConnectionComboBox.Name = "FRequireSecureConnectionComboBox";
 			this.FRequireSecureConnectionComboBox.Size = new System.Drawing.Size(157, 17);
-			this.FRequireSecureConnectionComboBox.TabIndex = 60;
+			this.FRequireSecureConnectionComboBox.TabIndex = 1;
 			this.FRequireSecureConnectionComboBox.Text = "Require Secure Connection";
 			this.FRequireSecureConnectionComboBox.UseVisualStyleBackColor = true;
 			// 
@@ -537,6 +569,147 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.FOverrideListenerPortNumberTextBox.Size = new System.Drawing.Size(64, 20);
 			this.FOverrideListenerPortNumberTextBox.TabIndex = 63;
 			// 
+			// FTransportSecurityGroupBox
+			// 
+			// Across the bottom of the dialog rather than inside the column that holds the instance's name and port: a
+			// certificate thumbprint is forty hexadecimal digits and a subject name a host name, and neither fits in the
+			// 306 dots that column has. Its height and the window's are design dots like every other coordinate in this
+			// file, which the form's 96-by-96 scaling baseline multiplies by the display's resolution; what must not be
+			// done is arithmetic on them at run time, which is why HideNewInstanceNotice reads the band it gives back from
+			// the live controls rather than from a constant chosen here.
+			this.FTransportSecurityGroupBox.Controls.Add(this.FSecureTransportCheckBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FRequireSecureConnectionComboBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateStoreLocationLabel);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateStoreLocationComboBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateStoreNameLabel);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateStoreNameTextBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateThumbprintLabel);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateThumbprintTextBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateSubjectNameLabel);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateSubjectNameTextBox);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificatePrecedenceLabel);
+			this.FTransportSecurityGroupBox.Controls.Add(this.FCertificateMessageLabel);
+			this.FTransportSecurityGroupBox.Location = new System.Drawing.Point(12, 442);
+			this.FTransportSecurityGroupBox.Name = "FTransportSecurityGroupBox";
+			this.FTransportSecurityGroupBox.Size = new System.Drawing.Size(668, 154);
+			this.FTransportSecurityGroupBox.TabIndex = 5;
+			this.FTransportSecurityGroupBox.TabStop = false;
+			this.FTransportSecurityGroupBox.Text = "Transport Security";
+			// 
+			// FSecureTransportCheckBox
+			// 
+			this.FSecureTransportCheckBox.AutoSize = true;
+			this.FSecureTransportCheckBox.Location = new System.Drawing.Point(14, 22);
+			this.FSecureTransportCheckBox.Name = "FSecureTransportCheckBox";
+			this.FSecureTransportCheckBox.TabIndex = 0;
+			this.FSecureTransportCheckBox.Text = "Secure Transport";
+			this.FSecureTransportCheckBox.UseVisualStyleBackColor = true;
+			this.FSecureTransportCheckBox.CheckedChanged += new System.EventHandler(this.CertificateSettingChanged);
+			// 
+			// FCertificateStoreLocationLabel
+			// 
+			this.FCertificateStoreLocationLabel.AutoSize = true;
+			this.FCertificateStoreLocationLabel.Location = new System.Drawing.Point(14, 48);
+			this.FCertificateStoreLocationLabel.Name = "FCertificateStoreLocationLabel";
+			this.FCertificateStoreLocationLabel.TabIndex = 6;
+			this.FCertificateStoreLocationLabel.Text = "Store Location";
+			// 
+			// FCertificateStoreLocationComboBox
+			// 
+			// The two values of the StoreLocation enumeration and nothing else, which is what makes this a list rather than
+			// a text box: a value the enumeration cannot mean is refused when the instance list is read, long after whoever
+			// typed it has gone. LocalMachine is selected here so that the control always has a selection for
+			// ApplyToConfiguration to read - SetFromConfiguration replaces it with the instance's own - and it is also the
+			// setting's own default.
+			this.FCertificateStoreLocationComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+			this.FCertificateStoreLocationComboBox.FormattingEnabled = true;
+			this.FCertificateStoreLocationComboBox.Items.AddRange(new object[] {
+			System.Security.Cryptography.X509Certificates.StoreLocation.LocalMachine,
+			System.Security.Cryptography.X509Certificates.StoreLocation.CurrentUser});
+			this.FCertificateStoreLocationComboBox.Location = new System.Drawing.Point(17, 64);
+			this.FCertificateStoreLocationComboBox.Name = "FCertificateStoreLocationComboBox";
+			this.FCertificateStoreLocationComboBox.SelectedIndex = 0;
+			this.FCertificateStoreLocationComboBox.Size = new System.Drawing.Size(110, 21);
+			this.FCertificateStoreLocationComboBox.TabIndex = 2;
+			// 
+			// FCertificateStoreNameLabel
+			// 
+			this.FCertificateStoreNameLabel.AutoSize = true;
+			this.FCertificateStoreNameLabel.Location = new System.Drawing.Point(144, 48);
+			this.FCertificateStoreNameLabel.Name = "FCertificateStoreNameLabel";
+			this.FCertificateStoreNameLabel.TabIndex = 7;
+			this.FCertificateStoreNameLabel.Text = "Store Name";
+			// 
+			// FCertificateStoreNameTextBox
+			// 
+			this.FCertificateStoreNameTextBox.Location = new System.Drawing.Point(147, 64);
+			this.FCertificateStoreNameTextBox.Name = "FCertificateStoreNameTextBox";
+			this.FCertificateStoreNameTextBox.Size = new System.Drawing.Size(120, 20);
+			this.FCertificateStoreNameTextBox.TabIndex = 3;
+			// 
+			// FCertificateThumbprintLabel
+			// 
+			this.FCertificateThumbprintLabel.AutoSize = true;
+			this.FCertificateThumbprintLabel.Location = new System.Drawing.Point(284, 48);
+			this.FCertificateThumbprintLabel.Name = "FCertificateThumbprintLabel";
+			this.FCertificateThumbprintLabel.TabIndex = 8;
+			this.FCertificateThumbprintLabel.Text = "Certificate Thumbprint";
+			// 
+			// FCertificateThumbprintTextBox
+			// 
+			// Wide enough for the whole of a pasted thumbprint - forty hexadecimal digits with the spaces the Windows
+			// certificate dialog puts between the byte pairs - at either resolution. Measured 2026-12-18: such a value
+			// measures 302 dots at 96 dots per inch and 643 at 192, while a box of 300 design dots comes out 300 and 596 -
+			// the text grows a little faster than the coordinate does, so the obvious width clipped the last byte pair on
+			// a high-resolution display. 360 leaves slack at both.
+			this.FCertificateThumbprintTextBox.Location = new System.Drawing.Point(287, 64);
+			this.FCertificateThumbprintTextBox.Name = "FCertificateThumbprintTextBox";
+			this.FCertificateThumbprintTextBox.Size = new System.Drawing.Size(360, 20);
+			this.FCertificateThumbprintTextBox.TabIndex = 4;
+			this.FCertificateThumbprintTextBox.TextChanged += new System.EventHandler(this.CertificateSettingChanged);
+			// 
+			// FCertificateSubjectNameLabel
+			// 
+			this.FCertificateSubjectNameLabel.AutoSize = true;
+			this.FCertificateSubjectNameLabel.Location = new System.Drawing.Point(14, 91);
+			this.FCertificateSubjectNameLabel.Name = "FCertificateSubjectNameLabel";
+			this.FCertificateSubjectNameLabel.TabIndex = 9;
+			this.FCertificateSubjectNameLabel.Text = "Certificate Subject Name";
+			// 
+			// FCertificateSubjectNameTextBox
+			// 
+			this.FCertificateSubjectNameTextBox.Location = new System.Drawing.Point(17, 107);
+			this.FCertificateSubjectNameTextBox.Name = "FCertificateSubjectNameTextBox";
+			this.FCertificateSubjectNameTextBox.Size = new System.Drawing.Size(300, 20);
+			this.FCertificateSubjectNameTextBox.TabIndex = 5;
+			this.FCertificateSubjectNameTextBox.TextChanged += new System.EventHandler(this.CertificateSettingChanged);
+			// 
+			// FCertificatePrecedenceLabel
+			// 
+			// Beside the subject name field, which is the one it is about: the thumbprint names a certificate exactly and
+			// the subject name is what is used when none is named, so an instance carrying both is not an error and nothing
+			// refuses it - the server says in its log which it took. Width left to AutoSize for the reason recorded at
+			// SetAdministratorPasswordForm's mismatch caption: one short fixed sentence cannot be clipped by a width it
+			// chose itself, and it has 324 of the group box's dots to grow into.
+			this.FCertificatePrecedenceLabel.AutoSize = true;
+			this.FCertificatePrecedenceLabel.Location = new System.Drawing.Point(330, 110);
+			this.FCertificatePrecedenceLabel.Name = "FCertificatePrecedenceLabel";
+			this.FCertificatePrecedenceLabel.TabIndex = 10;
+			this.FCertificatePrecedenceLabel.Text = "The thumbprint wins where both are given.";
+			// 
+			// FCertificateMessageLabel
+			// 
+			// What a refused accept says, on a line of its own under the fields so that showing it moves nothing. Its text
+			// is one of the two sentences OnClosing sets, and the longer of them is the one written here, so that the
+			// UI.Tests pass that holds every child inside its parent measures the wider of the two. AutoSize and
+			// unpinned, like the caption above it, with the whole width of the group box to grow into.
+			this.FCertificateMessageLabel.AutoSize = true;
+			this.FCertificateMessageLabel.Location = new System.Drawing.Point(14, 133);
+			this.FCertificateMessageLabel.Name = "FCertificateMessageLabel";
+			this.FCertificateMessageLabel.TabIndex = 11;
+			this.FCertificateMessageLabel.Text = "Secure transport needs a certificate thumbprint or subject name.";
+			this.FCertificateMessageLabel.Visible = false;
+			// 
 			// FNewInstanceNoticeLabel
 			// 
 			// Width pinned with both MinimumSize and MaximumSize and the height left to AutoSize, which is the shape
@@ -551,7 +724,7 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// dialog has always been rather than at that size plus whatever gap was left above the notice.
 			this.FNewInstanceNoticeLabel.AutoSize = true;
 			this.FNewInstanceNoticeLabel.BackColor = System.Drawing.Color.Transparent;
-			this.FNewInstanceNoticeLabel.Location = new System.Drawing.Point(12, 447);
+			this.FNewInstanceNoticeLabel.Location = new System.Drawing.Point(12, 607);
 			this.FNewInstanceNoticeLabel.MaximumSize = new System.Drawing.Size(663, 0);
 			this.FNewInstanceNoticeLabel.MinimumSize = new System.Drawing.Size(663, 0);
 			this.FNewInstanceNoticeLabel.Name = "FNewInstanceNoticeLabel";
@@ -565,7 +738,15 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			// Mode before dimensions - the mode setter discards dimensions already recorded. Why 96: docs/architecture/high-resolution.md.
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
 			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
-			this.ClientSize = new System.Drawing.Size(687, 585);
+			// NOTE: 160 dots taller than it was before the transport-security box, which makes this the tallest dialog
+			// the client has - 784 dots of window at 96 dots per inch and 1561 at 192, measured 2026-12-18, against the
+			// 624 and 1241 it was. Nothing shrinks it to the screen: BaseForm's size-to-natural path is what applies the
+			// working-area limit, and it cannot be running for this form or the window would collapse to its border,
+			// OnGetNaturalSize answering Size.Empty where no Frontend form interface is attached. So on a display
+			// shorter than the window the bottom of the content panel is off it; the accept and reject buttons are in
+			// the toolbar at the top, so the dialog is still answerable. If another setting ever has to go on this form,
+			// take the room out of the empty band in FGroupBox5 that its own NOTE records rather than growing it again.
+			this.ClientSize = new System.Drawing.Size(687, 745);
 			this.ControlBox = false;
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
 			this.Location = new System.Drawing.Point(0, 0);
@@ -583,6 +764,8 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			this.groupBox4.PerformLayout();
 			this.FGroupBox5.ResumeLayout(false);
 			this.FGroupBox5.PerformLayout();
+			this.FTransportSecurityGroupBox.ResumeLayout(false);
+			this.FTransportSecurityGroupBox.PerformLayout();
 			this.ResumeLayout(false);
 			this.PerformLayout();
 

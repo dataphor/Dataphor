@@ -19,6 +19,7 @@ using System.Text;
 using System.IO;
 using Alphora.Dataphor.DAE.Schema;
 using System.Collections.Generic;
+using System.Security.Cryptography.X509Certificates;
 
 
 namespace Alphora.Dataphor.Frontend.Client.Windows
@@ -108,6 +109,11 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			FInstanceNameTextBox.Text = configuration.Name;
 			FPortNumberTextBox.Text = configuration.PortNumber.ToString();
 			FRequireSecureConnectionComboBox.Checked = configuration.RequireSecureConnection;
+			FSecureTransportCheckBox.Checked = configuration.SecureTransport;
+			FCertificateStoreLocationComboBox.SelectedItem = configuration.CertificateStoreLocation;
+			FCertificateStoreNameTextBox.Text = configuration.CertificateStoreName;
+			FCertificateThumbprintTextBox.Text = configuration.CertificateThumbprint;
+			FCertificateSubjectNameTextBox.Text = configuration.CertificateSubjectName;
 			FShouldListenComboBox.Checked = configuration.ShouldListen;
 			FOverrideListenerPortNumberTextBox.Text = configuration.OverrideListenerPortNumber.ToString();
 			FRequireSecureListenerConnectionComboBox.Checked = configuration.RequireSecureListenerConnection;
@@ -147,6 +153,13 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			result.Name = FInstanceNameTextBox.Text;
 			result.PortNumber = Int32.Parse(FPortNumberTextBox.Text);
 			result.RequireSecureConnection = FRequireSecureConnectionComboBox.Checked;
+			result.SecureTransport = FSecureTransportCheckBox.Checked;
+			// The list holds both values of the enumeration and the designer selects one, so there is no state in which
+			// this box has nothing selected for this setting to come out of.
+			result.CertificateStoreLocation = (StoreLocation)FCertificateStoreLocationComboBox.SelectedItem;
+			result.CertificateStoreName = FCertificateStoreNameTextBox.Text;
+			result.CertificateThumbprint = FCertificateThumbprintTextBox.Text;
+			result.CertificateSubjectName = FCertificateSubjectNameTextBox.Text;
 			result.ShouldListen = FShouldListenComboBox.Checked;
 			result.OverrideListenerPortNumber = Int32.Parse(FOverrideListenerPortNumberTextBox.Text);
 			result.RequireSecureListenerConnection = FRequireSecureListenerConnectionComboBox.Checked;
@@ -167,6 +180,116 @@ namespace Alphora.Dataphor.Frontend.Client.Windows
 			result.DeviceSettings.Clear();
 			for (int index = 0; index < FDeviceSettingsListBox.Items.Count; index++)
 				result.DeviceSettings.Add((DeviceSetting)FDeviceSettingsListBox.Items[index]);
+		}
+
+		/// <summary>What a refused accept says where secure transport is asked for and no certificate is named.</summary>
+		private const string CertificateNotNamedMessage = "Secure transport needs a certificate thumbprint or subject name.";
+
+		/// <summary>What a refused accept says where the thumbprint field holds something that is not a thumbprint.</summary>
+		private const string ThumbprintNotHexadecimalMessage = "The certificate thumbprint is not a hexadecimal value.";
+
+		/// <summary>Refuses an accept that would save a transport-security configuration the instance cannot start with.</summary>
+		/// <remarks>
+		/// <para>
+		/// Refused here rather than by disabling the accept button, for the reason recorded at
+		/// <see cref="SetAdministratorPasswordForm"/>: this is the one place every route to OK passes through - the accept
+		/// button, the Form menu's accept item and its F9 shortcut all close without consulting <c>AcceptEnabled</c> - and
+		/// a cancelled close resets <c>DialogResult</c> to None, so the dialog stays open with its fields as they were.
+		/// It is the obsolete half of the close pair - the platform now wants <c>OnFormClosing</c> - and deliberately so:
+		/// every close override in this product is on the obsolete pair, the <c>BaseForm</c> this derives from included,
+		/// and one dialog answering the other event would be the only one. The two warnings it carries are that
+		/// override's own.
+		/// </para>
+		/// <para>
+		/// The first refusal is the one that matters: an instance that sets <c>securetransport</c> and names no certificate
+		/// does not start at all, so letting it be saved only moves the failure to the next service start, where an
+		/// operator reads it out of a log instead of out of a dialog.
+		/// </para>
+		/// <para>
+		/// NOTE: these two refusals are everything this dialog says about a certificate - it deliberately does not look in
+		/// the certificate store to see whether the one being named is there. Three reasons. The certificate may not be
+		/// imported yet, which is an ordinary order of work for an administrator setting an instance up. This utility runs
+		/// as the administrator while the service runs as the computer, so a certificate this dialog can read is no
+		/// evidence that the service can read it - and the one difference between the two that an operator actually hits,
+		/// a private key the service's account has no permission on, is invisible from here. And <c>LocalMachine</c>, the
+		/// store this is normally pointed at, is one this dialog could read a certificate out of that it has no business
+		/// confirming. The server resolves the certificate as it starts and says exactly what is wrong, in five messages
+		/// that each name a remedy, which is where that check belongs.
+		/// </para>
+		/// </remarks>
+		protected override void OnClosing(CancelEventArgs args)
+		{
+			base.OnClosing(args);
+			if (DialogResult != DialogResult.OK)
+				return;
+
+			if
+			(
+				FSecureTransportCheckBox.Checked
+					&& (FCertificateThumbprintTextBox.Text.Trim().Length == 0)
+					&& (FCertificateSubjectNameTextBox.Text.Trim().Length == 0)
+			)
+				RefuseTheAccept(args, CertificateNotNamedMessage);
+			else if (!IsThumbprint(FCertificateThumbprintTextBox.Text))
+				RefuseTheAccept(args, ThumbprintNotHexadecimalMessage);
+		}
+
+		/// <summary>Keeps the dialog open, with <paramref name="message"/> under the certificate fields and the thumbprint
+		/// selected - the field both messages are about.</summary>
+		private void RefuseTheAccept(CancelEventArgs args, string message)
+		{
+			FCertificateMessageLabel.Text = message;
+			FCertificateMessageLabel.Visible = true;
+			System.Media.SystemSounds.Beep.Play();
+			FCertificateThumbprintTextBox.Focus();
+			FCertificateThumbprintTextBox.SelectAll();
+			args.Cancel = true;
+		}
+
+		/// <summary>Whether the thumbprint field holds something that could be a thumbprint at all.</summary>
+		/// <remarks>
+		/// <para>
+		/// An empty field is one: naming no thumbprint is how the subject name comes to be used instead. What is allowed
+		/// between the digits is what a pasted value carries - the Windows certificate dialog puts a space between every
+		/// byte pair and an invisible left-to-right mark in front of the first, and other tools separate the pairs with
+		/// colons or hyphens.
+		/// </para>
+		/// <para>
+		/// The server strips every character that is not a hexadecimal digit before it compares
+		/// (<c>InstanceCertificate.NormalizeThumbprint</c>), so nothing refused here would have been accepted there. The
+		/// reverse is deliberately not true, and is what this refusal is for: a sentence typed into the field is read by
+		/// the server as a thumbprint made of whatever hexadecimal letters it happens to contain, which it then reports
+		/// as a certificate the store has not got - where this says what is wrong while the operator is still looking at
+		/// the field they typed in. Length is deliberately not checked: that a thumbprint is forty digits is a property
+		/// of the hash the platform computes, not of this setting.
+		/// </para>
+		/// </remarks>
+		private static bool IsThumbprint(string thumbprint)
+		{
+			bool anyDigit = false;
+			foreach (char character in thumbprint)
+				if (Uri.IsHexDigit(character))
+					anyDigit = true;
+				else if (!IsThumbprintSeparator(character))
+					return false;
+			return anyDigit || (thumbprint.Trim().Length == 0);
+		}
+
+		/// <summary>Whether a character is one of the things that separate - or precede - the byte pairs of a pasted thumbprint.</summary>
+		private static bool IsThumbprintSeparator(char character)
+		{
+			return
+				Char.IsWhiteSpace(character)
+					|| (character == ':')
+					|| (character == '-')
+					|| (Char.GetUnicodeCategory(character) == System.Globalization.UnicodeCategory.Format);
+		}
+
+		/// <summary>Takes the refusal message away as soon as one of the settings it is about is changed, so that it is
+		/// never left standing over fields it is no longer true of.</summary>
+		private void CertificateSettingChanged(object sender, EventArgs args)
+		{
+			FCertificateMessageLabel.Visible = false;
 		}
 
 		private void tbPortNumber_TextChanged(object sender, EventArgs e)
