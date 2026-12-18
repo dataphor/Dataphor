@@ -593,8 +593,22 @@ def _parse_msbuild(path, report):
         return None
 
 
-def _not_evaluable(shown, what):
+def _not_evaluable(what):
     return "%s; the pinned-version check has to be extended to evaluate it" % what
+
+
+def _parents(root):
+    return {child: parent for parent in root.iter() for child in parent}
+
+
+def _is_conditioned(element, parents):
+    """Whether the element applies only sometimes: it, or an element enclosing it,
+    carries a Condition, or it sits in a Choose's When or Otherwise."""
+    while element is not None:
+        if element.get("Condition") is not None or _local_name(element) in ("When", "Otherwise"):
+            return True
+        element = parents.get(element)
+    return False
 
 
 def read_package_pins(path, report):
@@ -607,6 +621,11 @@ def read_package_pins(path, report):
     root = _parse_msbuild(path, report)
     if root is None:
         return None
+    parents = _parents(root)
+    for element in root.iter():
+        if _local_name(element) == "Import":
+            report.add(shown, _not_evaluable(
+                "it imports %s, whose pins are not read" % element.get("Project")))
     pins, seen = [], 0
     for group in root.iter():
         if _local_name(group) != "ItemGroup":
@@ -618,18 +637,18 @@ def read_package_pins(path, report):
             identity, version = item.get("Include"), item.get("Version")
             if not identity or not version:
                 report.add(shown, _not_evaluable(
-                    shown, "a PackageVersion item with no Include or no Version (%r)" % identity))
-            elif group.get("Condition") is not None or item.get("Condition") is not None:
+                    "a PackageVersion item with no Include or no Version (%r)" % identity))
+            elif _is_conditioned(item, parents):
                 report.add(shown, _not_evaluable(
-                    shown, "the pin of %s is conditioned" % identity))
+                    "the pin of %s is conditioned" % identity))
             elif not _is_plain_version(version):
                 report.add(shown, _not_evaluable(
-                    shown, "%s is pinned at %r, which is not a plain version" % (identity, version)))
+                    "%s is pinned at %r, which is not a plain version" % (identity, version)))
             else:
                 pins.append((identity, version))
     if not seen:
         report.add(shown, _not_evaluable(
-            shown, "no PackageVersion items found; the file has moved or been restructured"))
+            "no PackageVersion items found; the file has moved or been restructured"))
     return pins
 
 
@@ -645,19 +664,19 @@ def read_dotnet_version(path, report):
             continue
         for prop in group:
             if _local_name(prop) == DOTNET_VERSION_PROPERTY:
-                found.append((group, prop))
+                found.append(prop)
     if len(found) != 1:
         report.add(shown, _not_evaluable(
-            shown, "%d definitions of %s, where one is expected" % (len(found), DOTNET_VERSION_PROPERTY)))
+            "%d definitions of %s, where one is expected" % (len(found), DOTNET_VERSION_PROPERTY)))
         return None
-    group, prop = found[0]
+    prop = found[0]
     value = (prop.text or "").strip()
-    if group.get("Condition") is not None or prop.get("Condition") is not None:
-        report.add(shown, _not_evaluable(shown, "%s is conditioned" % DOTNET_VERSION_PROPERTY))
+    if _is_conditioned(prop, _parents(root)):
+        report.add(shown, _not_evaluable("%s is conditioned" % DOTNET_VERSION_PROPERTY))
         return None
     if not _is_plain_version(value):
         report.add(shown, _not_evaluable(
-            shown, "%s is %r, which is not a plain version" % (DOTNET_VERSION_PROPERTY, value)))
+            "%s is %r, which is not a plain version" % (DOTNET_VERSION_PROPERTY, value)))
         return None
     return value
 

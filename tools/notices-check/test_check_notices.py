@@ -401,6 +401,22 @@ class PinnedVersionCheckTest(unittest.TestCase):
         self.assertIn("the pin of Widget is conditioned", self.lines(report)[0])
         self.assertIn("has to be extended to evaluate it", self.lines(report)[0])
 
+    def test_a_pin_in_a_choose_or_an_imported_file_is_a_finding_and_not_a_silent_pass(self):
+        """Neither carries a Condition on the item or its ItemGroup, which is all the check
+        first looked at, so both used to pass whatever the notice said."""
+        widget = '<PackageVersion Include="Widget" Version="2.3.4" />'
+        chosen = ('<Choose><When Condition="\'$(X)\' == \'y\'"><ItemGroup>'
+                  '<PackageVersion Include="Widget" Version="9.9.9" /></ItemGroup></When></Choose>')
+        for props, expected in (
+                (PACKAGES_PROPS.replace(widget, "").replace("<ItemGroup>", chosen + "<ItemGroup>"),
+                 "the pin of Widget is conditioned"),
+                (PACKAGES_PROPS.replace("<ItemGroup>", '<Import Project="More.props" /><ItemGroup>'),
+                 "it imports More.props, whose pins are not read")):
+            with self.subTest(expected):
+                findings = self.lines(self.check(props=props))
+                self.assertEqual(len(findings), 1)
+                self.assertIn(expected, findings[0])
+
 
 if __name__ == "__main__":
     unittest.main()
