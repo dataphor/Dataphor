@@ -152,17 +152,24 @@ namespace Alphora.Dataphor.DAE.Connection
 		{
 			switch (_record.GetDataTypeName(index).ToLower())
 			{
-				case "image": 
-					long length = _record.GetBytes(index, 0, null, 0, 0);
-					if (length > Int32.MaxValue)
-						throw new ConnectionException(ConnectionException.Codes.DeferredOverflow);
-						
-					byte[] data = new byte[(int)length];
-					_record.GetBytes(index, 0, data, 0, data.Length);
+				case "image":
+					byte[] data = ReadAllBytes(index);
 					return new MemoryStream(data, 0, data.Length, true, true);	// Must use this overload or GetBuffer() will not be accessible
 
 				default: throw new ConnectionException(ConnectionException.Codes.NonDeferredDataType, _record.GetDataTypeName(index));
 			}
+		}
+
+		/// <summary> The whole value of the non-null column at <paramref name="index"/>, read through GetBytes. </summary>
+		protected byte[] ReadAllBytes(int index)
+		{
+			long length = _record.GetBytes(index, 0, null, 0, 0);
+			if (length > Int32.MaxValue)
+				throw new ConnectionException(ConnectionException.Codes.DeferredOverflow);
+
+			byte[] data = new byte[(int)length];
+			_record.GetBytes(index, 0, data, 0, data.Length);
+			return data;
 		}
 	}
 }

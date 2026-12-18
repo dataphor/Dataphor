@@ -66,13 +66,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			if (_record.IsDBNull(index))
 				return DBNull.Value;
 
-			long length = _record.GetBytes(index, 0, null, 0, 0);
-			if (length > Int32.MaxValue)
-				throw new ConnectionException(ConnectionException.Codes.DeferredOverflow);
-
-			byte[] data = new byte[(int)length];
-			_record.GetBytes(index, 0, data, 0, data.Length);
-			return data;
+			return ReadAllBytes(index);
 		}
 
 		protected override Type GetColumnFieldType(int index)
