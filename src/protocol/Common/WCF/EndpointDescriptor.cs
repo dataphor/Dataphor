@@ -65,11 +65,41 @@ namespace Alphora.Common.WCF
 		/// This means that in order for the channel factory caching to work, the binding instance
 		/// must be the same for each endpoint.
 		/// </para>
+		/// <para>
+		/// The address's identity - the name a secured connection checks the server's certificate against - is compared
+		/// as well, because the cached factory is built from the whole address and the name is a per-connection value:
+		/// two connections to one address that name different certificates describe different endpoints, and a factory
+		/// shared between them would check the second connection against the first's name, or against no name at all.
+		/// </para>
 		/// </remarks>
 		public override bool Equals(object obj)
 		{
 			var that = obj as EndpointDescriptor;
-			return that != null && this._binding == that._binding && this._endpointAddress.Uri.ToString() == that._endpointAddress.Uri.ToString();
+			return that != null && this._binding == that._binding
+				&& this._endpointAddress.Uri.ToString() == that._endpointAddress.Uri.ToString()
+				&& SameIdentity(this._endpointAddress.Identity, that._endpointAddress.Identity);
+		}
+
+		/// <summary>Whether two addresses name the same server identity.</summary>
+		/// <remarks>
+		/// Not EndpointIdentity's own equality: both Equals and GetHashCode throw PlatformNotSupportedException on this
+		/// platform - "EndpointIdentity.GetClaimComparer is not supported", measured 2026-12-18 - so the claim behind the
+		/// identity is what is compared, Claim carrying equality that works. ToString is not an alternative: it prints the
+		/// claim's type and right and not its resource, so two different names print the same.
+		/// </remarks>
+		private static bool SameIdentity(EndpointIdentity left, EndpointIdentity right)
+		{
+			if (ReferenceEquals(left, right))
+			{
+				return true;
+			}
+
+			if (left == null || right == null)
+			{
+				return false;
+			}
+
+			return Object.Equals(left.IdentityClaim, right.IdentityClaim);
 		}
 
 		/// <summary>
@@ -79,6 +109,9 @@ namespace Alphora.Common.WCF
 		public override int GetHashCode()
 		{
 			// TODO: More sophisticated hash
+			// The identity Equals compares is deliberately left out, and must stay out: EndpointIdentity.GetHashCode throws
+			// PlatformNotSupportedException here (see SameIdentity). Equal descriptors still hash equal, which is what a
+			// dictionary needs; two identities at one address merely land in one bucket and are told apart by Equals.
 			return _binding.GetHashCode() ^ _endpointAddress.Uri.ToString().GetHashCode();
 		}
 	}

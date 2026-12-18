@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ServiceModel;
 using System.ServiceModel.Channels;
 
 using NUnit.Framework;
@@ -16,9 +17,9 @@ using Alphora.Dataphor.DAE.NativeCLI;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// What a client makes of a connection setting that asks for a secured connection: which binding it builds for it, and
-	/// - until security-transport-client - that it refuses the request rather than connecting unsecured instead, which
-	/// would defeat exactly what the setting asked for.
+	/// What a client makes of a connection setting that asks for a secured connection: which binding it builds for it, what
+	/// it makes of the name on the server's certificate, and - until security-transport-client - that it refuses the request
+	/// rather than connecting unsecured instead, which would defeat exactly what the setting asked for.
 	/// </summary>
 	/// <remarks>
 	/// No server, and no port opened: every case here is settled before a connection is opened, which is the property the
@@ -206,6 +207,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			DataphorServiceUtility.GetBinding(ConnectionSecurityMode.None);
 			DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Transport);
 			Assert.That(asked, Is.EqualTo(new[] { ConnectionSecurityMode.Default, ConnectionSecurityMode.Transport }), "The hook was not asked for each kind of connection in turn, or was asked for None rather than for the key None shares with Default.");
+		}
+
+		/// <summary>
+		/// The name on the server's certificate becomes the identity a secured connection checks the server against, and an
+		/// empty name - the common case, where the address dialled is itself that name - becomes no identity at all rather
+		/// than an identity on the empty string, which would fail every check.
+		/// </summary>
+		/// <remarks>
+		/// Run rather than read, because the identity types moved under this port: EndpointIdentity.CreateDnsIdentity is gone
+		/// from the .NET WCF client packages, and on this platform a type that compiles is not yet a type that works.
+		/// </remarks>
+		[Test]
+		public void TestTheEndpointIdentityIsBuiltFromTheCertificateName()
+		{
+			Assert.That(DataphorServiceUtility.BuildEndpointIdentityCall(String.Empty), Is.Null, "An empty certificate name produced an identity, which every secured connection would then be checked against.");
+
+			EndpointIdentity identity = DataphorServiceUtility.BuildEndpointIdentityCall("dataphor.example.com");
+			Assert.That(identity, Is.InstanceOf<DnsEndpointIdentity>(), "The certificate name did not become a DNS identity, which is what a secured connection checks the server's certificate against.");
+			// The claim's resource rather than the identity itself: EndpointIdentity.Equals throws
+			// PlatformNotSupportedException here, and its ToString prints the claim's type and right without its resource.
+			Assert.That(identity.IdentityClaim.Resource, Is.EqualTo("dataphor.example.com"), "The identity does not carry the name it was built from. Actual: " + identity.IdentityClaim.Resource);
 		}
 
 		/// <summary>

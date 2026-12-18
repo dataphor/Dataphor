@@ -375,4 +375,4 @@ docs/migration-notes/d4-language.md	03f6b9da95e5	An account's own login password
 docs/migration-notes/extensions-engine.md	1129cf9da6e6	`Alphora.Dataphor.DAE.Schema.SecurityUtility` gains `HashPassword(string)`, which returns the stored form
 docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Schema.SecurityUtility's EncryptPassword and DecryptPassword are the session
 docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
-docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	9a38c351edd9	The client's binding is kept one per kind
+docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind

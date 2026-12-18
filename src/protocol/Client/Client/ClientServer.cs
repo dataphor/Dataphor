@@ -130,9 +130,9 @@ namespace Alphora.Dataphor.DAE.Client
 		/// <summary>The name on the far server's certificate, which a secured connection checks the server against.</summary>
 		/// <remarks>
 		/// Empty, and nothing sets it: a connection alias and a program using this class gain the setting in
-		/// security-transport-client, which is also where a secured connection stops being refused. Named here rather
-		/// than written as an empty literal at each of the three sites that pass it, so that there is one place for that
-		/// ticket to fill in and one place a reader meeting the empty name finds the reason in.
+		/// security-transport-client, which is also where a secured connection stops being refused. Named rather than
+		/// written as an empty literal at the sites that pass it, so that there is one place for that ticket to fill in
+		/// and one place a reader meeting the empty name finds the reason in.
 		/// </remarks>
 		private const string ServerCertificateName = "";
 
@@ -175,32 +175,27 @@ namespace Alphora.Dataphor.DAE.Client
 					// Both checks are made before the listener is contacted below: a connection that asks for protection
 					// this version cannot give must make no unsecured call on its way to being refused.
 					DataphorServiceUtility.CheckSecurityMode(_securityMode, SecurityModeSettingName);
+
+					Uri uri;
 					if (_overridePortNumber == 0)
 					{
 						// The listener's mode is checked only here, on the path that actually uses the listener; refusing
 						// for a setting this connection never consults would be gratuitous.
 						DataphorServiceUtility.CheckSecurityMode(_listenerSecurityMode, ListenerSecurityModeSettingName);
-						Uri uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName, _listenerSecurityMode, ServerCertificateName));
-						channelFactory =
-							new ChannelFactory<IClientDataphorService>
-							(
-								DataphorServiceUtility.GetBinding(_securityMode), 
-								new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName))
-							);
+						uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName, _listenerSecurityMode, ServerCertificateName));
 					}
 					else
-					{
-						channelFactory = 
-							new ChannelFactory<IClientDataphorService>
-							(
-								DataphorServiceUtility.GetBinding(_securityMode), 
-								new EndpointAddress
-								(
-									new Uri(DataphorServiceUtility.BuildInstanceURI(_hostName, _overridePortNumber, _instanceName)), 
-									DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName)
-								)
-							);
-					}
+						uri = new Uri(DataphorServiceUtility.BuildInstanceURI(_hostName, _overridePortNumber, _instanceName));
+
+					// One construction for both routes: only where the address came from differs, and the binding and the
+					// identity are the connection's own either way. Written twice, the two would drift the moment one of them
+					// gained a certificate name and the other did not.
+					channelFactory =
+						new ChannelFactory<IClientDataphorService>
+						(
+							DataphorServiceUtility.GetBinding(_securityMode), 
+							new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName))
+						);
 				}
 
 				DataphorServiceUtility.ServiceEndpointHook(channelFactory.Endpoint);

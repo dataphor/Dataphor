@@ -315,8 +315,6 @@ namespace Alphora.Dataphor.DAE.Contracts
 			{
 				lock (_syncHandle)
 				{
-					// Double-checked per key rather than for the table as a whole, so that two threads asking for different
-					// keys at once each get their own entry and neither loses it.
 					binding = _bindings[key];
 					if (binding == null)
 					{
