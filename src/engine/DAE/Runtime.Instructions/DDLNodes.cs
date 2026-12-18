@@ -1479,7 +1479,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// of the check, so the read could in principle be planned against an access path the device does not keep. Measured
 		/// 2026-12-14 on the in-memory device and not reachable there: it keys the clustered tree on the clustering key whether or
 		/// not the engine polices it, so the two rows that would exercise the moved path cannot be inserted in the first place - they
-		/// are refused with Internal Index Error: "Duplicate key violation." A SQL device keeps no unique index for an unpoliced key
+		/// are refused by the tree itself (NativeTable.DuplicateKeyError, error 104241 naming the table and the key; it was the tree's
+		/// own Internal Index Error when this was measured). A SQL device keeps no unique index for an unpoliced key
 		/// and so can hold them; if one ever shows this, the check needs the ordering pinned rather than left to re-derive.
 		/// </para>
 		/// <para>
@@ -1527,7 +1528,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// rows are physically kept in is read from the key set whether or not the engine polices it (Compiler.FindClusteringKey),
 		/// so a table whose only non-sparse key is this one has its rows kept in that key and its storage refuses a duplicate of its
 		/// own accord. Measured the same day, two rows sharing A over create table T { A : Integer, B : Integer, key { A } tags
-		/// { DAE.Enforced = "false" } } are refused on insert with Internal Index Error: "Duplicate key violation.". A SQL device
+		/// { DAE.Enforced = "false" } } are refused on insert by that storage, with error 104241 naming the table and the key since
+		/// name-the-key-a-duplicate-row-breaks and with the tree's own Internal Index Error when this was measured. A SQL device
 		/// keeps no unique index for an unpoliced key and so can hold such rows, which leaves the check passing over data that
 		/// breaks the key - the state a key declared that way from the start already leaves, and unmeasured here, no SQL device
 		/// having been exercised by this work.

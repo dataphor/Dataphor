@@ -170,7 +170,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// The buffer below is built with the node's columns and that one order and <b>no keys</b>, so NativeTable keys its
 		/// clustered tree on the order alone (Compiler.FindClusteringOrder falls back to the first order where there is no key).
 		/// A tree's entries are keyed, so an order that arrives partial surfaces here as the tree refusing the second of two rows
-		/// that tie, with its own <c>Duplicate key violation</c> naming no table, no column and no statement. That is what
+		/// that tie - reported as error 104242, naming the order they could not be told apart by (NativeTable.DuplicateKeyError),
+		/// where it used to be the tree's own <c>Duplicate key violation</c> naming no table, no column and no statement. That is what
 		/// bug-sorting-by-an-unenforced-key-column-fails was: IsOrderUnique counted a key the engine does not police. No guard is
 		/// added here on purpose - re-deriving the compile-time answer would mean asking IsOrderUnique, and so GetUniqueSort,
 		/// once per cursor open, for a condition that now has no known way to arise.

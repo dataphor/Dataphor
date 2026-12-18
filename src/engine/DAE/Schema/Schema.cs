@@ -801,11 +801,29 @@ namespace Alphora.Dataphor.DAE.Schema
 			return String.Format("{0}{1}", seed.Length > MaxGeneratedNameLength ? seed.Substring(0, MaxGeneratedNameLength) : seed, objectID.ToString().PadLeft(MaxObjectIDLength, '0'));
 		}
 		
+		private const string UniqueNamePrefix = "Object_";
+		
 		public static string NameFromGuid(Guid iD)
 		{
-			return String.Format("Object_{0}", iD.ToString().Replace("-", "_"));
+			return String.Format("{0}{1}", UniqueNamePrefix, iD.ToString().Replace("-", "_"));
 		}
 
+		/// <summary>True where the given name is one <see cref="GetUniqueName"/> made - a name nothing declared and nobody can look up.</summary>
+		/// <remarks>
+		/// The table variables the run time builds for a private buffer are named this way - what a sort, a union, an explode and a
+		/// table literal materialize into (SortTableBase.InternalOpen, UnionTable.InternalOpen, ExplodeTable.InternalOpen,
+		/// Schema.ResultTableVar) - so an error about such a table must not quote its name: the reader cannot find it in their own
+		/// schema. Having keys does not tell the two apart - all but the sort give their buffer one. Answered from the shape of the
+		/// name because a generated name is nothing but a shape: <see cref="GetUniqueName"/> keeps no register of what it named.
+		/// </remarks>
+		internal static bool IsUniqueName(string name)
+		{
+			Guid iD;
+			return (name != null)
+				&& name.StartsWith(UniqueNamePrefix)
+				&& Guid.TryParse(name.Substring(UniqueNamePrefix.Length).Replace('_', '-'), out iD);
+		}
+		
 		/// <summary>Ensures that the object has metadata and a DAE.ObjectID tag with the id of the object.</summary>		
 		public void SaveObjectID()
 		{

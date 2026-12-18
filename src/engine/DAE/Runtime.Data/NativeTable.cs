@@ -218,12 +218,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// FindClusteringKey raises, the DAE.IsClustered tag no longer exempting a sparse key from that - so this does not
 		/// answer for that shape.
 		/// </remarks>
-		// NOTE: FindClusteringKey can still name an unenforced key, which does not tell two rows apart either, and the
-		// clustered tree built on the answer then refuses a second row with the tree's own "Duplicate key violation".
-		// Narrowing the same condition to unenforced keys is not available: SystemCatalog.d4 declares every key of every
-		// catalog table DAE.Enforced = "False" and relies on each identifying a row, so an engine that skipped them refuses
-		// its own catalog. What the tag promises about duplicate values is a decision for a human, measured and filed as
-		// decide-what-an-unchecked-uniqueness-rule-promises.
+		// NOTE: FindClusteringKey naming an unenforced key is correct, and not the gap it reads as. DAE.Enforced = "false" is
+		// the application promising that the key's values identify a row and asking the server to rely on that rather than
+		// check it (docs/reference/tags.md, Enforced), so such a key is as good a clustering key as any other; narrowing the
+		// condition to exclude one is not even available, SystemCatalog.d4 declaring every key of every catalog table
+		// DAE.Enforced = "False" and relying on each identifying a row. Where the promise is broken the clustered tree built
+		// on the answer refuses the second of two rows that tie, which is the report that reading owes the application: see
+		// DuplicateKeyError, which is what says who broke what.
 		private static Schema.Order ClusteringKeyOrder(IValueManager manager, Schema.TableVar tableVar)
 		{
 			return tableVar.Keys.Count == 0 ? null : manager.OrderFromKey(manager.FindClusteringKey(tableVar));
@@ -347,6 +348,79 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_rowCount = 0;
 		}
 		
+		/// <summary>The key of this table variable the given tree refuses a duplicate of, or null where its key is no key of the table.</summary>
+		/// <remarks>
+		/// Compared as sets of column names, because a tree keyed on a key holds that key's columns in whatever sequence the
+		/// clustering order put them in (<see cref="AccessPathOrder(IValueManager, Schema.Order, Schema.Order)"/>) and a duplicate
+		/// of those columns in any sequence is a duplicate of the key. Null for the trees whose key is an order rather than a key:
+		/// a declared order, or a key completed with the clustering key because it does not tell two rows apart by itself.
+		/// </remarks>
+		private Schema.Key KeyRefusedBy(NativeRowTree index)
+		{
+			foreach (Schema.Key key in TableVar.Keys)
+			{
+				if (key.Columns.Count != index.Key.Columns.Count)
+					continue;
+
+				bool isKey = true;
+				foreach (Schema.TableVarColumn column in key.Columns)
+					if (!index.Key.Columns.Contains(column.Name))
+					{
+						isKey = false;
+						break;
+					}
+
+				if (isKey)
+					return key;
+			}
+			return null;
+		}
+		
+		/// <summary>The sentence that says whose promise a duplicate in an unenforced key breaks - see <see cref="DuplicateKeyError"/>.</summary>
+		/// <remarks>
+		/// Half of one message rather than a message of its own, so that a caller matching on the error code sees one code for a
+		/// duplicate in a named table's key whether or not the key carries the tag. It is the only part that says the refusal is
+		/// the application's own declaration being broken rather than a fault in the engine, which is why it is worth its length.
+		/// </remarks>
+		private const string UnenforcedKeyPromise = " That key is declared DAE.Enforced = \"false\", which promises that its values identify a row.";
+		
+		/// <summary>The error for the given tree of this table refusing a row whose key it already holds.</summary>
+		/// <remarks>
+		/// <para>
+		/// A key the server enforces does not reach this: its key constraint refuses the row first, naming the table and the key.
+		/// What reaches it is a key the application asked the server not to check - no constraint is compiled for one, so the only
+		/// thing left policing those columns is the tree keyed on them - and reporting the row it cannot store is what that tag
+		/// promises (docs/reference/tags.md, Enforced). The tree's own IndexException, which names no table, no key and no
+		/// statement, becomes the inner exception: error 117105 is still in the chain for anything that reads it.
+		/// </para>
+		/// <para>
+		/// Two messages, because this class serves two different things. A table variable a reader can look up is named; a private
+		/// buffer - what a sort, a union, an explode, a table literal and a copied cursor materialize into - is named by nothing a
+		/// reader could look up, so its message says only that two rows could not both be kept. See
+		/// <see cref="Schema.Object.IsUniqueName"/> for what tells the two apart; having keys does not, most of those buffers
+		/// carrying one, which is why both messages name whatever the refusing tree is keyed on the same way - the table variable's
+		/// own key where the tree is keyed on exactly that, and the tree's order otherwise.
+		/// </para>
+		/// </remarks>
+		private Exception DuplicateKeyError(NativeRowTree index, IndexException exception)
+		{
+			Schema.Key key = KeyRefusedBy(index);
+			string refused = key == null ? index.Key.Name : key.Name;
+
+			if (Schema.Object.IsUniqueName(TableVar.Name))
+				return new RuntimeException(RuntimeException.Codes.RowsCannotBothBeKept, exception, refused);
+
+			return new RuntimeException
+			(
+				RuntimeException.Codes.RowCannotBeStored,
+				exception,
+				TableVar.DisplayName,
+				refused,
+				((key != null) && !key.Enforced) ? UnenforcedKeyPromise : String.Empty
+			);
+		}
+		
+		/// <summary>Inserts the given row into the given tree of this table, which must be one of them.</summary>
 		private void IndexInsert(IValueManager manager, NativeRowTree index, IRow row)
 		{
 			int columnIndex;
@@ -377,7 +451,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 							data.ClearValue(localIndex);
 					}
 
-					index.Insert(manager, (NativeRow)key.AsNative, (NativeRow)data.AsNative);
+					try
+					{
+						index.Insert(manager, (NativeRow)key.AsNative, (NativeRow)data.AsNative);
+					}
+					catch (IndexException exception) when (exception.Code == (int)IndexException.Codes.DuplicateKey)
+					{
+						throw DuplicateKeyError(index, exception);
+					}
 				}
 				finally
 				{
@@ -503,6 +584,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		/// <summary>Moves an entry of the given tree of this table from one key to another, reporting a key the tree already holds.</summary>
+		/// <remarks>
+		/// Only the forms that move the entry to a different key come through here. <see cref="NativeRowTree.Update"/> compares
+		/// the two keys first and updates the data in place where they are equal, so the calls below that pass the old key as the
+		/// new one cannot reach its duplicate check and are left calling the tree directly.
+		/// </remarks>
+		private void IndexUpdate(IValueManager manager, NativeRowTree index, NativeRow oldKey, NativeRow newKey, NativeRow newData)
+		{
+			try
+			{
+				index.Update(manager, oldKey, newKey, newData);
+			}
+			catch (IndexException exception) when (exception.Code == (int)IndexException.Codes.DuplicateKey)
+			{
+				throw DuplicateKeyError(index, exception);
+			}
+		}
+		
 		private void InternalUpdate(IValueManager manager, IRow oldRow, IRow newRow)
 		{
 			// AOldRow must have at least the columns of the clustered index key
@@ -549,13 +648,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 												
 											if (isIndexAffected && isClusteredIndexKeyAffected)
 											{
-												tree.Update(manager, (NativeRow)oldIndexKey.AsNative, (NativeRow)newIndexKey.AsNative, (NativeRow)newIndexData.AsNative);
+												IndexUpdate(manager, tree, (NativeRow)oldIndexKey.AsNative, (NativeRow)newIndexKey.AsNative, (NativeRow)newIndexData.AsNative);
 												newIndexKey.ValuesOwned = false;
 												newIndexData.ValuesOwned = false;
 											}
 											else if (isIndexAffected)
 											{
-												tree.Update(manager, (NativeRow)oldIndexKey.AsNative, (NativeRow)newIndexKey.AsNative);
+												IndexUpdate(manager, tree, (NativeRow)oldIndexKey.AsNative, (NativeRow)newIndexKey.AsNative, null);
 												newIndexKey.ValuesOwned = false;
 											}
 											else if (isClusteredIndexKeyAffected)
@@ -594,13 +693,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 					if (isClusteredIndexKeyAffected && isClusteredIndexDataAffected)
 					{
-						ClusteredIndex.Update(manager, (NativeRow)oldClusteredKey.AsNative, (NativeRow)newClusteredKey.AsNative, (NativeRow)newClusteredData.AsNative);
+						IndexUpdate(manager, ClusteredIndex, (NativeRow)oldClusteredKey.AsNative, (NativeRow)newClusteredKey.AsNative, (NativeRow)newClusteredData.AsNative);
 						newClusteredKey.ValuesOwned = false;
 						newClusteredData.ValuesOwned = false;
 					}				
 					else if (isClusteredIndexKeyAffected)
 					{
-						ClusteredIndex.Update(manager, (NativeRow)oldClusteredKey.AsNative, (NativeRow)newClusteredKey.AsNative);
+						IndexUpdate(manager, ClusteredIndex, (NativeRow)oldClusteredKey.AsNative, (NativeRow)newClusteredKey.AsNative, null);
 						newClusteredKey.ValuesOwned = false;
 					}
 					else if (isClusteredIndexDataAffected)

@@ -434,6 +434,12 @@ namespace Alphora.Dataphor.DAE.Runtime
 			
 			/// <summary>Error code 104240: "Class attribute "{0}" cannot be dropped from {1} "{2}", because its settings are applied to the running object; set it to the value wanted with alter "{0}" = "&lt;value&gt;" instead."</summary>
 			ClassAttributeCannotBeDropped = 104240,
+
+			/// <summary>Error code 104241: "Row cannot be stored in table "{0}" because another row already has the same values for {1}.{2}"</summary>
+			RowCannotBeStored = 104241,
+
+			/// <summary>Error code 104242: "Two rows have the same values for {0}, and nothing else tells them apart, so they cannot both be kept in the table this expression builds."</summary>
+			RowsCannotBothBeKept = 104242,
 		}
 
 		// Resource manager for this exception class

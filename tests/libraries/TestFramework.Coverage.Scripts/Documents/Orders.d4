@@ -182,6 +182,26 @@ end;
 
 drop table TestUnenforcedKeyDuplicates;
 
+// The same promise broken where what refuses the row is the table's own tree, which is name-the-key-a-duplicate-row-breaks.
+// No key constraint is compiled for a key the server was told not to check, so the only thing policing those columns is the
+// tree keyed on them, and it used to refuse the second row with the tree's own "Duplicate key violation" - naming no table,
+// no key and no statement, and reading as an engine fault rather than as the application's own declaration being broken. It
+// now names the table, the key and the tag. The code is asserted rather than the message, error codes being the compatibility
+// surface; CheckErrorCode also fails where a code's message table entry is missing, which is what holds the new entry in
+// RuntimeException.resx.
+create table TestUnenforcedClusteringKey in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 A, 1 B } } into TestUnenforcedClusteringKey;
+CheckErrorCode('insert table { row { 1 A, 2 B } } into TestUnenforcedClusteringKey;', 104241);
+
+drop table TestUnenforcedClusteringKey;
+
+// The other half of the same report, which is the one case of it that needs no table at all: a private buffer, which a
+// table literal materializes into as much as a sort does, has a generated name nothing can look up, so the message names
+// what could not be told apart and nothing else. The two rows of this literal are identical, so the key the compiler gives
+// the buffer - every column of it - is what refuses the second one. It is the error's other message, not another defect.
+CheckErrorCode('select table { row { 1 A }, row { 1 A } };', 104242);
+
 // The blocks below are the reproduction of bug-memory-device-offers-an-index-it-does-not-keep. A table in the in-memory
 // device may name the key or the declared order its rows are physically kept in, with the tag DAE.IsClustered. Where what
 // the tag named spanned more than one column, or sorted a column under a comparison other than the default, the table
