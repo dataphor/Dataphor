@@ -284,8 +284,8 @@ namespace Alphora.Dataphor.DAE.Service
 					{
 						// Whether this process's hosts protect their connections, and the certificate they protect them with,
 						// are settled once here - before either host is built, so that a certificate this server cannot use
-						// refuses the start before anything is listening rather than between the two hosts. The listener's host
-						// is built even when the instance's own start later fails, which is what makes the order load-bearing.
+						// refuses the start before anything is listening, rather than after the instance's own endpoints are open
+						// and while the listener is being built, which is where resolving per host would put it.
 						_secureTransport = instance.SecureTransport && !DataphorServiceHostHooks.HasCustomBinding;
 						if (_secureTransport)
 							_serverCertificate = InstanceCertificate.Resolve(instance, _server.LogMessage);

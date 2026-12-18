@@ -102,6 +102,11 @@ namespace Alphora.Dataphor.DAE.Service
 		/// reference the store handle. Every candidate this does not hand back is disposed, because each one is such a
 		/// copy; the one handed back is the caller's to keep for as long as a host is serving on it.
 		/// </remarks>
+		// NOTE: accepted tradeoff - the selected certificate leaks where the log delegate below throws after it was
+		// chosen, the finally releasing only the candidates this did not select. Guarding it was weighed and declined:
+		// the only caller's delegate is Server.LogMessage, and a throw there aborts the start, on which path the handle
+		// is released by the safe handle's own finalizer. Revisit if a caller ever passes a delegate that may throw and
+		// carry on.
 		private static X509Certificate2 Select(ServerConfiguration instance, string thumbprint, string subjectName, Action<LogEntryType, string> log)
 		{
 			string storeName = StoreNameOf(instance);
@@ -113,8 +118,11 @@ namespace Alphora.Dataphor.DAE.Service
 				{
 					try
 					{
-						// OpenExistingOnly so that a store name nothing created is reported rather than answered with an empty
-						// store that an operator would then read as a missing certificate.
+						// OpenExistingOnly so that reading a store cannot create one: without it a mistyped certificatestorename
+						// leaves an empty store of that name behind on the computer. A store that is not there is then the same
+						// refusal as a store holding no such certificate, deliberately - both name the store and both are answered
+						// by importing the certificate into it or correcting the setting, and a sixth message would not tell an
+						// operator anything the fifth does not.
 						store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
 					}
 					catch (CryptographicException exception)

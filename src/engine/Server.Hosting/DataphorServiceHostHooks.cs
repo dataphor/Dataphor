@@ -43,10 +43,13 @@ namespace Alphora.Dataphor.DAE.Service
 
 		/// <summary>Builds the binding every endpoint of a host in this process is served on.</summary>
 		/// <remarks>
-		/// Called with true for a host whose connections are protected - the instance's securetransport setting, which both
-		/// of this process's hosts get - and false for
-		/// one whose are not, so that a site's own hook can serve both from one process. A hook that ignores the argument
-		/// serves both kinds of caller with one binding, which is exactly what a hook taking no argument did.
+		/// True for a host whose connections the product is protecting - the instance's securetransport setting - and false
+		/// for one whose are not; both of this process's hosts are asked with the same answer, that setting being the
+		/// instance's rather than the endpoint's. A hook installed in place of the default is always asked with <c>false</c>,
+		/// and that is not an oversight: installing one is what <see cref="HasCustomBinding"/> reports, and the product then
+		/// builds no protection and reads none of the certificate settings, so there is no protected host of the product's own
+		/// for such a hook to be asked about. The argument therefore carries the instance's intent to the product's own
+		/// binding and to nothing else; ignoring it, which is exactly what a hook taking no argument did, stays correct.
 		/// </remarks>
 		public static Func<bool, CoreWCF.Channels.Binding> BuildBindingCall = _defaultBuildBindingCall;
 

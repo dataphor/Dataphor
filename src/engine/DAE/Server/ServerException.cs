@@ -399,7 +399,6 @@ namespace Alphora.Dataphor.DAE.Server
 
 			/// <summary>Error code 106228: "The certificate ... is valid from {4} until {5}, which does not include now ..."</summary>
 			ServerCertificateNotCurrentlyValid = 106228,
-
 		}
 		
 		// Resource manager for this exception class
