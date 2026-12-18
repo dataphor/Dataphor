@@ -5,7 +5,7 @@ tradeoffs: It only helps a deployment whose clients and server share one Windows
 ----
 ## Where this comes from
 
-Parked by `security-transport-design` (the proposal is in `tickets/blocked/`), which deliberately did **not** fold it in. That design makes a connection encrypted and makes the server prove who it is to the client. What it leaves alone is *who is connecting*: that stays the ordinary Dataphor login against the server's own list of accounts and passwords, exactly as it is today.
+Parked by `security-transport-design`, which deliberately did **not** fold it in; that design was signed off by the owner on 2026-12-17 and is being built as the `security-transport` chain in `tickets/implement/`. That design makes a connection encrypted and makes the server prove who it is to the client. What it leaves alone is *who is connecting*: that stays the ordinary Dataphor login against the server's own list of accounts and passwords, exactly as it is today.
 
 The design measured that requiring a certificate from the client works, and recommended against offering it, for one reason: what a connection can prove is that a particular machine or deployment is at the other end, and the product has nowhere to put that fact. Nothing in the two network services or in the engine's session setup reads any identity off the connection. So a requirement like that would refuse connections and nothing else, which a firewall does more visibly.
 
@@ -32,4 +32,4 @@ What a deployment gets:
 
 ## Why it is parked rather than queued
 
-It only helps where client and server share a Windows domain, which is a strictly smaller set of deployments than the encrypted connection `security-transport` serves; the weakness it routes around is being addressed head-on by `security-password-storage` (its proposal is also in `tickets/blocked/`); and it adds a per-account configuration surface to every catalog that uses it. So the honest case for it is convenience and single-point-of-disablement, not security that nothing else can provide — worth doing, after the two designs it sits behind have landed and a deployment has asked for it.
+It only helps where client and server share a Windows domain, which is a strictly smaller set of deployments than the encrypted connection `security-transport` serves; the weakness it routes around is being addressed head-on by `security-password-storage`, which has landed; and it adds a per-account configuration surface to every catalog that uses it. So the honest case for it is convenience and single-point-of-disablement, not security that nothing else can provide — worth doing, after the two designs it sits behind have landed and a deployment has asked for it.
