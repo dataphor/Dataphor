@@ -398,8 +398,9 @@ namespace Alphora.Dataphor.DAE.Service
 		private void ReportUnsetAdministratorPassword()
 		{
 			// The same test Server.SaveSecurity makes to decide whether a catalog rebuild script has to carry the
-			// administrator's password, and it has to stay the same test: Schema.SecurityUtility.Encrypt returns String.Empty
-			// unchanged, so the empty string is the stored form of no password. AdminUser is the user the catalog store
+			// administrator's password, and it has to stay the same test: Schema.SecurityUtility.HashPassword returns
+			// String.Empty for the empty password rather than hashing it, so the empty string is the stored form of no
+			// password - its own remarks say why that is load-bearing. AdminUser is the user the catalog store
 			// resolved on a later start, and SetUserPassword mutates that same instance, so this is the current stored value
 			// rather than first-run state.
 			if (_server.AdminUser.Password != String.Empty)

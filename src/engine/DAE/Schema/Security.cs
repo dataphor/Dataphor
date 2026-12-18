@@ -153,7 +153,15 @@ namespace Alphora.Dataphor.DAE.Schema
 		/// <summary>The length in bytes of the random salt a new value is written with.</summary>
 		private const int PasswordSaltLength = 16;
 
-		/// <summary>The length in bytes of the key a new value derives; a value being verified carries its own length.</summary>
+		/// <summary>The length in bytes of the key every <c>$D4P1$</c> value carries.</summary>
+		/// <remarks>
+		/// Fixed for this version of the form, as the salt length is, rather than taken from the value the way the iteration
+		/// count is: TryParsePasswordHash below accepts only these two lengths, so a value whose key or salt were a different
+		/// length is a different format, and the convention the prefix above sets is that a different format gets a prefix of
+		/// its own. Raising either length therefore means <c>$D4P2$</c> and a second arm in that parser, where raising the
+		/// iteration count means editing one number and leaves every value already written verifying - which is the asymmetry
+		/// to know about before reaching for either.
+		/// </remarks>
 		private const int PasswordKeyLength = 32;
 
 		/// <summary>
@@ -236,6 +244,14 @@ namespace Alphora.Dataphor.DAE.Schema
 			if ((storedPassword == null) || !storedPassword.StartsWith(PasswordHashPrefix, StringComparison.Ordinal))
 				return false;
 
+			// NOTE: the iteration count is accepted at whatever the value carries, with no ceiling, so a stored value that
+			// names a very large count makes every login attempt for that account cost that much work - about 0.8 s per
+			// million iterations on the machine PasswordHashIterations was measured on. Nothing can plant such a value today
+			// without already owning the instance: HashPassword writes the count above, the two operators that take a stored
+			// password are granted to no role (so only Admin and System reach them), and the only other way in is writing the
+			// catalog store directly. If either of those operators is ever granted more widely, or a lesser principal can
+			// write the store, bound the count here - an upper limit refuses the value and the login rather than spending the
+			// work, and a ceiling of a few million leaves ample room above the count this build writes.
 			string[] fields = storedPassword.Substring(PasswordHashPrefix.Length).Split('$');
 			return
 				(fields.Length == 3)
