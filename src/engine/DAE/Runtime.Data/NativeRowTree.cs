@@ -380,7 +380,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				if (result)
 					throw new IndexException(IndexException.Codes.DuplicateKey);
 					
-				InternalInsert(manager, rowTreeSearchPath, entryNumber, key, data);
+				Insert(manager, rowTreeSearchPath, entryNumber, key, data);
 			}
 		}
 		
@@ -421,7 +421,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			return entryPivot;
 		}
 		
-		private void InternalInsert(IValueManager manager, RowTreeSearchPath rowTreeSearchPath, int entryNumber, NativeRow key, NativeRow data)
+		/// <summary>Inserts the given key and data at the position a prior <see cref="FindKey"/> that did not find the key returned for it.</summary>
+		/// <remarks>
+		/// The second half of <see cref="Insert(IValueManager, NativeRow, NativeRow)"/>, separate so that a caller holding several
+		/// trees can find every insert point before it writes to any of them, which is what makes an insert into a table all or
+		/// nothing. The search path must be the one this tree returned for this key, and nothing may have been written to this
+		/// tree since: neither is checked, and a stale position puts the entry out of order.
+		/// </remarks>
+		public void Insert(IValueManager manager, RowTreeSearchPath rowTreeSearchPath, int entryNumber, NativeRow key, NativeRow data)
 		{
 			// Walk back up the search path, inserting data and splitting pages as necessary
 			RowTreeNode newRowTreeNode;
@@ -544,7 +551,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 
 					rowTreeSearchPath.Dispose();
 					FindKey(manager, KeyRowType, newKey, rowTreeSearchPath, out entryNumber);
-					InternalInsert(manager, rowTreeSearchPath, entryNumber, newKey, newData);
+					Insert(manager, rowTreeSearchPath, entryNumber, newKey, newData);
 				}
 			}
 		}

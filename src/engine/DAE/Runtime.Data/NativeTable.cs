@@ -444,57 +444,87 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			);
 		}
 		
-		/// <summary>Inserts the given row into the given tree of this table, which must be one of them.</summary>
-		private void IndexInsert(IValueManager manager, NativeRowTree index, IRow row)
+		/// <summary>An insert into one tree of a table that has been found but not written: the rows built for that tree, and where they go in it.</summary>
+		/// <remarks>
+		/// The rows own the copies of the values they were filled with until <see cref="Write"/> gives them to the tree, so
+		/// disposing an insert that was never written frees those copies, and disposing one that was written frees nothing.
+		/// </remarks>
+		private sealed class PendingInsert : IDisposable
 		{
-			int columnIndex;
-			Row key = new Row(manager, index.KeyRowType);
-			try
+			public PendingInsert(IValueManager manager, NativeRowTree index, IRow row)
 			{
-				Row data = new Row(manager, index.DataRowType);
+				_index = index;
 				try
 				{
-					key.ValuesOwned = false;
-					data.ValuesOwned = false;
-
-					for (int localIndex = 0; localIndex < key.DataType.Columns.Count; localIndex++)
-					{
-						columnIndex = row.DataType.Columns.GetIndexOfColumn(key.DataType.Columns[localIndex].Name);
-						if (row.HasValue(columnIndex))
-							key[localIndex] = row.GetNativeValue(columnIndex);
-						else
-							key.ClearValue(localIndex);
-					}
-
-					for (int localIndex = 0; localIndex < data.DataType.Columns.Count; localIndex++)
-					{
-						columnIndex = row.DataType.Columns.GetIndexOfColumn(data.DataType.Columns[localIndex].Name);
-						if (row.HasValue(columnIndex))
-							data[localIndex] = row.GetNativeValue(columnIndex);
-						else
-							data.ClearValue(localIndex);
-					}
-
-					try
-					{
-						index.Insert(manager, (NativeRow)key.AsNative, (NativeRow)data.AsNative);
-					}
-					catch (IndexException exception) when (exception.Code == (int)IndexException.Codes.DuplicateKey)
-					{
-						throw DuplicateKeyError(index, exception);
-					}
+					_key = CopyColumns(manager, index.KeyRowType, row);
+					_data = CopyColumns(manager, index.DataRowType, row);
+					IsDuplicate = index.FindKey(manager, index.KeyRowType, (NativeRow)_key.AsNative, _searchPath, out _entryNumber);
 				}
-				finally
+				catch
 				{
-					data.Dispose();
+					Dispose();
+					throw;
 				}
 			}
-			finally
+
+			private readonly NativeRowTree _index;
+			private readonly Row _key;
+			private readonly Row _data;
+			private readonly RowTreeSearchPath _searchPath = new RowTreeSearchPath();
+			private readonly int _entryNumber;
+
+			/// <summary>Whether the tree already holds the row's key, in which case the insert must not be written.</summary>
+			public readonly bool IsDuplicate;
+
+			private static Row CopyColumns(IValueManager manager, Schema.IRowType rowType, IRow source)
 			{
-				key.Dispose();
+				Row target = new Row(manager, rowType);
+				try
+				{
+					for (int index = 0; index < rowType.Columns.Count; index++)
+					{
+						int sourceIndex = source.DataType.Columns.GetIndexOfColumn(rowType.Columns[index].Name);
+						if (source.HasValue(sourceIndex))
+							target[index] = source.GetNativeValue(sourceIndex);
+					}
+					return target;
+				}
+				catch
+				{
+					target.Dispose();
+					throw;
+				}
+			}
+
+			public void Write(IValueManager manager)
+			{
+				_key.ValuesOwned = false;
+				_data.ValuesOwned = false;
+				_index.Insert(manager, _searchPath, _entryNumber, (NativeRow)_key.AsNative, (NativeRow)_data.AsNative);
+			}
+
+			public void Dispose()
+			{
+				_searchPath.Dispose();
+				if (_data != null)
+					_data.Dispose();
+				if (_key != null)
+					_key.Dispose();
 			}
 		}
-		
+
+		/// <summary>Finds where the given row goes in the given tree of this table, raising if the tree already holds its key.</summary>
+		private PendingInsert FindInsert(IValueManager manager, NativeRowTree index, IRow row)
+		{
+			PendingInsert insert = new PendingInsert(manager, index, row);
+			if (insert.IsDuplicate)
+			{
+				insert.Dispose();
+				throw DuplicateKeyError(index, new IndexException(IndexException.Codes.DuplicateKey));
+			}
+			return insert;
+		}
+
 		/// <summary>Inserts the given row into all the indexes of the table value.</summary>
 		/// <param name="row">The given row must conform to the structure of the table value.</param>
 		public void Insert(IValueManager manager, IRow row)
@@ -510,13 +540,35 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		/// <remarks>
+		/// Every tree's insert point is found before any tree is written, for the reason <see cref="CheckUpdatedKeys"/> gives:
+		/// which tree refuses a row depends on what the table declares, and one that refused after another had been written would
+		/// leave the row readable in some of the table's orders and not in others. The positions stay good until they are used,
+		/// because the trees are independent and each is written once - so this makes the searches an insert makes anyway, and
+		/// no more.
+		/// </remarks>
+		// NOTE: as on CheckUpdatedKeys, this holds the trees together against a duplicate key only. A sort operator that raises
+		// does so while the positions are being found, before anything is written - except where a full node splits, when the write
+		// itself compares keys again - but running out of memory part-way through the writes still leaves the trees disagreeing.
 		private void InternalInsert(IValueManager manager, IRow row)
 		{
-			// Insert the row into all indexes
-			IndexInsert(manager, ClusteredIndex, row);
-			foreach (NativeRowTree index in NonClusteredIndexes)
-				IndexInsert(manager, index, row);
-			
+			PendingInsert[] inserts = new PendingInsert[NonClusteredIndexes.Count + 1];
+			try
+			{
+				inserts[0] = FindInsert(manager, ClusteredIndex, row);
+				for (int index = 1; index < inserts.Length; index++)
+					inserts[index] = FindInsert(manager, NonClusteredIndexes[index - 1], row);
+
+				foreach (PendingInsert insert in inserts)
+					insert.Write(manager);
+			}
+			finally
+			{
+				foreach (PendingInsert insert in inserts)
+					if (insert != null)
+						insert.Dispose();
+			}
+
 			_rowCount++;
 		}
 		
@@ -903,8 +955,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// </para>
 		/// </remarks>
 		// NOTE: the memory device's own rollback is a no-op - the engine's undo log drives it, see the accepted-tradeoff NOTE
-		// in MemoryDeviceSession - so an alteration that is rolled back leaves behind whatever trees this built. The cost is a
-		// tree maintained on every write that nothing reads, which is the dropped-order case above: waste, never a wrong answer.
+		// in MemoryDeviceSession - so an alteration that is rolled back leaves the trees as the alteration made them. Where it
+		// added an order, that is a tree maintained on every write that nothing reads. Where it took one away, or changed the order
+		// the rows are kept in, the table variable offers an order again that no tree keeps and a read in it fails (measured
+		// 2026-12-18); filed as bug-rolling-back-an-alteration-leaves-a-memory-table-unreadable.
 		public void Reconcile(IValueManager manager)
 		{
 			_lock.EnterWriteLock();
@@ -949,35 +1003,45 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				}
 		}
 
-		/// <summary>Reads the rows out, builds every tree afresh from the table variable, and puts the rows back.</summary>
+		/// <summary>Builds every tree afresh from the table variable, fills them from the rows the table holds, and replaces the old ones.</summary>
 		/// <remarks>
-		/// Every row is read out before anything is dropped, because <see cref="ForEachRow"/> disposes each row once its call
-		/// returns and reads it from the very trees this drops. Call with the write lock held.
+		/// The new trees are filled before the old ones are dropped, because a row can be refused on the way: an alteration can make
+		/// the clustering key one the server was told not to check, and the rows need not keep that promise. The error then leaves
+		/// this table as it was, which is what the alteration it fails goes back to. Call with the write lock held.
 		/// </remarks>
 		private void InternalRebuild(IValueManager manager)
 		{
-			List<IRow> rows = new List<IRow>(_rowCount);
+			NativeTable rebuilt = new NativeTable(manager, TableVar, _fanout, _capacity);
 			try
 			{
-				ForEachRow(manager, row => rows.Add((IRow)row.Copy()));
-
-				InternalDrop(manager);
-				Create(manager);
-
-				foreach (IRow row in rows)
-					InternalInsert(manager, row);
+				ForEachRow(manager, row => rebuilt.InternalInsert(manager, row));
 			}
-			finally
+			catch
 			{
-				foreach (IRow row in rows)
-					row.Dispose();
+				rebuilt.InternalDrop(manager);
+				throw;
 			}
+
+			InternalDrop(manager);
+			TableType = rebuilt.TableType;
+			RowType = rebuilt.RowType;
+			ClusteredIndex = rebuilt.ClusteredIndex;
+			NonClusteredIndexes = rebuilt.NonClusteredIndexes;
+			_rowCount = rebuilt._rowCount;
 		}
 
 		/// <summary>Inserts every row the table holds into the given tree. Call with the write lock held.</summary>
 		private void InternalPopulate(IValueManager manager, NativeRowTree tree)
 		{
-			ForEachRow(manager, row => IndexInsert(manager, tree, row));
+			ForEachRow
+			(
+				manager,
+				row =>
+				{
+					using (PendingInsert insert = FindInsert(manager, tree, row))
+						insert.Write(manager);
+				}
+			);
 		}
 
 		/// <summary>

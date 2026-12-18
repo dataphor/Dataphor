@@ -265,6 +265,31 @@ end;
 
 drop table TestUnenforcedUpdateClustered;
 
+// The insert half of the same rule, which is the reproduction of bug-a-refused-insert-leaves-a-row-in-another-tree: an insert
+// put the row into each tree in turn, so a tree written before the one that refused kept it. The refusal and the count both
+// looked right and the table was still wrong - the count is served by the tree that refused, and the ordered read by the one
+// that did not, which gave (1,10)(1,20). The DAE.IsClustered tag is what makes the refusing tree the second one written; without
+// it the tree keyed on { A } is written first and this block passes with the defect in place.
+create table TestUnenforcedInsertTrees in System.Temp { A : Byte, B : Byte, key { A } tags { DAE.Enforced = "false" }, order { B } tags { DAE.IsClustered = "true" } };
+
+insert table { row { 1 A, 10 B } } into TestUnenforcedInsertTrees;
+CheckErrorCode('insert table { row { 1 A, 20 B } } into TestUnenforcedInsertTrees;', 104241);
+CheckCount('TestUnenforcedInsertTrees', 1);
+begin
+	var LRows : String := '';
+	var LCursor : cursor(typeof(TestUnenforcedInsertTrees)) := cursor(TestUnenforcedInsertTrees order by { B, A });
+	try
+		while LCursor.Next() do
+			LRows := LRows + '(' + LCursor.Select().A.ToString() + ',' + LCursor.Select().B.ToString() + ')';
+	finally
+		LCursor.Close();
+	end;
+	if LRows <> '(1,10)' then
+		raise Error('TestUnenforcedInsertTrees order by { B, A } gave ' + LRows + ', not (1,10).');
+end;
+
+drop table TestUnenforcedInsertTrees;
+
 // Two more defects of the same update, found beside that one and needing no unenforced key. The first: a value changed to one
 // its sort treats as the same - here by case alone, under CompareText - left the index holding the old key, so a read in that
 // order went on giving the old value. Where the table's rows are kept in that order the change was lost from every read of it
@@ -542,6 +567,20 @@ TestSearchable('TestAlterCreateClusteredOrder order by { B }', 'TestAlterCreateC
 
 drop table TestAlterCreateClusteredOrder;
 
+// A rebuild that a row refuses. Dropping { A } leaves { B } as the key the rows are kept by, the server was told not to check
+// it, and two rows tie in it, so the alteration is refused under the code an insert of the second row would be. The rows had
+// been read out and the trees dropped by then, so the table was left without them and, its declaration having gone back to
+// what it was, without an index that declaration could be read in: the count below failed instead of answering. Found while
+// fixing bug-a-refused-insert-leaves-a-row-in-another-tree; the rule it broke is the same one.
+create table TestAlterRebuildRefused in System.Temp { A : Byte, B : Byte, key { A }, key { B } tags { DAE.Enforced = "false" } };
+
+insert table { row { 1 A, 10 B }, row { 2 A, 10 B }, row { 3 A, 30 B } } into TestAlterRebuildRefused;
+CheckErrorCode('alter table TestAlterRebuildRefused { drop key { A } };', 104241);
+CheckCount('TestAlterRebuildRefused', 3);
+CheckCount('TestAlterRebuildRefused where A = 2', 1);
+
+drop table TestAlterRebuildRefused;
+
 // An order dropped from a table that already holds rows - the mirror of the three above, and the half this could silently
 // get wrong, by dropping a tree the table is still read through. The table can still be read in that order, from the
 // engine's own sort now rather than from a tree, so there is no CheckSupported beside it: the device is no longer expected
@@ -577,7 +616,7 @@ TestSearchable('TestAlterRowValuedColumn order by { B }', 'TestAlterRowValuedCol
 if (X from TestAlterRowValuedColumn[2].R) <> 20 then
 	raise Error('Adding an order to a table in memory did not keep the value of a row-valued column.');
 
-// And the rebuild, which reads every row out, drops every tree - the one just built among them - and puts the rows back.
+// And the rebuild, which fills a new set of trees from the rows and drops the old set, the one just built among them.
 alter table TestAlterRowValuedColumn { create order { C } tags { DAE.IsClustered = "true" } };
 
 CheckCount('TestAlterRowValuedColumn', 3);

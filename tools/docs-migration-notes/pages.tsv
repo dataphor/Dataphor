@@ -387,3 +387,5 @@ docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	512
 docs/migration-notes/d4-language/what-an-error-carries.md	02ac26e30e37	An error's *details* - the text a client's
 docs/migration-notes/d4-language/tables-in-memory.md	2cb0cf7df8df	An `update` that a table on the in-memory
 docs/migration-notes/d4-language/tables-in-memory.md	1c5410f92ffb	An `update` of a table on the in-memory
+docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` that a table on the
+docs/migration-notes/d4-language/tables-in-memory.md	590235214e4d	An `alter table` that a table on
