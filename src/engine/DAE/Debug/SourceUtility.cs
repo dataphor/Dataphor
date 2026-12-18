@@ -41,5 +41,118 @@ namespace Alphora.Dataphor.DAE.Debug
 				
 			return script.Substring(pos, endPos - pos);
 		}
+
+		/// <summary>The number of lines either side of the failing one that a context window carries.</summary>
+		public const int ContextLines = 2;
+
+		/// <summary>The longest a single line of a context window is shown; a longer one is cut here and ends in an ellipsis.</summary>
+		public const int MaxContextLineLength = 500;
+
+		/// <summary>The longest a whole context window is shown; it is cut on a line boundary.</summary>
+		public const int MaxContextLength = 2000;
+
+		/// <summary>
+		/// The lines of <paramref name="script"/> around <paramref name="line"/>, numbered, as the source to show with an error
+		/// raised there. Returns null where there is nothing useful to show, and never throws.
+		/// </summary>
+		/// <remarks>
+		/// A window rather than the whole script because a whole script on every error is unbounded and a machine-built
+		/// statement can be one 50 KB line. No caret under the column: both clients show details in a proportional font, so a
+		/// caret would line up with nothing.
+		/// </remarks>
+		public static string CopyContext(string script, int line)
+		{
+			// This runs while an error is being reported, so a throw here would replace the error it was asked to describe - the
+			// shape of bug-a-runtime-error-inside-a-row-or-table-comparison-loses-its-message. Null on any failure instead, as
+			// PlanNode.SafeEmitStatementAsString does.
+			try
+			{
+				return InternalCopyContext(script, line);
+			}
+			catch
+			{
+				return null;
+			}
+		}
+
+		private static string InternalCopyContext(string script, int line)
+		{
+			if (String.IsNullOrEmpty(script))
+				return null;
+
+			List<string> lines = SplitLines(script);
+			if (lines.Count == 0)
+				return null;
+
+			// A position that does not agree with the text is the failure mode this has to survive rather than refuse: a line
+			// past the end of the script clamps to the last line, and no position at all - which is what a Line of -1 means -
+			// shows the first window's worth. The window is clamped to the script rather than slid along it, so a failing line
+			// near either end carries fewer than the full five lines.
+			int first;
+			int last;
+			if (line < 1)
+			{
+				first = 0;
+				last = Math.Min(lines.Count - 1, ContextLines * 2);
+			}
+			else
+			{
+				int target = Math.Min(line, lines.Count) - 1;
+				first = Math.Max(0, target - ContextLines);
+				last = Math.Min(lines.Count - 1, target + ContextLines);
+			}
+
+			bool anyText = false;
+			for (int index = first; index <= last; index++)
+				if (lines[index].Trim().Length > 0)
+				{
+					anyText = true;
+					break;
+				}
+
+			if (!anyText)
+				return null;
+
+			StringBuilder result = new StringBuilder();
+			for (int index = first; index <= last; index++)
+			{
+				string text = lines[index];
+				if (text.Length > MaxContextLineLength)
+					text = text.Substring(0, MaxContextLineLength) + "...";
+
+				string entry = String.Format("{0}: {1}", index + 1, text);
+				if ((result.Length > 0) && ((result.Length + 2 + entry.Length) > MaxContextLength))
+					break;
+
+				if (result.Length > 0)
+					result.Append("\r\n");
+				result.Append(entry);
+			}
+
+			return result.Length == 0 ? null : result.ToString();
+		}
+
+		/// <summary>The lines of a script, taking \r\n, \n and a lone \r as a line break and keeping none of them.</summary>
+		private static List<string> SplitLines(string script)
+		{
+			List<string> result = new List<string>();
+			int start = 0;
+			for (int index = 0; index < script.Length; index++)
+			{
+				char current = script[index];
+				if ((current == '\r') || (current == '\n'))
+				{
+					result.Add(script.Substring(start, index - start));
+					if ((current == '\r') && ((index + 1) < script.Length) && (script[index + 1] == '\n'))
+						index++;
+					start = index + 1;
+				}
+			}
+
+			if (start < script.Length)
+				result.Add(script.Substring(start));
+
+			return result;
+		}
 	}
 }

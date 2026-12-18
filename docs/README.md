@@ -125,6 +125,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
 - [Architecture](architecture.md): how the parts of Dataphor fit together, what talks to what, and where things live on disk. One page per subsystem, under `architecture/`:
   - [Assemblies and projects](architecture/assemblies.md): which assembly holds what, and which project builds it.
   - [Sessions, processes, plans](architecture/sessions-processes-plans.md): how a connection becomes a session, a process, a plan and a cursor.
+  - [How an error is reported](architecture/how-an-error-is-reported.md): where an error's position comes from, what source text it carries, and everything that shows the two.
   - [Value lifetime](architecture/value-lifetime.md): which values the garbage collector will not reclaim, who owns each one while it sits in a stack slot, a row or a list, and what releases it.
   - [Operand ownership](architecture/operand-ownership.md): who owns the value handed to a call's operand, which turns on the operand's modifier and on the node that produced the argument.
     - [How a node says it is lending](architecture/operand-ownership/lending-a-value.md): how a plan node is asked to hand over the value it already holds rather than a copy, and which nodes can answer yes.

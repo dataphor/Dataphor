@@ -58,6 +58,7 @@ namespace Alphora.Dataphor.DAE.Contracts
 		[DataMember]
 		public string Locator;
 		
+		// RuntimeException and CompilerException
 		[DataMember]
 		public string Context;
 		

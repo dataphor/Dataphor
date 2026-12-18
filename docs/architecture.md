@@ -39,6 +39,10 @@ Each box above is one or more assemblies; what each assembly holds, which projec
 
 A client connects and gets a session, a session starts processes, and a process prepares statements into plans and opens cursors over them, each with a remote counterpart: [sessions-processes-plans.md](architecture/sessions-processes-plans.md).
 
+## How an error is reported
+
+Where an error's position comes from, what source text it carries and how much, and everything that shows the two - the details string, the two client dialogs, the D4 operator that returns them and the fault that crosses the wire: [how-an-error-is-reported.md](architecture/how-an-error-is-reported.md).
+
 ## Value lifetime
 
 Which values the garbage collector will not reclaim, who owns each one while it sits in a stack slot, a row or a list, and what releases it: [value-lifetime.md](architecture/value-lifetime.md). Who owns the value handed to a call's operand, which turns on the operand's modifier and on the node that produced the argument: [operand-ownership.md](architecture/operand-ownership.md).

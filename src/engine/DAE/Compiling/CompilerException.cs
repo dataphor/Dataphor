@@ -31,7 +31,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 	///	processing the abstract syntax tree for a given program.  The line number and position of the
 	/// invalid constructs will be given if possible.  Only the compiler should throw exceptions of this type.
 	/// </remarks>
-	public class CompilerException : DAEException, ILocatorException
+	public class CompilerException : DAEException, ILocatorException, IContextException
 	{
 		public enum Codes : int
 		{
@@ -841,6 +841,18 @@ namespace Alphora.Dataphor.DAE.Compiling
 			get { return _locator; }
 			set { _locator = value; }
 		}
+
+		private string _context;
+		public string Context
+		{
+			get { return _context; }
+			set { _context = value; }
+		}
+
+		public override string GetDetails()
+		{
+			return LocatedExceptionExtensions.AppendContext(base.GetDetails(), _context);
+		}
 	}
 	
 	#if USETYPEDLIST
@@ -982,6 +994,27 @@ namespace Alphora.Dataphor.DAE.Compiling
 		{
 			foreach (Exception exception in this)
 				exception.SetLocator(locator);
+		}
+
+		/// <summary> Sets the source the error came from for all context exceptions that don't have one. </summary>
+		/// <remarks>
+		/// Must run before SetLocator: that shifts each message's Line into the locator's document, after which the line no
+		/// longer indexes the script a window would be cut from.
+		/// </remarks>
+		public void SetContext(string script)
+		{
+			if (String.IsNullOrEmpty(script))
+				return;
+
+			foreach (Exception exception in this)
+			{
+				IContextException contextException = exception as IContextException;
+				if ((contextException != null) && String.IsNullOrEmpty(contextException.Context))
+				{
+					ILocatedException locatedException = exception as ILocatedException;
+					contextException.Context = SourceUtility.CopyContext(script, locatedException == null ? -1 : locatedException.Line);
+				}
+			}
 		}
 	}
 }

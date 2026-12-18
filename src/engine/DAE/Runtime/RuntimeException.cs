@@ -12,7 +12,7 @@ namespace Alphora.Dataphor.DAE.Runtime
 	using Alphora.Dataphor.DAE.Debug;
 	using Alphora.Dataphor.DAE.Runtime.Instructions;
 
-	public class RuntimeException : DAEException, ILocatorException
+	public class RuntimeException : DAEException, ILocatorException, IContextException
 	{
 		public enum Codes 
 		{
@@ -522,10 +522,7 @@ namespace Alphora.Dataphor.DAE.Runtime
 		
 		public override string GetDetails()
 		{
-			if (_context != null)
-				return String.Format("Exception occurred while executing the following code: {0}", _context);
-			
-			return base.GetDetails();
+			return LocatedExceptionExtensions.AppendContext(base.GetDetails(), _context);
 		}
 		
 		public override string Message

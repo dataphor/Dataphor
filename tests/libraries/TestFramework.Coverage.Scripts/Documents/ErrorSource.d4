@@ -1,0 +1,57 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	The source a compile error came from
+
+	A compile error reports a line and a column. That is enough for a developer who is looking at the script in an editor,
+	and useless for everyone else: most of the D4 a running system compiles is text nobody is looking at - a statement an
+	application built and handed to Execute, a library's upgrade script, an operator the catalog re-emitted while loading
+	it - and a line number alone names a line of a script the person reading the error has never seen.
+
+	So a compile error now carries the source around the position it was raised at: the failing line with up to two either
+	side, each prefixed with its 1-based number, under a "Source:" heading in the error's details. The details are what
+	every consumer shows - both client dialogs print them under "---- Details ----", and the D4 operator
+	GetDetailedErrorDescription returns the same text - so this case reads them through that operator.
+
+	The script compiled below is passed to Execute as a string, which is the shape that has nothing for a person to look
+	at. The assertion that matters is the line *above* the failing one: the error's own message names the unknown
+	identifier, so finding that in the details proves nothing, while the line above it can only have come from the source
+	window.
+
+	ErrorSourceWindowTest in tests/DAE.Server.Tests covers the window's boundaries - a position past the end of the
+	script, no position at all, an overlong line - which no D4 script can produce, and
+	CompileErrorSourceClientTest covers the same error read by a client program.
+*/
+
+begin
+	var LCaught := '';
+	try
+		Execute
+		(
+			'begin
+				var LErrorSourceNeighbour := 1;
+				var LErrorSourceFailure := NoSuchIdentifierInErrorSource;
+			end;'
+		);
+	except on E : Error do
+		LCaught := E.GetDetailedErrorDescription();
+	end;
+
+	// The error itself first: without it the three assertions below would be asserting against the wrong error, or against
+	// no error at all if the statement had somehow compiled.
+	if IndexOf(LCaught, ':105167 --->') < 0 then
+		raise Error('A statement naming an unknown identifier did not raise 105167: ' + LCaught);
+
+	if IndexOf(LCaught, 'Source:') < 0 then
+		raise Error('A compile error carried no source text: ' + LCaught);
+
+	if IndexOf(LCaught, 'LErrorSourceNeighbour') < 0 then
+		raise Error('A compile error carried no source text for the line above the failing one: ' + LCaught);
+
+	// The numbering, which is what makes the window readable against the script it came from.
+	if IndexOf(LCaught, '1: begin') < 0 then
+		raise Error('The source a compile error carried is not numbered by line: ' + LCaught);
+end;

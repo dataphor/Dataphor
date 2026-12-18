@@ -633,7 +633,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 			// push a script and then call an overload taking no context - loading an object from the catalog store, and recompiling
 			// an operator into an application transaction - are compiling exactly that script, and a null here left
 			// ProcessSourceContext with nothing to take the operator's text, its stored locator and its line offset from.
-			plan.PushSourceContext(sourceContext ?? plan.SourceContext);
+			SourceContext effectiveSourceContext = sourceContext ?? plan.SourceContext;
+			plan.PushSourceContext(effectiveSourceContext);
 			try
 			{
 				try
@@ -666,6 +667,13 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 			
 			plan.Statistics.CompileTime = new TimeSpan((long)((((double)(TimingUtility.CurrentTicks - startTicks)) / TimingUtility.TicksPerSecond) * TimeSpan.TicksPerSecond));
+
+			// Give each message the source it came from, and do it before the locators below: SetLocator shifts every message's
+			// Line into the locator's document, after which it no longer indexes the script the window is cut from. Most compile
+			// errors never pass the catches in InternalCompileStatement and InternalCompileExpression - they are collected here
+			// and thrown later by CheckCompiled - and a warning is added to the list directly, so this pass is what reaches them.
+			if (effectiveSourceContext != null)
+				plan.Messages.SetContext(effectiveSourceContext.Script);
 
 			// Set the locators for the compiler exceptions
 			if (sourceContext != null && sourceContext.Locator != null)
@@ -1018,6 +1026,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 					}
 					if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
 						exception.Locator = plan.SourceContext.Locator.Locator;
+					// The innermost catch wins, as the locator fill above does: its position is the useful one. The line is still
+					// relative to the script here - Compiler.Compile shifts it into the locator's document afterwards.
+					if (String.IsNullOrEmpty(exception.Context) && plan != null && plan.SourceContext != null)
+						exception.Context = SourceUtility.CopyContext(plan.SourceContext.Script, exception.Line);
 					throw;
 				}
 				catch (Exception exception)
@@ -11674,6 +11686,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 					}
 					if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
 						exception.Locator = plan.SourceContext.Locator.Locator;
+					// The innermost catch wins, as the locator fill above does: its position is the useful one. The line is still
+					// relative to the script here - Compiler.Compile shifts it into the locator's document afterwards.
+					if (String.IsNullOrEmpty(exception.Context) && plan != null && plan.SourceContext != null)
+						exception.Context = SourceUtility.CopyContext(plan.SourceContext.Script, exception.Line);
 					throw;
 				}
 				catch (Exception exception)

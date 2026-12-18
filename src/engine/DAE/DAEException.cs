@@ -32,6 +32,13 @@ namespace Alphora.Dataphor.DAE
 		string Locator { get; set; }
 	}
 
+	/// <summary>An exception that can carry the source text the error came from.</summary>
+	public interface IContextException
+	{
+		/// <summary>The source around the position this error was raised at, as text to show a person; null where none was available.</summary>
+		string Context { get; set; }
+	}
+
 	public static class LocatedExceptionExtensions
 	{
 		public static void SetLocator(this Exception exception, Alphora.Dataphor.DAE.Debug.DebugLocator locator)
@@ -48,6 +55,23 @@ namespace Alphora.Dataphor.DAE
 				else
 					locatorException.Locator = null;
 			}
+		}
+
+		/// <summary>Details with the source the error came from after them, in the one wording every exception type shows it in.</summary>
+		/// <remarks>
+		/// Appended rather than substituted, so that details the exception already carried are not dropped. GetDetails() is the
+		/// single place the source has to reach: both client dialogs and the D4 operator
+		/// System.Diagnostics.GetDetailedErrorDescription print it through ExceptionUtility.DetailedDescription.
+		/// </remarks>
+		public static string AppendContext(string details, string context)
+		{
+			if (String.IsNullOrEmpty(context))
+				return details;
+
+			if (String.IsNullOrEmpty(details))
+				return "Source:\r\n" + context;
+
+			return details + "\r\n\r\nSource:\r\n" + context;
 		}
 	}
 }

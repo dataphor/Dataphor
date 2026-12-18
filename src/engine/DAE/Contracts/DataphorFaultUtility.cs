@@ -77,7 +77,14 @@ namespace Alphora.Dataphor.DAE.Contracts
 				fault.Locator = runtimeException.Locator;
 				fault.Line = runtimeException.Line;
 				fault.LinePos = runtimeException.LinePos;
-				fault.Context = runtimeException.Context;
+			}
+			
+			// Both CompilerException and RuntimeException carry the source the error came from, in the fault member the
+			// run-time one has always used - so no new member, and the contract shape is unchanged.
+			IContextException contextException = exception as IContextException;
+			if (contextException != null)
+			{
+				fault.Context = contextException.Context;
 			}
 			
 			return fault;
@@ -104,7 +111,7 @@ namespace Alphora.Dataphor.DAE.Contracts
 			{
 				case "BaseException" : return new BaseException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.InnerFault == null ? null : FaultToException(fault.InnerFault));
 				case "BOPException" : return new BOPException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.InnerFault == null ? null : FaultToException(fault.InnerFault));
-				case "CompilerException" : return new CompilerException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.ErrorLevel, fault.Line, fault.LinePos, fault.InnerFault == null ? null : FaultToException(fault.InnerFault)) { Locator = fault.Locator };
+				case "CompilerException" : return new CompilerException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.ErrorLevel, fault.Line, fault.LinePos, fault.InnerFault == null ? null : FaultToException(fault.InnerFault)) { Locator = fault.Locator, Context = fault.Context };
 				case "RuntimeException" : return new RuntimeException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.Locator, fault.Line, fault.LinePos, fault.Context, fault.InnerFault == null ? null : FaultToException(fault.InnerFault));
 				case "ConnectionException" : return new ConnectionException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.Statement, fault.InnerFault == null ? null : FaultToException(fault.InnerFault));
 				case "StoreException" : return new StoreException(fault.Severity, fault.Code, fault.Message, fault.Details, fault.ServerContext, fault.InnerFault == null ? null : FaultToException(fault.InnerFault));
