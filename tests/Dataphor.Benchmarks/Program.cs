@@ -78,12 +78,16 @@ namespace DAE.Benchmarks
 		/// </para>
 		/// <para>
 		/// The order is measured rather than arbitrary: EngineBenchmarks stays first, which is the position its recorded
-		/// numbers in docs/perf-baseline.md were taken in, and a class measured after eighteen catalog-loading cases pays for
-		/// the heap they leave behind. (WS14's removed expression-compilation class was ordered ahead of
-		/// CatalogLoadBenchmarks for that reason, at a cost of 2 1/2 minutes of wall clock when it ran after it;
-		/// docs/precompilation-research.md records what it measured.)
+		/// numbers in docs/perf-baseline.md were taken in, and the NOTE below says what a class measured after
+		/// CatalogLoadBenchmarks pays for being there.
 		/// </para>
 		/// </remarks>
+		// NOTE: a class measured after CatalogLoadBenchmarks' eighteen catalog-loading cases pays for the heap they leave
+		// behind. WS14's removed expression-compilation class was ordered ahead of it for that reason: its untimed setup cost
+		// about 11 s in a fresh process and about 155 s in one that had already run the catalog class - 2 1/2 minutes of a
+		// run's wall clock for nothing, the measured work itself moving by only a few per cent. If a third class is added
+		// here, order it ahead of CatalogLoadBenchmarks or measure what the position costs it. README.md and
+		// docs/precompilation-research.md record what that class measured.
 		private static readonly (Type BenchmarkClass, int IterationCount)[] EveryBenchmarkClass =
 			[
 				(typeof(EngineBenchmarks), IterationCount),
@@ -165,7 +169,7 @@ namespace DAE.Benchmarks
 		/// inside artifacts/.
 		/// </summary>
 		/// <remarks>
-		/// The iteration count is a parameter rather than a constant because the three benchmark classes want different
+		/// The iteration count is a parameter rather than a constant because the two benchmark classes want different
 		/// ones, and a configuration's job applies to every class the switcher it is given runs. <see cref="Main"/> is
 		/// where that is arranged.
 		/// </remarks>

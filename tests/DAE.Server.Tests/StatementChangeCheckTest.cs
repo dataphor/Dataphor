@@ -32,8 +32,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <para>
 	/// Reflection reaches the comparison because it is internal to the engine assembly and the repository has no
 	/// InternalsVisibleTo convention to use instead - the precedent MSSQLBinaryParameterTest and ClientFileNamesTest both
-	/// cite. The check's own switch and failure list are public, because the test assembly turns the
-	/// switch on from outside the engine.
+	/// cite. The check's own switch and failure list are public, because the test assembly turns the switch on from
+	/// outside the engine.
 	/// </para>
 	/// </remarks>
 	// Not [Parallelizable]: nothing here starts a server, but the cases read the engine's own statics through reflection and
