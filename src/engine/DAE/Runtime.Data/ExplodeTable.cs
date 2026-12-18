@@ -53,6 +53,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			#else
 			Row row = new Row(Manager, new Schema.RowType(ACurrentRow.DataType.Columns, Keywords.Parent));
 			#endif
+			// NOTE: a throw from CopyTo would leak the new row; copying between rows of one row type raises nothing today. If
+			// CopyTo ever gains a failing path (a conversion, a stream copy that can fail), dispose the row before rethrowing.
 			currentRow.CopyTo(row);
 			return row;
 		}
@@ -97,6 +99,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 						{
 							_sourceTables.Push(table);
 							table = null;
+							// NOTE: PopSourceTable pairs each non-root table with a parent row, so a throw from this push would misalign the two
+							// stacks; it cannot throw today because both stacks share MaxStackDepth and this one always holds one item fewer, so
+							// the push above overflows first. If the stacks are ever sized apart, pop the table back off before rethrowing.
 							_parentRows.Push(parentRow);
 							parentRow = null;
 						}
