@@ -284,6 +284,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					else
 						return null;
 					#else
+					// NOTE: this resolves the column by name on every execution, which is the cost
+					// remember-a-columns-position-per-row-type took out of StackColumnReferenceNode (the node behind a bare
+					// column name) with a one-entry memo keyed on the row type by reference. It was not taken out here: WS14
+					// measured the bare column name, not the row extractor, and D4 warns about row extractors in the first
+					// place, so this site had no measurement behind it. If an extractor ever shows up in a profile, the same
+					// memo fits unchanged; see the remarks on StackColumnReferenceNode._rememberedColumn for what it costs
+					// and what it assumes.
 					int columnIndex = row.DataType.Columns.IndexOf(Identifier);
 					// The row's own column value only where a consumer asked for it (SetByReference); otherwise a copy,
 					// because whoever receives it - a variable, a row selector, a by-value operand - releases it, and

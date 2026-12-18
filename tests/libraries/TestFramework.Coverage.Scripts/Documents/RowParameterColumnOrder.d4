@@ -76,10 +76,13 @@ drop table Test;
 // and these cases are what says that remembering it cannot answer with the wrong column. They belong in this script
 // because the invariant a remembered position could break is the one this whole script is about.
 //
-// What they can pin, and what they cannot: D4 cannot say which instance of a row type a node is handed, so nothing
-// here can force a remembered answer to be replaced mid-plan. What it can do is run the same compiled body - and so
-// the same node instances - over rows whose columns are written in different orders and over rows from two different
-// sources, which is what a read bound to a position rather than to a name would answer wrongly.
+// What they reach was measured rather than assumed, by printing a line from the resolver and running them: the first
+// call resolves both names and no call after it resolves anything, because every call presents the node the same row
+// type instance. A row selector does keep the order it was written in, but a row handed to a parameter of a declared
+// row type is reordered to that type before the body runs, and the row context the node reads from is built from the
+// body's own compile-time row type either way. So nothing in D4 can force a remembered answer to be replaced mid-plan;
+// what these cases pin is the first call, which must answer by name rather than by position, and the calls after it,
+// which must come back with the same answer.
 
 create table TestRowSource { ID : String, Name : String, key { ID } };
 
@@ -100,21 +103,18 @@ begin
 	if LTag <> 'CAR-Carlos' then
 		raise Error("A column read respects column order on the first call: " + LTag);
 
-	// The same operator again, so the same compiled body and the same node instances, with the columns written the
-	// other way round.
+	// The same operator again, so the same compiled body and the same node instances, and the first call that reads a
+	// remembered answer rather than resolving one. The columns are written the other way round, which the parameter
+	// boundary has to reorder for the result to come back the same.
 	LTag := TestColumnRead(row { 'Carlos' Name, 'CAR' ID });
 	if LTag <> 'CAR-Carlos' then
 		raise Error("A column read respects column order on a repeated call: " + LTag);
 
-	// A row read out of a table rather than written as a row selector, so that the same nodes are handed a row from a
-	// second source in between calls handed rows from the first.
+	// A row the engine built, read out of a table, rather than one the script wrote as a row selector - the one other
+	// way a row reaches a parameter of this shape.
 	LTag := TestColumnRead(row from TestRowSource);
 	if LTag <> 'CAR-Carlos' then
 		raise Error("A column read respects column order when the row comes from a table: " + LTag);
-
-	LTag := TestColumnRead(row { 'Carlos' Name, 'CAR' ID });
-	if LTag <> 'CAR-Carlos' then
-		raise Error("A column read respects column order on a call after one whose row came from a table: " + LTag);
 end;
 
 drop operator TestColumnRead(row { ID : String, Name : String });

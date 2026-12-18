@@ -2239,8 +2239,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		#if !USECOLUMNLOCATIONBINDING
 		/// <summary>Where this node's column was found, and the row type it was found in; see <see cref="_rememberedColumn"/>.</summary>
 		/// <remarks>
-		/// Immutable, with readonly fields, so that it can be installed whole in one reference assignment: that is what lets
-		/// the memo be written without a lock.
+		/// Immutable, with readonly fields, so that it can be installed whole in one reference assignment, and installed in a
+		/// volatile field so that the assignment is also a release: between them that is what lets the memo be written without
+		/// a lock.
 		/// </remarks>
 		private sealed class ColumnOfARowType
 		{
@@ -2269,10 +2270,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// 0.36 microseconds a column read per row; docs/perf-baseline.md records what remembering it is worth.
 		/// </para>
 		/// <para>
-		/// <b>The race is benign, which is why there is no lock.</b> A plan node is shared by every execution of a cached
-		/// plan, concurrent ones included. Two executions racing here compute the same index for the same row type and one
-		/// assignment wins; no reader can see a half-written answer, because <see cref="ColumnOfARowType"/> is immutable and
-		/// installed whole.
+		/// <b>The race is benign, which is why there is no lock - and the field is volatile, which is why it stays benign.</b>
+		/// A plan node is shared by every execution of a cached plan, concurrent ones included, and two executions racing here
+		/// compute the same index for the same row type, so whichever assignment wins is the right answer. What immutability
+		/// alone does not buy is that a reader sees the pair's fields at all: C#'s readonly is not Java's final, so on a weak
+		/// memory model a plain reference store can be seen ahead of the constructor's writes, and a reader could then match on
+		/// the row type and read an Index of zero - the wrong column, silently. Volatile makes the store a release, which is
+		/// what <see cref="Schema.LoadedLibrary"/> does for the one other memo of this shape in the engine (its
+		/// _nameResolutionPath, Schema/Library.cs). It costs nothing where this was measured: on x64 a volatile reference read
+		/// is an ordinary load, so the figures in docs/perf-baseline.md stand.
 		/// </para>
 		/// <para>
 		/// <b>Reference identity of the row type is the whole test</b>, and the index needs no second check. A row sizes its
@@ -2293,7 +2299,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		// mechanism is warranted and none is here; the cost of that case is unmeasured. If the replacement path ever shows up
 		// in a profile, the remedies are a memo keyed on the column object, or a fall back to the plain lookup after repeated
 		// replacement.
-		private ColumnOfARowType _rememberedColumn;
+		private volatile ColumnOfARowType _rememberedColumn;
 
 		/// <summary>Resolves the column by name, remembers where it was found and returns the index; raises if the name does not resolve.</summary>
 		/// <remarks>
