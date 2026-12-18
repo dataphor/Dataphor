@@ -13,6 +13,8 @@ create operator .System.CreateDeviceUserWithEncryptedPassword(const AUserID : Sy
 
 `CreateDeviceUserWithEncryptedPassword` creates a device user for the user specified by `AUserID` in the device specified by `ADeviceName`. The device user will use the login specified by `ADeviceUserID`, and the password specified by the encrypted string `AEncryptedDevicePassword`. Additional connection parameters can be specified using `AConnectionParameters`.
 
+`AEncryptedDevicePassword` must be the empty string, or a value [System.EncryptPassword](System.EncryptPassword.md) returned **on this instance**: a value sealed by another instance is refused saying so, and anything else is refused naming the operator that produces one. Nothing else is accepted - in particular not the reversible form a 3.1 server's `EncryptPassword` produced, which is no longer a stored password anywhere.
+
 For information on device user mappings and connection strings, refer to the [Basic Connectivity](../../../developers-guide/devices.md#basic-connectivity) section of the Dataphor Developer's Guide.
 
 **Using System.CreateDeviceUserWithEncryptedPassword**
@@ -28,13 +30,15 @@ CreateDeviceUserWithEncryptedPassword
  "JS1",
  "Sales",
  "SYSTEM",
- "ENOq2MyVfW04WwuFthdVmu4="
+ "$D4S1$LYc3mIznAH4Cu2mDgU6J6a2NlDQwa7Ye0dPiiGr24YbJWmuJOdH772vi"
 );
 ```
 
 ```text
-ENOq2MyVfW04WwuFthdVmu4=
+$D4S1$LYc3mIznAH4Cu2mDgU6J6a2NlDQwa7Ye0dPiiGr24YbJWmuJOdH772vi
 ```
+
+The value `EncryptPassword` returns differs on every call and between instances, so copy the one the `select` above actually printed rather than this example's.
 
 **See Also**
 

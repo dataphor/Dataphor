@@ -11,6 +11,8 @@ create operator .System.SetDeviceUserPassword(const AUserID : System.UserID, con
 
 `SetDeviceUserPassword` alters a mapping previously created by `CreateDeviceUser`. This only changes the password used to connect to the specified device.
 
+The password may be at most 116 bytes long, which is what the catalog store's column leaves for its stored form; a longer one is refused naming the limit rather than written.
+
 **Using System.SetDeviceUserPassword**
 
 ```d4

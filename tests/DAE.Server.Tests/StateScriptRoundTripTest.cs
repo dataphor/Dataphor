@@ -282,17 +282,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// One account and one device login, with an apostrophe in every value of them that can hold one: the account's login
 		/// name and display name, and the device login's name and connection parameters. The other values these statements carry
-		/// cannot - a role, right or device name is Name-typed and so a valid identifier, and an encrypted password is base64.
-		/// The account also has a password, a role membership and a right of its own, so that one case covers four of the five
-		/// statements Server.SaveSecurity formats; the fifth, the administrator's SetEncryptedPassword, carries only the
-		/// administrator's own name and an encrypted password and is not reached here, a test instance having no such password.
-		/// An apostrophe is written doubled in a D4 literal, so each value below holds exactly one.
+		/// cannot - a role, right or device name is Name-typed and so a valid identifier, and a stored password is a hash or a
+		/// sealed secret, both of which are a marked prefix and base64. The account also has a password, a role membership and a
+		/// right of its own, so that one case covers four of the five statements Server.SaveSecurity formats; the fifth, the
+		/// administrator's SetEncryptedPassword, carries only the administrator's own name and an encrypted password and is not
+		/// reached here, a test instance having no such password. An apostrophe is written doubled in a D4 literal, so each
+		/// value below holds exactly one.
+		/// <para>
+		/// The device login's password is deliberately empty, where it was <c>devpw</c> until security-instance-key. A non-empty
+		/// device-user password is sealed under the exporting instance's own key, so the statement the state script carries for
+		/// it cannot be replayed into a second instance at all - that refusal is the point of the key, and InstanceSecretKeyTest
+		/// is where it is pinned. Nothing of this case's subject is lost: the apostrophes it is about are in the login's name and
+		/// its connection parameters, and System.DeviceUsers exposes no password column for the comparison below to read.
+		/// </para>
 		/// </summary>
 		private const string ApostropheSecurityScript =
 			"CreateUser('O''Hara', 'J. O''Brien', 'secret');"
 				+ " AddUserToRole('O''Hara', 'ApostropheReaders');"
 				+ " GrantRightToUser('System.CreateTable', 'O''Hara');"
-				+ " CreateDeviceUser('O''Hara', 'Temp', 'dev''id', 'devpw', 'Param=O''Brien');";
+				+ " CreateDeviceUser('O''Hara', 'Temp', 'dev''id', '', 'Param=O''Brien');";
 
 		/// <summary>
 		/// The first case again over values that hold an apostrophe. The script's statements have to quote their values the way

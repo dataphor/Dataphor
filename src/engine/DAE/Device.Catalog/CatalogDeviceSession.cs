@@ -32,6 +32,26 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		
 		public Schema.Catalog Catalog { get { return ((Server.Engine)ServerProcess.ServerSession.Server).Catalog; } }
 
+		/// <summary>Throws unless <paramref name="storedSecret"/> is a stored secret this instance can recover.</summary>
+		/// <remarks>
+		/// The guard every catalog-write seam that takes a recoverable secret calls on the value it is handed - a device user's
+		/// password here and in ServerCatalogDeviceSession, a server link user's below. The division of labour, decided once by
+		/// security-instance-key and the same at all four of them: the writer that holds the plain secret seals it, and the seam
+		/// only checks. So an operator taking an already-sealed value and one taking a plain password reach the store by the same
+		/// path and a value that this instance's key did not seal is refused in one place, however it arrived. A seam that
+		/// sometimes seals and sometimes does not is the shape the double-encrypted Schema.Device.Password came out of.
+		/// </remarks>
+		// NOTE: the check unseals, so it costs one AES-GCM decryption of at most 144 bytes per write of a non-empty secret - and
+		// one per server link user on every catalog load, a link's users being replayed through
+		// CreateServerLinkUserWithEncryptedPassword out of the link's own stored script. Nothing measurable today: a catalog with
+		// a dozen link users pays a dozen decryptions once, against a load that reads thousands of rows. If a catalog ever holds
+		// enough link users for that to show up in a load profile, check the form without unsealing on the loading path only -
+		// the value came out of this instance's own store there, so it has already been checked once.
+		protected void CheckStoredSecret(string storedSecret)
+		{
+			ServerProcess.ServerSession.Server.SecretProtector.CheckStoredSecret(storedSecret);
+		}
+
 		#region Execute
 		
 		protected override object InternalExecute(Program program, PlanNode planNode)
@@ -669,6 +689,12 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			// round-trip through a string is restored only approximately. Neither is reachable here (checked 2026-11-23: no write-only
 			// property, and none of such a type, on the device and schema classes). A custom C# extension could bring either; then
 			// record the value as an object rather than as a string, and refuse the write-only case outright.
+			// A third case that check did not look for: a property whose getter and setter are *asymmetric*, so that reading a value
+			// here and writing it back in Undo does not restore it. Schema.Device.Password was the one instance - its getter returned
+			// the field and its setter encrypted, so a rolled-back alteration left the device holding a doubly encrypted password -
+			// and security-instance-key closed it by making that setter a pass-through. Nothing else on the device and schema classes
+			// has such a pair (checked 2026-12-17); a custom C# extension could, with the same consequence, and the answer there is to
+			// make the pair symmetric rather than to compensate here.
 			private void RecordProperties(ClassAttributeDefinitions attributeDefinitions)
 			{
 				foreach (ClassAttributeDefinition attributeDefinition in attributeDefinitions)
@@ -3743,6 +3769,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		/// </remarks>
 		public void CreateServerLinkUser(Schema.ServerLink serverLink, Schema.ServerLinkUser serverLinkUser)
 		{
+			CheckStoredSecret(serverLinkUser.ServerLinkPassword);
 			serverLink.Users.Add(serverLinkUser);
 			#if LOGDDLINSTRUCTIONS
 			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
@@ -3773,9 +3800,10 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			#endif
 		}
 
-		/// <summary>Changes the encrypted password a local user connects to the linked server with, recording the password it replaces so that a rollback restores it.</summary>
+		/// <summary>Changes the sealed password a local user connects to the linked server with, recording the password it replaces so that a rollback restores it.</summary>
 		public void SetServerLinkUserPassword(Schema.ServerLink serverLink, string userID, string serverLinkPassword)
 		{
+			CheckStoredSecret(serverLinkPassword);
 			Schema.ServerLinkUser serverLinkUser = ResolveServerLinkUser(serverLink, userID);
 			string originalServerLinkPassword = serverLinkUser.ServerLinkPassword;
 			serverLinkUser.ServerLinkPassword = serverLinkPassword;

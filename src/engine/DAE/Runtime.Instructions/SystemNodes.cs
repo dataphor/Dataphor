@@ -1835,11 +1835,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	}
 
     /// <remarks>operator System.EncryptPassword(const AString : System.String) : System.String;</remarks>
+    /// <remarks>
+    /// The stored form of a password the server has to be able to send on again - a device user's, a server link user's - sealed
+    /// under this instance's own key since security-instance-key, where it used to be encrypted with a key built into the product.
+    /// The name, the signature and the static tags are unchanged, and that is what keeps a hand-written script portable between
+    /// instances: SecurityLibrary.d4 and ServerLink.d4 feed this operator's result straight into a *WithEncryptedPassword
+    /// operator on the same server, so the seal happens where the key is. DAE.IsRemotable = "False" is what forces it to run on
+    /// the server, and DAE.IsDeterministic = "False" already covered a random nonce. Only a script carrying a *literal* sealed
+    /// value is instance-bound.
+    /// </remarks>
     public class SystemEncryptPasswordNode : InstructionNode
     {
 		public override object InternalExecute(Program program, object[] arguments)
 		{
-			return Schema.SecurityUtility.EncryptPassword((string)arguments[0]);
+			return program.ServerProcess.ServerSession.Server.SecretProtector.Seal((string)arguments[0]);
 		}
 	}
 
@@ -1868,13 +1877,19 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (!(objectValue is Schema.ServerLink))
 				throw new CompilerException(CompilerException.Codes.ServerLinkIdentifierExpected);
 			Schema.ServerLink serverLink = (Schema.ServerLink)objectValue;
-			program.CatalogDeviceSession.CreateServerLinkUser(serverLink, new Schema.ServerLinkUser(userID, serverLink, (string)arguments[2], Schema.SecurityUtility.EncryptPassword((string)arguments[3])));
+			program.CatalogDeviceSession.CreateServerLinkUser(serverLink, new Schema.ServerLinkUser(userID, serverLink, (string)arguments[2], program.ServerProcess.ServerSession.Server.SecretProtector.Seal((string)arguments[3])));
 			program.CatalogDeviceSession.UpdateCatalogObject(serverLink);
 			return null;
 		}
     }
     
     /// <remarks>operator CreateServerLinkUserWithEncryptedPassword(AUserID : string, AServerLinkName : System.Name, AServerUserID : string, AEncryptedServerPassword : string); </remarks>
+    /// <remarks>
+    /// Narrowed by security-instance-key: the value it is handed must be the empty string or one this instance's own key sealed.
+    /// It is not checked here but at the catalog-write seam CreateServerLinkUser below is - one place checks, and the operators
+    /// taking a plain password seal before reaching it - which is also what makes the check run again on every catalog load, a
+    /// link's users being replayed through this operator out of the link's own stored create script.
+    /// </remarks>
     public class SystemCreateServerLinkUserWithEncryptedPasswordNode : InstructionNode
     {
 		public override object InternalExecute(Program program, object[] arguments)
@@ -1919,12 +1934,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (!(objectValue is Schema.ServerLink))
 				throw new CompilerException(CompilerException.Codes.ServerLinkIdentifierExpected);
 			Schema.ServerLink serverLink = (Schema.ServerLink)objectValue;
-			program.CatalogDeviceSession.SetServerLinkUserPassword(serverLink, userID, Schema.SecurityUtility.EncryptPassword((string)arguments[2]));
+			program.CatalogDeviceSession.SetServerLinkUserPassword(serverLink, userID, program.ServerProcess.ServerSession.Server.SecretProtector.Seal((string)arguments[2]));
 			program.CatalogDeviceSession.UpdateCatalogObject(serverLink);
 			return null;
 		}
     }
-    
+
     /// <remarks>operator ChangeServerLinkUserPassword(AServerLinkName : System.Name, AOldPassword : string, APassword : string); </remarks>
     public class SystemChangeServerLinkUserPasswordNode : InstructionNode
     {
@@ -1936,9 +1951,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			Schema.ServerLink serverLink = (Schema.ServerLink)objectValue;
 			Schema.User user = program.ServerProcess.ServerSession.User;
 			Schema.ServerLinkUser serverLinkUser = program.CatalogDeviceSession.ResolveServerLinkUser(serverLink, user.ID);
-			if (!String.Equals((string)arguments[1], Schema.SecurityUtility.DecryptPassword(serverLinkUser.ServerLinkPassword), StringComparison.OrdinalIgnoreCase))
+			Schema.ISecretProtector secretProtector = program.ServerProcess.ServerSession.Server.SecretProtector;
+			// Ordinal, where this compared case-insensitively before security-instance-key: the password being checked is one a
+			// remote Dataphor server decides the case of, an account's own password has counted its case since
+			// security-password-hash, and nothing recommended the looser comparison here either.
+			if (!String.Equals((string)arguments[1], secretProtector.Unseal(serverLinkUser.ServerLinkPassword), StringComparison.Ordinal))
 				throw new ServerException(ServerException.Codes.InvalidPassword);
-			program.CatalogDeviceSession.SetServerLinkUserPassword(serverLink, user.ID, Schema.SecurityUtility.EncryptPassword((string)arguments[2]));
+			program.CatalogDeviceSession.SetServerLinkUserPassword(serverLink, user.ID, secretProtector.Seal((string)arguments[2]));
 			program.CatalogDeviceSession.UpdateCatalogObject(serverLink);
 			return null;
 		}

@@ -1284,16 +1284,39 @@ namespace Alphora.Dataphor.DAE.Schema
 		public string UserID { get { return _userID; } set { _userID = value == null ? String.Empty : value; } }
 		
 		// Password
+		// NOTE: a plain pass-through since security-instance-key, where it used to encrypt on assignment. This is a class
+		// definition attribute: the value is assigned by name out of a `create device` statement, so a device's own password is
+		// already in the clear in the registration script that defines the device, in the create statement the catalog store
+		// keeps, and in a script of the server's state - all three measured 2026-12-12 and recorded on
+		// docs/users-guide/security-posture.md - and encrypting it once it reached memory protected none of them. What the
+		// pass-through does buy is that the getter and the setter now agree: AlterClassDefinitionInstruction records a class
+		// attribute with ClassLoader.TryGetProperty and restores it with ClassLoader.SetProperty, so an asymmetric pair made a
+		// rolled-back `alter device ... alter class { Password = ... }` leave the device holding Encrypt(Encrypt(password)) and
+		// unable to log in to its back end until an administrator set the password again.
+		// NOTE: accepted tradeoff - making the *getter* decrypt, rather than the setter pass through, would have closed that
+		// defect with no change to this type's surface at all. It was declined because it keeps the built-in key alive on a
+		// storage path, which is the weakness the security-password-storage chain exists to remove. Revisit only if a release
+		// decides to protect a device's own password, which needs it to stop being a class-definition attribute first.
 		private string _password = String.Empty;
-		public string Password { get { return _password; } set { _password = value == null ? String.Empty : SecurityUtility.EncryptPassword(value); } }
-		
+		public string Password { get { return _password; } set { _password = value == null ? String.Empty : value; } }
+
 		// EncryptedPassword
+		// NOTE: an exact alias of Password, kept because a `create device` class definition may name it. The distinction the two
+		// names used to draw no longer exists: nothing in the product produces the built-in-key form any more, so there is no
+		// "already encrypted" value for this one to take. The devices-and-connections migration note names both attribute names,
+		// which is how an application that set EncryptedPassword to a built-in-key blob is found.
 		public string EncryptedPassword { get { return _password; } set { _password = value == null ? String.Empty : value; } }
 
 		// ConnectionParameters
 		private string _connectionParameters = String.Empty;
 		public string ConnectionParameters { get { return _connectionParameters; } set { _connectionParameters = value == null ? String.Empty : value; } } 
 
+		/// <remarks>
+		/// The two credentials this picks between are kept differently, which is why only one of them is unsealed. A device
+		/// user's password went through the catalog-write seam, so it is sealed under the instance's key; a device's own is a
+		/// class-definition attribute that never reaches that seam, so it is held exactly as the `create device` statement wrote
+		/// it - see the NOTE on the Password property above, and the posture page, for what that means.
+		/// </remarks>
 		public DeviceSessionInfo GetDeviceSessionInfo(ServerProcess process, User user, SessionInfo sessionInfo)
 		{
 			DeviceUser localUser = null;
@@ -1301,11 +1324,11 @@ namespace Alphora.Dataphor.DAE.Schema
 				localUser = process.CatalogDeviceSession.ResolveDeviceUser(this, user, false);
 			DeviceSessionInfo deviceSessionInfo = null;
 			if (localUser != null)
-				deviceSessionInfo = new DeviceSessionInfo(localUser.DeviceUserID, SecurityUtility.DecryptPassword(localUser.DevicePassword), localUser.ConnectionParameters);
+				deviceSessionInfo = new DeviceSessionInfo(localUser.DeviceUserID, process.ServerSession.Server.SecretProtector.Unseal(localUser.DevicePassword), localUser.ConnectionParameters);
 			else
 			{
 				if (UserID != String.Empty)
-					deviceSessionInfo = new DeviceSessionInfo(UserID, SecurityUtility.DecryptPassword(Password), ConnectionParameters);
+					deviceSessionInfo = new DeviceSessionInfo(UserID, Password, ConnectionParameters);
 			}
 
 			if (deviceSessionInfo == null)
@@ -2069,29 +2092,10 @@ namespace Alphora.Dataphor.DAE.Schema
 			ConnectionParameters = connectionParameters;
 		}
 
-		public DeviceUser(User user, Device device, string deviceUserID, string devicePassword, bool encryptPassword) : base()
-		{
-			User = user;
-			Device = device;
-			DeviceUserID = deviceUserID;
-			if (encryptPassword)
-				DevicePassword = Schema.SecurityUtility.EncryptPassword(devicePassword);
-			else
-				DevicePassword = devicePassword;
-		}
+		// NOTE: the two constructors taking an `encryptPassword` flag were removed by security-instance-key. They had no caller
+		// anywhere in src/, and existed only to make the same getter/setter asymmetry possible here that the Device.Password
+		// NOTE describes. DevicePassword is now always the stored form, sealed by whichever writer holds the plain secret.
 
-		public DeviceUser(User user, Device device, string deviceUserID, string devicePassword, bool encryptPassword, string connectionParameters) : base()
-		{
-			User = user;
-			Device = device;
-			DeviceUserID = deviceUserID;
-			if (encryptPassword)
-				DevicePassword = Schema.SecurityUtility.EncryptPassword(devicePassword);
-			else
-				DevicePassword = devicePassword;
-			ConnectionParameters = connectionParameters;
-		}
-		
 		[Reference]
 		private User _user;
 		public User User { get { return _user; } set { _user = value; } }

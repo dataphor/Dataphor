@@ -157,6 +157,17 @@
     <PackageVersion Include="System.ServiceModel.Primitives" Version="10.1.0" />
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.15" />
     <!--
+      System.Security.Cryptography.ProtectedData, the Windows data protection API, which src/engine/Server protects an
+      instance's secret key with (security-instance-key). It is not in the shared framework for net10.0, so the package is
+      the only way to reach ProtectedData at all.
+
+      Held at 10.0.15, the .NET 10 servicing version, with System.Data.Odbc, System.Data.OleDb,
+      System.ServiceProcess.ServiceController and Microsoft.Extensions.Hosting.WindowsServices, for the reason the Npgsql
+      note above records: an 11.x assembly whose name the shared framework provides at 10.0.x cannot load from a flat
+      library folder.
+    -->
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <!--
       The three WiX extensions installer/msi/Dataphor.Installer.wixproj compiles against: Util (the service and
       firewall elements installer-service-and-firewall needs, and RemoveFolderEx), UI (the WixUI_FeatureTree dialog
       set) and Firewall (the listener and instance port rules, also installer-service-and-firewall's). The WiX

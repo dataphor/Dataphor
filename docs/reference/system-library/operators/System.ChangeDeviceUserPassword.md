@@ -11,6 +11,8 @@ create operator .System.ChangeDeviceUserPassword(const ADeviceName : System.Name
 
 `ChangeDeviceUserPassword` makes it possible for passwords to be changed. By specifying the device, the old password and a new password, this operator changes the password used to access the device for the current user.
 
+`AOldPassword` is matched **exactly as it was typed**: a password stored as `DevicePassword` is not accepted as `devicepassword`. Before 4.0 the comparison ignored case. The new password may be at most 116 bytes long, which is what the catalog store's column leaves for it; a longer one is refused naming the limit.
+
 **Using System.ChangeDeviceUserPassword**
 
 ```d4

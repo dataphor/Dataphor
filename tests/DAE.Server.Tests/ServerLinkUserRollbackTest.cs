@@ -144,13 +144,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>Read from the in-memory link: System.ServerLinkUsers deliberately does not expose the password, and nothing else can be asked for it without connecting.</summary>
+		/// <remarks>
+		/// Through the instance's own protector, because a link user's password is sealed under this instance's key since
+		/// security-instance-key; the built-in-key reader this used to call cannot read a <c>$D4S1$</c> value at all. What the
+		/// caller asserts is unchanged - that the password the link came back from the catalog with is the one it was given.
+		/// </remarks>
 		private string LinkPassword(string linkName, string userID)
 		{
 			Schema.ServerLink link = null;
 			foreach (Schema.Object objectValue in Instance.Server.Catalog)
 				if ((objectValue is Schema.ServerLink) && Schema.Object.Unqualify(objectValue.Name) == linkName)
 					link = (Schema.ServerLink)objectValue;
-			return SecurityUtility.DecryptPassword(link.Users[userID].ServerLinkPassword);
+			return Instance.Server.SecretProtector.Unseal(link.Users[userID].ServerLinkPassword);
 		}
 
 		private object Evaluate(string expression)

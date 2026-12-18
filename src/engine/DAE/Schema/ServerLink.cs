@@ -127,7 +127,9 @@ namespace Alphora.Dataphor.DAE.Schema
 			if (user == null)
 				_users.TryGetValue(DefaultUserID, out user);
 			if (user == null)
-				user = new ServerLinkUser(DefaultUserID, this, Server.Engine.AdminUserID, SecurityUtility.EncryptPassword(String.Empty));
+				// String.Empty rather than a sealed empty secret: the empty password stores as the empty string in both the old
+				// form and the one security-instance-key introduced, so there was never anything for the call this replaces to do.
+				user = new ServerLinkUser(DefaultUserID, this, Server.Engine.AdminUserID, String.Empty);
 
 			return user;
 		}

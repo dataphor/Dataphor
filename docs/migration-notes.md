@@ -35,6 +35,7 @@ A running list of every change that an existing application, a deployment or a c
   - [The key an adopted table gets](migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md): what key a device gives a table it did not create, which tables it refuses for want of one, and what a write to such a table does.
   - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
   - [The column types a device adopts](migration-notes/devices-and-connections/column-types-a-device-adopts.md): what column type of a table a device did not create reaches the table variable, and as what D4 type.
+  - [When a statement on a device fails](migration-notes/devices-and-connections/when-a-device-statement-fails.md): what a refused statement on a SQL Server device costs the cursor, the connection and the transaction of the session that issued it.
 - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.
   - [Saving a form in the designer](migration-notes/forms-and-the-windows-client/saving-in-the-designer.md): what a *Save* in the designer writes into a document, and what it no longer writes.
   - [How big an element on a form is](migration-notes/forms-and-the-windows-client/element-sizes.md): the size a form element asks for and the size it is given, and the dots a width declared in characters buys.
@@ -51,6 +52,7 @@ A running list of every change that an existing application, a deployment or a c
 - [Extensions: assemblies and the platform](migration-notes/extensions-platform.md): assembly names and versions, .NET APIs that are gone or throw, package versions.
 - [Deployment and hosting](migration-notes/deployment-and-hosting.md): the host executables and the Windows service, instance folders and settings, ports.
   - [Installing Dataphor and registering the service](migration-notes/deployment-and-hosting/installing-and-the-service.md): what an installation and a Windows service registration contain.
+  - [The host executables](migration-notes/deployment-and-hosting/the-host-executables.md): what the two programs that host a server are - one program under two names, how a console host is stopped, the configuration files they no longer have, and the garbage collector they run with.
 - [Command-line tools](migration-notes/command-line-tools.md): the `dataphor` tool's commands and the four 3.1 executables.
 - [Building from source](migration-notes/building-from-source.md): the repository layout, the projects, the packages.
 

@@ -2,7 +2,7 @@
 
 What the catalog is, how it is loaded, and the store it persists in. Part of the [Dataphor architecture](../architecture.md).
 
-The **catalog** is the set of all schema objects. In memory it is `Schema.Catalog`, loaded lazily: on a name-resolution miss the catalog device reads the object's *D4 script* from the store and compiles it (`ServerCatalogDeviceSession`, `NameResolutionCache`, `ClassLoader`). The **catalog store** (`Device.Catalog/CatalogStore.cs`) is a small ISAM-style layer over a SQL database: 27 `DAE*` tables — object headers and scripts (`DAEObjects`, `DAECatalogObjects`, `DAEOperators`, …), dependencies, loaded libraries and versions, registered classes, **and data that exists nowhere else**: users, roles, rights and assignments, device users with their encrypted external passwords, and server settings.
+The **catalog** is the set of all schema objects. In memory it is `Schema.Catalog`, loaded lazily: on a name-resolution miss the catalog device reads the object's *D4 script* from the store and compiles it (`ServerCatalogDeviceSession`, `NameResolutionCache`, `ClassLoader`). The **catalog store** (`Device.Catalog/CatalogStore.cs`) is a small ISAM-style layer over a SQL database: 27 `DAE*` tables — object headers and scripts (`DAEObjects`, `DAECatalogObjects`, `DAEOperators`, …), dependencies, loaded libraries and versions, registered classes, **and data that exists nowhere else**: users, roles, rights and assignments, device users with their sealed external passwords, and server settings.
 
 **A stored definition is recompiled against its recorded dependencies alone.** An object built two ways - declared, or copied from an expression - must record the same dependencies either way, or the second cannot be loaded.
 

@@ -455,4 +455,25 @@
   <data name="106216" xml:space="preserve">
     <value>The value given is not a stored account password. Produce one with the HashPassword operator, or pass the empty string for no password; the value EncryptPassword returns is no longer one a login can match.</value>
   </data>
+  <data name="106217" xml:space="preserve">
+    <value>The value given is not a stored secret. Produce one with the EncryptPassword operator, which seals it under this instance's own key, or pass the empty string for no password.</value>
+  </data>
+  <data name="106218" xml:space="preserve">
+    <value>The stored secret given was sealed by a different instance and cannot be recovered by this one. Produce a value for this instance with its own EncryptPassword operator, or set the password again.</value>
+  </data>
+  <data name="106219" xml:space="preserve">
+    <value>A stored secret may be at most {0} bytes long, and the one given is {1} bytes. The catalog store keeps it in a 200-character column, which cannot be widened for a catalog that already exists.</value>
+  </data>
+  <data name="106220" xml:space="preserve">
+    <value>The instance key file "{0}" does not exist, so the back-end passwords this instance's catalog holds cannot be recovered. It belongs with the instance directory: restore it from this instance's backup, or set each device user's and server link user's password again.</value>
+  </data>
+  <data name="106221" xml:space="preserve">
+    <value>The instance key file "{0}" cannot be read. It is protected for this machine, so a copy taken from another machine is unreadable here; restore it from this instance's backup, or set each device user's and server link user's password again.</value>
+  </data>
+  <data name="106222" xml:space="preserve">
+    <value>A back-end password can only be sealed and recovered on Windows: the instance key is protected with the Windows data protection API.</value>
+  </data>
+  <data name="106223" xml:space="preserve">
+    <value>This engine has no instance directory, so it has no instance key and no back-end password can be sealed or recovered on it. Only a configured server instance holds one.</value>
+  </data>
 </root>

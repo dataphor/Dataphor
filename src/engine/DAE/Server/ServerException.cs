@@ -358,6 +358,27 @@ namespace Alphora.Dataphor.DAE.Server
 			/// <summary>Error code 106216: "The value given is not a stored account password. Produce one with the HashPassword operator, or pass the empty string for no password; the value EncryptPassword returns is no longer one a login can match."</summary>
 			InvalidStoredPassword = 106216,
 
+			/// <summary>Error code 106217: "The value given is not a stored secret. Produce one with the EncryptPassword operator, which seals it under this instance's own key, or pass the empty string for no password."</summary>
+			InvalidStoredSecret = 106217,
+
+			/// <summary>Error code 106218: "The stored secret given was sealed by a different instance and cannot be recovered by this one. Produce a value for this instance with its own EncryptPassword operator, or set the password again."</summary>
+			SecretSealedByAnotherInstance = 106218,
+
+			/// <summary>Error code 106219: "A stored secret may be at most {0} bytes long, and the one given is {1} bytes. The catalog store keeps it in a 200-character column, which cannot be widened for a catalog that already exists."</summary>
+			SecretTooLong = 106219,
+
+			/// <summary>Error code 106220: "The instance key file "{0}" does not exist, so the back-end passwords this instance's catalog holds cannot be recovered. It belongs with the instance directory: restore it from this instance's backup, or set each device user's and server link user's password again."</summary>
+			InstanceKeyFileNotFound = 106220,
+
+			/// <summary>Error code 106221: "The instance key file "{0}" cannot be read. It is protected for this machine, so a copy taken from another machine is unreadable here; restore it from this instance's backup, or set each device user's and server link user's password again."</summary>
+			InstanceKeyFileUnreadable = 106221,
+
+			/// <summary>Error code 106222: "A back-end password can only be sealed and recovered on Windows: the instance key is protected with the Windows data protection API."</summary>
+			SecretProtectionNeedsWindows = 106222,
+
+			/// <summary>Error code 106223: "This engine has no instance directory, so it has no instance key and no back-end password can be sealed or recovered on it. Only a configured server instance holds one."</summary>
+			NoInstanceSecretKey = 106223,
+
 		}
 		
 		// Resource manager for this exception class

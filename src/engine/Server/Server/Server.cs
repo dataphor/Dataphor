@@ -228,6 +228,42 @@ namespace Alphora.Dataphor.DAE.Server
 			return Path.Combine(GetCatalogDirectory(), Path.ChangeExtension(DefaultCatalogDatabaseName, ".sqlite"));
 		}
 
+		private readonly object _secretProtectorLock = new object();
+		private Schema.ISecretProtector _secretProtector;
+		/// <summary>
+		/// Seals a device user's or a server link user's password under this instance's own key - the protected file beside its
+		/// catalog - and recovers one sealed under it.
+		/// </summary>
+		/// <remarks>
+		/// Built on first use rather than at start-up, and the implementation creates no file until something is actually
+		/// sealed: a server that holds no recoverable secret must cost no call into the machine's key store.
+		/// </remarks>
+		public override Schema.ISecretProtector SecretProtector
+		{
+			get
+			{
+				lock (_secretProtectorLock)
+				{
+					if (_secretProtector == null)
+						_secretProtector = CreateSecretProtector();
+					return _secretProtector;
+				}
+			}
+		}
+
+		private Schema.ISecretProtector CreateSecretProtector()
+		{
+			// Behind the analyzer's platform guard rather than annotated, the pattern src/hosts/Cli/CommandLine.cs uses: the
+			// implementation is [SupportedOSPlatform("windows")] because the key file is protected with the Windows data
+			// protection API, and this project targets plain net10.0. CA1416 is never suppressed. The product is Windows-only,
+			// so the branch is always taken in a deployment; off Windows a non-empty secret is refused with a message saying so,
+			// which is honest where there is no equivalent to protect a key with.
+			if (OperatingSystem.IsWindows())
+				return new InstanceSecretProtector(GetCatalogDirectory);
+
+			return new Schema.UnavailableSecretProtector(ServerException.Codes.SecretProtectionNeedsWindows);
+		}
+
 		private string _libraryDirectory = String.Empty;
 		/// <summary> The directory the DAE uses to find available libraries. </summary>
 		public string LibraryDirectory

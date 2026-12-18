@@ -154,9 +154,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// The deliberate break: the two operators that take an already-stored password accept what HashPassword produces,
-		/// and the empty string, and refuse everything else - the form EncryptPassword produces above all, which is what a
-		/// rebuild script written against a 3.1 deployment carries. Without this they would create an account, or re-password
-		/// one, with a value no login could ever match.
+		/// and the empty string, and refuse everything else - the form EncryptPassword produces above all, that operator being
+		/// the one a rebuild script written against a 3.1 deployment calls. Without this they would create an account, or
+		/// re-password one, with a value no login could ever match.
+		/// <para>
+		/// What EncryptPassword returns changed under this test, and the case holds either way: it was the built-in key's base64
+		/// when this was written and is a secret sealed under the instance's own key since security-instance-key, and neither is
+		/// a stored account password. The 3.1 form itself is now produced by nothing, so the arm that pins its refusal is
+		/// InstanceSecretKeyTest's, which passes one as a literal to the operators that take a stored secret.
+		/// </para>
 		/// </summary>
 		[Test]
 		public void TheFormEncryptPasswordProducesIsRefusedAsAStoredPassword()

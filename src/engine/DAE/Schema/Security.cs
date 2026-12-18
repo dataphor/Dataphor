@@ -31,18 +31,21 @@ namespace Alphora.Dataphor.DAE.Schema
 		// NOTE: This key and initialisation vector are duplicated byte for byte in NativeCLI.SecurityUtility
 		// (src/protocol/NativeCLI/SecurityUtility.cs). The two copies are one protocol - a client encrypts the
 		// login password with them and the server decrypts it - so they must move together or every login over
-		// the native call-level interface stops working. The pair does a second job here that the copy does
-		// not: through EncryptPassword and DecryptPassword below it is also the form three of the four stored
-		// secrets still take in the catalog store - a device user's, a server link user's and a device's own -
-		// which is why each of those is recoverable by anyone holding a copy of the product, and what
-		// security-instance-key changes. The fourth, an account's own login password, left this pair for the
-		// one-way hash below, so EncryptPassword no longer produces anything a login will accept. The exchange
-		// half stays as it is: it is symmetric by construction (the client has to produce what the server
-		// consumes), so neither a hash nor a per-instance key can serve it, and both ends are [DataMember]s on
-		// serialized contracts, so changing the format breaks client/server version mixing in both directions.
-		// What the pair provides is obfuscation and not confidentiality, the key shipping in every copy of the
-		// product; for the exchange the answer to that is transport security - plan decision D17 and the ticket
-		// security-transport-design - and not a different key here.
+		// the native call-level interface stops working. The pair is now the session protocol and nothing else:
+		// since security-instance-key it produces no stored form at all, and EncryptPassword and DecryptPassword
+		// below are reached from exactly two places, SessionInfo.UnstructuredData and
+		// NativeSessionInfo.UnstructuredData, which are the two ends of that exchange. The stored secrets it used
+		// to be the form of have each left it - an account's own login password for the one-way hash below, a
+		// device user's and a server link user's for the per-instance seal in the region beneath that, and a
+		// device's own for the clear, it being a class-definition attribute that is already in the clear
+		// everywhere it is kept. The exchange half stays as it is: it is symmetric by construction (the client
+		// has to produce what the server consumes), so neither a hash nor a per-instance key can serve it, and
+		// both ends are [DataMember]s on serialized contracts, so changing the format breaks client/server
+		// version mixing in both directions. What the pair provides is obfuscation and not confidentiality, the
+		// key shipping in every copy of the product; for the exchange the answer to that is transport security -
+		// plan decision D17 and the ticket security-transport-design - and not a different key here. The two
+		// statics keep their names because NativeCLI.SecurityUtility is public and renaming them would be a break
+		// for no gain once this comment says what they are for.
 		private static byte[] _key = new byte[]
 		{
 			0x34, 0x4B, 0x3B, 0x52, 0xFB, 0x96, 0xF4, 0x1F,
@@ -129,9 +132,10 @@ namespace Alphora.Dataphor.DAE.Schema
 		/// The form is <c>$D4P1$&lt;iterations&gt;$&lt;base64 salt&gt;$&lt;base64 derived key&gt;</c>, 82 characters at the iteration
 		/// count below, which fits the 200-character Data column of DAEUsers in all three catalog stores with room to spare.
 		/// <para>The leading <c>$</c> is the discriminator against the form EncryptPassword produces, which is pure base64
-		/// (A-Za-z0-9+/=) and so can never begin with one. security-instance-key reuses the convention with <c>$D4S1$</c> for the
-		/// secrets that have to stay recoverable, which is why TryParsePasswordHash below is the only place a stored password is
-		/// taken apart - extend that method rather than writing a second parser.</para>
+		/// (A-Za-z0-9+/=) and so can never begin with one. <see cref="SealedSecretPrefix"/> reuses the convention with
+		/// <c>$D4S1$</c> for the secrets that have to stay recoverable, which is why TryParsePasswordHash below is the only place
+		/// a stored account password is taken apart, and TryParseSealedSecret the only place a stored secret is - extend one of
+		/// those rather than writing a third parser.</para>
 		/// </remarks>
 		public const string PasswordHashPrefix = "$D4P1$";
 
@@ -277,7 +281,138 @@ namespace Alphora.Dataphor.DAE.Schema
 		}
 
 		#endregion
-		
+
+		#region Recoverable secret sealing
+
+		/// <summary>The marker that opens the stored form of a secret this server has to be able to send on.</summary>
+		/// <remarks>
+		/// The form is <c>$D4S1$&lt;base64 of a 12-byte nonce, the AES-GCM ciphertext and the 16-byte tag&gt;</c>. It carries no
+		/// parameters, unlike the account-password form above: a changed cipher, nonce length or tag length is a changed format,
+		/// and the convention the two prefixes set is that a different format gets a prefix of its own.
+		/// <para>A sealed value belongs to the instance whose key sealed it, and a value from another instance fails the tag check
+		/// rather than decrypting to nonsense, which is what lets a cross-machine copy be reported as such.</para>
+		/// </remarks>
+		public const string SealedSecretPrefix = "$D4S1$";
+
+		/// <summary>The length in bytes of the key a sealed secret is sealed under, and of the nonce and the tag that go with it.</summary>
+		public const int SecretKeyLength = 32;
+		private const int SecretNonceLength = 12;
+		private const int SecretTagLength = 16;
+
+		/// <summary>The longest secret, in bytes of UTF-8, that the stored form fits in the catalog's 200-character Data column.</summary>
+		/// <remarks>
+		/// Derived rather than chosen, and stated here because nothing else in the product states it. DAEUsers.Data and
+		/// DAEDeviceUsers.Data are nvarchar(200) in all three catalog stores and there is no mechanism for changing a catalog
+		/// store's table shape, so 200 characters is the whole budget: the prefix takes 6 of them, which leaves 194 for the
+		/// base64, and base64 lengths are multiples of 4, so 192 characters - 144 bytes - is what fits. The nonce and the tag
+		/// take 28 of those, leaving 116 for the secret itself.
+		/// <para>A longer secret is refused rather than written: the MSSQL and PostgreSQL stores would reject the row and SQLite
+		/// would silently keep an over-long one, so a refusal is the only behaviour that is the same on all three.</para>
+		/// </remarks>
+		public const int MaximumSecretLength = 116;
+
+		/// <summary>Whether <paramref name="storedValue"/> claims to be a sealed secret, without asking whether it unseals.</summary>
+		/// <remarks>
+		/// The question a caller holding no key can answer, which is why it is separate from UnsealSecret: a value that is not
+		/// this form at all - the form EncryptPassword produces, or a hand-written one - has to be reported as what it is rather
+		/// than as a missing or mismatched key.
+		/// </remarks>
+		public static bool IsSealedSecretForm(string storedValue)
+		{
+			return (storedValue != null) && storedValue.StartsWith(SealedSecretPrefix, StringComparison.Ordinal);
+		}
+
+		/// <summary>The stored form of <paramref name="secret"/> under <paramref name="key"/>: a fresh nonce, the ciphertext and the tag.</summary>
+		/// <remarks>
+		/// The empty secret stores as the empty string, as it did under the built-in key, and that is load-bearing rather than
+		/// tidy: ServerLink.GetUser's default link user has a blank password, every device user created with none has one, and
+		/// Server.SaveSecurity and the operators that take a stored value all test a stored secret against String.Empty.
+		/// </remarks>
+		public static string SealSecret(string secret, byte[] key)
+		{
+			if (String.IsNullOrEmpty(secret))
+				return String.Empty;
+
+			byte[] plainText = Encoding.UTF8.GetBytes(secret);
+			if (plainText.Length > MaximumSecretLength)
+				throw new ServerException(ServerException.Codes.SecretTooLong, MaximumSecretLength, plainText.Length);
+
+			byte[] nonce = RandomNumberGenerator.GetBytes(SecretNonceLength);
+			byte[] cipherText = new byte[plainText.Length];
+			byte[] tag = new byte[SecretTagLength];
+			using (AesGcm aes = new AesGcm(key, SecretTagLength))
+				aes.Encrypt(nonce, plainText, cipherText, tag);
+
+			byte[] stored = new byte[nonce.Length + cipherText.Length + tag.Length];
+			Buffer.BlockCopy(nonce, 0, stored, 0, nonce.Length);
+			Buffer.BlockCopy(cipherText, 0, stored, nonce.Length, cipherText.Length);
+			Buffer.BlockCopy(tag, 0, stored, nonce.Length + cipherText.Length, tag.Length);
+			return String.Concat(SealedSecretPrefix, Convert.ToBase64String(stored));
+		}
+
+		/// <summary>The secret <paramref name="storedValue"/> was made from, when <paramref name="key"/> is the key it was sealed under.</summary>
+		/// <remarks>
+		/// The empty stored value is the empty secret. Anything that is not a <c>$D4S1$</c> value is refused naming the operator
+		/// that produces one; a <c>$D4S1$</c> value that does not unseal is refused as the work of another instance, which is the
+		/// error an operator rebuilding a catalog on a second machine will actually hit, and so the one that must not arrive as a
+		/// bare cryptographic failure.
+		/// </remarks>
+		public static string UnsealSecret(string storedValue, byte[] key)
+		{
+			if (String.IsNullOrEmpty(storedValue))
+				return String.Empty;
+
+			byte[] nonce;
+			byte[] cipherText;
+			byte[] tag;
+			if (!TryParseSealedSecret(storedValue, out nonce, out cipherText, out tag))
+				throw new ServerException(ServerException.Codes.InvalidStoredSecret);
+
+			byte[] plainText = new byte[cipherText.Length];
+			try
+			{
+				using (AesGcm aes = new AesGcm(key, SecretTagLength))
+					aes.Decrypt(nonce, cipherText, tag, plainText);
+			}
+			catch (CryptographicException exception)
+			{
+				// The tag check is what catches a value this instance's key did not seal, and it is the only failure Decrypt
+				// reports for a well-formed value, so there is nothing to distinguish here.
+				throw new ServerException(ServerException.Codes.SecretSealedByAnotherInstance, exception);
+			}
+
+			return Encoding.UTF8.GetString(plainText);
+		}
+
+		/// <summary>The three parts of a sealed secret, or false for everything that is not one. The only place a sealed secret is taken apart.</summary>
+		private static bool TryParseSealedSecret(string storedValue, out byte[] nonce, out byte[] cipherText, out byte[] tag)
+		{
+			nonce = null;
+			cipherText = null;
+			tag = null;
+
+			if (!IsSealedSecretForm(storedValue))
+				return false;
+
+			string encoded = storedValue.Substring(SealedSecretPrefix.Length);
+			// Sized from the encoding rather than from the limit above: a value sealed by a build with a different limit still
+			// has to be taken apart, and the tag check is what decides whether it is ours.
+			byte[] stored = new byte[(encoded.Length / 4) * 3 + 3];
+			int written;
+			if (!Convert.TryFromBase64String(encoded, stored, out written) || (written < SecretNonceLength + SecretTagLength))
+				return false;
+
+			nonce = new byte[SecretNonceLength];
+			cipherText = new byte[written - SecretNonceLength - SecretTagLength];
+			tag = new byte[SecretTagLength];
+			Buffer.BlockCopy(stored, 0, nonce, 0, nonce.Length);
+			Buffer.BlockCopy(stored, nonce.Length, cipherText, 0, cipherText.Length);
+			Buffer.BlockCopy(stored, nonce.Length + cipherText.Length, tag, 0, tag.Length);
+			return true;
+		}
+
+		#endregion
+
 		// NOTE: accepted tradeoff - this second key pair, which backs the D4 operators EncryptString and
 		// DecryptString, keeps its built-in key. Three remedies were weighed and declined. A per-instance
 		// key silently makes unreadable every value an application has already stored through the pair, and

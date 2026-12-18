@@ -2401,6 +2401,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 
 		public void InsertDeviceUser(Schema.DeviceUser deviceUser)
 		{
+			CheckStoredSecret(deviceUser.DevicePassword);
 			CacheDeviceUser(deviceUser);
 
 			#if LOGDDLINSTRUCTIONS
@@ -2443,6 +2444,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 
 		public void SetDeviceUserPassword(DeviceUser deviceUser, string password)
 		{
+			CheckStoredSecret(password);
 			#if LOGDDLINSTRUCTIONS
 			string originalDevicePassword = deviceUser.DevicePassword;
 			#endif

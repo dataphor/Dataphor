@@ -386,6 +386,20 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 
+		// Secret protector
+		private static readonly Schema.ISecretProtector _noSecretProtector = new Schema.UnavailableSecretProtector(ServerException.Codes.NoInstanceSecretKey);
+
+		/// <summary>
+		/// Seals a password this server has to be able to send on again - a device user's, a server link user's - under a key
+		/// belonging to this instance alone, and recovers one sealed under it.
+		/// </summary>
+		/// <remarks>
+		/// A bare engine has no instance directory, so it has no key and every non-empty secret is refused on it; the one bare
+		/// engine the product runs is the client's catalog cache, which holds no device user and no server link user. Server
+		/// overrides this with the key file beside its catalog.
+		/// </remarks>
+		public virtual Schema.ISecretProtector SecretProtector { get { return _noSecretProtector; } }
+
 		protected virtual Schema.User ValidateLogin(int sessionID, SessionInfo sessionInfo)
 		{
 			return _systemUser;

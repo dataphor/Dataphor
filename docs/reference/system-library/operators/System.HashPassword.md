@@ -20,7 +20,7 @@ Returns the stored form of an account's login password: a one-way hash that the 
 
 Every call returns a different value for the same password, a fresh random salt going into each one, so two accounts with the same password do not have the same stored value and a stored value cannot be used to recognize a password. The password is hashed exactly as it was given, so a password is matched with regard to case.
 
-[System.EncryptPassword](System.EncryptPassword.md) is not interchangeable with this operator. That one is reversible, and is how a device user's, a server link user's or a device's own password is produced - each of which the server has to be able to send to a back end. A value it returns is not one any login will match, and the two operators above refuse it.
+[System.EncryptPassword](System.EncryptPassword.md) is not interchangeable with this operator. That one is recoverable, and is how a device user's or a server link user's password is produced - each of which the server has to be able to send to a back end; it seals the value under a key belonging to the producing instance alone. A value it returns is not one any login will match, and the two operators above refuse it.
 
 **Using System.HashPassword**
 

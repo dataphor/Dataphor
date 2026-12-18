@@ -588,7 +588,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (((ServerCatalogDeviceSession)program.CatalogDeviceSession).DeviceUserExists(device, user))
 				throw new Schema.SchemaException(Schema.SchemaException.Codes.DuplicateDeviceUser, user.ID, device.Name);
 				
-			Schema.DeviceUser deviceUser = new Schema.DeviceUser(user, device, (string)arguments[2], Schema.SecurityUtility.EncryptPassword((string)arguments[3]));
+			Schema.DeviceUser deviceUser = new Schema.DeviceUser(user, device, (string)arguments[2], program.ServerProcess.ServerSession.Server.SecretProtector.Seal((string)arguments[3]));
 			if ((arguments.Length == 5) && (arguments[4] != null))
 				deviceUser.ConnectionParameters = (string)arguments[4];				
 			
@@ -599,6 +599,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 	/// <remarks>operator CreateDeviceUserWithEncryptedPassword(AUserID : String, ADeviceName : System.Name, ADeviceUserID : String, ADevicePassword : String); </remarks>
 	/// <remarks>operator CreateDeviceUserWithEncryptedPassword(AUserID : String, ADeviceName : System.Name, ADeviceUserID : String, ADevicePassword : String, AConnectionString : String); </remarks>
+	/// <remarks>
+	/// Narrowed by security-instance-key: the value it is handed must be the empty string or one this instance's own key sealed.
+	/// It is not checked here but at the catalog-write seam InsertDeviceUser, where the plain-password operator above reaches the
+	/// store too - one place checks, and the writer holding the plain secret is the one that seals.
+	/// </remarks>
 	public class SystemCreateDeviceUserWithEncryptedPasswordNode : InstructionNode
 	{
 		public override object InternalExecute(Program program, object[] arguments)
@@ -683,13 +688,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				program.Plan.CheckAuthorized(user.ID);
 			program.Plan.CheckRight(device.GetRight(Schema.RightNames.MaintainUsers));
 			Schema.DeviceUser deviceUser = program.CatalogDeviceSession.ResolveDeviceUser(device, user);
-			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetDeviceUserPassword(deviceUser, Schema.SecurityUtility.EncryptPassword((string)arguments[2]));
-			//LDeviceUser.DevicePassword = Schema.SecurityUtility.EncryptPassword((string)AArguments[2]);
-			//((ServerCatalogDeviceSession)AProgram.CatalogDeviceSession).UpdateDeviceUser(LDeviceUser);
+			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetDeviceUserPassword(deviceUser, program.ServerProcess.ServerSession.Server.SecretProtector.Seal((string)arguments[2]));
 			return null;
 		}
     }
-    
+
     /// <remarks>operator ChangeDeviceUserPasswordNode(ADeviceName : System.Name, AOldPassword : string, ANewPassword : string); </remarks>
     public class SystemChangeDeviceUserPasswordNode : InstructionNode
     {
@@ -703,11 +706,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				throw new ServerException(ServerException.Codes.UnauthorizedUser, ErrorSeverity.Environment, program.Plan.User.ID);
 				
 			Schema.DeviceUser deviceUser = program.CatalogDeviceSession.ResolveDeviceUser(device, user);
-			if (String.Compare((string)arguments[1], Schema.SecurityUtility.DecryptPassword(deviceUser.DevicePassword), true) != 0)
+			Schema.ISecretProtector secretProtector = program.ServerProcess.ServerSession.Server.SecretProtector;
+			// Ordinal, where this compared case-insensitively before security-instance-key: a back end is case-sensitive about its
+			// own password, an account's own password has counted its case since security-password-hash, and this would otherwise
+			// be the last place in the product where case does not count. The check matters more here than at the sibling on a
+			// server link, this operator being granted to System.User, so every account can call it for its own mapping.
+			if (!String.Equals((string)arguments[1], secretProtector.Unseal(deviceUser.DevicePassword), StringComparison.Ordinal))
 				throw new ServerException(ServerException.Codes.InvalidPassword);
-			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetDeviceUserPassword(deviceUser, Schema.SecurityUtility.EncryptPassword((string)arguments[2]));
-			//LDeviceUser.DevicePassword = Schema.SecurityUtility.EncryptPassword((string)AArguments[2]);
-			//((ServerCatalogDeviceSession)AProgram.CatalogDeviceSession).UpdateDeviceUser(LDeviceUser);
+			((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetDeviceUserPassword(deviceUser, secretProtector.Seal((string)arguments[2]));
 			return null;
 		}
     }

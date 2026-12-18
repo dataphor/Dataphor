@@ -67,14 +67,15 @@ parent is 830 and the child 834, which is what a split buys and what the six abo
 for. devices.md was split the same way before it (bug-pgsql-device-boolean-column-is-an-integer, the
 PostgreSQL-device paragraph to devices/postgresql-device.md) and has since grown back to within a dozen
 words of the cap, which is why re-measuring beats reading a figure here. Migration notes, re-measured
-2026-12-11: the two pages this NOTE named as nearest their limit have both since been split rather than
-raised - devices-and-connections.md by bug-pgsql-device-renders-dates-and-amounts-as-wrong-text and
-d4-language.md by bug-a-decimal-literal-with-an-exponent-fails-to-compile, whose four prepared-plan
-entries moved to d4-language/prepared-plans-and-the-plan-cache.md - so no migration-notes page is now
-within 900 words of the limit, the largest being d4-language.md (3,100), the-postgresql-device.md (2,747)
-and devices-and-connections.md (2,726). Which page is nearest changes with every landing entry, so
-re-measure with --limit 0 rather than reading these figures. When one trips the check, split that page
-into a parent page beside a folder of the same name rather than raising it.
+2026-12-17: that set grows with every landing entry and its pages are back near the limit, the largest
+being d4-language.md (3,821), extensions-user-interface.md (3,815), the-postgresql-device.md (3,781) and
+devices-and-connections.md (3,775) - each within an entry or two of the 4,000, so a ticket with an entry
+for one of them expects to cut a child first. Two were cut that way on 2026-12-17 by
+security-instance-key: devices-and-connections.md, which stood at 3,996 before it, and
+deployment-and-hosting.md, which the same ticket's entry put 18 words over. Which page is nearest changes
+with every landing entry, so re-measure with --limit 0 rather than reading these figures. When one
+trips the check, split that page into a parent page beside a folder of the same name rather than
+raising it.
 ```
 
 `EXCEPTIONS` maps a page to the reason it is allowed over the limit. **It is empty, and is meant to stay empty.** It exists for a page whose length is not a choice — generated content, say — and an entry in it is a decision for a human to make, not a way past a red gate.

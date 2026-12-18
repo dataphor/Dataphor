@@ -252,7 +252,7 @@ namespace Alphora.Dataphor.DAE.Server
 			Schema.ServerLinkUser linkUser = ServerLink.GetUser(ServerProcess.ServerSession.User.ID);
 			nativeSessionInfo.HostName = ServerProcess.ServerSession.SessionInfo.HostName;
 			nativeSessionInfo.UserID = linkUser.ServerLinkUserID;
-			nativeSessionInfo.Password = Schema.SecurityUtility.DecryptPassword(linkUser.ServerLinkPassword);
+			nativeSessionInfo.Password = ServerProcess.ServerSession.Server.SecretProtector.Unseal(linkUser.ServerLinkPassword);
 			return nativeSessionInfo;
 		}
 		

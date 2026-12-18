@@ -60,6 +60,11 @@
     -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="System.ServiceModel.Primitives" />
+    <!--
+      System.Security.Cryptography.ProtectedData: Server\InstanceSecretProtector.cs, which protects the instance's secret
+      key file with it. Not in the shared framework for net10.0, so there is no way to reach ProtectedData without it.
+    -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

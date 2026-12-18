@@ -32,8 +32,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// its scalar type and operator maps among them, surviving a restart - is not covered by anything today; the place to add
 	/// it is here, with a device this test creates itself from the configured server rather than with one of those samples.
 	///
-	/// The device user's Data column stores whatever Schema.SecurityUtility.EncryptPassword puts there; this test asserts the
-	/// store round-trips the stored form, not that the form is secure (security-password-storage-design owns changing it).
+	/// The device user's Data column stores whatever the instance's secret protector seals the password into - a $D4S1$ value
+	/// under this instance's own key since security-instance-key; this test asserts the store round-trips the stored form,
+	/// whatever that form is. A restart keeps the key, which lives beside the catalog in the same instance directory, so this
+	/// half of a rebuild is unaffected by the sealing; replaying a state script into a *different* instance is not, and
+	/// InstanceSecretKeyTest is where that is pinned.
 	///
 	/// This fixture covers one half of a rebuild - that the catalog store round-trips across a restart. The other half, that an
 	/// exported server-state script replayed into a *different* server reproduces the state it was taken from, is
@@ -89,16 +92,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				watch.Stop();
 				TestContext.WriteLine("StoreRebuildWorkflow timing: register+security+DDL = {0} ms", watch.ElapsedMilliseconds);
 
-				// A clean stop drains SQLite's WAL; the catalog directory must hold only the main file afterwards. A .sqlite-wal
-				// or .sqlite-journal sidecar would mean a reopen could silently reconcile from stale state.
+				// A clean stop drains SQLite's WAL; the catalog directory must hold the main file and nothing of SQLite's
+				// afterwards. A .sqlite-wal or .sqlite-journal sidecar would mean a reopen could silently reconcile from stale
+				// state. SecretKey.dat is the instance's own key, which security-instance-key put beside the catalog it protects
+				// and which phase 2's device user created by sealing a password; it is expected rather than stray, and this
+				// assertion is what would report a *second* key file or a leftover temporary one.
 				instance.Server.Stop();
 				string catalogDirectory = Path.GetDirectoryName(catalogFile);
 				string[] leftover = Directory.GetFiles(catalogDirectory).Select(Path.GetFileName).ToArray();
 				Assert.That
 				(
 					leftover,
-					Is.EquivalentTo(new[] { "DAECatalog" }),
-					"stray SQLite sidecar files after clean stop: " + String.Join(", ", leftover)
+					Is.EquivalentTo(new[] { "DAECatalog", "SecretKey.dat" }),
+					"stray files in the catalog directory after clean stop: " + String.Join(", ", leftover)
 				);
 
 				// Restart and verify every rebuilt object survived.
