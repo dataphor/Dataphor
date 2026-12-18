@@ -535,6 +535,7 @@ begin
 	create operator ScriptLibrary(const ALibraryName : Name) : String class "System.SystemScriptLibraryNode" static tags { DAE.IsRemotable = "False" };
 	create operator ScriptCatalog() : String class "System.SystemScriptCatalogNode" static tags { DAE.IsRemotable = "False" };
 	create operator ScriptServerState() : String class "System.SystemScriptServerStateNode" static tags { DAE.IsRemotable = "False" };
+	create operator ScriptServerState(const AIncludeSecrets : Boolean) : String class "System.SystemScriptServerStateNode" static tags { DAE.IsRemotable = "False" };
 	create operator ScriptExpression(const AExpression : String) : String class "System.SystemScriptExpressionNode" static tags { DAE.IsRemotable = "False" };
 	create operator ScriptData(const AExpression : String) : String class "System.SystemScriptDataNode" static tags { DAE.IsRemotable = "False" };
 	create operator ScriptDrop(const AName : Name) : String class "System.SystemScriptDropNode" static tags { DAE.IsRemotable = "False" };

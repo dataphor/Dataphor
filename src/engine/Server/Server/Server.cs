@@ -423,7 +423,7 @@ namespace Alphora.Dataphor.DAE.Server
 			return new D4TextEmitter().Emit(block) + "\r\n";
 		}
 
-		private string SaveSecurity(ServerProcess process)
+		private string SaveSecurity(ServerProcess process, bool includeSecrets)
 		{
 			StringBuilder result = new StringBuilder();
 			IServerProcess localProcess = (IServerProcess)process;
@@ -479,7 +479,7 @@ namespace Alphora.Dataphor.DAE.Server
 						Schema.User user = process.CatalogDeviceSession.ResolveUser((string)row[0/*"User_ID"*/]);
 						Schema.Device device = (Schema.Device)process.CatalogDeviceSession.ResolveCatalogObject((int)row[1/*"Device_ID"*/]);
 						Schema.DeviceUser deviceUser = process.CatalogDeviceSession.ResolveDeviceUser(device, user);
-						result.Append(OperatorCallStatement("CreateDeviceUserWithEncryptedPassword", deviceUser.User.ID, deviceUser.Device.Name, deviceUser.DeviceUserID, deviceUser.DevicePassword, deviceUser.ConnectionParameters));
+						result.Append(DeviceUserStatement(deviceUser, includeSecrets));
 					}
 				}
 			}
@@ -537,6 +537,23 @@ namespace Alphora.Dataphor.DAE.Server
 
 			result.Append("\r\n");
 			return result.ToString();
+		}
+
+		/// <summary>The statement that recreates one device login, with its password in the stored form or in the clear.</summary>
+		/// <remarks>
+		/// The two forms call different operators because they have to. security-instance-key narrowed
+		/// CreateDeviceUserWithEncryptedPassword to a value sealed under the reading instance's own key, so a password in the clear
+		/// handed to it is refused at the catalog-write seam; CreateDeviceUser is the operator that takes a password and seals it,
+		/// which is what the instance replaying the script has to do with a recovered one. The empty password recovers as the empty
+		/// string and is emitted as an empty literal, which CreateDeviceUser stores as the empty secret again rather than sealing a
+		/// value of its own.
+		/// </remarks>
+		private string DeviceUserStatement(Schema.DeviceUser deviceUser, bool includeSecrets)
+		{
+			if (includeSecrets)
+				return OperatorCallStatement("CreateDeviceUser", deviceUser.User.ID, deviceUser.Device.Name, deviceUser.DeviceUserID, SecretProtector.Unseal(deviceUser.DevicePassword), deviceUser.ConnectionParameters);
+
+			return OperatorCallStatement("CreateDeviceUserWithEncryptedPassword", deviceUser.User.ID, deviceUser.Device.Name, deviceUser.DeviceUserID, deviceUser.DevicePassword, deviceUser.ConnectionParameters);
 		}
 
 		/// <summary>One operator call as a statement of the script, written by the emitter rather than formatted into text.</summary>
@@ -729,8 +746,38 @@ namespace Alphora.Dataphor.DAE.Server
 			return specifier;
 		}
 
-		/// <summary>Returns a script to recreate the server state.</summary>
+		/// <summary>Returns a script to recreate the server state, each secret in the form the catalog holds.</summary>
 		public string ScriptServerState(ServerProcess process)
+		{
+			return ScriptServerState(process, false);
+		}
+
+		/// <summary>Returns a script to recreate the server state, optionally with the recoverable secrets in the clear.</summary>
+		/// <remarks>
+		/// <para>
+		/// With <paramref name="includeSecrets"/> false - what <c>ScriptServerState()</c> evaluates, and what a rebuild of an
+		/// instance in place replays - every credential is emitted in the form the catalog holds: an account's password as the
+		/// one-way hash it is, a device login's as the value this instance's key sealed. Such a script rebuilds this instance's
+		/// catalog and no other, the sealed half being refused anywhere else as the work of another instance.
+		/// </para>
+		/// <para>
+		/// With it true - <c>ScriptServerState(true)</c>, which <c>dataphor catalog export --server-state --include-secrets</c>
+		/// evaluates - a device login's password is recovered and emitted in the clear, which is what a rebuild on another machine
+		/// needs. Two of the other secrets are the same either way, and the documentation says so rather than letting the switch
+		/// imply otherwise: an account's password is a hash, which cannot be put in the clear and does not need to be, having no
+		/// instance-specific input and so replaying anywhere; a device's own password is a class-definition attribute, which
+		/// SaveDeviceSettings emits verbatim in both forms of the script. A server link user's is in neither form - a link's users
+		/// are emitted into the link's own create statement, which ScriptCatalog writes, and moving them here is filed as
+		/// debt-a-catalog-script-carries-a-server-links-credentials.
+		/// </para>
+		/// <para>
+		/// A secret this instance cannot recover - a catalog restored without the key file that was beside it - fails the call,
+		/// naming the key and the remedy, rather than letting a value that is not the password into the script. Failing here is
+		/// the point: such a script would otherwise be found out on the machine being rebuilt onto, where this error's remedy -
+		/// set each password again - is no longer available, the passwords being what was lost.
+		/// </para>
+		/// </remarks>
+		public string ScriptServerState(ServerProcess process, bool includeSecrets)
 		{
 			StringBuilder builder = new StringBuilder();
 			builder.Append("// Server Settings\r\n");
@@ -741,7 +788,7 @@ namespace Alphora.Dataphor.DAE.Server
 			builder.Append(SaveDeviceSettings(process));
 			builder.Append("\r\n");
 
-			builder.Append(SaveSecurity(process));
+			builder.Append(SaveSecurity(process, includeSecrets));
 			return builder.ToString();
 		}
 

@@ -487,11 +487,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	}
 	
 	/// <remarks>operator ScriptServerState() : System.String;</remarks>
+	/// <remarks>operator ScriptServerState(const AIncludeSecrets : Boolean) : System.String;</remarks>
+	/// <remarks>
+	/// The argument asks for the recoverable secrets in the clear, which is what a rebuild on another machine needs; the
+	/// no-argument overload is the script of an instance's own state and emits each secret in the form the catalog holds. Both
+	/// are granted to no role, as the no-argument one already was.
+	/// </remarks>
 	public class SystemScriptServerStateNode : InstructionNode
 	{
 		public override object InternalExecute(Program program, object[] arguments)
 		{
-			return ((Server)program.ServerProcess.ServerSession.Server).ScriptServerState(program.ServerProcess);
+			return ((Server)program.ServerProcess.ServerSession.Server).ScriptServerState(program.ServerProcess, (arguments.Length > 0) && (bool)arguments[0]);
 		}
 	}
 

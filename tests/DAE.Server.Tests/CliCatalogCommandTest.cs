@@ -48,6 +48,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		private const string DatabaseStoreClassName = "Alphora.Dataphor.DAE.Store.MSSQL.MSSQLStore,Alphora.Dataphor.DAE.MSSQL";
 
+		/// <summary>The device-user password the export cases write and then look for, in one form or the other.</summary>
+		private const string DeviceUserPassword = "export-device-secret";
+
+		/// <summary>What a sealed secret's stored form starts with, spelled here so that the Cli assembly's tests need no engine type.</summary>
+		/// <remarks>
+		/// Schema.SecurityUtility.SealedSecretPrefix is the definition; this fixture is about what reaches a file through the
+		/// command line, so it asks about the text rather than importing the engine's constant.
+		/// </remarks>
+		private const string SealedSecretPrefix = "$D4S1$";
+
 		/// <summary>This run's own instance list, which the commands read in place of the machine's.</summary>
 		private string _instanceListDirectory;
 
@@ -138,7 +148,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// for one library's objects, and exited 0, is the same silent success as an empty script for an
 				// unregistered library.
 				new Refused(new string[] { "catalog", "export", "--library", "" }, "no library name"),
-				new Refused(new string[] { "catalog", "export", "--output-file", "" }, "no path")
+				new Refused(new string[] { "catalog", "export", "--output-file", "" }, "no path"),
+
+				// --include-secrets puts the recoverable back-end passwords in the clear, and only --server-state writes them.
+				// Refused rather than ignored: a deployment that asked for them and was handed a script without them would find
+				// that out on the machine it was rebuilding onto.
+				new Refused(new string[] { "catalog", "export", "--include-secrets" }, "applies to --server-state"),
+				new Refused(new string[] { "catalog", "export", "--library", "General", "--include-secrets" }, "applies to --server-state")
 			};
 
 		[Test]
@@ -703,6 +719,60 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Invocation again = Invoke(InProcess(directory, "CliCatalogExportFile", "catalog", "export", "--output-file", path));
 				Assert.That(again.ExitCode, Is.EqualTo(ExitCode.Success), again.Diagnosis);
 				Assert.That(again.Output, Does.Contain("Replaced the file"), again.Diagnosis);
+			}
+			finally
+			{
+				TestEnvironment.TryDeleteDirectory(directory);
+			}
+		}
+
+		[Test]
+		public void IncludeSecretsWritesADeviceUserPasswordInTheClearAndWarnsAboutTheFileItWrote()
+		{
+			// The cross-machine half of the rebuild workflow. A device user's password is sealed under the instance's own key, so
+			// the default state script replays on that instance and nowhere else; --include-secrets is how an operator asks for the
+			// password itself, and what it then has to say is that the file it wrote is a credential. Both scripts are asked for
+			// over the same instance directory, so the second one unseals what the first one emitted sealed.
+			string directory = NewRunDirectory("CliCatalogExportSecrets");
+			try
+			{
+				string setup = Path.Combine(directory, "setup.d4");
+				File.WriteAllText
+				(
+					setup,
+					"create device ExportSecretsDevice class \"System.MemoryDevice\" attributes { \"RequiresAuthentication\" = \"True\" };\r\n"
+						+ "CreateDeviceUser('Admin', Name('ExportSecretsDevice'), 'DeviceLogin', '" + DeviceUserPassword + "');\r\n"
+				);
+
+				Invocation prepared = Invoke(InProcess(directory, "CliCatalogExportSecrets", "catalog", "rebuild", "--script", setup));
+				Assert.That(prepared.ExitCode, Is.EqualTo(ExitCode.Success), prepared.Diagnosis);
+
+				string sealedPath = Path.Combine(directory, "state.d4");
+				Invocation sealedExport = Invoke(InProcess(directory, "CliCatalogExportSecrets", "catalog", "export", "--server-state", "--output-file", sealedPath));
+				Assert.That(sealedExport.ExitCode, Is.EqualTo(ExitCode.Success), sealedExport.Diagnosis);
+				string sealedScript = File.ReadAllText(sealedPath);
+				Assert.That(sealedScript, Does.Contain("CreateDeviceUserWithEncryptedPassword("), sealedExport.Diagnosis);
+				Assert.That(sealedScript, Does.Contain(SealedSecretPrefix), sealedExport.Diagnosis);
+				Assert.That(sealedScript, Does.Not.Contain(DeviceUserPassword), "the default export wrote the device user's password in the clear");
+				Assert.That(sealedExport.Error, Is.Empty, "the default export warned about a secret it did not write: " + sealedExport.Diagnosis);
+
+				string plainPath = Path.Combine(directory, "state-with-secrets.d4");
+				Invocation plainExport = Invoke(InProcess(directory, "CliCatalogExportSecrets", "catalog", "export", "--server-state", "--include-secrets", "--output-file", plainPath));
+				Assert.That(plainExport.ExitCode, Is.EqualTo(ExitCode.Success), plainExport.Diagnosis);
+				string plainScript = File.ReadAllText(plainPath);
+
+				// The plaintext form calls the operator that seals what it is given, which is the only one the instance being
+				// rebuilt onto would accept a password in the clear from.
+				Assert.That(plainScript, Does.Contain("CreateDeviceUser('Admin'"), plainExport.Diagnosis);
+				Assert.That(plainScript, Does.Contain(DeviceUserPassword), plainExport.Diagnosis);
+				Assert.That(plainScript, Does.Not.Contain("CreateDeviceUserWithEncryptedPassword("), plainExport.Diagnosis);
+				Assert.That(plainScript, Does.Not.Contain(SealedSecretPrefix), plainExport.Diagnosis);
+
+				// The warning is on standard error and names the file, because that is the file the operator now has to protect -
+				// and it is not in the script, which has to stay the bytes the server emitted.
+				Assert.That(plainExport.Error, Does.Contain("WARNING"), plainExport.Diagnosis);
+				Assert.That(plainExport.Error, Does.Contain(Path.GetFullPath(plainPath)), plainExport.Diagnosis);
+				Assert.That(plainScript, Does.Not.Contain("WARNING"), "the warning was written into the script");
 			}
 			finally
 			{

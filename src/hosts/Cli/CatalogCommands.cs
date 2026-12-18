@@ -78,6 +78,23 @@ namespace Alphora.Dataphor.Cli
 		private const string ScriptServerStateExpression = "ScriptServerState()";
 		private const string ScriptLibraryExpressionFormat = "ScriptLibrary('{0}')";
 
+		/// <summary>What --include-secrets evaluates instead: the same script with each recoverable secret in the clear.</summary>
+		/// <remarks>
+		/// A second overload of the same operator rather than a second operator, and granted to no role as the first one is. What
+		/// it changes is the device-user statements: the sealed form only replays on the instance that sealed it, so a rebuild on
+		/// another machine needs the password itself. Server.ScriptServerState records what the switch does not cover.
+		/// </remarks>
+		private const string ScriptServerStateWithSecretsExpression = "ScriptServerState(true)";
+
+		/// <summary>The statement a device user takes in a script written with --include-secrets, which is how one is recognized.</summary>
+		/// <remarks>
+		/// So that the warning reports what the switch actually put in the clear rather than that it was asked for: a server with no
+		/// device user writes the same script with the switch as without it, and a warning that a credential had been written
+		/// would be false. The sealed form calls a different operator, for the reason Server.DeviceUserStatement records, and its
+		/// name begins with this one's - the opening parenthesis is what tells the two apart.
+		/// </remarks>
+		private const string PlainDeviceUserStatement = "CreateDeviceUser(";
+
 		private static Command NewExportCommand()
 		{
 			Option<string> library =
@@ -94,6 +111,26 @@ namespace Alphora.Dataphor.Cli
 					Description =
 						"Write the server's own state instead of the catalog: its settings, its device settings, and its"
 							+ " users, roles, rights and device users."
+				};
+			// NOTE: accepted tradeoff - the secrets this switch includes are written in the clear, rather than sealed to a passphrase
+			// the operator supplies on export and again on import. The passphrase is the better artifact and was declined for now as
+			// the worse thing to ship: it needs a prompt at both ends, a key-derivation format of its own and an answer for an
+			// unattended rebuild, and the plain form is not a new exposure - a state script already carried every back-end credential
+			// in a form the product itself would accept. Revisit when a release wants a transportable encrypted export; it can be
+			// added over this switch without changing what it means.
+			Option<bool> includeSecrets =
+				new Option<bool>("--include-secrets")
+				{
+					Description =
+						"Write the back-end passwords this server can recover in the clear, instead of in the form its own key sealed"
+							+ " them into. This is what a rebuild on a *different* machine needs, a sealed value being refused by any"
+							+ " other instance; a rebuild of this instance in place needs nothing of the sort. It applies to --server-state"
+							+ " only, and only to a device user's password: an account's own is a one-way hash, which cannot be put in the"
+							+ " clear and does not need to be because it already replays anywhere, and a device's own password is in the"
+							+ " script with or without this switch. A server link user's password is in the catalog script rather than this"
+							+ " one and is not covered either; recreate the link user with CreateServerLinkUser on the machine being rebuilt"
+							+ " onto. The script this writes holds working credentials for the back ends this server federates - protect it"
+							+ " accordingly."
 				};
 			Option<string> outputFile =
 				new Option<string>("--output-file")
@@ -119,15 +156,16 @@ namespace Alphora.Dataphor.Cli
 				);
 			result.Options.Add(library);
 			result.Options.Add(serverState);
+			result.Options.Add(includeSecrets);
 			result.Options.Add(outputFile);
 			result.Options.Add(output);
 			connection.AddTo(result);
-			result.Validators.Add(delegate(CommandResult commandResult) { ValidateExportSelection(commandResult, library, serverState, outputFile); });
-			result.SetAction(delegate(ParseResult parseResult) { return Export(parseResult, connection, library, serverState, outputFile); });
+			result.Validators.Add(delegate(CommandResult commandResult) { ValidateExportSelection(commandResult, library, serverState, includeSecrets, outputFile); });
+			result.SetAction(delegate(ParseResult parseResult) { return Export(parseResult, connection, library, serverState, includeSecrets, outputFile); });
 			return result;
 		}
 
-		/// <summary>At most one of the three selections, and neither switch given as nothing.</summary>
+		/// <summary>At most one of the three selections, --include-secrets only with the one it applies to, and neither switch given as nothing.</summary>
 		/// <remarks>
 		/// An empty value is refused for the reason an unregistered library is refused below: a deployment that wrote
 		/// <c>--library "%APP_LIBRARY%"</c> with that variable unset would otherwise get the library loads, exit 0, and
@@ -135,10 +173,15 @@ namespace Alphora.Dataphor.Cli
 		/// this was refused). A switch given nothing is a command line that lost its value, not a request for the
 		/// default.
 		/// </remarks>
-		private static void ValidateExportSelection(CommandResult result, Option<string> library, Option<bool> serverState, Option<string> outputFile)
+		private static void ValidateExportSelection(CommandResult result, Option<string> library, Option<bool> serverState, Option<bool> includeSecrets, Option<string> outputFile)
 		{
 			if ((result.GetResult(library) != null) && (result.GetResult(serverState) != null))
 				result.AddError("--library writes one library's objects and --server-state writes the server's own state; these are two different scripts, so give one of them, or neither for the library loads.");
+
+			// Refused rather than quietly doing nothing: the switch names a secret, and a deployment that asked for one and was
+			// handed a script without it would find that out on the machine it was rebuilding onto.
+			if (result.GetValue(includeSecrets) && !result.GetValue(serverState))
+				result.AddError("--include-secrets applies to --server-state, which is the selection that writes the device users whose passwords it puts in the clear; give both, or leave --include-secrets out.");
 
 			if ((result.GetResult(library) != null) && String.IsNullOrEmpty(result.GetValue(library)))
 				result.AddError("--library was given no library name. Name the library whose objects to write, or leave --library out to write the library loads.");
@@ -147,7 +190,7 @@ namespace Alphora.Dataphor.Cli
 				result.AddError("--output-file was given no path. Name the file to write, or leave --output-file out to write the script to standard output.");
 		}
 
-		private static int Export(ParseResult parseResult, ConnectionOptions connection, Option<string> library, Option<bool> serverState, Option<string> outputFile)
+		private static int Export(ParseResult parseResult, ConnectionOptions connection, Option<string> library, Option<bool> serverState, Option<bool> includeSecrets, Option<string> outputFile)
 		{
 			TextWriter output = parseResult.InvocationConfiguration.Output;
 			TextWriter error = parseResult.InvocationConfiguration.Error;
@@ -158,7 +201,7 @@ namespace Alphora.Dataphor.Cli
 				if (!String.IsNullOrEmpty(libraryName))
 					expression = String.Format(ScriptLibraryExpressionFormat, Quoted(libraryName));
 				else if (parseResult.GetValue(serverState))
-					expression = ScriptServerStateExpression;
+					expression = parseResult.GetValue(includeSecrets) ? ScriptServerStateWithSecretsExpression : ScriptServerStateExpression;
 
 				string script;
 				using (ConnectedSession session = connection.Connect(parseResult))
@@ -187,21 +230,55 @@ namespace Alphora.Dataphor.Cli
 				}
 
 				string path = parseResult.GetValue(outputFile);
+				int exitCode;
+				string destination;
 				if (String.IsNullOrEmpty(path))
 				{
 					// Write rather than WriteLine, and nothing added or trimmed: the script is a file a person will read
 					// in Dataphoria and feed back to "catalog rebuild", so what reaches the stream is exactly what the
 					// server emitted, carriage-return/line-feed pairs and all.
 					output.Write(script);
-					return ExitCode.Success;
+					exitCode = ExitCode.Success;
+					destination = "standard output";
+				}
+				else
+				{
+					exitCode = WriteScriptFile(path, script, output);
+					destination = String.Format("\"{0}\"", Path.GetFullPath(path));
 				}
 
-				return WriteScriptFile(path, script, output);
+				if (parseResult.GetValue(includeSecrets))
+					ReportIncludedSecrets(script, destination, error);
+
+				return exitCode;
 			}
 			catch (Exception exception)
 			{
 				return Failure.Report(error, exception);
 			}
+		}
+
+		/// <summary>What --include-secrets says, on standard error, about the script it has just written.</summary>
+		/// <remarks>
+		/// Standard error and not the script. With no --output-file the script <em>is</em> standard output, and a warning written
+		/// into the D4 would be a comment nobody reads that had changed the file's bytes as well - the one thing
+		/// <see cref="WriteScriptFile"/> exists to avoid. It names the destination because that is the file the operator now has to
+		/// protect.
+		/// </remarks>
+		private static void ReportIncludedSecrets(string script, string destination, TextWriter error)
+		{
+			if (script.Contains(PlainDeviceUserStatement))
+				error.WriteLine
+				(
+					String.Format
+					(
+						"WARNING: --include-secrets wrote every device user's back-end password to {0} in readable form. Treat that"
+							+ " script as a credential: anybody who can read it can log in to the back ends this server federates.",
+						destination
+					)
+				);
+			else
+				error.WriteLine("--include-secrets put nothing in the clear: this server has no device user. The script is the one --server-state writes without it.");
 		}
 
 		/// <summary>Writes the emitted script to <paramref name="path"/> and says what it did to the file system.</summary>

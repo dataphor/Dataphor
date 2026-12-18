@@ -395,7 +395,7 @@ System.ScriptDropCatalog	1	documented
 System.ScriptDropLibrary	1	documented
 System.ScriptExpression	1	undocumented
 System.ScriptLibrary	1	documented
-System.ScriptServerState	1	undocumented
+System.ScriptServerState	2	undocumented
 System.Select	1	documented
 System.ServerLinkUserExists	1	undocumented
 System.ServerName	1	documented
