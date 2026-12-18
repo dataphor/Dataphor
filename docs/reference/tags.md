@@ -17,6 +17,8 @@ This section lists the tags recognized by the Data Access Engine (DAE). The Data
 
 Determines whether the constraint on which it appears is enforced by the Dataphor Server. Setting the DAE.Enforced tag to false disables constraint validation in the Dataphor Server for the given constraint. The default determination for this setting is made by the compiler.
 
+A key the Dataphor Server does not enforce is still a key. The application guarantees that the key's values identify a row, and the Dataphor Server relies on that guarantee when it plans and orders a table variable: an order over the key's columns is a total order, and a lookup by the key's columns finds at most one row. The guarantee is not validated, and storage does not always police it either - the in-memory device keeps a non-unique internal index for an unenforced key that is not the key the rows are physically kept in, so that an application which enforces the key itself with a transition constraint may pass through a transient duplicate inside a transaction and have the constraint checked at the transaction boundary. Where the guarantee is broken outside such a transaction, the Dataphor Server reports the row it cannot store, or the order it cannot complete, rather than answering from data that contradicts the declaration. A key the Dataphor Server must not rely on is a sparse key (DAE.IsSparse, below), which states outright that rows leaving a key column with no value are exempt from the rule.
+
 **Syntax**
 
 ```text
