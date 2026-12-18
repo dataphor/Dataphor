@@ -33,3 +33,28 @@ Review should widen this as the stage rule says: the other `Library*` fixtures a
 ## Tests
 
 No test added, as the ticket set out: the path an upgrade now takes for these libraries - no `Upgrades` folder, record the descriptor version - is the one every library without the folder already takes, and `LibraryUpgrades.d4` covers it.
+
+## Review findings
+
+Reviewed `ticket(implement): debt-security-upgrade-scripts-still-create-removed-group-tables` diff-first, then the handoff above.
+
+**Checked and found right.**
+- All 35 deleted files are the whole content of the seven `Upgrades/` folders; no `.d4l` listed any of them, and nothing outside `tickets/` names a deleted file except the past-tense comments in `LibraryUpgrades.d4` and the plan's Done rows (left as the historical record, as the ticket asked). Generic mentions of an optional `Upgrades\` folder in `AGENTS.md`, the plan's layout section, `Layout.csproj`, `docs/users-guide/command-line-tools.md` and `docs/migrating-to-4.0.md` describe the format and stay true.
+- The engine copes with a library that has no `Upgrades` folder: `PopulateUpgradeVersions` (`src/engine/Server/Runtime.Instructions/LibraryNodes.cs`) checks `Directory.Exists`, and `UpgradeLibrary` does nothing unless the descriptor version is above the recorded one. So `Dataphoria.EnsureFrontendRegistered`, which calls `UpgradeLibrary('Frontend')` on every connect, is unaffected.
+- `Security.d4` edits are comment-only (CRLF, no BOM kept); the extra `//, ARow.Group_Name);` removal is a correct third trace of the same feature.
+- The empty `Upgrades` folders an incremental layout keeps are covered by the existing accepted-tradeoff `NOTE:` at `tools/layout/Layout.csproj:298`; the install image and the MSI copy and harvest files, not folders. Nothing to change.
+- The implementer's claim that `tools/docs-migration-notes/README.md`'s child-page table is not complete holds (it omits `the-catalog-store.md`, `keys.md`, `what-an-error-carries.md` and others), so not adding the new page there is consistent.
+
+**Found and fixed (minor).**
+- **The new migration note overstated who notices the change.** It said that on "a 3.x or older catalog" the upgrade operators used to run these scripts. They did not on a 3.x catalog: all six libraries' descriptors have said 3.0.0.0 since 2009 (checked in history, and at the branch base `418a5d45`), so a 3.x catalog already records 3.0.0.0 and `UpgradeLibrary` ran nothing there before either. Only a catalog kept from a 2.x release ran them. It also said `Sample.Demo`'s script was one that "could not complete"; in fact `Sample.Demo`'s descriptor version is `*`, which `VersionNumber` parses as -1 in every part and so compares below every numbered version, and the script never ran on any catalog. The `Change` cell is rewritten to say both, and that a 3.x catalog sees no change; re-keyed in `tools/docs-migration-notes/pages.tsv` (`b656554655d1` → `aab5963fe8ab`, CRLF kept).
+- **`docs/migrating-to-4.0.md` said `UpgradeLibrary` on a kept 3.x catalog "records the new version"**: there is no new version, since the descriptors are still 3.0.0.0. Reworded to say the descriptors still carry the version a 3.x catalog records, so it changes nothing.
+
+**Major findings / tickets filed:** none. No tripwires added.
+
+**Tests.** None added or cut: the implement stage added none, and the path these libraries now take (no folder, nothing to run) is the one `LibraryUpgrades.d4` already covers.
+
+**Validation run (review ring).**
+- `dotnet build Dataphor.slnx` - 0 errors.
+- `dotnet test tests/DAE.Server.Tests --no-build --filter "FullyQualifiedName~.Library|FullyQualifiedName~SamplesCorpusTest|Name=LibraryUpgrades|Name~Security|FullyQualifiedName~ParserRoundTripCorpusTest|FullyQualifiedName~MetadataTagNameTest"` - every `Library*` fixture (registration corpus, attach, loading, upgrade owner and restart), the whole samples corpus, the `LibraryUpgrades` and `Security*` coverage scripts, and both D4 corpus fixtures whose file lists the deletions changed: 764 passed, 22 skipped (the parked `legacy/` files and the three samples that need a SQL Server), 0 failed, process exit code 0 (so the statement-change check did not fail its teardown). Run twice, the second time only to capture the exit code.
+- `check_notes.py` (0 errors, 395 entries on 43 pages), `check_links.py docs --installed-set installer/image/installed-docs.txt --index-coverage` (0 errors), `check_size.py` (0 over), `check_paths.py` (0 findings), after the review's doc edits.
+- `FrontendDerivationGoldenTest` was not rerun: the implement stage ran it and the only D4 change since is in comments.
