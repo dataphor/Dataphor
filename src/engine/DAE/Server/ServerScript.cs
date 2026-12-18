@@ -45,7 +45,7 @@ namespace Alphora.Dataphor.DAE.Server
 		
 		protected void UnprepareBatches()
 		{
-			Exception exception = null;
+			CleanupErrors errors = new CleanupErrors();
 			while (_batches.Count > 0)
 			{
 				try
@@ -54,11 +54,10 @@ namespace Alphora.Dataphor.DAE.Server
 				}
 				catch (Exception E)
 				{
-					exception = E;
-				}			
+					errors.Add(E);
+				}
 			}
-			if (exception != null)
-				throw exception;
+			errors.ThrowIfAny();
 		}
 		
 		protected override void Dispose(bool disposing)

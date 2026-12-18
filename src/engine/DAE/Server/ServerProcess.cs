@@ -12,6 +12,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 
@@ -108,181 +109,136 @@ namespace Alphora.Dataphor.DAE.Server
 
 		private void InternalDispose(bool disposing)
 		{
-			try
+			// The steps run in the order they always have, and each runs whatever an earlier one threw - this was a nest of
+			// finally blocks, one per step. The first failure is the one raised and each later one is attached to it, where
+			// a failing finally used to replace whatever was already in flight.
+			CleanupErrors errors = new CleanupErrors();
+
+			errors.Run(() =>
 			{
-				try
+				if (_debuggedBy != null)
+					_debuggedBy.Detach(this);
+
+				if (_applicationTransactionID != Guid.Empty)
+					InternalLeaveApplicationTransaction();
+			});
+
+			if (_transactions != null)
+				errors.Run(() =>
 				{
-					try
-					{
-						try
-						{
-							try
-							{
-								try
-								{
-									try
-									{
-										try
-										{
-											try
-											{
-												try
-												{
-													if (_debuggedBy != null)
-														_debuggedBy.Detach(this);
-														
-													if (_applicationTransactionID != Guid.Empty)
-														InternalLeaveApplicationTransaction();
-												}
-												finally
-												{
-													if (_transactions != null)
-													{
-														// Rollback all active transactions
-														while (InTransaction)
-															RollbackTransaction();
-															
-														_transactions.UnprepareDeferredConstraintChecks();
-													}
-												}
-											}
-											finally
-											{
-												try
-												{
-													if (_plans != null)
-														foreach (ServerPlan plan in _plans)
-														{
-															if (plan.ActiveCursor != null)
-																plan.ActiveCursor.Dispose();
-														}
-												}
-												finally
-												{
-													// A D4 cursor the script never closed belongs to the session's cursor manager, which is
-													// disposed after the session's processes are - but the cursor holds a table bound to a program
-													// on this process and a copy of this process's stack values, and releases them through this
-													// process's managers, so by then it is holding a process that has already nulled them. Closing
-													// it here, while the process is still usable and before CloseDeviceSessions, is what makes
-													// releasing that copy safe, and closes the cursor's table against device sessions still open.
-													// Its own finally, because a plan cursor that fails to close must not leave a D4 cursor holding
-													// this process: that one would reach the session's cursor manager at disconnect instead, where
-													// the release it owes dereferences the managers this process has by then nulled.
-													if (_serverSession != null)
-														_serverSession.CloseProcessCursors(this);
-												}
-											}
-										}
-										finally
-										{
-											if (_deviceSessions != null)
-											{
-												try
-												{
-													CloseDeviceSessions();
-												}
-												finally
-												{
-													_deviceSessions.Dispose();
-													_deviceSessions = null;
-												}
-											}
-										}
-									}
-									finally
-									{
-										if (_remoteSessions != null)
-										{
-											try
-											{
-												CloseRemoteSessions();
-											}
-											finally
-											{
-												_remoteSessions.Dispose();
-												_remoteSessions = null;
-											}
-										}
-									}
-								}
-								finally
-								{
-									if (_transactions != null)
-									{
-										_transactions.Dispose();
-										_transactions = null;
-									}
-								}
-							}
-							finally
-							{
-								if (_processProgram != null)
-								{
-									_processProgram.Stop(null);
-									_processProgram = null;
-								}
-							}
-						}
-						finally
-						{
-							if (_processLocalStack != null)
-							{
-								DeallocateProcessLocalStack();
-								_processLocalStack = null;
-							}
-						}
-					}
-					finally
-					{
-						if (_scripts != null)
-						{
-							try
-							{
-								UnprepareScripts();
-							}
-							finally
-							{
-								_scripts.Dispose();
-								_scripts = null;
-							}
-						}
-					}
-				}
-				finally
-				{
-					if (_plans != null)
-					{
-						try
-						{
-							UnpreparePlans();
-						}
-						finally
-						{
-							_plans.Dispose();
-							_plans = null;
-						}
-					}
-					
-					if (!_disposed)
-						_disposed = true;
-				}
-			}
-			finally
+					// Rollback all active transactions
+					while (InTransaction)
+						RollbackTransaction();
+
+					_transactions.UnprepareDeferredConstraintChecks();
+				});
+
+			errors.Run(() =>
 			{
-				#if PROCESSSTREAMSOWNED
-				ReleaseStreams();
-				#endif
-				
-				_executingPrograms = null;
-				_streamManager = null;
-				_valueManager = null;
-				_serverSession = null;
-				_processID = -1;
-				_parser = null;
-				base.Dispose(disposing);
+				if (_plans != null)
+					foreach (ServerPlan plan in _plans)
+					{
+						if (plan.ActiveCursor != null)
+							plan.ActiveCursor.Dispose();
+					}
+			});
+
+			// A D4 cursor the script never closed belongs to the session's cursor manager, which is
+			// disposed after the session's processes are - but the cursor holds a table bound to a program
+			// on this process and a copy of this process's stack values, and releases them through this
+			// process's managers, so by then it is holding a process that has already nulled them. Closing
+			// it here, while the process is still usable and before CloseDeviceSessions, is what makes
+			// releasing that copy safe, and closes the cursor's table against device sessions still open.
+			// Its own step, because a plan cursor that fails to close must not leave a D4 cursor holding
+			// this process: that one would reach the session's cursor manager at disconnect instead, where
+			// the release it owes dereferences the managers this process has by then nulled.
+			errors.Run(() =>
+			{
+				if (_serverSession != null)
+					_serverSession.CloseProcessCursors(this);
+			});
+
+			if (_deviceSessions != null)
+			{
+				errors.Run(CloseDeviceSessions);
+				errors.Run(() =>
+				{
+					_deviceSessions.Dispose();
+					_deviceSessions = null;
+				});
 			}
+
+			if (_remoteSessions != null)
+			{
+				errors.Run(CloseRemoteSessions);
+				errors.Run(() =>
+				{
+					_remoteSessions.Dispose();
+					_remoteSessions = null;
+				});
+			}
+
+			if (_transactions != null)
+				errors.Run(() =>
+				{
+					_transactions.Dispose();
+					_transactions = null;
+				});
+
+			if (_processProgram != null)
+				errors.Run(() =>
+				{
+					_processProgram.Stop(null);
+					_processProgram = null;
+				});
+
+			if (_processLocalStack != null)
+				errors.Run(() =>
+				{
+					DeallocateProcessLocalStack();
+					_processLocalStack = null;
+				});
+
+			if (_scripts != null)
+			{
+				errors.Run(UnprepareScripts);
+				errors.Run(() =>
+				{
+					_scripts.Dispose();
+					_scripts = null;
+				});
+			}
+
+			if (_plans != null)
+			{
+				errors.Run(UnpreparePlans);
+				errors.Run(() =>
+				{
+					_plans.Dispose();
+					_plans = null;
+				});
+			}
+
+			if ((errors.Exception == null) && !_disposed)
+				_disposed = true;
+
+			#if PROCESSSTREAMSOWNED
+			errors.Run(ReleaseStreams);
+			#endif
+
+			_executingPrograms = null;
+			_streamManager = null;
+			_valueManager = null;
+			_serverSession = null;
+			_processID = -1;
+			_parser = null;
+
+			// Last, and run whatever failed: it fires Disposed, which disowns this process from its session's collection.
+			errors.Run(() => base.Dispose(disposing));
+
+			errors.ThrowIfAny();
 		}
-		
+
 		// ServerSession
 		private ServerSession _serverSession;
 		public ServerSession ServerSession { get { return _serverSession; } }
@@ -424,7 +380,7 @@ namespace Alphora.Dataphor.DAE.Server
         
 		private void UnpreparePlans()
 		{
-			Exception exception = null;
+			CleanupErrors errors = new CleanupErrors();
 			while (_plans.Count > 0)
 			{
 				try
@@ -437,11 +393,10 @@ namespace Alphora.Dataphor.DAE.Server
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					errors.Add(E);
 				}
 			}
-			if (exception != null)
-				throw exception;
+			errors.ThrowIfAny();
 		}
         
 		// Scripts
@@ -458,7 +413,7 @@ namespace Alphora.Dataphor.DAE.Server
 			// disposes these collections concurrently is ever found, the fix is an atomic "disown the first item or
 			// report empty" primitive on ServerChildObjects, not a second lock here: two threads running down the same
 			// object graph is the defect, and a lock at the crash site only makes it quiet.
-			Exception exception = null;
+			CleanupErrors errors = new CleanupErrors();
 			while (_scripts.Count > 0)
 			{
 				try
@@ -467,11 +422,10 @@ namespace Alphora.Dataphor.DAE.Server
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					errors.Add(E);
 				}
 			}
-			if (exception != null)
-				throw exception;
+			errors.ThrowIfAny();
 		}
 		
 		#if USEROWMANAGER
@@ -1897,7 +1851,7 @@ namespace Alphora.Dataphor.DAE.Server
 				_transactions.CurrentTransaction().InRollback = true;
 				try
 				{
-					Exception exception = null;
+					CleanupErrors errors = new CleanupErrors();
 					
 					foreach (RemoteSession remoteSession in RemoteSessions)
 					{
@@ -1908,7 +1862,7 @@ namespace Alphora.Dataphor.DAE.Server
 						}
 						catch (Exception E)
 						{
-							exception = E;
+							errors.Add(E);
 							ServerSession.Server.LogError(E);
 						}
 					}
@@ -1932,7 +1886,7 @@ namespace Alphora.Dataphor.DAE.Server
 						}
 						catch (Exception E)
 						{
-							exception = E;
+							errors.Add(E);
 							this.ServerSession.Server.LogError(E);
 						}
 					}
@@ -1949,7 +1903,7 @@ namespace Alphora.Dataphor.DAE.Server
 					}
 					catch (Exception E)
 					{
-						exception = E;
+						errors.Add(E);
 						this.ServerSession.Server.LogError(E);
 					}
 
@@ -1965,13 +1919,12 @@ namespace Alphora.Dataphor.DAE.Server
 						}
 						catch (Exception E)
 						{
-							exception = E;
+							errors.Add(E);
 							this.ServerSession.Server.LogError(E);
 						}
 					}
 
-					if (exception != null)
-						throw exception;
+					errors.ThrowIfAny();
 				}
 				finally
 				{
@@ -2482,31 +2435,45 @@ namespace Alphora.Dataphor.DAE.Server
 				if (UseImplicitTransactions || EndingOwnImplicitTransaction(nestingLevel))
 				{
 					Exception commitException = null;
-					while (_transactions.Count > nestingLevel)
-						if ((exception != null) || (commitException != null))
-							InternalRollbackTransaction();
-						else
-						{
-							try
-							{
-								InternalPrepareTransaction();
-								InternalCommitTransaction();
-							}
-							catch (Exception localException)
-							{
-								commitException = localException;
+					try
+					{
+						while (_transactions.Count > nestingLevel)
+							if ((exception != null) || (commitException != null))
 								InternalRollbackTransaction();
+							else
+							{
+								try
+								{
+									InternalPrepareTransaction();
+									InternalCommitTransaction();
+								}
+								catch (Exception localException)
+								{
+									commitException = localException;
+									InternalRollbackTransaction();
+								}
 							}
-						}
+					}
+					catch (Exception rollbackException)
+					{
+						// A rollback that fails still leaves the loop, as it always has; after a failed commit, though, the commit's
+						// failure is the error this call reports, with the rollback's attached to it rather than in its place.
+						if (commitException == null)
+							throw;
+						ExceptionUtility.AttachCleanupFailure(commitException, rollbackException);
+					}
 
 					if (commitException != null)
-						throw commitException;
+						ExceptionDispatchInfo.Throw(commitException);
 				}
 			}
 			catch (Exception E)
 			{
 				if (exception != null)
-					// TODO: Should this actually attach the rollback exception as context information to the server exception object?
+					// NOTE: accepted tradeoff - a rollback that fails after a failed call is reported as RollbackError, with the call's own
+					// error as its inner exception, rather than as that error with the rollback's attached to it: the original stays
+					// reachable, and the error code is what applications see and catch. Revisit only under a ticket that approves
+					// changing the error code this failure raises.
 					throw new ServerException(ServerException.Codes.RollbackError, exception, E.ToString());
 				else
 					throw;

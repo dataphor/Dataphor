@@ -191,6 +191,8 @@ namespace Alphora.Dataphor.DAE.Server
 						}
 						catch (Exception rollbackException)
 						{
+							// NOTE: accepted tradeoff - RollbackError with the handlers' error as its inner exception, not that error with the
+							// rollback's attached; the error code is what applications see. See the note in ServerProcess.EndTransactionalCall.
 							throw new ServerException(ServerException.Codes.RollbackError, exception, rollbackException.ToString());
 						}
 						finally
@@ -202,7 +204,7 @@ namespace Alphora.Dataphor.DAE.Server
 								CommitBegun = true;
 						}
 					}
-					throw exception;
+					throw;
 				}
 			}
 		}
@@ -292,7 +294,7 @@ namespace Alphora.Dataphor.DAE.Server
 		{
 			if (_tableVars != null)
 			{
-				Exception exception = null;
+				CleanupErrors errors = new CleanupErrors();
 				while (_tableVars.Count > 0)
 					try
 					{
@@ -304,12 +306,11 @@ namespace Alphora.Dataphor.DAE.Server
 					}
 					catch (Exception E)
 					{
-						exception = E;
+						errors.Add(E);
 					}
-					
+
 				_tableVars = null;
-				if (exception != null)
-					throw exception;
+				errors.ThrowIfAny();
 			}
 		}
 		
