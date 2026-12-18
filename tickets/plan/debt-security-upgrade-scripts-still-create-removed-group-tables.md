@@ -28,3 +28,5 @@ Nothing breaks today. No test runs an upgrade script, nothing in the build reads
 ## How it was found
 
 While planning `debt-security-stale-form-documents` on 2026-12-12: grepping `libraries/Security` for the Group feature's names turned these up alongside the form documents. Read from the files, not run - no server was asked to perform an upgrade, so "would fail partway through" is inferred from the names being absent from `src/` and `libraries/`, not observed.
+
+**Promoted 2026-12-18 against the owner's statement (2026-12-17) that upgrading an existing server, and especially an existing catalog, is not a requirement.** A library upgrade script exists only to carry an existing catalog's copy of the library forward, so these scripts serve no required path. Retiring them, with a migration note, is in scope for the plan; keeping them unchanged is no longer the default.
