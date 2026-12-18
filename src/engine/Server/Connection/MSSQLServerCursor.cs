@@ -12,7 +12,7 @@ using System.Data;
 
 namespace Alphora.Dataphor.DAE.Connection
 {
-	public class MSSQLServerCursor : DotNetCursor
+	public class MSSQLServerCursor : MSSQLCursor
 	{
 		public MSSQLServerCursor(MSSQLCommand command, IDataReader cursor) : base(command, cursor) { }
 

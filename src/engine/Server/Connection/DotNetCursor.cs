@@ -68,7 +68,7 @@ namespace Alphora.Dataphor.DAE.Connection
 					if (isUnique || isKey)
 						index.Columns.Add(new SQLIndexColumn(columnName));
 					
-					Type dataType = _cursor.GetFieldType(columnIndex);
+					Type dataType = GetColumnFieldType(columnIndex);
 					
 					tempValue = row["ColumnSize"];
 					int length = IsNull(tempValue) ? 0 : (int)tempValue;
@@ -101,10 +101,16 @@ namespace Alphora.Dataphor.DAE.Connection
 			else
 			{
 				for (int index = 0; index < _cursor.FieldCount; index++)
-					schema.Columns.Add(new SQLColumn(_cursor.GetName(index), new SQLDomain(_cursor.GetFieldType(index), 0, 0, 0, false)));
+					schema.Columns.Add(new SQLColumn(_cursor.GetName(index), new SQLDomain(GetColumnFieldType(index), 0, 0, 0, false)));
 			}
 			
 			return schema;
+		}
+
+		/// <summary> The CLR type the schema describes the column at reader ordinal <paramref name="index"/> as. </summary>
+		protected virtual Type GetColumnFieldType(int index)
+		{
+			return _cursor.GetFieldType(index);
 		}
 		
 		protected override int InternalGetColumnCount()

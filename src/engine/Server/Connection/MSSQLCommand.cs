@@ -478,7 +478,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			if (location == SQLCursorLocation.Server)
 				return new MSSQLServerCursor(this, cursor);
 			else
-				return new DotNetCursor(this, cursor);
+				return new MSSQLCursor(this, cursor);
 		}
 
 		#endregion
