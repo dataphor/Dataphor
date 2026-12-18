@@ -1403,7 +1403,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			// The rows are checked before any flag moves, so that a statement the check refuses leaves the table described
 			// exactly as it was: the key gains its constraint below, and this check is what decides whether it may. What keeps
 			// the check from reading the table in the very key it is checking is ValidateKeyOverExistingRows taking that key
-			// out rather than the order of these statements - the compiler may read a table in any non-sparse key of it,
+			// out where it can - see HasAnotherNonSparseKey for the one shape where it cannot, and why a blind check is sound
+			// there - rather than the order of these statements: the compiler may read a table in any non-sparse key of it,
 			// policed or not (Compiler.IsOrderUnique), and the rows that break such a key are exactly the ones that read cannot
 			// buffer, SortTableBase.InternalOpen refusing the second row sharing a value. alter table ... create key has the
 			// same ordering for the same reason: it checks the rows before the key is part of the table.

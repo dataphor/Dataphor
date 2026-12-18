@@ -207,7 +207,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			tableVar.Orders.Add(order);
 
 			_table = new NativeTable(Manager, tableVar);
-			PopulateTable();
+			try
+			{
+				PopulateTable();
+				OpenScan();
+			}
+			catch
+			{
+				// Table.Open marks the cursor active only once this returns, so the Close its Dispose makes - which is what every
+				// caller does with a table whose open threw - finds the cursor inactive and releases nothing. Without this the rows
+				// already in the buffer's tree are released by nothing at all, and the refusal described above is a path an
+				// application reaches by breaking an unenforced key's promise.
+				InternalClose();
+				throw;
+			}
+		}
+		
+		/// <summary>Opens the forward scan over the whole buffer that this cursor reads through.</summary>
+		private void OpenScan()
+		{
 			_scan = new Scan(Manager, _table, _table.ClusteredIndex, ScanDirection.Forward, null, null);
 			_scan.Open();
 		}
@@ -229,8 +247,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_scan.Dispose();
 			_table.Truncate(Manager);
 			PopulateTable();
-			_scan = new Scan(Manager, _table, _table.ClusteredIndex, ScanDirection.Forward, null, null);
-			_scan.Open();
+			OpenScan();
 		}
 		
 		protected override void InternalSelect(IRow row)
