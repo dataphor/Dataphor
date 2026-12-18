@@ -67,7 +67,7 @@ See the topics for each type of catalog object for a complete description of the
 
 For a complete description of the attach, invoke, and detach statements, see [Event Handlers](#event-handlers).
 
-For a complete description of the grant, revoke, and revert statements, see [Security](#security).
+For a complete description of the grant, revoke, and revert statements, see [Security](#security-1).
 
 ## Objects
 
@@ -204,6 +204,8 @@ Although altering host-implementation structures is allowed, whether or not the 
 A class attribute cannot be dropped from a device, or from a device's scalar type map or operator map, because the internal structure behind each of those has already been constructed and the attribute's value applied to it; set the attribute to the value wanted with `alter "<name>" = "<value>"` instead.
 
 These definitions are used throughout DDL statements to specify host implementation structures.
+
+<!-- NOTE: accepted tradeoff - "Security", "Metadata" and "References" each head two sections in this chapter; a link to the second one needs the "-1" fragment (#security-1, #metadata-1, #references-1). Distinct heading texts were weighed and declined on 2026-12-18 as churn across ~100 links; revisit if a third same-named heading arrives. -->
 
 ## Security
 
@@ -906,7 +908,7 @@ As with all constraints, the text of the error message can be specified using me
 
 #### References
 
-All table variables can participate in any number of reference constraints. These references are allowed to be declared within a table variable declaration for convenience. This mechanism is only shorthand for the equivalent reference constraint definition. For a complete description of references, refer to [References](#references).
+All table variables can participate in any number of reference constraints. These references are allowed to be declared within a table variable declaration for convenience. This mechanism is only shorthand for the equivalent reference constraint definition. For a complete description of references, refer to [References](#references-1).
 
 Reference definitions within table variable declarations in D4 have the following syntax:
 
@@ -930,7 +932,7 @@ Alter reference definitions within table variable declarations in D4 have the fo
     (drop <reference name>)
 ```
 
-For a complete description of the \<references definition\> production rule, refer to [References](#references).
+For a complete description of the \<references definition\> production rule, refer to [References](#references-1).
 
 ### Tables
 
