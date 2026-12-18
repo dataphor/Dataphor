@@ -520,3 +520,12 @@ if Split(",,") <> { "", "", "" } then
 
 if Split(",A") <> { "", "A" } then
 	raise Error("Split with a preceding delimiter failed");
+
+//* EncryptString and DecryptString
+// The pair uses a key built into the product, so a round trip is the whole of its behaviour; the salt
+// EncryptString prefixes to the value is what makes two encryptions of the same value differ.
+if DecryptString(EncryptString("Blah")) <> "Blah" then
+	raise Error("EncryptString/DecryptString round trip failed");
+
+if EncryptString("Blah") = EncryptString("Blah") then
+	raise Error("EncryptString of the same value twice produced the same result");

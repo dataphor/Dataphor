@@ -27,8 +27,16 @@ namespace Alphora.Dataphor.DAE.Schema
 {
 	public static class SecurityUtility : System.Object
 	{
-		// Note: This Key and IV are also specified in the NativeCLI.SecurityUtility class
-		// This is sort of silly anyway because this code is open source. Security through obfuscation?
+		// NOTE: This key and initialisation vector are duplicated byte for byte in NativeCLI.SecurityUtility
+		// (src/protocol/NativeCLI/SecurityUtility.cs). The two copies are one protocol - a client encrypts the
+		// login password with them and the server decrypts it - so they must move together or every login
+		// over the native call-level interface stops working. They are kept deliberately: this is not
+		// storage but a symmetric exchange by construction (the client has to produce what the server
+		// consumes), so neither a hash nor a per-instance key can serve it, and the values they protect are
+		// [DataMember]s on serialized contracts, so changing the format breaks client/server version mixing
+		// in both directions. What they provide is obfuscation and not confidentiality, the key shipping in
+		// every copy of the product; the answer to that is transport security - plan decision D17 and the
+		// ticket security-transport-design - and not a different key here.
 		private static byte[] _key = new byte[]
 		{
 			0x34, 0x4B, 0x3B, 0x52, 0xFB, 0x96, 0xF4, 0x1F,
@@ -108,7 +116,24 @@ namespace Alphora.Dataphor.DAE.Schema
 			return Decrypt(password, _key, _iV);
 		}
 		
-		// TODO: Move these keys into the system catalog so that they are unique per server instance
+		// NOTE: accepted tradeoff - this second key pair, which backs the D4 operators EncryptString and
+		// DecryptString, keeps its built-in key. Three remedies were weighed and declined. A per-instance
+		// key silently makes unreadable every value an application has already stored through the pair, and
+		// those values sit in application tables in a back end the engine knows nothing about, so no
+		// migration could find them and a catalog rebuild restores the catalog, not the data. Revoking the
+		// grant that SystemCatalog.d4 makes of DecryptString(String) - and of EncryptString(String) - to the
+		// role User would close the hole, but the grant is replayed by catalog rebuild and library upgrade,
+		// so it would come back, and it reaches every account, so what revoking it would break cannot be
+		// known; this is the reasoning security-operator-rights-review already accepted for
+		// System.Internet's default grants. Removing or refusing the operators breaks the same unknown set.
+		// The consequence, stated on docs/users-guide/security-posture.md: the pair hides a value from a
+		// reader of the store underneath and from nobody who can log in. Revisit when a release is allowed
+		// to break an application's already-stored values, or when there is a way to find them.
+		//
+		// This replaces a TODO that asked for these keys to be moved into the system catalog so as to be
+		// unique per server instance. That is answered rather than outstanding: the login key pair above
+		// does not move, for the reasons stated there, and the instance key that security-instance-key
+		// introduces for the recoverable secrets lives in a protected file beside the catalog, not in it.
 		
 		private static byte[] _stringKey = new byte[]
 		{ 
@@ -132,7 +157,7 @@ namespace Alphora.Dataphor.DAE.Schema
 					{
 						// Write SALT
 						byte[] salt = new byte[6];
-						new System.Security.Cryptography.RNGCryptoServiceProvider().GetBytes(salt);
+						RandomNumberGenerator.Fill(salt);
 						writer.Write(salt);
 						
 						// Write string

@@ -13,6 +13,13 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 {
 	internal sealed class SecurityUtility
 	{
+		// NOTE: This key and initialisation vector are duplicated byte for byte in Schema.SecurityUtility
+		// (src/engine/DAE/Schema/Security.cs), which carries the reasoning in full. The two copies are one
+		// protocol - a client encrypts the login password with them and the server decrypts it - so they
+		// must move together or every login over this interface stops working. What they provide is
+		// obfuscation and not confidentiality, the key shipping in every copy of the product; the answer to
+		// that is transport security - plan decision D17 and the ticket security-transport-design - and not
+		// a different key here.
 		private static byte[] _key = new byte[]
 		{
 			0x34, 0x4B, 0x3B, 0x52, 0xFB, 0x96, 0xF4, 0x1F,
