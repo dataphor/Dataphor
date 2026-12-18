@@ -29,14 +29,18 @@ namespace Alphora.Dataphor.DAE.Schema
 	{
 		// NOTE: This key and initialisation vector are duplicated byte for byte in NativeCLI.SecurityUtility
 		// (src/protocol/NativeCLI/SecurityUtility.cs). The two copies are one protocol - a client encrypts the
-		// login password with them and the server decrypts it - so they must move together or every login
-		// over the native call-level interface stops working. They are kept deliberately: this is not
-		// storage but a symmetric exchange by construction (the client has to produce what the server
-		// consumes), so neither a hash nor a per-instance key can serve it, and the values they protect are
-		// [DataMember]s on serialized contracts, so changing the format breaks client/server version mixing
-		// in both directions. What they provide is obfuscation and not confidentiality, the key shipping in
-		// every copy of the product; the answer to that is transport security - plan decision D17 and the
-		// ticket security-transport-design - and not a different key here.
+		// login password with them and the server decrypts it - so they must move together or every login over
+		// the native call-level interface stops working. The pair does a second job here that the copy does
+		// not: through EncryptPassword and DecryptPassword below it is also the form every password takes in
+		// the catalog store - an account's, a device user's, a server link user's and a device's own - which is
+		// why a stored password is recoverable by anyone holding a copy of the product, and what
+		// security-password-hash and security-instance-key change. The exchange half stays as it is: it is
+		// symmetric by construction (the client has to produce what the server consumes), so neither a hash nor
+		// a per-instance key can serve it, and both ends are [DataMember]s on serialized contracts, so changing
+		// the format breaks client/server version mixing in both directions. What the pair provides is
+		// obfuscation and not confidentiality, the key shipping in every copy of the product; for the exchange
+		// the answer to that is transport security - plan decision D17 and the ticket security-transport-design
+		// - and not a different key here.
 		private static byte[] _key = new byte[]
 		{
 			0x34, 0x4B, 0x3B, 0x52, 0xFB, 0x96, 0xF4, 0x1F,
@@ -119,21 +123,22 @@ namespace Alphora.Dataphor.DAE.Schema
 		// NOTE: accepted tradeoff - this second key pair, which backs the D4 operators EncryptString and
 		// DecryptString, keeps its built-in key. Three remedies were weighed and declined. A per-instance
 		// key silently makes unreadable every value an application has already stored through the pair, and
-		// those values sit in application tables in a back end the engine knows nothing about, so no
-		// migration could find them and a catalog rebuild restores the catalog, not the data. Revoking the
-		// grant that SystemCatalog.d4 makes of DecryptString(String) - and of EncryptString(String) - to the
-		// role User would close the hole, but the grant is replayed by catalog rebuild and library upgrade,
-		// so it would come back, and it reaches every account, so what revoking it would break cannot be
-		// known; this is the reasoning security-operator-rights-review already accepted for
-		// System.Internet's default grants. Removing or refusing the operators breaks the same unknown set.
+		// those values sit in application tables as ordinary strings the engine cannot tell apart from any
+		// other, so no migration could find them and a catalog rebuild restores the catalog, not the data.
+		// Revoking the grant that SystemCatalog.d4 makes of DecryptString(String) - and of
+		// EncryptString(String) - to the role User would close the hole, but the grant is replayed by catalog
+		// rebuild and library upgrade, so it would come back, and it reaches every account, so what revoking
+		// it would break cannot be known; this is the reasoning security-operator-rights-review already
+		// accepted for System.Internet's default grants. Removing or refusing the operators breaks the same
+		// unknown set.
 		// The consequence, stated on docs/users-guide/security-posture.md: the pair hides a value from a
 		// reader of the store underneath and from nobody who can log in. Revisit when a release is allowed
 		// to break an application's already-stored values, or when there is a way to find them.
 		//
-		// This replaces a TODO that asked for these keys to be moved into the system catalog so as to be
-		// unique per server instance. That is answered rather than outstanding: the login key pair above
-		// does not move, for the reasons stated there, and the instance key that security-instance-key
-		// introduces for the recoverable secrets lives in a protected file beside the catalog, not in it.
+		// Neither key pair moves into the system catalog to be unique per instance, which an earlier TODO here
+		// asked for: the pair above keeps its built-in key for the login exchange, its storage uses being
+		// retired rather than re-keyed, and the instance key that security-instance-key introduces for the
+		// recoverable secrets lives in a protected file beside the catalog rather than in it.
 		
 		private static byte[] _stringKey = new byte[]
 		{ 
