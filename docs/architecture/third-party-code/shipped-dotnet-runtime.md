@@ -12,7 +12,7 @@ Which maintenance release of .NET a built Dataphor carries, where that is decide
 
 ## What the pin costs, deliberately
 
-The product now ships the release the repository names rather than the newest one in existence, and **nothing will say when that has fallen behind**: with the pin in place the notices check is quiet by construction. 10.0.16 was the newest .NET 10 release on the day it landed, so nothing was behind to begin with, and it goes stale at the rate Microsoft publishes maintenance releases - a few times a year. Raising it is therefore a step of [the release checklist](../../contributing/release-checklist.md), which is the only thing that can now notice.
+The product now ships the release the repository names rather than the newest one in existence, and **nothing will say when that has fallen behind**: with the pin in place the notices check is quiet by construction. What it does still catch is the other half: raising the property without bringing the notice into line fails the `Hygiene` workflow's pinned-version check in the same push. 10.0.16 was the newest .NET 10 release on the day it landed, so nothing was behind to begin with, and it goes stale at the rate Microsoft publishes maintenance releases - a few times a year. Raising it is therefore a step of [the release checklist](../../contributing/release-checklist.md), which is the only thing that can now notice.
 
 A check that compared the pinned version against the newest published release would close that gap and is deliberately absent: it needs the network from a build, which nothing in this repository does. If it is ever wanted it belongs in the automated build, as advice that does not fail a run.
 

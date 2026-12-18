@@ -316,5 +316,91 @@ class NoticeCheckTest(unittest.TestCase):
         self.assertEqual(os.path.basename(os.path.dirname(derived)), "layout")
 
 
+# -- the pinned-version check ------------------------------------------------
+
+PACKAGES_PROPS = """<Project>
+  <!-- A comment naming PackageVersion, which is not an item. -->
+  <ItemGroup>
+    <PackageVersion Include="Widget" Version="2.3.4" />
+    <PackageVersion Include="Gadget" Version="1.2.3" />
+    <PackageVersion Include="TestOnly" Version="5.0.0" />
+  </ItemGroup>
+</Project>
+"""
+
+BUILD_TARGETS = """<Project>
+  <PropertyGroup>
+    <DataphorDotnetVersion>10.0.8</DataphorDotnetVersion>
+  </PropertyGroup>
+</Project>
+"""
+
+PINNED_COMPONENTS = [
+    ("Widget/2.3.4", "MIT", "Widget Authors"),
+    ("Gadget/1.2.2", "MIT", "Gadget Ltd"),
+    ("Gadget/1.2.3", "MIT", "Gadget Ltd"),
+    ("Microsoft.NETCore.App.Runtime.win-x64/10.0.8", "MIT", "Microsoft"),
+]
+
+
+class PinnedVersionCheckTest(unittest.TestCase):
+    """check_pinned against a fixture props file, targets file and notice."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def write(self, name, text):
+        path = os.path.join(self.root, name)
+        with open(path, "w", encoding="utf-8", newline="") as stream:
+            stream.write(text)
+        return path
+
+    def check(self, components=PINNED_COMPONENTS, props=PACKAGES_PROPS, targets=BUILD_TARGETS):
+        self.notice = notice_text(components=components, licences=["MIT"])
+        return check_notices.check_pinned(
+            notice_path=self.write("notice.txt", self.notice),
+            packages_props_path=self.write("Directory.Packages.props", props),
+            build_targets_path=self.write("Directory.Build.targets", targets))
+
+    def lines(self, report):
+        return [str(finding) for finding in report.findings]
+
+    def test_a_pinned_package_listed_at_two_versions_passes_when_the_pin_is_one(self):
+        """Gadget is listed at 1.2.2 and 1.2.3 (as Newtonsoft.Json is), pinned at the second;
+        TestOnly is pinned and not listed, because nothing that ships uses it."""
+        report = self.check()
+        self.assertEqual(self.lines(report), [])
+        self.assertEqual((report.pinned, report.pinned_named), (6, 3))
+
+    def test_a_pinned_package_the_notice_does_not_name_is_not_a_finding(self):
+        report = self.check(components=[c for c in PINNED_COMPONENTS if not c[0].startswith("Widget/")])
+        self.assertEqual(self.lines(report), [])
+        self.assertEqual(report.pinned_named, 2)
+
+    def test_a_pin_the_notice_does_not_list_fails(self):
+        """The ProtectedData incident: the version was raised and the notice was not."""
+        report = self.check(props=PACKAGES_PROPS.replace('Version="2.3.4"', 'Version="3.0.0"'))
+        self.assertEqual(self.lines(report), [
+            "notice.txt:%d: Directory.Packages.props pins Widget at 3.0.0, and the component "
+            "list names it only at 2.3.4; correct the entry, or add one for 3.0.0 if both ship"
+            % (self.notice.split("\r\n").index("Widget/2.3.4  MIT  Widget Authors") + 1)])
+
+    def test_a_raised_dotnet_version_fails(self):
+        report = self.check(targets=BUILD_TARGETS.replace("10.0.8", "10.0.9"))
+        self.assertEqual(len(report.findings), 1)
+        self.assertIn("DataphorDotnetVersion in Directory.Build.targets pins "
+                      "Microsoft.NETCore.App.Runtime.win-x64 at 10.0.9", self.lines(report)[0])
+
+    def test_a_conditioned_pin_is_a_finding_and_not_a_silent_pass(self):
+        props = PACKAGES_PROPS.replace(
+            '<PackageVersion Include="Widget" Version="2.3.4" />',
+            '<PackageVersion Include="Widget" Version="9.9.9" Condition="\'$(X)\' == \'y\'" />')
+        report = self.check(props=props)
+        self.assertEqual(len(report.findings), 1)
+        self.assertIn("the pin of Widget is conditioned", self.lines(report)[0])
+        self.assertIn("has to be extended to evaluate it", self.lines(report)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

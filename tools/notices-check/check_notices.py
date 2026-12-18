@@ -17,6 +17,13 @@ This is what stops that. It compares the notice with the image on three axes:
   the licence sections  every licence identifier the two lists use has a licence
                         text block, and every block is used
 
+With --pinned it runs a second, narrower check that needs no build: every version
+Directory.Packages.props pins, and the release of the three .NET runtime packs that
+DataphorDotnetVersion in Directory.Build.targets pins, must be among the versions
+the component list names for that package, where it names the package at all. That
+catches a version raised without the notice in the same push; the image check above
+stays the authority on everything else.
+
 Python 3 standard library only, no network: every licence text is in the notice
 already, and nothing here fetches anything. See README.md in this folder for the
 notice's format and for what to do when the check fails.
@@ -26,12 +33,32 @@ import argparse
 import json
 import os
 import sys
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Configuration. Each of these values lives here and nowhere else.
 
 NOTICE_NAME = "THIRD-PARTY-NOTICES.txt"
+
+# The two hand-edited MSBuild files the pinned-version check reads, at the
+# repository root.
+PACKAGES_PROPS_NAME = "Directory.Packages.props"
+BUILD_TARGETS_NAME = "Directory.Build.targets"
+DOTNET_VERSION_PROPERTY = "DataphorDotnetVersion"
+
+# The runtime packs every self-contained publish carries, at DataphorDotnetVersion:
+# the KnownFrameworkReference override beside that property in
+# Directory.Build.targets is what makes the build tools resolve them at it.
+DOTNET_RUNTIME_PACKS = (
+    "Microsoft.NETCore.App.Runtime.win-x64",
+    "Microsoft.AspNetCore.App.Runtime.win-x64",
+    "Microsoft.WindowsDesktop.App.Runtime.win-x64",
+)
+
+# A pinned version containing any of these is a property reference, a range or a
+# floating version, which the pinned-version check does not evaluate.
+UNEVALUATED_VERSION_TEXT = ("$(", "[", "(", ",", "*")
 
 # The notice's block markers. These lines are the contract between the notice and
 # this tool; README.md states them for a person editing the notice by hand.
@@ -144,6 +171,8 @@ class Report:
         self.shipped_files = 0    # shipped file list entries read
         self.sections = 0         # licence text blocks read
         self.files = 0            # image files accounted for
+        self.pinned = 0           # pinned packages read (--pinned)
+        self.pinned_named = 0     # of those, the ones the component list names (--pinned)
 
     def add(self, where, message):
         self.findings.append(Finding(where, message))
@@ -520,26 +549,207 @@ def check(image_dir, notice_path=None, packages_path=None, excluded_files=None):
     return report
 
 
+# ---------------------------------------------------------------------------
+# The pinned-version check
+
+
+def normalise_version(version):
+    """A NuGet version in the form two spellings of one version share.
+
+    Build metadata dropped, at least three numeric parts, a fourth part of 0
+    dropped, letter case ignored: `13.0` and `13.0.0` compare equal.
+    """
+    version = version.split("+", 1)[0].strip()
+    release, dash, label = version.partition("-")
+    parts = release.split(".")
+    while len(parts) < 3:
+        parts.append("0")
+    if len(parts) == 4 and parts[3] == "0":
+        parts = parts[:3]
+    return (".".join(parts) + dash + label).lower()
+
+
+def _is_plain_version(version):
+    return bool(version) and not any(text in version for text in UNEVALUATED_VERSION_TEXT)
+
+
+def _local_name(element):
+    """An element's name with any XML namespace stripped, so a file that gains the
+    old MSBuild xmlns still reads."""
+    return element.tag.rsplit("}", 1)[-1] if isinstance(element.tag, str) else ""
+
+
+def _parse_msbuild(path, report):
+    """The root element of an MSBuild file, or None after a finding."""
+    shown = Path(path).name
+    text = read_text(path)
+    if text is None:
+        report.add(shown, "cannot read %s" % path)
+        return None
+    try:
+        return ElementTree.fromstring(text)
+    except ElementTree.ParseError as error:
+        report.add(shown, "cannot be parsed as XML: %s" % error)
+        return None
+
+
+def _not_evaluable(shown, what):
+    return "%s; the pinned-version check has to be extended to evaluate it" % what
+
+
+def read_package_pins(path, report):
+    """[(id, version)] for every PackageVersion item, or None after a finding.
+
+    Anything the check cannot evaluate is a finding rather than a pin quietly left
+    out: a skipped pin would pass whatever the notice said about it.
+    """
+    shown = Path(path).name
+    root = _parse_msbuild(path, report)
+    if root is None:
+        return None
+    pins, seen = [], 0
+    for group in root.iter():
+        if _local_name(group) != "ItemGroup":
+            continue
+        for item in group:
+            if _local_name(item) != "PackageVersion":
+                continue
+            seen += 1
+            identity, version = item.get("Include"), item.get("Version")
+            if not identity or not version:
+                report.add(shown, _not_evaluable(
+                    shown, "a PackageVersion item with no Include or no Version (%r)" % identity))
+            elif group.get("Condition") is not None or item.get("Condition") is not None:
+                report.add(shown, _not_evaluable(
+                    shown, "the pin of %s is conditioned" % identity))
+            elif not _is_plain_version(version):
+                report.add(shown, _not_evaluable(
+                    shown, "%s is pinned at %r, which is not a plain version" % (identity, version)))
+            else:
+                pins.append((identity, version))
+    if not seen:
+        report.add(shown, _not_evaluable(
+            shown, "no PackageVersion items found; the file has moved or been restructured"))
+    return pins
+
+
+def read_dotnet_version(path, report):
+    """The value of DataphorDotnetVersion, or None after a finding."""
+    shown = Path(path).name
+    root = _parse_msbuild(path, report)
+    if root is None:
+        return None
+    found = []
+    for group in root.iter():
+        if _local_name(group) != "PropertyGroup":
+            continue
+        for prop in group:
+            if _local_name(prop) == DOTNET_VERSION_PROPERTY:
+                found.append((group, prop))
+    if len(found) != 1:
+        report.add(shown, _not_evaluable(
+            shown, "%d definitions of %s, where one is expected" % (len(found), DOTNET_VERSION_PROPERTY)))
+        return None
+    group, prop = found[0]
+    value = (prop.text or "").strip()
+    if group.get("Condition") is not None or prop.get("Condition") is not None:
+        report.add(shown, _not_evaluable(shown, "%s is conditioned" % DOTNET_VERSION_PROPERTY))
+        return None
+    if not _is_plain_version(value):
+        report.add(shown, _not_evaluable(
+            shown, "%s is %r, which is not a plain version" % (DOTNET_VERSION_PROPERTY, value)))
+        return None
+    return value
+
+
+def check_pinned(notice_path=None, packages_props_path=None, build_targets_path=None):
+    """Check the notice's component list against the versions the repository pins.
+
+    For each pinned package the component list names at all, the pinned version must
+    be among the versions it names; a pinned package it does not name is the image
+    check's question, because not every pinned package ships. Returns a Report.
+
+    NOTE: a VersionOverride on a project's PackageReference makes the version that
+    ships differ from the pin, and this check cannot see one; the image check can.
+    None exists outside legacy/ today (2026-12-18). If one is added, the image check
+    is what holds the notice to it.
+    """
+    report = Report()
+    root = repo_root()
+    notice_path = Path(notice_path) if notice_path else root / NOTICE_NAME
+    packages_props_path = Path(packages_props_path) if packages_props_path else root / PACKAGES_PROPS_NAME
+    build_targets_path = Path(build_targets_path) if build_targets_path else root / BUILD_TARGETS_NAME
+
+    notice = read_notice(notice_path, report)
+    pins = [(identity, version, Path(packages_props_path).name)
+            for identity, version in (read_package_pins(packages_props_path, report) or [])]
+    dotnet = read_dotnet_version(build_targets_path, report)
+    if dotnet is not None:
+        source = "%s in %s" % (DOTNET_VERSION_PROPERTY, Path(build_targets_path).name)
+        pins.extend((pack, dotnet, source) for pack in DOTNET_RUNTIME_PACKS)
+    if notice is None:
+        return report
+
+    listed = {}   # lower-case id -> [(version, line number)]
+    for name, _, _, number in notice.components:
+        identity, _, version = name.rpartition("/")
+        listed.setdefault(identity.lower(), []).append((version, number))
+
+    report.pinned = len(pins)
+    for identity, version, source in pins:
+        entries = listed.get(identity.lower())
+        if not entries:
+            continue
+        report.pinned_named += 1
+        if normalise_version(version) in {normalise_version(v) for v, _ in entries}:
+            continue
+        report.add("%s:%d" % (notice.shown, entries[0][1]),
+                   "%s pins %s at %s, and the component list names it only at %s; correct the "
+                   "entry, or add one for %s if both ship"
+                   % (source, identity, version, ", ".join(v for v, _ in entries), version))
+    return report
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Check %s against a built install image." % NOTICE_NAME)
-    parser.add_argument("image", metavar="IMAGE",
+        description="Check %s against a built install image, or with --pinned against the "
+                    "versions the repository pins." % NOTICE_NAME)
+    parser.add_argument("image", metavar="IMAGE", nargs="?",
                         help="a built install image folder (artifacts/image/<configuration>)")
+    parser.add_argument("--pinned", action="store_true",
+                        help="check the component list against %s and %s instead of an image; "
+                             "needs no build" % (PACKAGES_PROPS_NAME, DOTNET_VERSION_PROPERTY))
     parser.add_argument("--notice", metavar="FILE",
                         help="the notice to check (default: %s at the repository root)" % NOTICE_NAME)
     parser.add_argument("--packages", metavar="FILE",
                         help="the layout's shipped-package manifest (default: "
                              "artifacts/layout/<configuration>%s, derived from IMAGE)" % MANIFEST_SUFFIX)
     args = parser.parse_args(argv)
+    if args.pinned:
+        if args.image is not None:
+            parser.error("give either IMAGE or --pinned, not both")
+        if args.packages is not None:
+            parser.error("--packages belongs to the image check, not to --pinned")
+        report = check_pinned(notice_path=args.notice)
+        for finding in report.findings:
+            print(finding)
+        print("%d pinned packages, %d named in the component list, %s" % (
+            report.pinned, report.pinned_named, _findings(report)))
+        return 0 if report.ok else 1
+    if args.image is None:
+        parser.error("give IMAGE, or --pinned")
     if not Path(args.image).is_dir():
         parser.error("not a directory: %s" % args.image)
     report = check(args.image, notice_path=args.notice, packages_path=args.packages)
     for finding in report.findings:
         print(finding)
     print("%d components, %d shipped files, %d licence texts, %d image files accounted for, %s" % (
-        report.components, report.shipped_files, report.sections, report.files,
-        "1 finding" if len(report.findings) == 1 else "%d findings" % len(report.findings)))
+        report.components, report.shipped_files, report.sections, report.files, _findings(report)))
     return 0 if report.ok else 1
+
+
+def _findings(report):
+    return "1 finding" if len(report.findings) == 1 else "%d findings" % len(report.findings)
 
 
 if __name__ == "__main__":

@@ -44,6 +44,13 @@ jobs:
       - name: Tracked-file path hygiene
         run: python3 tools/path-hygiene-check/check_paths.py
 
+      # The narrow, build-free half of the notices check: a version raised in Directory.Packages.props, or
+      # DataphorDotnetVersion raised in Directory.Build.targets, without the notice naming it, fails this push
+      # rather than the Installer run after it lands. The image check in installer.yml stays the authority
+      # on what ships; this one sees only the pinned versions of packages the notice already names.
+      - name: Third-party notices name the pinned versions
+        run: python3 tools/notices-check/check_notices.py --pinned
+
       # Runs the unit tests of every tool under tools/ that has them, by finding them rather than by
       # naming them: the rule is that a tool with a test file beside its module has those tests run on
       # every push, so a tool that lands later is covered the day its tests do, with no workflow edit.

@@ -1,6 +1,9 @@
 # notices-check — keeps `THIRD-PARTY-NOTICES.txt` in step with what is built
 
-Compares the third-party licence notice at the repository root with a built install image and fails when the two disagree: a component that ships and is not disclosed, an entry for something that no longer ships, a file in the image that nothing accounts for, a licence identifier with no licence text. It needs nothing beyond Python 3: one file, standard library only, no network.
+Two checks of the third-party licence notice at the repository root, in one file, standard library only, no network.
+
+- **The image check** compares the notice with a built install image and fails when the two disagree: a component that ships and is not disclosed, an entry for something that no longer ships, a file in the image that nothing accounts for, a licence identifier with no licence text. It is the authority, and it needs a build.
+- **The pinned-version check** (`--pinned`) needs no build: it compares the notice's component list with the versions the repository pins in two hand-edited files, so that a version raised without the notice fails the same push rather than the installer run after it lands. It covers part of the same rule, earlier and more narrowly; see [The pinned-version check](#the-pinned-version-check).
 
 **Why a check rather than a generated notice.** Generating the notice from package metadata cannot work on its own, because the metadata carries licence *names* and not licence *texts*: of the 47 NuGet packages whose files the install image holds, 44 declare only an SPDX licence identifier, one points at a licence file inside the package and two carry nothing but a URL (measured 2026-12-12 over a Release image). So the repository has to hold the texts whatever route is taken. And three of the notice's entries are decisions no metadata supplies — the editor package's embedded second licence, and the two syntax-highlighting definitions the product ships as loose files — so the notice is written by a person. What a hand-written file cannot give itself is currency. That is this.
 
@@ -10,17 +13,18 @@ Compares the third-party licence notice at the repository root with a built inst
 python tools/notices-check/check_notices.py artifacts/image/release
 python tools/notices-check/check_notices.py artifacts/image/debug
 python tools/notices-check/check_notices.py <image> --notice <file> --packages <file>
+python tools/notices-check/check_notices.py --pinned          # no build needed
 python -m unittest discover -s tools/notices-check          # its tests
 ```
 
-The image folder is the one `DataphorImageDir` names — `dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir`, never a spelled path. Build one with `dotnet build installer/image/InstallImage.csproj -c Release`. The *Third-party notices* step of `.github/workflows/installer.yml` runs the check that way on every push.
+The image folder is the one `DataphorImageDir` names — `dotnet msbuild installer/image/InstallImage.csproj -p:Configuration=Release -getProperty:DataphorImageDir`, never a spelled path. Build one with `dotnet build installer/image/InstallImage.csproj -c Release`. The *Third-party notices* step of `.github/workflows/installer.yml` runs the check that way on every push. The *Third-party notices name the pinned versions* step of `.github/workflows/hygiene.yml` runs `--pinned` on every push and pull request.
 
-Output is one line per finding, then a summary line (components, shipped files, licence texts, image files accounted for, findings). Exit code 0 when there is no finding, 1 when there is, 2 for bad arguments (an image folder that is not a folder).
+Output is one line per finding, then a summary line (components, shipped files, licence texts, image files accounted for, findings). Exit code 0 when there is no finding, 1 when there is, 2 for bad arguments (an image folder that is not a folder, neither or both of `IMAGE` and `--pinned`, or `--packages` with `--pinned`). With `--pinned` the summary line is pinned packages, how many of them the component list names, and findings.
 
 - `--notice FILE` — the notice to check. The default is `THIRD-PARTY-NOTICES.txt` at the repository root, derived from this script's own path, so the tool runs from any working directory.
 - `--packages FILE` — the layout's shipped-package manifest. The default is derived from the image folder: an image at `artifacts/image/<configuration>/` is checked against `artifacts/layout/<configuration>-shipped-packages.txt`, so a Debug image is checked against the Debug manifest. A manifest that is not there is a **finding**, never a silent pass.
 
-`check(image_dir, notice_path, packages_path, excluded_files)` returns a report of the findings, so the tests do not have to parse the output.
+`check(image_dir, notice_path, packages_path, excluded_files)` and `check_pinned(notice_path, packages_props_path, build_targets_path)` return a report of the findings, so the tests do not have to parse the output.
 
 ## The notice's format
 
@@ -67,9 +71,22 @@ This is the axis that earns its keep. Measured 2026-12-12, the `.deps.json` file
 
 **The licence sections.** Every identifier either list uses has a licence text block, and every block is used by at least one entry. An empty block is a finding too: a licence text that has lost its text is worse than none.
 
+## The pinned-version check
+
+Two hand-edited files state most of the versions that ship: every `<PackageVersion Include=… Version=…>` item in `Directory.Packages.props`, and `DataphorDotnetVersion` in `Directory.Build.targets`, which is the release of the three .NET runtime packs every self-contained publish carries (`Microsoft.NETCore.App.Runtime.win-x64`, `Microsoft.AspNetCore.App.Runtime.win-x64`, `Microsoft.WindowsDesktop.App.Runtime.win-x64`). For each of those pinned ids:
+
+- if the component list has **no** entry for it, nothing is said - not every pinned package ships (the test and benchmark packages and the WiX extensions do not), and whether one should be disclosed is the image check's question;
+- if it has one or more, the pinned version must be **among** the versions they list (`Newtonsoft.Json` is listed at two, and passes while it is pinned at either).
+
+Ids compare case-insensitively, as NuGet's do. Versions compare after dropping `+<metadata>`, padding to three parts and dropping a fourth part that is `0`, so `13.0` matches `13.0.0`. On 2026-12-18 it read 34 pinned packages - 31 items and the three runtime packs - of which the component list names 26; the other 23 disclosed components are transitive packages or come from the runtime packs, appear in no file a person edits, and are the image check's alone.
+
+It does not see transitive packages, what the runtime packs contain, shipped files, licence texts, or a `VersionOverride` on a project's `PackageReference` (none exists today); the image check sees all of those. And it never passes over what it cannot evaluate: a conditioned `PackageVersion` or `ItemGroup`, a version that is a property reference, range or floating version, a `PackageVersion` with no `Include` or `Version`, no `PackageVersion` items at all, or a `DataphorDotnetVersion` that is missing, defined twice, conditioned or not a plain version, is a finding saying the check has to be extended to evaluate it.
+
+NOTE: it deliberately does not read the layout's shipped-package manifest, even when one is on disk. Reading it only when present would make the same command check more on a developer's machine than in the hygiene job, where nothing has been built, and a check whose coverage depends on what happens to be on disk is easy to misread. The image check already reads the manifest.
+
 ## When it fails
 
-Every finding says what to add or remove. The five shapes, and the answer to each:
+Every finding says what to add or remove. The seven shapes, and the answer to each:
 
 | Finding | What to do |
 |---|---|
@@ -77,9 +94,11 @@ Every finding says what to add or remove. The five shapes, and the answer to eac
 | `remove this component list entry` | The component no longer ships. Remove the entry, and its licence text block if nothing else uses that licence |
 | `remove this shipped file list entry` | The file no longer ships, or it moved. Remove the entry, or correct its path, and its licence text block if nothing else uses that licence |
 | `not accounted for` | A file arrived that nothing declares. If it is third-party code, add a shipped file list entry for it. If it is ours, add it to `EXCLUDED_FILES` in `check_notices.py` **with the reason**. Nothing goes in that list to make a real third-party file pass |
+| `… pins <id> at <version>, and the component list names it only at …` (`--pinned`) | A version was raised in `Directory.Packages.props` or `DataphorDotnetVersion` and the notice was not. Correct the entry's version - and its copyright line, if the new release's `.nuspec` changed it - or add a second entry if both versions ship. The image check then confirms it against a build |
+| `… the pinned-version check has to be extended to evaluate it` (`--pinned`) | A pin is written in a form the check does not read. Extend `check_notices.py` to evaluate it rather than rewriting the pin to suit the check |
 | `cannot read the layout's shipped-package manifest` | Build the runtime layout (`dotnet build Dataphor.slnx -c <configuration>`), or point `--packages` at the right one |
 
-**Which .NET runtime ships is decided in the repository, not by the machine that builds.** `DataphorDotnetVersion` in `Directory.Build.targets` names the maintenance release every self-contained publish carries, and the build fails if the .NET build tools resolve any other one — so a finding about one of the three `*.Runtime.win-x64` packs means somebody raised that property and the notice has not caught up. It never means this machine's .NET build tools differ from the next machine's: it used to mean exactly that, which is why this check could only pass on one machine at a time (`bug-shipped-runtime-patch-follows-the-build-machine`). The pin also means nothing here will say when the pinned release has fallen behind the newest published one; raising it is a step of [the release checklist](../../docs/contributing/release-checklist.md).
+**Which .NET runtime ships is decided in the repository, not by the machine that builds.** `DataphorDotnetVersion` in `Directory.Build.targets` names the maintenance release every self-contained publish carries, and the build fails if the .NET build tools resolve any other one — so a finding about one of the three `*.Runtime.win-x64` packs means somebody raised that property and the notice has not caught up. It never means this machine's .NET build tools differ from the next machine's: it used to mean exactly that, which is why this check could only pass on one machine at a time (`bug-shipped-runtime-patch-follows-the-build-machine`). Raising the property without the notice is caught earlier, by `--pinned` in the hygiene workflow. The pin also means nothing here will say when the pinned release has fallen behind the newest published one; raising it is a step of [the release checklist](../../docs/contributing/release-checklist.md).
 
 Where a shipped file's terms are not certain, the notice takes the more demanding reading and says in its own notes what was uncertain: disclosing a component that turns out not to have needed it costs nothing, and leaving one out is the mistake that matters.
 
