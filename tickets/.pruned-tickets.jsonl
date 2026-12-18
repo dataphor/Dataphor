@@ -33,3 +33,8 @@
 {"slug":"store-at-enlist-inside-catalog-lock","file":"13.5-store-at-enlist-inside-catalog-lock.md","completedAt":"2026-11-14","commit":"b94413248e4cbf16a33d3d7aa9337886fd956f81","prunedAt":"2026-12-17T18:17:46.881Z"}
 {"slug":"test-triage-known-failures","file":"13.5-test-triage-known-failures.md","completedAt":"2026-11-14","commit":"1ecd062ca0efd1922eb1a6a26ec99f1fe3236d1c","prunedAt":"2026-12-17T18:17:46.881Z"}
 {"slug":"test-case-result-helpers","file":"13.6-test-case-result-helpers.md","completedAt":"2026-11-14","commit":"c46374cdb7952414cce76ee270a2525bf716abf2","prunedAt":"2026-12-17T18:17:46.881Z"}
+{"slug":"bug-ddl-rollback-keeps-cached-plans","file":"bug-ddl-rollback-keeps-cached-plans.md","completedAt":"2026-11-18","commit":"fefc8b4706cf2ebc5edd15984f1e37e86278c560","prunedAt":"2026-12-18T18:59:11.063Z"}
+{"slug":"bug-process-begin-leaves-partial-transaction","file":"bug-process-begin-leaves-partial-transaction.md","completedAt":"2026-11-18","commit":"46eab6df2114ebc0d5f3054d2efdacdc6b866a1c","prunedAt":"2026-12-18T18:59:11.063Z"}
+{"slug":"bug-set-object-owner-rollback-keeps-owner","file":"bug-set-object-owner-rollback-keeps-owner.md","completedAt":"2026-11-18","commit":"040021213d39c3220f3b31eb19453d35cb90ebca","prunedAt":"2026-12-18T18:59:11.063Z"}
+{"slug":"engine-at-leave-discards-transaction-work","file":"engine-at-leave-discards-transaction-work.md","completedAt":"2026-11-18","commit":"ba253f1ca8f68ca44f0317c188aebdda05679215","prunedAt":"2026-12-18T18:59:11.063Z"}
+{"slug":"system-library-version","file":"system-library-version.md","completedAt":"2026-11-18","commit":"95b630420665bcffd39f6b08bedf8ab613412794","prunedAt":"2026-12-18T18:59:11.063Z"}
