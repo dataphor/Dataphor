@@ -17,17 +17,21 @@ using Alphora.Dataphor.DAE.NativeCLI;
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
-	/// What a client makes of a connection setting that asks for a secured connection: which binding it builds for it, what
-	/// it makes of the name on the server's certificate, and - until security-transport-client - that it refuses the request
-	/// rather than connecting unsecured instead, which would defeat exactly what the setting asked for.
+	/// What a client makes of a connection setting that asks for an encrypted connection: that it builds a client for it at
+	/// all, which binding it builds, and what it makes of the name on the server's certificate.
 	/// </summary>
 	/// <remarks>
-	/// No server, and no port opened: every case here is settled before a connection is opened, which is the property the
-	/// refusal has to have - a connection must make no unsecured call on its way to being refused - so the fixture costs
-	/// milliseconds. The binding cases assert what is in a binding and which object it is, neither of which needs a server
-	/// either. The server's half of this work is two log warnings, which are verified by inspection: asserting a log line
-	/// needs a server with logging on, and this suite deliberately runs its servers with logging off (see the root
-	/// AGENTS.md).
+	/// <para>
+	/// No server, and no port opened: every case here is settled before a channel is connected, so the fixture costs
+	/// milliseconds. Building a client is where the refusal used to be - <c>DataphorServiceUtility.CheckSecurityMode</c>
+	/// refused <see cref="ConnectionSecurityMode.Transport"/> at every client surface, as decision D17 said it would until
+	/// transport security was designed - so the cases that asserted the refusal are gone and what is asserted here instead
+	/// is that each mode builds a client. The encrypted connection itself is <c>InstanceCertificateTest</c>'s, which has a
+	/// server with a certificate to connect to.
+	/// </para>
+	/// <para>
+	/// The binding cases assert what is in a binding and which object it is, neither of which needs a server either.
+	/// </para>
 	/// </remarks>
 	[TestFixture]
 	// Not [Parallelizable]: several cases install a client binding hook or build a binding the class then memoizes, both
@@ -61,76 +65,30 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// The refusal itself, and what the message owes the person who has to act on it: the setting that caused it, and
-		/// the one route to a secured connection there has ever been.
+		/// Every security mode builds a client, Transport included: a request for an encrypted connection is no longer
+		/// refused at the client surface, which is where it was refused until this capability was built. An alias given an
+		/// override port does not consult the listener's setting at all, so that one is independent of the connection's.
 		/// </summary>
+		/// <remarks>
+		/// Opening the client is as far as this goes, which is as far as it can go with nothing to connect to: what the
+		/// client then does on the wire is <c>InstanceCertificateTest</c>'s. Each combination is also closed again, so that
+		/// a case which did open a channel factory does not leave one in the cache for the next.
+		/// </remarks>
 		[Test]
-		public void TestAConnectionAskingForTransportSecurityIsRefused()
-		{
-			Exception error =
-				Assert.Catch
-				(
-					() => Open(ConnectionSecurityMode.Transport, ConnectionSecurityMode.Default, OverridePort),
-					"A connection asking for transport security was opened rather than refused."
-				);
-			Assert.That(error, Is.InstanceOf<NotSupportedException>(), "Actual: " + error);
-			Assert.That(error.Message, Does.Contain("SecurityMode"), "The refusal does not name the setting that caused it. Actual: " + error.Message);
-			Assert.That(error.Message, Does.Not.Contain("ListenerSecurityMode"), "The refusal names the listener's setting rather than the connection's. Actual: " + error.Message);
-			Assert.That(error.Message, Does.Contain("BuildBindingCall"), "The refusal does not name the one route to a secured connection. Actual: " + error.Message);
-		}
-
-		/// <summary>
-		/// The listener's setting is a request only on the path that uses the listener. The refusing case runs with no
-		/// listener anywhere, so a refusal that arrived after the discovery call would fail on the exception type.
-		/// </summary>
-		[Test]
-		public void TestTheListenersSecurityModeIsCheckedOnlyWhereTheListenerIsUsed()
-		{
-			Exception error =
-				Assert.Catch
-				(
-					() => Open(ConnectionSecurityMode.Default, ConnectionSecurityMode.Transport, 0),
-					"A connection whose listener lookup asked for transport security was opened rather than refused."
-				);
-			Assert.That(error, Is.InstanceOf<NotSupportedException>(), "The connection was refused by something other than the security check, so the listener was contacted first. Actual: " + error);
-			Assert.That(error.Message, Does.Contain("ListenerSecurityMode"), "The refusal does not name the listener's setting. Actual: " + error.Message);
-
-			Assert.DoesNotThrow
-			(
-				() => Open(ConnectionSecurityMode.Default, ConnectionSecurityMode.Transport, OverridePort),
-				"A connection given an override port was refused for a listener setting it never consults."
-			);
-		}
-
-		/// <summary>Default and None both mean an unsecured connection, which is what they get; only Transport is a request this version cannot honour.</summary>
-		[Test]
-		public void TestUnsecuredModesAreNotRefused()
+		public void TestEverySecurityModeBuildsAClient()
 		{
 			Assert.DoesNotThrow(() => Open(ConnectionSecurityMode.Default, ConnectionSecurityMode.Default, OverridePort));
 			Assert.DoesNotThrow(() => Open(ConnectionSecurityMode.None, ConnectionSecurityMode.None, OverridePort));
-		}
-
-		/// <summary>
-		/// A site that supplies its own binding owns that channel's security, and is the one deployment that could ever
-		/// have had a secured connection, so nothing is refused there.
-		/// </summary>
-		[Test]
-		public void TestASiteSuppliedBindingSuppressesTheRefusal()
-		{
-			// The product's own binding is what the hook hands back: this case is about where a binding came from, not about
-			// what is in it.
-			Binding productBinding = DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Default);
-			DataphorServiceUtility.BuildBindingCall = mode => productBinding;
-			Assert.That(DataphorServiceUtility.HasCustomBinding, Is.True, "A replaced BuildBindingCall is still reported as the product's own binding.");
-
 			Assert.DoesNotThrow
 			(
 				() => Open(ConnectionSecurityMode.Transport, ConnectionSecurityMode.Default, OverridePort),
-				"A connection was refused at a site whose own binding may well secure the transport."
+				"A connection asking for an encrypted connection was refused rather than built."
 			);
-
-			DataphorServiceUtility.RevertHooksToDefault();
-			Assert.That(DataphorServiceUtility.HasCustomBinding, Is.False, "Reverting the hooks left the binding reported as a site's own.");
+			Assert.DoesNotThrow
+			(
+				() => Open(ConnectionSecurityMode.Default, ConnectionSecurityMode.Transport, OverridePort),
+				"A connection given an override port was affected by a listener setting it never consults."
+			);
 		}
 
 		/// <summary>
@@ -144,19 +102,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			Binding siteBinding = new CustomBinding();
 			DataphorServiceUtility.BuildBindingCall = mode => siteBinding;
+			// Asserted here rather than in a case of its own: HasCustomBinding is how a caller tells whether a site has
+			// replaced the binding, and this is the one case that both replaces it and puts it back.
+			Assert.That(DataphorServiceUtility.HasCustomBinding, Is.True, "A replaced BuildBindingCall is still reported as the product's own binding.");
 			Assert.That(DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Default), Is.SameAs(siteBinding), "A replaced BuildBindingCall did not reach the binding a client connects with.");
 			Assert.That(DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Transport), Is.SameAs(siteBinding), "A replaced BuildBindingCall did not reach the binding a secured client connects with.");
 
 			DataphorServiceUtility.RevertHooksToDefault();
+			Assert.That(DataphorServiceUtility.HasCustomBinding, Is.False, "Reverting the hooks left the binding reported as a site's own.");
 			Assert.That(DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Default), Is.Not.SameAs(siteBinding), "Reverting the hooks left the site's own binding memoized, so a client built afterwards still connects with it.");
 			Assert.That(DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Transport), Is.Not.SameAs(siteBinding), "Reverting the hooks cleared one entry of the binding table and not the other, so a secured client built afterwards still connects with the site's own binding.");
 		}
 
 		/// <summary>
 		/// The secured configuration's binding carries the one element that secures the transport, and the unsecured one
-		/// does not. Nothing in the product reaches the secured binding yet - <see cref="DataphorServiceUtility.CheckSecurityMode"/>
-		/// refuses Transport at every client surface until security-transport-client lifts it - so this case is the only
-		/// thing that says the table's two keys describe different channels rather than the same one twice.
+		/// does not: the table's two keys describe different channels rather than the same one twice. Asserted here as
+		/// what is in each binding, which costs no server; that the secured one really does encrypt a connection is
+		/// <c>InstanceCertificateTest</c>'s.
 		/// </summary>
 		[Test]
 		public void TestOnlyTheSecuredBindingSecuresTheTransport()
@@ -232,27 +194,44 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// The four-argument NativeCLIClient constructor applies its security mode to the connection, not to the listener.
-		/// It passed the caller's mode into the listener's slot and left the connection's at Default; with an override port
-		/// given the listener's mode is not consulted at all, so before the fix nothing here was refused.
+		/// It passed the caller's mode into the listener's slot and left the connection's at Default, which is now the
+		/// difference between an encrypted connection and an unencrypted one.
 		/// </summary>
+		/// <remarks>
+		/// The two settings as the client holds them, rather than the channel they produce: with an override port given
+		/// the listener is not used at all, so the only observable difference between the two slots is which property the
+		/// caller's mode landed in. Nothing is connected - a native CLI client builds its channel factory and no more.
+		/// </remarks>
 		[Test]
 		public void TestTheNativeClientsSecurityModeIsTheConnections()
 		{
-			Exception error =
-				Assert.Catch
-				(
-					() => { using (new NativeSessionCLIClient(HostName, InstanceName, OverridePort, ConnectionSecurityMode.Transport)) { } },
-					"A native CLI client asking for transport security was built rather than refused."
-				);
-			Assert.That(error, Is.InstanceOf<NotSupportedException>(), "Actual: " + error);
-			Assert.That(error.Message, Does.Contain("SecurityMode"), "The refusal does not name the setting that caused it. Actual: " + error.Message);
-			Assert.That(error.Message, Does.Not.Contain("ListenerSecurityMode"), "The refusal names the listener's setting, so the mode still reaches the listener's slot. Actual: " + error.Message);
+			using (NativeSessionCLIClient client = new NativeSessionCLIClient(HostName, InstanceName, OverridePort, ConnectionSecurityMode.Transport))
+			{
+				Assert.That(client.SecurityMode, Is.EqualTo(ConnectionSecurityMode.Transport), "The caller's security mode did not reach the connection's own setting.");
+				Assert.That(client.ListenerSecurityMode, Is.EqualTo(ConnectionSecurityMode.Default), "The caller's security mode reached the listener's setting, which is the slot it used to land in.");
+			}
+		}
+
+		/// <summary>The certificate name a program gives the native CLI client reaches the client it built.</summary>
+		/// <remarks>
+		/// The constructor is the whole of this surface - there is no setter - and the name is what a connection with
+		/// transport security checks the server against, so a name that did not arrive would fail every such connection
+		/// with an identity-check failure naming the empty claim.
+		/// </remarks>
+		[Test]
+		public void TestTheNativeClientCarriesTheCertificateNameItWasGiven()
+		{
+			using (NativeSessionCLIClient named = new NativeSessionCLIClient(HostName, InstanceName, OverridePort, ConnectionSecurityMode.Transport, 0, ConnectionSecurityMode.Default, "dataphor.example.com"))
+				Assert.That(named.ServerCertificateName, Is.EqualTo("dataphor.example.com"));
+
+			using (NativeSessionCLIClient unnamed = new NativeSessionCLIClient(HostName, InstanceName, OverridePort, ConnectionSecurityMode.Default))
+				Assert.That(unnamed.ServerCertificateName, Is.Empty, "A client built without a certificate name does not read as having none.");
 		}
 
 		/// <summary>Builds a client the way a connection alias builds one, and closes it again when it opened.</summary>
 		/// <remarks>
-		/// A bare ClientServer rather than a LocalServer: no engine is wanted here, and the constructor calls Open, so a
-		/// refusal arrives from the constructor.
+		/// A bare ClientServer rather than a LocalServer: no engine is wanted here, and the constructor calls Open, so
+		/// whatever opening does arrives from the constructor.
 		/// </remarks>
 		private static void Open(ConnectionSecurityMode securityMode, ConnectionSecurityMode listenerSecurityMode, int overridePortNumber)
 		{

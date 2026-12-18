@@ -71,7 +71,8 @@ namespace Alphora.Dataphor.DAE.Client
 									connectionAlias.OverridePortNumber, 
 									connectionAlias.SecurityMode, 
 									connectionAlias.OverrideListenerPortNumber, 
-									connectionAlias.ListenerSecurityMode
+									connectionAlias.ListenerSecurityMode,
+									connectionAlias.ServerCertificateName
 								)
 							:
 								new ClientServer

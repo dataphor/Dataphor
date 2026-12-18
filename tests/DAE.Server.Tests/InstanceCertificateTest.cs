@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.ServiceModel;
 using System.ServiceModel.Channels;
+using System.ServiceModel.Description;
 using System.ServiceModel.Security;
 
 using NUnit.Framework;
@@ -32,12 +33,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// The in-process host runs under this test's own account, so a certificate in that store is readable by it.
 	/// </para>
 	/// <para>
-	/// The two cases that reach the wire build a channel factory of their own rather than going through
-	/// <c>ClientServer</c>: <see cref="DataphorServiceUtility.CheckSecurityMode"/> still refuses
-	/// <see cref="ConnectionSecurityMode.Transport"/> at every one of the product's own client surfaces until
-	/// security-transport-client lifts it, so there is no shipped client that will ask for a protected connection yet.
-	/// They turn the client's certificate checking off, a self-signed certificate chaining to nothing; the product ships
-	/// chain trust and nothing here changes that.
+	/// Two of the cases that reach the wire build a channel factory of their own, because what they are about is the
+	/// channel: whether the binding encrypts, and whether the server's name is checked. The other two go through the
+	/// shipped client stack - <c>ClientServer</c> under a <c>LocalServer</c>, as a connection alias assembles it - which
+	/// is the end-to-end capability, and which could not be asked for a protected connection at all until
+	/// security-transport-client lifted the refusal that D17 put in.
+	/// </para>
+	/// <para>
+	/// Every case that reaches the wire turns the client's certificate checking off, a self-signed certificate chaining
+	/// to nothing, and does so through <see cref="DataphorServiceUtility.ServiceEndpointHook"/> - the same extension
+	/// point a deployment with that problem would use. The product ships chain trust and deliberately has no setting for
+	/// turning it off; nothing here changes that.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -138,6 +144,69 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						() => ServerNameOverTheWire(portNumber, certificateName),
 						"The same connection was refused with the certificate's own name supplied as the endpoint identity, so there is no way for a client to reach a server whose certificate does not name its address."
 					);
+				}
+			);
+		}
+
+		/// <summary>
+		/// The capability as an application meets it: the client the product ships, asked for an encrypted connection by
+		/// the setting a connection alias carries, reaches an encrypting instance and does real work on a session over
+		/// that connection. The case that proves the mechanism above builds its own channel; this one proves that the
+		/// shipped client builds the same thing from the alias's own settings.
+		/// </summary>
+		/// <remarks>
+		/// The alias's <c>ServerCertificateName</c> is what makes this reachable at all - the address dialled is a
+		/// loopback address and the certificate names neither it nor this machine - which is also the half of this that
+		/// cannot be read off the code: see TestTheServerNameIsCheckedWithCertificateCheckingOff.
+		/// </remarks>
+		[Test]
+		public void TestTheShippedClientConnectsToAnInstanceWithSecureTransport()
+		{
+			string certificateName = NewCertificateName();
+			X509Certificate2 certificate = Install(certificateName, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(365));
+
+			WithAProtectedHost
+			(
+				"SecureTransportShippedClient",
+				instance => instance.CertificateThumbprint = certificate.Thumbprint,
+				portNumber =>
+				{
+					TurnTheClientsCertificateCheckingOff();
+
+					using (ProtocolClient client = new ProtocolClient(HostedInstance.LoopbackAddress, InstanceName, portNumber, ConnectionSecurityMode.Transport, certificateName))
+						client.OnProcess(process => Assert.That(process.Evaluate("1 + 1", null).AsNative, Is.EqualTo(2), "A session opened over an encrypted connection could not evaluate an expression."));
+				}
+			);
+		}
+
+		/// <summary>
+		/// A certificate name that is not what the server's certificate says fails the connection rather than connecting
+		/// unchecked, which is the whole of what naming the server buys: a client that accepted any name would be
+		/// encrypted against whoever answered the address.
+		/// </summary>
+		[Test]
+		public void TestTheShippedClientRefusesAServerWhoseCertificateNameIsWrong()
+		{
+			X509Certificate2 certificate = Install(NewCertificateName(), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(365));
+
+			WithAProtectedHost
+			(
+				"SecureTransportWrongName",
+				instance => instance.CertificateThumbprint = certificate.Thumbprint,
+				portNumber =>
+				{
+					TurnTheClientsCertificateCheckingOff();
+
+					Exception error =
+						Assert.Catch
+						(
+							() => { using (new ProtocolClient(HostedInstance.LoopbackAddress, InstanceName, portNumber, ConnectionSecurityMode.Transport, "not-this-server.invalid")) { } },
+							"A client naming a certificate the server does not have connected anyway."
+						);
+					// The name is what failed, and both names are in the chain: the client's expectation and what the server
+					// actually presented. Measured 2026-12-18 as a MessageSecurityException from the channel, which the
+					// client reports as its own error with that exception beneath it.
+					Assert.That(error.ToString(), Does.Contain("not-this-server.invalid"), "The failure does not name what the client expected the certificate to say. Actual: " + error);
 				}
 			);
 		}
@@ -343,14 +412,50 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// Asks the server for its name over a protected connection, built the way a client will build one once
-		/// security-transport-client lifts the refusal: the product's own protected binding, and the server's certificate
-		/// name as the endpoint identity.
+		/// Stops this process's clients checking the certificate chain, which a self-signed test certificate has none of.
+		/// </summary>
+		/// <remarks>
+		/// Through <see cref="DataphorServiceUtility.ServiceEndpointHook"/>, which is the extension point a deployment
+		/// that cannot install a root certificate would use, and the reason the product needs no setting of its own for
+		/// this. Process-wide, like every hook on that class, and put back by this fixture's teardown. The cases that
+		/// build their own channel factory set the same thing on it directly, having no need of a hook to reach it.
+		/// </remarks>
+		private static void TurnTheClientsCertificateCheckingOff()
+		{
+			DataphorServiceUtility.ServiceEndpointHook =
+				endpoint =>
+				{
+					// Searched rather than asked for by type: this platform's ServiceEndpoint.EndpointBehaviors is a plain
+					// KeyedCollection, not the KeyedByTypeCollection whose Find<T> the classic client had.
+					ClientCredentials credentials = null;
+					foreach (IEndpointBehavior behavior in endpoint.EndpointBehaviors)
+						if (behavior is ClientCredentials clientCredentials)
+							credentials = clientCredentials;
+
+					Assert.That(credentials, Is.Not.Null, "A channel factory's endpoint carries no ClientCredentials, so a client's certificate checking cannot be reached through the endpoint hook.");
+					credentials.ServiceCertificate.SslCertificateAuthentication = NoCertificateChecking();
+				};
+		}
+
+		/// <summary>Certificate checking off and no revocation look-up; what a self-signed certificate needs of a client.</summary>
+		private static X509ServiceCertificateAuthentication NoCertificateChecking()
+		{
+			return
+				new X509ServiceCertificateAuthentication
+				{
+					CertificateValidationMode = X509CertificateValidationMode.None,
+					RevocationMode = X509RevocationMode.NoCheck
+				};
+		}
+
+		/// <summary>
+		/// Asks the server for its name over a protected connection built here rather than by the product: the product's
+		/// own protected binding, and the server's certificate name as the endpoint identity.
 		/// </summary>
 		/// <param name="serverCertificateName">The name on the server's certificate, or empty for no endpoint identity at all.</param>
 		/// <remarks>
-		/// Certificate checking is off, a self-signed certificate chaining to nothing. That is this test's own client and
-		/// not the product's: the shipped client checks the chain, and nothing here changes that.
+		/// Its own channel because what these two cases are about is the channel. The shipped client's own path is
+		/// TestTheShippedClientConnectsToAnInstanceWithSecureTransport.
 		/// </remarks>
 		private static string ServerNameOverTheWire(int portNumber, string serverCertificateName)
 		{
@@ -364,12 +469,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ChannelFactory<IClientDataphorService> factory = new ChannelFactory<IClientDataphorService>(DataphorServiceUtility.GetBinding(ConnectionSecurityMode.Transport), address);
 			try
 			{
-				factory.Credentials.ServiceCertificate.SslCertificateAuthentication =
-					new X509ServiceCertificateAuthentication
-					{
-						CertificateValidationMode = X509CertificateValidationMode.None,
-						RevocationMode = X509RevocationMode.NoCheck
-					};
+				factory.Credentials.ServiceCertificate.SslCertificateAuthentication = NoCertificateChecking();
 
 				IClientDataphorService channel = factory.CreateChannel();
 				IAsyncResult result = channel.BeginGetServerName(null, null);

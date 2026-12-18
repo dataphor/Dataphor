@@ -21,64 +21,45 @@ namespace Alphora.Dataphor.DAE.Server
 	// RemoteSession    
     public class RemoteSessionImplementation : RemoteSession
     {
+		/// <summary>Opens this process's connection to the server the link names, with the link's own connection settings.</summary>
+		/// <remarks>
+		/// The security settings are the link's and not this process's, and deliberately: a server linked to one
+		/// encrypting server and one unencrypting one is an ordinary arrangement, which a single process-wide answer
+		/// could not express. That is why the tags are on the link.
+		/// </remarks>
+		// NOTE: no coverage script connects a server link over an encrypted connection end to end - that needs a second,
+		// encrypting Dataphor server inside the ServerLink script's batch-by-batch arrangement. What is pinned instead is
+		// the encrypted connection itself (InstanceCertificateTest, through the shipped ClientServer) and the three
+		// values this constructor passes (ServerLinkUserRollbackTest). If a link is ever found failing to connect
+		// encrypted in the field while a direct client connection to the same server succeeds, the gap is an end-to-end
+		// linked-server case and that is where to start.
 		public RemoteSessionImplementation(ServerProcess process, Schema.ServerLink serverLink) : base(process, serverLink)
 		{
-			// Reported before the connection is made, so that a link which then fails to connect has still said what it
-			// was asked for and did not do.
-			ReportUnhonouredSecuritySettings(process, serverLink);
-
 			_nativeCLISession = 
 				new NativeCLISession
 				(
 					serverLink.HostName, 
-					serverLink.InstanceName, 
+					serverLink.InstanceName,
 					serverLink.OverridePortNumber, 
-					// None rather than the link's tags: a client asking for Transport is refused outright, because the
-					// connection this version builds carries no transport security, and breaking a running application to
-					// report a setting that never worked is the wrong trade when the library is a customer artifact the
-					// person running the query cannot edit. So the connection proceeds unsecured and the warning above is
-					// how that is said. Decision D17 in docs/modernization-plan.md.
-					ConnectionSecurityMode.None, 
+					SecurityMode(serverLink.UseSecureConnection),
 					serverLink.OverrideListenerPortNumber, 
-					ConnectionSecurityMode.None, 
-					GetNativeSessionInfo()
+					SecurityMode(serverLink.UseSecureListenerConnection),
+					serverLink.ServerCertificateName,
+					GetNativeSessionInfo(),
+					NativeCLISession.DefaultKeepAliveInterval
 				);
 		}
-		
-		/// <summary>Writes one warning to the server's log when a server link's metadata asks for a secured connection, which this product cannot give it.</summary>
+
+		/// <summary>What a link's secure-connection tag means to the client: an encrypted connection, or an unencrypted one.</summary>
 		/// <remarks>
-		/// The tags <c>UseSecureConnection</c> and <c>UseSecureListenerConnection</c> are read into
-		/// <see cref="Schema.ServerLink"/>'s properties as they always were, so a library that sets one keeps its meaning
-		/// and the catalog and the D4 emitter keep round-tripping it; what no part of the product does is secure the
-		/// connection. Silent when a site has supplied its own client binding, which may well secure the transport.
+		/// None rather than Default for the unencrypted answer, because the link has said so: Default means "nothing was
+		/// said" and both connect in the clear, so this is a statement about the tag rather than about the channel.
 		/// </remarks>
-		// NOTE: one warning per remote session, and a remote session is one per server link per user session, so the
-		// volume is bounded by sessions rather than by statements. Left undeduplicated for simplicity; if a deployment
-		// ever finds it noisy, dedupe on the ServerLink.
-		private static void ReportUnhonouredSecuritySettings(ServerProcess process, Schema.ServerLink serverLink)
+		private static ConnectionSecurityMode SecurityMode(bool useSecureConnection)
 		{
-			if (DataphorServiceUtility.HasCustomBinding || !(serverLink.UseSecureConnection || serverLink.UseSecureListenerConnection))
-				return;
-
-			string tags =
-				serverLink.UseSecureConnection
-					? (serverLink.UseSecureListenerConnection ? "tags UseSecureConnection and UseSecureListenerConnection" : "tag UseSecureConnection")
-					: "tag UseSecureListenerConnection";
-
-			process.ServerSession.Server.LogMessage
-			(
-				LogEntryType.Warning,
-				String.Format
-				(
-					"The server link \"{0}\" carries the metadata {1}, but nothing in this product secures a connection on its own: this link's connection to instance \"{2}\" on host \"{3}\" is not secured. The remedy is to remove what is set from the link, or to secure the transport by supplying a binding through DataphorServiceUtility.BuildBindingCall from this server's own host application start-up code.",
-					serverLink.Name,
-					tags,
-					serverLink.InstanceName,
-					serverLink.HostName
-				)
-			);
+			return useSecureConnection ? ConnectionSecurityMode.Transport : ConnectionSecurityMode.None;
 		}
-		
+
 		/// <summary>Lets the connection go, and finishes doing so even when the far server cannot be told about it.</summary>
 		/// <remarks>
 		/// A remote session is let go by a process tearing itself down and by a server link being dropped or altered.
@@ -89,7 +70,7 @@ namespace Alphora.Dataphor.DAE.Server
 		/// for its idle threshold - five minutes by default - and rolls back its transaction; on a 3.1 server, nothing, so
 		/// a session this process could not end stays there for as long as that server runs. The keep-alive
 		/// NativeCLISession sends until this disposal is what keeps a session this process is still holding out of that
-		/// watcher's way. Reported as a warning in the server log, the way ReportUnhonouredSecuritySettings reports.
+		/// watcher's way. Reported as a warning in the server log.
 		/// </remarks>
 		protected override void Dispose(bool disposing)
 		{

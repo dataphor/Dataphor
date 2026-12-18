@@ -118,6 +118,29 @@ namespace Alphora.Common.WCF
 		private ChannelFactoryWrapper<T> _channelFactoryWrapper;
 		private readonly ChannelHolder<T> _channelHolder;
 
+		/// <summary>What to add to a failure to connect this client's channel, or null to let such a failure arrive as it came.</summary>
+		/// <remarks>
+		/// <para>
+		/// A non-null hint also makes <see cref="GetInterface"/> connect the channel itself, which is the only way a
+		/// failure to connect can be described here at all: WCF otherwise connects inside the first operation called on
+		/// the channel, and the failure then arrives out of that operation, in the derived client.
+		/// </para>
+		/// <para>
+		/// Supplied for a connection that asked to be protected - see DataphorServiceClient&lt;T&gt; - because that is
+		/// the failure nothing in the message explains: a client that asks for a protected channel cannot reach a server
+		/// that is not serving one, and the other way about, and in both directions the failure is a bare communication
+		/// failure with nothing in it to say that the protection was the problem. Null otherwise, so that an unprotected
+		/// connection is made exactly as it was before there was a hint to add.
+		/// </para>
+		/// </remarks>
+		protected virtual string ConnectionFailureHint
+		{
+			get { return null; }
+		}
+
+		/// <summary>Guards the explicit connect below; see <see cref="Connected"/>.</summary>
+		private readonly object _connectSyncHandle = new object();
+
 		/// <summary>
 		/// Returns the channel to be used to invoke service methods.
 		/// </summary>
@@ -128,7 +151,54 @@ namespace Alphora.Common.WCF
 		/// </remarks>
 		protected internal T GetInterface()
 		{
-			return _channelHolder.GetChannel();
+			T channel = _channelHolder.GetChannel();
+			string hint = ConnectionFailureHint;
+			return hint == null ? channel : Connected(channel, hint);
+		}
+
+		/// <summary>Connects a channel that has not been used yet, describing a failure to connect with <paramref name="hint"/>.</summary>
+		/// <remarks>
+		/// <para>
+		/// Called immediately before the operation that would otherwise have connected the channel, so this moves the
+		/// connect no earlier than WCF would have made it and costs the same round trip the first call always paid. Only
+		/// a channel still reporting Created has not been connected; one in any other state has been connected by an
+		/// earlier call, or is finished and will be replaced by the holder on the next call.
+		/// </para>
+		/// <para>
+		/// Under a lock of this client's own, because two threads can hold one of these objects - the shipped client's
+		/// keep-alive calls alongside the application's own - and the second to arrive must wait for the connect rather
+		/// than attempt a second one, which the communication object refuses outright. That is the wait WCF's own
+		/// implicit connect makes a concurrent caller do.
+		/// </para>
+		/// <para>
+		/// The failure is re-raised as a CommunicationException carrying the original: the type every caller of this
+		/// client already handles is the one it arrived as, and the original message is kept in front of the hint so
+		/// that nothing is hidden by explaining it. A TimeoutException is deliberately left alone - what it says is
+		/// already that the server did not answer in time, which the hint would not improve.
+		/// </para>
+		/// </remarks>
+		private T Connected(T channel, string hint)
+		{
+			ICommunicationObject communicationObject = (ICommunicationObject)channel;
+			if (communicationObject.State != CommunicationState.Created)
+				return channel;
+
+			lock (_connectSyncHandle)
+			{
+				if (communicationObject.State == CommunicationState.Created)
+				{
+					try
+					{
+						communicationObject.Open();
+					}
+					catch (CommunicationException exception)
+					{
+						throw new CommunicationException(exception.Message + " " + hint, exception);
+					}
+				}
+			}
+
+			return channel;
 		}
 	}
 }

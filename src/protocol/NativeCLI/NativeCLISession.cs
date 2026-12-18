@@ -16,16 +16,21 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 	{
 		/// <summary>Starts a session on the given instance, pinged every <see cref="DefaultKeepAliveInterval"/> seconds.</summary>
 		public NativeCLISession(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, NativeSessionInfo nativeSessionInfo)
-			: this(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, nativeSessionInfo, DefaultKeepAliveInterval) { }
+			: this(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, String.Empty, nativeSessionInfo, DefaultKeepAliveInterval) { }
 
 		/// <summary>Starts a session on the given instance, pinged every <paramref name="keepAliveIntervalSeconds"/> seconds; 0 for no keep-alive.</summary>
+		public NativeCLISession(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, NativeSessionInfo nativeSessionInfo, int keepAliveIntervalSeconds)
+			: this(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, String.Empty, nativeSessionInfo, keepAliveIntervalSeconds) { }
+
+		/// <summary>Starts a session on the given instance, pinged every <paramref name="keepAliveIntervalSeconds"/> seconds; 0 for no keep-alive.</summary>
+		/// <param name="serverCertificateName">The name on the far server's certificate, or empty where the address dialled is that name.</param>
 		/// <remarks>
 		/// The interval has to stay well under the idle threshold of the server being connected to, so that a session this
 		/// object is holding but not using is not mistaken for an abandoned one. A host embedding this client against a
 		/// server whose threshold is not the default sets its own; 0 turns the keep-alive off altogether, which is what a
 		/// test watching a reclamation needs.
 		/// </remarks>
-		public NativeCLISession(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, NativeSessionInfo nativeSessionInfo, int keepAliveIntervalSeconds)
+		public NativeCLISession(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName, NativeSessionInfo nativeSessionInfo, int keepAliveIntervalSeconds)
 		{
 			// Both bounds matter: the wait is expressed in milliseconds, so an interval above MaximumKeepAliveInterval
 			// would overflow to a negative time-out and leave the session with no keep-alive at all - which is what 0 asks
@@ -34,7 +39,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 				throw new ArgumentOutOfRangeException(nameof(keepAliveIntervalSeconds), keepAliveIntervalSeconds, String.Format("The keep-alive interval must be 0 (no keep-alive) or between 1 and {0} seconds.", MaximumKeepAliveInterval));
 
 			_keepAliveInterval = keepAliveIntervalSeconds;
-			_nativeCLI = new NativeSessionCLIClient(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode);
+			_nativeCLI = new NativeSessionCLIClient(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName);
 			_nativeSessionInfo = nativeSessionInfo;
 			_sessionHandle = _nativeCLI.StartSession(nativeSessionInfo);
 			StartKeepAlive();
@@ -53,7 +58,9 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		public int OverrideListenerPortNumber { get { return _nativeCLI.OverrideListenerPortNumber; } }
 		
 		public ConnectionSecurityMode ListenerSecurityMode { get { return _nativeCLI.ListenerSecurityMode; } }
-		
+
+		public string ServerCertificateName { get { return _nativeCLI.ServerCertificateName; } }
+
 		private NativeSessionInfo _nativeSessionInfo;
 		public NativeSessionInfo NativeSessionInfo { get { return _nativeSessionInfo; } }
 		

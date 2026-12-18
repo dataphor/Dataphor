@@ -491,4 +491,7 @@
   <data name="106228" xml:space="preserve">
     <value>The certificate "{1}" ({2}) in the {3}\{4} certificate store, which instance "{0}" is configured to serve encrypted connections with, is valid from {5} until {6}, and that does not include now. Renew it, or name a certificate that is currently valid.</value>
   </data>
+  <data name="106229" xml:space="preserve">
+    <value>An error occurred attempting to communicate with the server over an encrypted connection. The connection setting {0} is set to "{1}", so this connection had to be encrypted; a server that is not serving an encrypted connection cannot be reached by a client that asks for one. Check that the instance's configuration sets securetransport, and that ServerCertificateName names what the server's certificate says where that is not the address dialled.</value>
+  </data>
 </root>

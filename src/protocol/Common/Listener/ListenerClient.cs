@@ -24,7 +24,13 @@ namespace Alphora.Dataphor.DAE.Listener
 
 		private string _hostName;
 		public string HostName { get { return _hostName; } }
-		
+
+		/// <summary>The listener's own setting, which is what asked for this connection to be protected.</summary>
+		protected override string SecurityModeSettingName
+		{
+			get { return "ListenerSecurityMode"; }
+		}
+
 		public string[] EnumerateInstances()
 		{
 			try

@@ -23,6 +23,10 @@ namespace Alphora.Dataphor.DAE.Client
 	{
 		public ClientServer() { }
 		public ClientServer(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode)
+			: this(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, String.Empty) { }
+
+		/// <param name="serverCertificateName">The name on the far server's certificate, or empty where the address dialled is that name.</param>
+		public ClientServer(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName)
 		{
 			_hostName = hostName;
 			_instanceName = instanceName;
@@ -30,7 +34,8 @@ namespace Alphora.Dataphor.DAE.Client
 			_securityMode = securityMode;
 			_overrideListenerPortNumber = overrideListenerPortNumber;
 			_listenerSecurityMode = listenerSecurityMode;
-			
+			_serverCertificateName = serverCertificateName == null ? String.Empty : serverCertificateName;
+
 			Open();
 		}
 
@@ -119,22 +124,31 @@ namespace Alphora.Dataphor.DAE.Client
 			}
 		}
 		
-		/// <summary>The two security-mode settings as the alias editor labels them, for the message that refuses a mode this version cannot honour.</summary>
+		/// <summary>The connection's own security-mode setting as the alias editor labels it, for the failure below.</summary>
 		/// <remarks>
-		/// An alias is where almost every one of these is set, and the person reading the refusal is the person who has to
-		/// clear it, so the message names the field rather than the property.
+		/// An alias is where almost every one of these is set, and the person reading the failure is the person who has to
+		/// act on it, so the message names the field rather than the property. The listener's own setting is named by
+		/// ListenerClient, which is where a listener connection fails.
 		/// </remarks>
 		private const string SecurityModeSettingName = "SecurityMode (\"Security Mode\" in the alias editor)";
-		private const string ListenerSecurityModeSettingName = "ListenerSecurityMode (the listener's \"Security Mode\" in the alias editor)";
 
-		/// <summary>The name on the far server's certificate, which a secured connection checks the server against.</summary>
+		private string _serverCertificateName = String.Empty;
+		/// <summary>The name on the far server's certificate, which a protected connection checks the server against.</summary>
 		/// <remarks>
-		/// Empty, and nothing sets it: a connection alias and a program using this class gain the setting in
-		/// security-transport-client, which is also where a secured connection stops being refused. Named rather than
-		/// written as an empty literal at the sites that pass it, so that there is one place for that ticket to fill in
-		/// and one place a reader meeting the empty name finds the reason in.
+		/// Empty where the address dialled is itself that name, which is the ordinary case; an empty name produces no
+		/// endpoint identity at all rather than an identity on the empty string. Carried to both the listener connection
+		/// and the instance connection, which is why a connection alias has one of these and not two: the name is a fact
+		/// about the far computer's certificate, and both services on it are served with the same certificate.
 		/// </remarks>
-		private const string ServerCertificateName = "";
+		public string ServerCertificateName
+		{
+			get { return _serverCertificateName; }
+			set
+			{
+				CheckInactive();
+				_serverCertificateName = value == null ? String.Empty : value;
+			}
+		}
 
 		private ChannelFactory<IClientDataphorService> _channelFactory;
 		
@@ -172,17 +186,12 @@ namespace Alphora.Dataphor.DAE.Client
 				}
 				else
 				{
-					// Both checks are made before the listener is contacted below: a connection that asks for protection
-					// this version cannot give must make no unsecured call on its way to being refused.
-					DataphorServiceUtility.CheckSecurityMode(_securityMode, SecurityModeSettingName);
-
 					Uri uri;
 					if (_overridePortNumber == 0)
 					{
-						// The listener's mode is checked only here, on the path that actually uses the listener; refusing
-						// for a setting this connection never consults would be gratuitous.
-						DataphorServiceUtility.CheckSecurityMode(_listenerSecurityMode, ListenerSecurityModeSettingName);
-						uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName, _listenerSecurityMode, ServerCertificateName));
+						// The listener's mode reaches a connection only here, on the path that actually uses the listener;
+						// an alias given an override port does not consult that setting at all.
+						uri = new Uri(ListenerFactory.GetInstanceURI(_hostName, _overrideListenerPortNumber, _instanceName, _listenerSecurityMode, _serverCertificateName));
 					}
 					else
 						uri = new Uri(DataphorServiceUtility.BuildInstanceURI(_hostName, _overridePortNumber, _instanceName));
@@ -194,7 +203,7 @@ namespace Alphora.Dataphor.DAE.Client
 						new ChannelFactory<IClientDataphorService>
 						(
 							DataphorServiceUtility.GetBinding(_securityMode), 
-							new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall(ServerCertificateName))
+							new EndpointAddress(uri, DataphorServiceUtility.BuildEndpointIdentityCall(_serverCertificateName))
 						);
 				}
 
@@ -265,6 +274,29 @@ namespace Alphora.Dataphor.DAE.Client
 			return channelHolder.GetChannel();
 		}
 
+		/// <summary>The error a failed call becomes, saying what a connection that asked to be protected owes the person who asked.</summary>
+		/// <param name="exception">What the channel raised; it is kept as the inner exception either way.</param>
+		/// <remarks>
+		/// <para>
+		/// Measured: a client that asks for a protected channel cannot reach a server that is not serving one, and the
+		/// other way about, and in both directions the failure arrives as a bare communication failure with nothing in it
+		/// to say that the protection was the problem. So a connection that asked for one says so, naming the setting
+		/// that asked.
+		/// </para>
+		/// <para>
+		/// Here rather than at every layer: this class builds its own channel factory and does not go through
+		/// ServiceClient&lt;T&gt;, which is where the same thing is said for every other client the product ships - the
+		/// listener client and the native CLI client. A hint added at both would arrive twice on one failure.
+		/// </para>
+		/// </remarks>
+		private ServerException CommunicationFailure(CommunicationException exception)
+		{
+			if (_securityMode != ConnectionSecurityMode.Transport)
+				return new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, exception);
+
+			return new ServerException(ServerException.Codes.SecuredCommunicationFailure, ErrorSeverity.Environment, exception, SecurityModeSettingName, ConnectionSecurityMode.Transport.ToString());
+		}
+
 		public void ReportCommunicationError()
 		{
 			// NOTE: accepted tradeoff - a communication failure does not reset the channel here, and the caller is left to
@@ -296,7 +328,7 @@ namespace Alphora.Dataphor.DAE.Client
 			catch (CommunicationException ce)
 			{
 				ReportCommunicationError();
-				throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+				throw CommunicationFailure(ce);
 			}
 		}
 
@@ -316,7 +348,7 @@ namespace Alphora.Dataphor.DAE.Client
 			catch (CommunicationException ce)
 			{
 				ReportCommunicationError();
-				throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+				throw CommunicationFailure(ce);
 			}
 		}
 
@@ -342,7 +374,7 @@ namespace Alphora.Dataphor.DAE.Client
 				catch (CommunicationException ce)
 				{
 					ReportCommunicationError();
-					throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+					throw CommunicationFailure(ce);
 				}
 			}
 		}
@@ -364,7 +396,7 @@ namespace Alphora.Dataphor.DAE.Client
 			catch (CommunicationException ce)
 			{
 				ReportCommunicationError();
-				throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+				throw CommunicationFailure(ce);
 			}
 		}
 
@@ -384,7 +416,7 @@ namespace Alphora.Dataphor.DAE.Client
 			catch (CommunicationException ce)
 			{
 				ReportCommunicationError();
-				throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+				throw CommunicationFailure(ce);
 			}
 		}
 
@@ -406,7 +438,7 @@ namespace Alphora.Dataphor.DAE.Client
 				catch (CommunicationException ce)
 				{
 					ReportCommunicationError();
-					throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+					throw CommunicationFailure(ce);
 				}
 			}
 		}
@@ -429,7 +461,7 @@ namespace Alphora.Dataphor.DAE.Client
 				catch (CommunicationException ce)
 				{
 					ReportCommunicationError();
-					throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+					throw CommunicationFailure(ce);
 				}
 			}
 		}
@@ -452,7 +484,7 @@ namespace Alphora.Dataphor.DAE.Client
 				catch (CommunicationException ce)
 				{
 					ReportCommunicationError();
-					throw new ServerException(ServerException.Codes.CommunicationFailure, ErrorSeverity.Environment, ce);
+					throw CommunicationFailure(ce);
 				}
 			}
 		}

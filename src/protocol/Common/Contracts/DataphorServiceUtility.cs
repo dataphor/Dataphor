@@ -165,55 +165,17 @@ namespace Alphora.Dataphor.DAE.Contracts
 
 		/// <summary>False while the binding is the product's own; how a caller tells whether a site has replaced it.</summary>
 		/// <remarks>
-		/// What this is for: <see cref="CheckSecurityMode"/> must not refuse a secured connection at a site whose own
-		/// binding may well secure the transport. It asks about the binding alone, and deliberately: transport security
-		/// lives in a binding element, so <see cref="ServiceEndpointHook"/> on its own - an endpoint behaviour over the
-		/// product's unsecured binding - secures nothing and is not a reason to stay quiet. The host half of the protocol
-		/// carries the same member on DataphorServiceHostHooks, in the hosting assembly.
+		/// What this is for: the product must not judge a channel it did not build. Nothing in the client reads it today -
+		/// a secured connection is built from the product's own binding and the failure to establish one is reported by
+		/// whoever meets it - but a caller that does read it is asking about the binding alone, and deliberately:
+		/// transport security lives in a binding element, so <see cref="ServiceEndpointHook"/> on its own - an endpoint
+		/// behaviour over the product's unsecured binding - secures nothing. The host half of the protocol carries the
+		/// same member on DataphorServiceHostHooks, in the hosting assembly, where it does gate behaviour: an instance
+		/// whose site supplies a binding has its certificate settings left unread.
 		/// </remarks>
 		public static bool HasCustomBinding
 		{
 			get { return !ReferenceEquals(BuildBindingCall, _defaultBuildBindingCall); }
-		}
-
-		/// <summary>Refuses a connection setting that asks for transport security, which nothing in this version reaches.</summary>
-		/// <param name="mode">What a connection setting asked for; only <see cref="ConnectionSecurityMode.Transport"/> is refused.</param>
-		/// <param name="settingName">The setting as the person who set it sees it; the message names it.</param>
-		/// <remarks>
-		/// <para>
-		/// None of the product's secured-connection settings reaches a binding yet. <see cref="DefaultBuildBinding"/> can
-		/// build a secured one, but nothing asks it for one, because this check refuses
-		/// <see cref="ConnectionSecurityMode.Transport"/> at every client surface before a connection is made;
-		/// security-transport-client is the ticket that lifts the refusal and makes that binding reachable. Until then,
-		/// connecting unsecured anyway would defeat exactly what the setting asked for, and on the client the person who set
-		/// it is the person connecting, so the request is refused instead of being ignored. Default and None are not
-		/// refused: both mean an unsecured connection, which is what they get.
-		/// </para>
-		/// <para>
-		/// Nothing is refused once <see cref="HasCustomBinding"/> holds. A site that supplies its own binding owns that
-		/// channel's security - supplying one is the only route there has ever been to a secured Dataphor connection - and
-		/// the product must not second-guess a channel it did not build.
-		/// </para>
-		/// <para>
-		/// NotSupportedException rather than a new error code, following the precedent of the ClientConfigurationName
-		/// refusal in ClientServer.Open: this assembly has no reference to the engine assembly where ServerException lives,
-		/// and this is the same category of failure, a setting this version cannot honour.
-		/// </para>
-		/// </remarks>
-		public static void CheckSecurityMode(ConnectionSecurityMode mode, string settingName)
-		{
-			if ((mode == ConnectionSecurityMode.Transport) && !HasCustomBinding)
-				throw new NotSupportedException
-				(
-					String.Format
-					(
-						"The connection setting {0} is set to \"{1}\", but the connection this version of Dataphor builds carries no transport security, so the request cannot be honoured and no unsecured connection is made in its place. Either set it to \"{2}\" or \"{3}\", both of which connect unsecured, or supply a binding that secures the transport by setting DataphorServiceUtility.BuildBindingCall from the host application's own start-up code before connecting.",
-						settingName,
-						ConnectionSecurityMode.Transport,
-						ConnectionSecurityMode.Default,
-						ConnectionSecurityMode.None
-					)
-				);
 		}
 
 		/// <summary>The product's own binding for one security configuration; the default of <see cref="BuildBindingCall"/>.</summary>
@@ -249,10 +211,15 @@ namespace Alphora.Dataphor.DAE.Contracts
 				#else
 				// One element, between the encoding and the transport, which is where a stream upgrade sits; the host half
 				// adds the matching element on its side.
-				// NOTE: nothing in the product reaches this branch yet. CheckSecurityMode refuses Transport at every client
-				// surface before a connection is built, and security-transport-client is the ticket that lifts that refusal;
-				// until it lands, this binding is reached only by the tests that assert what is in it. It is built here so
-				// that the table's two keys mean something and can be tested - not left half done.
+				// NOTE: accepted tradeoff - there is no Dataphor setting for how hard the client checks the server's
+				// certificate, and there is not meant to be. The client checks it the way every other program on that
+				// computer does, so a site with a certificate authority of its own installs that authority's root
+				// certificate once and every program on the machine, this one included, then trusts what it issued. A
+				// "do not check the certificate" setting would be the first thing a deployment switched on to get past a
+				// self-signed certificate, and it would then stay on, which is the whole protection gone while the alias
+				// still says Transport. A deployment that genuinely needs it can still turn checking off for its own
+				// client through ServiceEndpointHook, which is handed the endpoint a channel factory is built from.
+				// Revisit if a deployment is met that cannot install a root certificate at all.
 				binding = new CustomBinding(messageEncodingElement, new SslStreamSecurityBindingElement(), transportElement);
 				#endif
 			}
@@ -301,10 +268,9 @@ namespace Alphora.Dataphor.DAE.Contracts
 		/// </para>
 		/// <para>
 		/// NOTE: a key's binding is built by the first connection of that key made anywhere in the process, so a hook
-		/// installed after that reaches no channel of that key - and HasCustomBinding reports it as installed, so
-		/// CheckSecurityMode stays quiet too: the connection is unsecured and says nothing. With two keys that is per key,
-		/// so a hook installed after an unsecured connection but before any secured one reaches the secured key only.
-		/// Install the hook from start-up code, as its own documentation says.
+		/// installed after that reaches no channel of that key, while HasCustomBinding reports it as installed. With two
+		/// keys that is per key, so a hook installed after an unsecured connection but before any secured one reaches the
+		/// secured key only. Install the hook from start-up code, as its own documentation says.
 		/// </para>
 		/// </remarks>
 		public static Binding GetBinding(ConnectionSecurityMode mode)

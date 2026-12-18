@@ -25,9 +25,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public ProtocolClient(string hostName, string instanceName, int portNumber) : this(hostName, instanceName, portNumber, LocalServer.DefaultKeepAliveInterval) { }
 
 		/// <param name="keepAliveIntervalSeconds">How often this client pings the server, which a case that cannot wait two minutes for a ping sets for itself.</param>
-		public ProtocolClient(string hostName, string instanceName, int portNumber, int keepAliveIntervalSeconds)
+		public ProtocolClient(string hostName, string instanceName, int portNumber, int keepAliveIntervalSeconds) : this(hostName, instanceName, portNumber, ConnectionSecurityMode.Default, String.Empty, keepAliveIntervalSeconds) { }
+
+		/// <param name="securityMode">What this connection's setting asks for; Transport for an encrypted connection.</param>
+		/// <param name="serverCertificateName">The name on the server's certificate, or empty where the address dialled is that name.</param>
+		public ProtocolClient(string hostName, string instanceName, int portNumber, ConnectionSecurityMode securityMode, string serverCertificateName) : this(hostName, instanceName, portNumber, securityMode, serverCertificateName, LocalServer.DefaultKeepAliveInterval) { }
+
+		/// <param name="securityMode">What this connection's setting asks for; Transport for an encrypted connection.</param>
+		/// <param name="serverCertificateName">The name on the server's certificate, or empty where the address dialled is that name.</param>
+		/// <param name="keepAliveIntervalSeconds">How often this client pings the server, which a case that cannot wait two minutes for a ping sets for itself.</param>
+		public ProtocolClient(string hostName, string instanceName, int portNumber, ConnectionSecurityMode securityMode, string serverCertificateName, int keepAliveIntervalSeconds)
 		{
-			_clientServer = new ClientServer(hostName, instanceName, portNumber, ConnectionSecurityMode.Default, 0, ConnectionSecurityMode.Default);
+			_clientServer = new ClientServer(hostName, instanceName, portNumber, securityMode, 0, ConnectionSecurityMode.Default, serverCertificateName);
 			try
 			{
 				// The third argument is the client's own host name, which the server records against the connection; it is

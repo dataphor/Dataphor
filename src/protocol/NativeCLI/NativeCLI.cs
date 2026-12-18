@@ -21,10 +21,12 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		public NativeCLIClient(string hostName) : this(hostName, DefaultInstanceName, 0, ConnectionSecurityMode.Default, 0, ConnectionSecurityMode.Default) { }
 		public NativeCLIClient(string hostName, string instanceName) : this(hostName, instanceName, 0, ConnectionSecurityMode.Default, 0, ConnectionSecurityMode.Default) { }
 		// securityMode is the connection's, not the listener's: this overload passed it into the listener's slot and left
-		// the connection's at Default. Invisible while no mode was honoured anywhere; visible now as the wrong setting
-		// named in a refusal.
+		// the connection's at Default. Invisible while no mode was honoured anywhere; now it is the difference between a
+		// protected connection and an unprotected one.
 		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode) : this(hostName, instanceName, overridePortNumber, securityMode, 0, ConnectionSecurityMode.Default) { }
-		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : base(new Uri(GetNativeServerURI(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode)), securityMode, ServerCertificateName)
+		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : this(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, String.Empty) { }
+		/// <param name="serverCertificateName">The name on the server's certificate, or empty where the address dialled is that name.</param>
+		public NativeCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName) : base(new Uri(GetNativeServerURI(hostName, instanceName, overridePortNumber, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName)), securityMode, serverCertificateName)
 		{
 			_hostName = hostName;
 			_instanceName = instanceName;
@@ -32,6 +34,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 			_securityMode = securityMode;
 			_overrideListenerPortNumber = overrideListenerPortNumber;
 			_listenerSecurityMode = listenerSecurityMode;
+			_serverCertificateName = serverCertificateName;
 		}
 
 		public NativeCLIClient(string hostName, string instanceName, string endpointConfigurationName) : base(endpointConfigurationName)
@@ -58,35 +61,25 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		private ConnectionSecurityMode _listenerSecurityMode;
 		public ConnectionSecurityMode ListenerSecurityMode { get { return _listenerSecurityMode; } }
 		
-		/// <summary>The name on the far server's certificate, which a secured connection checks the server against.</summary>
-		/// <remarks>
-		/// Empty, and nothing sets it: this client gains the setting in security-transport-client, which is also where a
-		/// secured connection stops being refused. ClientServer carries the same member for the same reason.
-		/// </remarks>
-		private const string ServerCertificateName = "";
+		private string _serverCertificateName = String.Empty;
+		/// <summary>The name on the far server's certificate, which a protected connection checks the server against.</summary>
+		/// <remarks>Empty where the address dialled is itself that name, which is the ordinary case.</remarks>
+		public string ServerCertificateName { get { return _serverCertificateName; } }
 
 		/// <param name="listenerSecurityMode">What the listener connection's setting asked for; reaches a connection only where the listener is used.</param>
 		public static string GetNativeServerURI(string hostName, string instanceName, int overridePortNumber, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode)
 		{
+			return GetNativeServerURI(hostName, instanceName, overridePortNumber, overrideListenerPortNumber, listenerSecurityMode, String.Empty);
+		}
+
+		/// <param name="listenerSecurityMode">What the listener connection's setting asked for; reaches a connection only where the listener is used.</param>
+		/// <param name="serverCertificateName">The name on the listener's certificate, or empty where the host dialled is that name.</param>
+		public static string GetNativeServerURI(string hostName, string instanceName, int overridePortNumber, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName)
+		{
 			if (overridePortNumber > 0)
 				return DataphorServiceUtility.BuildNativeInstanceURI(hostName, overridePortNumber, instanceName);
 			else
-				return ListenerFactory.GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, true, listenerSecurityMode, ServerCertificateName);
-		}
-
-		/// <summary>The same URI as the overload that takes only the listener's security mode, having first refused a mode this version cannot honour.</summary>
-		/// <remarks>
-		/// An overload rather than a check in the constructor body, because the constructor reaches the listener from
-		/// inside its own base-constructor argument - the overload above calls ListenerFactory.GetInstanceURI - which runs
-		/// before any statement in the body. A refusal there would arrive after the discovery call it exists to prevent.
-		/// </remarks>
-		public static string GetNativeServerURI(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode)
-		{
-			DataphorServiceUtility.CheckSecurityMode(securityMode, "SecurityMode");
-			// The listener's mode only where the listener is used, as on the client's own connection path.
-			if (overridePortNumber <= 0)
-				DataphorServiceUtility.CheckSecurityMode(listenerSecurityMode, "ListenerSecurityMode");
-			return GetNativeServerURI(hostName, instanceName, overridePortNumber, overrideListenerPortNumber, listenerSecurityMode);
+				return ListenerFactory.GetInstanceURI(hostName, overrideListenerPortNumber, instanceName, true, listenerSecurityMode, serverCertificateName);
 		}
 	}
 	
@@ -96,7 +89,8 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		public NativeSessionCLIClient(string hostName, string instanceName) : base(hostName, instanceName) { }
 		public NativeSessionCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode) : base(hostName, instanceName, overridePortNumber, securityMode) { }
 		public NativeSessionCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : base(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode) { }
-		
+		public NativeSessionCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName) : base(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName) { }
+
 		public NativeSessionHandle StartSession(NativeSessionInfo sessionInfo)
 		{
 			try
@@ -239,6 +233,7 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		public NativeStatelessCLIClient(string hostName, string instanceName) : base(hostName, instanceName) { }
 		public NativeStatelessCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode) : base(hostName, instanceName, overridePortNumber, securityMode) { }
 		public NativeStatelessCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode) : base(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode) { }
+		public NativeStatelessCLIClient(string hostName, string instanceName, int overridePortNumber, ConnectionSecurityMode securityMode, int overrideListenerPortNumber, ConnectionSecurityMode listenerSecurityMode, string serverCertificateName) : base(hostName, instanceName, overridePortNumber, securityMode, overrideListenerPortNumber, listenerSecurityMode, serverCertificateName) { }
 
 		public NativeResult Execute(NativeSessionInfo sessionInfo, string statement, NativeParam[] paramsValue, NativeExecutionOptions options)
 		{

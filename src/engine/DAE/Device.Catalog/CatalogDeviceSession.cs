@@ -1636,6 +1636,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				_originalUseSecureConnection = serverLink.UseSecureConnection;
 				_originalOverrideListenerPortNumber = serverLink.OverrideListenerPortNumber;
 				_originalUseSecureListenerConnection = serverLink.UseSecureListenerConnection;
+				_originalServerCertificateName = serverLink.ServerCertificateName;
 				_originalUseSessionInfo = serverLink.UseSessionInfo;
 			}
 
@@ -1646,6 +1647,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			private bool _originalUseSecureConnection;
 			private int _originalOverrideListenerPortNumber;
 			private bool _originalUseSecureListenerConnection;
+			private string _originalServerCertificateName;
 			private bool _originalUseSessionInfo;
 
 			/// <remarks>
@@ -1661,6 +1663,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				_serverLink.UseSecureConnection = _originalUseSecureConnection;
 				_serverLink.OverrideListenerPortNumber = _originalOverrideListenerPortNumber;
 				_serverLink.UseSecureListenerConnection = _originalUseSecureListenerConnection;
+				_serverLink.ServerCertificateName = _originalServerCertificateName;
 				_serverLink.UseSessionInfo = _originalUseSessionInfo;
 			}
 		}

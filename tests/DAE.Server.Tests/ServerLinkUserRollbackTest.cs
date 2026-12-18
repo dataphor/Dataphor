@@ -102,6 +102,49 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(Evaluate("ServerLinks[LibraryName() + '.FailedAlterLink'].OverridePortNumber"), Is.EqualTo(1));
 		}
 
+		/// <summary>
+		/// The name on the far server's certificate travels with the link: it is read out of the link's metadata like the
+		/// two secure-connection tags beside it, and a rolled-back <c>alter server</c> puts the old one back in the running
+		/// server as well as in the catalog.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Read from the in-memory link, because <c>System.ServerLinks</c> exposes the host name, the instance name, the
+		/// port and UseSessionInfo and none of the three settings a connection's security is made from - and a column
+		/// added to a catalog table is a compatibility surface this ticket has no business changing.
+		/// </para>
+		/// <para>
+		/// The rollback half is what makes this worth a case rather than a reading: the settings are recorded separately
+		/// from the metadata they were computed from (CatalogDeviceSession.ApplyServerLinkMetaDataInstruction), so a
+		/// setting left out of that record would leave a rolled-back server connecting with a certificate name its own
+		/// catalog does not hold - and nothing else in the suite would notice.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void TestTheServerCertificateNameIsReadAndRolledBack()
+		{
+			ExecuteScript("create server CertificateNameLink tags { HostName = \"localhost\", InstanceName = \"Nowhere\", OverridePortNumber = \"1\", UseSecureConnection = \"true\", ServerCertificateName = \"first.example.com\" };");
+
+			Assert.That(Link("CertificateNameLink").UseSecureConnection, Is.True, "The secure-connection tag did not reach the link.");
+			Assert.That(Link("CertificateNameLink").ServerCertificateName, Is.EqualTo("first.example.com"), "The certificate-name tag did not reach the link.");
+
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript("alter server CertificateNameLink alter tags { alter ServerCertificateName = \"second.example.com\" };");
+			Assert.That(Link("CertificateNameLink").ServerCertificateName, Is.EqualTo("second.example.com"), "An altered certificate name did not reach the link.");
+			Process.RollbackTransaction();
+
+			Assert.That(Link("CertificateNameLink").ServerCertificateName, Is.EqualTo("first.example.com"), "A rolled-back alter left the running server with the certificate name its catalog no longer holds.");
+		}
+
+		/// <summary>A link with no certificate name at all reads as empty, which is what every library written before this release says.</summary>
+		[Test]
+		public void TestALinkWithNoCertificateNameReadsAsEmpty()
+		{
+			ExecuteScript("create server NoCertificateNameLink tags { HostName = \"localhost\", InstanceName = \"Nowhere\", OverridePortNumber = \"1\" };");
+
+			Assert.That(Link("NoCertificateNameLink").ServerCertificateName, Is.Empty);
+		}
+
 		/// <summary>A rollback undoes the changes of its own level only: the outer level's change is still there afterwards.</summary>
 		[Test]
 		public void TestNestedRollbackKeepsTheOuterChange()
@@ -151,11 +194,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </remarks>
 		private string LinkPassword(string linkName, string userID)
 		{
+			return Instance.Server.SecretProtector.Unseal(Link(linkName).Users[userID].ServerLinkPassword);
+		}
+
+		/// <summary>The running server's own link object, which is what a connection is made from.</summary>
+		private Schema.ServerLink Link(string linkName)
+		{
 			Schema.ServerLink link = null;
 			foreach (Schema.Object objectValue in Instance.Server.Catalog)
 				if ((objectValue is Schema.ServerLink) && Schema.Object.Unqualify(objectValue.Name) == linkName)
 					link = (Schema.ServerLink)objectValue;
-			return Instance.Server.SecretProtector.Unseal(link.Users[userID].ServerLinkPassword);
+			Assert.That(link, Is.Not.Null, "No server link named " + linkName + " is in the running server's catalog.");
+			return link;
 		}
 
 		private object Evaluate(string expression)

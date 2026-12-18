@@ -77,21 +77,45 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _useSecureListenerConnection = value; }
 		}
 		
+		private string _serverCertificateName = String.Empty;
+		/// <summary>The name on the far server's certificate, which an encrypted connection checks that server against.</summary>
+		/// <remarks>
+		/// Empty where the host name is itself that name, which is the ordinary case. One value for both connections this
+		/// link makes, the instance's and the listener's: the name is a fact about the far computer's certificate, and
+		/// both services on it are served with the same one.
+		/// </remarks>
+		public string ServerCertificateName
+		{
+			get { return _serverCertificateName; }
+			set { _serverCertificateName = value == null ? String.Empty : value; }
+		}
+
 		private bool _useSessionInfo = true;
 		public bool UseSessionInfo
 		{
 			get { return _useSessionInfo; }
 			set { _useSessionInfo = value; }
 		}
-		
+
+		/// <summary>Puts every connection setting back to what a link with no metadata at all means.</summary>
+		/// <remarks>
+		/// Called before <see cref="ApplyMetaData"/>, which is the only thing that sets these, so that a link whose
+		/// metadata has been taken away is left meaning nothing rather than meaning what it used to. The three settings
+		/// that reach a connection's security were missing from this list until security-transport-client, which is when
+		/// the first of them began to reach a connection at all.
+		/// </remarks>
 		public void ResetServerLink()
 		{
 			_hostName = String.Empty;
 			_instanceName = String.Empty;
 			_overridePortNumber = 0;
+			_useSecureConnection = false;
+			_overrideListenerPortNumber = 0;
+			_useSecureListenerConnection = false;
+			_serverCertificateName = String.Empty;
 			_useSessionInfo = true;
 		}
-		
+
 		public void ApplyMetaData()
 		{
 			if (MetaData != null)
@@ -102,6 +126,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				_useSecureConnection = Convert.ToBoolean(MetaData.Tags.GetTagValue("UseSecureConnection", "false"));
 				_overrideListenerPortNumber = Convert.ToInt32(MetaData.Tags.GetTagValue("OverrideListenerPortNumber", "0"));
 				_useSecureListenerConnection = Convert.ToBoolean(MetaData.Tags.GetTagValue("UseSecureListenerConnection", "false"));
+				_serverCertificateName = MetaData.Tags.GetTagValue("ServerCertificateName", String.Empty);
 				_useSessionInfo = Convert.ToBoolean(MetaData.Tags.GetTagValue("UseSessionInfo", "true"));
 			}
 		}

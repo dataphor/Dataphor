@@ -399,6 +399,15 @@ namespace Alphora.Dataphor.DAE.Server
 
 			/// <summary>Error code 106228: "The certificate ... is valid from {4} until {5}, which does not include now ..."</summary>
 			ServerCertificateNotCurrentlyValid = 106228,
+
+			/// <summary>Error code 106229: "An error occurred attempting to communicate with the server over a protected connection ... the setting {0} is set to "{1}" ..."</summary>
+			/// <remarks>
+			/// CommunicationFailure's message with what a protected connection owes the person who asked for one. A client
+			/// that asks for a protected channel cannot reach a server that is not serving one, and the failure arrives
+			/// with nothing in it to say that the protection was the problem; raised by ClientServer, which is where the
+			/// product's main client builds its own channel.
+			/// </remarks>
+			SecuredCommunicationFailure = 106229,
 		}
 		
 		// Resource manager for this exception class

@@ -47,7 +47,7 @@ namespace Alphora.Dataphor.UI.Tests
 		{
 			// The content panel of a form nothing ever shows. EditAliasForm's constructor shrinks ClientSize to hide the
 			// session-information grid, and the panel, docked Fill, is only re-docked by the first layout of a visible
-			// form - so here it keeps the 325x671 it was built with inside a 325x549 client area. An artefact of this
+			// form - so here it keeps the 325x699 it was built with inside a 325x577 client area. An artefact of this
 			// pass rather than a defect: shown, the panel docks to the client area at every resolution.
 			"EditAliasForm.FContentPanel"
 		};

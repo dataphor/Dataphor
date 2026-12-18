@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.ServiceModel;
 using System.Text;
 
 using NUnit.Framework;
@@ -425,6 +426,63 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(error, Is.Not.InstanceOf<NullReferenceException>(), "A closed client dereferenced the channel field it had cleared.");
 			Assert.That(error, Is.InstanceOf<ServerException>(), "Actual: " + error.GetType().FullName + ": " + error.Message);
 			Assert.That(((ServerException)error).Code, Is.EqualTo((int)ServerException.Codes.ServerInactive));
+		}
+
+		/// <summary>
+		/// A client that asks for an encrypted connection to an instance serving unencrypted ones cannot reach it, and is
+		/// told why: measured, the channel's own failure is a bare communication failure with nothing in it to say that the
+		/// encryption was the problem, which leaves an operator looking at the network instead of at the two settings.
+		/// </summary>
+		/// <remarks>
+		/// This fixture's instance serves unencrypted connections - every other case here depends on that - so it is
+		/// exactly the server such a client meets. The underlying failure has to stay reachable: a diagnosis that needs
+		/// the socket error is made down the inner-exception chain, and replacing it with an explanation would lose it.
+		/// </remarks>
+		[Test]
+		public void TestAnEncryptedClientAgainstAnUnencryptedInstanceSaysWhy()
+		{
+			Exception error =
+				Assert.Catch
+				(
+					() => { using (new ProtocolClient(HostedInstance.LoopbackAddress, InstanceName, _host.PortNumber, ConnectionSecurityMode.Transport, String.Empty)) { } },
+					"A client asking for an encrypted connection reached an instance that serves unencrypted ones."
+				);
+
+			Assert.That(error, Is.InstanceOf<ServerException>(), "Actual: " + error.GetType().FullName + ": " + error.Message);
+			Assert.That(((ServerException)error).Code, Is.EqualTo((int)ServerException.Codes.SecuredCommunicationFailure), "Actual: " + error.Message);
+			Assert.That(error.Message, Does.Contain("SecurityMode"), "The failure does not name the setting that asked for an encrypted connection. Actual: " + error.Message);
+			Assert.That(error.Message, Does.Contain("securetransport"), "The failure does not name the instance setting that would serve one. Actual: " + error.Message);
+			Assert.That(error.InnerException, Is.InstanceOf<CommunicationException>(), "The underlying communication failure is no longer reachable. Actual: " + (error.InnerException == null ? "none" : error.InnerException.GetType().FullName));
+		}
+
+		/// <summary>
+		/// The same explanation from the other of the two places a client is built: the native CLI client and the listener
+		/// client go through <c>ServiceClient&lt;T&gt;</c> rather than building their own channel, so the hint is added
+		/// there - and a channel asked to be encrypted is connected there too, which is the only point at which a failure
+		/// to connect can be caught at all.
+		/// </summary>
+		/// <remarks>
+		/// The failure stays a <c>CommunicationException</c>, which is what every caller of these clients already handles,
+		/// with the channel's own message in front of the explanation and the original beneath it.
+		/// </remarks>
+		[Test]
+		public void TestAnEncryptedNativeClientAgainstAnUnencryptedInstanceSaysWhy()
+		{
+			Exception error =
+				Assert.Catch
+				(
+					() =>
+					{
+						using (NativeSessionCLIClient client = new NativeSessionCLIClient(HostedInstance.LoopbackAddress, InstanceName, _host.PortNumber, ConnectionSecurityMode.Transport))
+							client.StartSession(new NativeSessionInfo());
+					},
+					"A native CLI client asking for an encrypted connection reached an instance that serves unencrypted ones."
+				);
+
+			Assert.That(error, Is.InstanceOf<CommunicationException>(), "Actual: " + error.GetType().FullName + ": " + error.Message);
+			Assert.That(error.Message, Does.Contain("SecurityMode"), "The failure does not name the setting that asked for an encrypted connection. Actual: " + error.Message);
+			Assert.That(error.Message, Does.Contain("securetransport"), "The failure does not name the instance setting that would serve one. Actual: " + error.Message);
+			Assert.That(error.InnerException, Is.InstanceOf<CommunicationException>(), "The underlying communication failure is no longer reachable. Actual: " + (error.InnerException == null ? "none" : error.InnerException.GetType().FullName));
 		}
 
 		/// <summary>

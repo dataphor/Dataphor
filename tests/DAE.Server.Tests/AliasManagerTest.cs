@@ -126,5 +126,54 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				TestEnvironment.TryDeleteDirectory(directory);
 			}
 		}
+
+		/// <summary>
+		/// A setting left at its default is not written into the alias file, and one that is set is: which is what keeps
+		/// an alias file written by this release readable by an earlier one unless the new setting is actually used, and
+		/// keeps an existing alias file from changing shape when a client merely saves it.
+		/// </summary>
+		/// <remarks>
+		/// <c>ServerCertificateName</c> is the subject because it is the newest of these settings and the first whose
+		/// absence from an older release's file has to mean something (an empty name, so no server-name check of its own).
+		/// Nothing a type or the compiler enforces decides this - it is BOP reading the <c>[DefaultValue]</c> attribute -
+		/// and the file is a compatibility surface, so it is asserted against the file's own text.
+		/// </remarks>
+		[Test]
+		public void ACertificateNameIsWrittenToTheAliasFileOnlyWhenItIsSet()
+		{
+			string directory = TestEnvironment.NewDirectory(nameof(ACertificateNameIsWrittenToTheAliasFileOnlyWhenItIsSet));
+			try
+			{
+				Environment.SetEnvironmentVariable(AliasManager.AliasDirectoryVariableName, null);
+				AliasManager.AliasDirectory = directory;
+				// Saving needs a list loaded first, which an empty folder supplies as an empty one.
+				AliasManager.Load();
+
+				ConnectionAlias alias = new ConnectionAlias();
+				alias.Name = AliasName;
+				alias.InstanceName = "AliasManagerTestInstance";
+				alias.HostName = "127.0.0.1";
+				alias.OverridePortNumber = 65000;
+
+				AliasConfiguration configuration = new AliasConfiguration();
+				configuration.Aliases.Add(alias);
+				configuration.DefaultAliasName = AliasName;
+
+				AliasManager.SaveConfiguration(configuration);
+				string file = Path.Combine(directory, AliasManager.AliasConfigurationFileName);
+				Assert.That(File.ReadAllText(file), Does.Not.Contain("servercertificatename"), "An alias with no certificate name wrote the setting anyway, so every existing alias file changes shape on its next save.");
+
+				alias.ServerCertificateName = "certificate.example.com";
+				AliasManager.SaveConfiguration(configuration);
+				Assert.That(File.ReadAllText(file), Does.Contain("certificate.example.com"), "An alias with a certificate name did not write it, so the setting would not survive a save.");
+
+				AliasManager.Load();
+				Assert.That(((ConnectionAlias)AliasManager.Aliases.GetAlias(AliasName)).ServerCertificateName, Is.EqualTo("certificate.example.com"), "The certificate name did not come back out of the file.");
+			}
+			finally
+			{
+				TestEnvironment.TryDeleteDirectory(directory);
+			}
+		}
 	}
 }

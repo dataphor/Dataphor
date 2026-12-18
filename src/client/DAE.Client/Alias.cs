@@ -210,6 +210,26 @@ namespace Alphora.Dataphor.DAE.Client
 			set { _listenerSecurityMode = value; }
 		}
 		
+		private string _serverCertificateName = String.Empty;
+		/// <summary>
+		/// The name on the server's certificate, which a connection with transport security checks the server against.
+		/// </summary>
+		/// <remarks>
+		/// Leave this empty where the host name above is itself the name on the server's certificate, which is the
+		/// ordinary case. Set it where the two differ - a server dialled by address, or by a name other than the one its
+		/// certificate carries - because a connection with transport security checks that name on every connection, and
+		/// fails without it. One setting for both connections an alias makes, the instance's and the listener's: the
+		/// name is a fact about the far computer's certificate, and both services on it are served with the same one.
+		/// Ignored where neither security mode is Transport, nothing being checked on an unencrypted connection.
+		/// </remarks>
+		[DefaultValue("")]
+		[Description("The name on the server's certificate, where that is not the host name given above. Only used by a connection whose security mode is Transport.")]
+		public string ServerCertificateName
+		{
+			get { return _serverCertificateName; }
+			set { _serverCertificateName = value == null ? String.Empty : value; }
+		}
+
 		private bool _clientSideLoggingEnabled;
 		/// <summary> Whether or not to perform client-side logging. </summary>
 		/// <remarks>
