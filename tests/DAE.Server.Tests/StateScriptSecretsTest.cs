@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 using Alphora.Dataphor.DAE.Runtime;
 using Alphora.Dataphor.DAE.Schema;
+using Alphora.Dataphor.TestFixtures;
 
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
@@ -227,7 +228,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The catalog store file of this instance, which a rebuild in place deletes.</summary>
 		private static string CatalogFile(TestServerInstance instance)
 		{
-			return Path.Combine(instance.Directory, TestServerInstance.InstanceFolderName, Server.DefaultCatalogDirectory, "DAECatalog");
+			return Path.Combine(instance.Directory, TestServerInstance.InstanceFolderName, Server.DefaultCatalogDirectory, TestInstanceLayout.CatalogStoreFileName);
 		}
 	}
 }

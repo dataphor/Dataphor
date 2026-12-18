@@ -51,12 +51,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>The device-user password the export cases write and then look for, in one form or the other.</summary>
 		private const string DeviceUserPassword = "export-device-secret";
 
-		/// <summary>What a sealed secret's stored form starts with, spelled here so that the Cli assembly's tests need no engine type.</summary>
+		/// <summary>What a sealed secret's stored form starts with, which is how the default export's device-user statement is recognized.</summary>
 		/// <remarks>
-		/// Schema.SecurityUtility.SealedSecretPrefix is the definition; this fixture is about what reaches a file through the
-		/// command line, so it asks about the text rather than importing the engine's constant.
+		/// The engine's own constant rather than the six characters spelled again: this fixture asks whether the value in the file
+		/// is <em>a sealed secret</em>, not what that form is - which is <c>InstanceSecretKeyTest</c>'s - so a later change to the
+		/// form must not fail a case about the command line.
 		/// </remarks>
-		private const string SealedSecretPrefix = "$D4S1$";
+		private const string SealedSecretPrefix = Schema.SecurityUtility.SealedSecretPrefix;
 
 		/// <summary>This run's own instance list, which the commands read in place of the machine's.</summary>
 		private string _instanceListDirectory;

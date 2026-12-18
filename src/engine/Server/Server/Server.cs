@@ -747,6 +747,11 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 
 		/// <summary>Returns a script to recreate the server state, each secret in the form the catalog holds.</summary>
+		/// <remarks>
+		/// Nothing in this repository calls this overload any more - the operator node calls the two-argument one - and it is kept
+		/// because <see cref="Server"/> is a public type a custom extension reaches: removing it would break such a caller's
+		/// compilation for nothing. Not a default argument instead, which would be the same break at the binary level.
+		/// </remarks>
 		public string ScriptServerState(ServerProcess process)
 		{
 			return ScriptServerState(process, false);
@@ -767,7 +772,9 @@ namespace Alphora.Dataphor.DAE.Server
 		/// imply otherwise: an account's password is a hash, which cannot be put in the clear and does not need to be, having no
 		/// instance-specific input and so replaying anywhere; a device's own password is a class-definition attribute, which
 		/// SaveDeviceSettings emits verbatim in both forms of the script. A server link user's is in neither form - a link's users
-		/// are emitted into the link's own create statement, which ScriptCatalog writes, and moving them here is filed as
+		/// are emitted into the link's own create statement, which goes out with the library the link belongs to
+		/// (ScriptLibrary, not ScriptCatalog: a link created by an ordinary script belongs to General, and ScriptCatalog emits the
+		/// library loads and the objects of no library - measured 2026-12-17), and moving them here is filed as
 		/// debt-a-catalog-script-carries-a-server-links-credentials.
 		/// </para>
 		/// <para>

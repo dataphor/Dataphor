@@ -374,4 +374,4 @@ docs/migration-notes/d4-language/comparing-and-ordering-values.md	a03a148fb762	A
 docs/migration-notes/d4-language.md	03f6b9da95e5	An account's own login password is stored as
 docs/migration-notes/extensions-engine.md	1129cf9da6e6	`Alphora.Dataphor.DAE.Schema.SecurityUtility` gains `HashPassword(string)`, which returns the stored form
 docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Schema.SecurityUtility's EncryptPassword and DecryptPassword are the session
-docs/migration-notes/catalog-and-libraries.md	071f41565666	What a catalog rebuild script carries for each of
+docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
