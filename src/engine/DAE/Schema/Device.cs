@@ -1885,8 +1885,8 @@ namespace Alphora.Dataphor.DAE.Schema
 		}
 		
 		/// <summary>
-		/// Called by the server process once a rollback has undone the catalog's changes as well, on each device session it
-		/// rolled back the level on. Does nothing unless a device overrides it.
+		/// Called by the server process once a rollback has undone the catalog's changes as well, on each device session other
+		/// than the catalog device session that it rolled back the level on. Does nothing unless a device overrides it.
 		/// </summary>
 		/// <remarks>
 		/// For a device that keeps state derived from a table's definition. The process rolls back every other device session
