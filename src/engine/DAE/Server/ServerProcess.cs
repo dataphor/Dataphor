@@ -1914,6 +1914,7 @@ namespace Alphora.Dataphor.DAE.Server
 					}
 					
 					Schema.DeviceSession catalogDeviceSession = null;
+					List<Schema.DeviceSession> rolledBackDeviceSessions = new List<Schema.DeviceSession>();
 					foreach (Schema.DeviceSession deviceSession in DeviceSessions)
 					{
 						try
@@ -1922,7 +1923,12 @@ namespace Alphora.Dataphor.DAE.Server
 								catalogDeviceSession = deviceSession;
 							else
 								if (HoldsEndingLevel(deviceSession))
+								{
+									// Before the call, so that a session whose rollback fails is still told the definition has
+									// been put back: the catalog undo below happens whatever this one did.
+									rolledBackDeviceSessions.Add(deviceSession);
 									deviceSession.RollbackTransaction();
+								}
 						}
 						catch (Exception E)
 						{
@@ -1946,7 +1952,24 @@ namespace Alphora.Dataphor.DAE.Server
 						exception = E;
 						this.ServerSession.Server.LogError(E);
 					}
-					
+
+					// Only now is the definition of everything the level altered back as it was, so this is where a device
+					// that derives state from it brings that state back into step (see Schema.DeviceSession.AfterCatalogRollback).
+					// Called whether or not the catalog device session held the level: a device that finds its state already
+					// matching the definition has nothing to do.
+					foreach (Schema.DeviceSession deviceSession in rolledBackDeviceSessions)
+					{
+						try
+						{
+							deviceSession.AfterCatalogRollback();
+						}
+						catch (Exception E)
+						{
+							exception = E;
+							this.ServerSession.Server.LogError(E);
+						}
+					}
+
 					if (exception != null)
 						throw exception;
 				}

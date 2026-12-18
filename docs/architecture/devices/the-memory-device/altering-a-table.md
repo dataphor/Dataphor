@@ -1,0 +1,22 @@
+# Altering a table on the memory device
+
+What an `alter table` does to the trees a table on the in-memory device keeps, and how the table is brought back into step when the alteration is rolled back. Part of the [Dataphor architecture](../../../architecture.md); what the trees are, and how the orders they serve are derived from the table variable, are on the parent page, [the-memory-device.md](../the-memory-device.md).
+
+## Bringing the trees into step
+
+The trees themselves are built when the table is first touched, from the list as it then stands, so an `alter table` that adds or drops a key or an order would leave them a derivation behind. The alteration therefore derives the list again and brings the table back into step with it, keeping its rows (`NativeTable.Reconcile`): a tree is built and filled from the rows the table already holds for an order it has gained, one whose order is no longer derived is dropped, and where the clustering order itself moved - the `DAE.IsClustered` tag put on a different key or order - every tree is rebuilt, because the clustered tree's key and the row type of its data both change with it. Either way new trees are filled before old ones go, so a refused row leaves the trees as they were (K65). An alteration that leaves the derived orders as they were does nothing to the trees (K59).
+
+The device is asked from the `AlterTableNode` arm of `MemoryDeviceSession.InternalExecute`, once per group of alterations the statement makes, and asks for the reconciliation each time; only the last call comes after the catalog holds both the dropped and the created keys and orders, and the earlier ones find the trees already match.
+
+## Rolling an alteration back
+
+Rolling an alteration back restores the table variable and nothing else: the catalog device session undoes each key and order the alteration attached or detached, and the memory device takes no part in that undo. So the device records each table an `alter table` reached while a transaction was open, and reconciles it again once the rollback is over (K66).
+
+When it does so matters. `ServerProcess.InternalRollbackTransaction` rolls back every device session except the catalog's first and the catalog device session last, and a memory table's rows are put back by the first of those: the engine's undo log replays the transaction's inserts, updates and deletes in reverse while the definition is still the altered one, against trees that match it. Reconciling during that rollback would be too early, and reconciling before the rows are undone would replay the log against trees that no longer match the definition the rows were written under. So the process calls `Schema.DeviceSession.AfterCatalogRollback` on each device session it rolled back, after the catalog's rollback, and the memory device reconciles its recorded tables there. By then the rows are the ones the table held under the restored definition before the transaction began, so no row is refused - unless another transaction wrote to the table in the meantime, which this device does not prevent.
+
+The record belongs to the device session. It is kept across a nested commit and a nested rollback, because the outer level can still be rolled back, and a table whose trees already match its definition is left alone, so one altered only at a level still open is checked and not touched. It is emptied by the rollback that ends the outermost level, and at the next outermost begin rather than at a commit, because a device whose commit does more after the memory device's - `SimpleDevice` saves its tables there - can still fail and be rolled back. An alteration the device refused is recorded too, before its reconciliation is attempted, so rolling it back is covered and finds nothing to do.
+
+Two cases are not covered:
+
+- **Another session's or process's copy.** A table variable tagged `Storage.Scope` `Session` or `Process` has one table per session or per process. The alteration reconciles only the copy of the session or process that ran it, and so does the rollback.
+- **A refused alteration that is committed.** Where the device refuses an alteration, the error is caught and the transaction then commits, the catalog keeps the altered definition while the trees stay as they were. Nothing is rolled back, so nothing reconciles; whether a refused `alter table` should undo its own catalog changes is an open question (K65).

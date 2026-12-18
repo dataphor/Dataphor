@@ -389,3 +389,4 @@ docs/migration-notes/d4-language/tables-in-memory.md	2cb0cf7df8df	An `update` th
 docs/migration-notes/d4-language/tables-in-memory.md	1c5410f92ffb	An `update` of a table on the in-memory
 docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` that a table on the
 docs/migration-notes/d4-language/tables-in-memory.md	39ab6c2379b1	An `alter table` that a table on
+docs/migration-notes/d4-language/tables-in-memory.md	89b49fdd2abd	Rolling back an `alter table` on a table

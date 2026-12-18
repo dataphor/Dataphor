@@ -637,3 +637,101 @@ if (Y from TestAlterRowValuedColumn[3].R) <> 'thirty' then
 	raise Error('Rebuilding a table in memory did not keep the value of a row-valued column.');
 
 drop table TestAlterRowValuedColumn;
+
+// The blocks below are the reproduction of bug-rolling-back-an-alteration-leaves-a-memory-table-unreadable. The alteration
+// brings the trees into step with the table variable, as above, but rolling it back restored only the variable: the catalog
+// undid each key and order the alteration attached or detached, and nothing told the device, so the table went on keeping
+// the trees the alteration had left while its variable again offered an order none of them could be read in. Every read
+// and every insert then failed with "keeps no access path that can be read in order", until it was altered again or dropped.
+// The device now derives the trees again once the catalog's own undo has run - not before it, because the undo of the rows
+// still has to be read against the altered trees the rows were written under.
+//
+// Each alteration is inside a transaction of its own, nested in the one the statement runs in, which is how an application
+// rolls one back and keeps going.
+
+// A key dropped and the drop rolled back. The key was the one the rows are kept by, so the table it left kept them by the
+// other key, and the restored variable named the first again.
+create table TestAlterDropKeyRolledBack in System.Temp { A : Byte, B : Byte, key { A }, key { B } };
+
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestAlterDropKeyRolledBack;
+
+begin
+	BeginTransaction();
+	alter table TestAlterDropKeyRolledBack { drop key { A } };
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterDropKeyRolledBack', 2);
+CheckCount('TestAlterDropKeyRolledBack where A = 2', 1);
+insert table { row { 3 A, 3 B } } into TestAlterDropKeyRolledBack;
+CheckCount('TestAlterDropKeyRolledBack', 3);
+CheckSupported('System.Temp', 'select TestAlterDropKeyRolledBack order by { A }');
+TestSearchable('TestAlterDropKeyRolledBack order by { A }', 'TestAlterDropKeyRolledBack browse by { A }');
+CheckSupported('System.Temp', 'select TestAlterDropKeyRolledBack order by { B }');
+TestSearchable('TestAlterDropKeyRolledBack order by { B }', 'TestAlterDropKeyRolledBack browse by { B }');
+
+drop table TestAlterDropKeyRolledBack;
+
+// A declared order dropped and the drop rolled back. The rows are kept by the key, so the table could still be counted,
+// and only a read in the restored order failed.
+create table TestAlterDropOrderRolledBack in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+
+insert table { row { 1 A, 2 B }, row { 2 A, 1 B } } into TestAlterDropOrderRolledBack;
+
+begin
+	BeginTransaction();
+	alter table TestAlterDropOrderRolledBack { drop order { B } };
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterDropOrderRolledBack', 2);
+CheckSupported('System.Temp', 'select TestAlterDropOrderRolledBack order by { B }');
+TestSearchable('TestAlterDropOrderRolledBack order by { B }', 'TestAlterDropOrderRolledBack browse by { B }');
+insert table { row { 3 A, 0 B } } into TestAlterDropOrderRolledBack;
+TestSearchable('TestAlterDropOrderRolledBack order by { B }', 'TestAlterDropOrderRolledBack browse by { B }');
+
+drop table TestAlterDropOrderRolledBack;
+
+// The same drop with rows changed after it in the same transaction. Undoing those changes is the work the device's undo of
+// the rows does, and it does it against the trees the alteration left, before the catalog has put the order back - which is
+// why the trees can only be derived again after both. The rows have to come back as they were, as well as the order.
+create table TestAlterRolledBackWithRows in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+
+insert table { row { 1 A, 2 B }, row { 2 A, 1 B } } into TestAlterRolledBackWithRows;
+
+begin
+	BeginTransaction();
+	alter table TestAlterRolledBackWithRows { drop order { B } };
+	insert table { row { 3 A, 0 B } } into TestAlterRolledBackWithRows;
+	delete TestAlterRolledBackWithRows where A = 1;
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterRolledBackWithRows', 2);
+CheckCount('TestAlterRolledBackWithRows where A = 1', 1);
+CheckCount('TestAlterRolledBackWithRows where A = 3', 0);
+CheckSupported('System.Temp', 'select TestAlterRolledBackWithRows order by { B }');
+TestSearchable('TestAlterRolledBackWithRows order by { B }', 'TestAlterRolledBackWithRows browse by { B }');
+
+drop table TestAlterRolledBackWithRows;
+
+// An alteration refused after the device had done its part: the constraint it creates is checked once every key and order
+// has been dropped and created, and the rows break it. The refusal is caught and the transaction rolled back, as an
+// application recovering from it would, and the table was left as unreadable as by the rolled-back drop above.
+create table TestAlterRefusedRolledBack in System.Temp { A : Byte, B : Byte, C : Byte, key { A }, key { B } };
+
+insert table { row { 1 A, 1 B, 1 C }, row { 2 A, 2 B, 1 C } } into TestAlterRefusedRolledBack;
+
+begin
+	BeginTransaction();
+	CheckErrorCode('alter table TestAlterRefusedRolledBack { drop key { A }, create constraint Never A > 100 };', 104164);
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterRefusedRolledBack', 2);
+CheckCount('TestAlterRefusedRolledBack where A = 2', 1);
+insert table { row { 3 A, 3 B, 1 C } } into TestAlterRefusedRolledBack;
+CheckSupported('System.Temp', 'select TestAlterRefusedRolledBack order by { A }');
+TestSearchable('TestAlterRefusedRolledBack order by { A }', 'TestAlterRefusedRolledBack browse by { A }');
+
+drop table TestAlterRefusedRolledBack;

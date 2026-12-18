@@ -133,6 +133,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
     - [The memory device](architecture/devices/the-memory-device.md): how a table in memory is stored, which orders it can be read in, and what a plan may claim about the sequence a scan gives.
+      - [Altering a table on the memory device](architecture/devices/the-memory-device/altering-a-table.md): what an `alter table` does to the trees a table keeps, and how a rolled-back one is brought back into step.
     - [The PostgreSQL device](architecture/devices/postgresql-device.md): what is proved about that one device, what is not, and how it represents a D4 value.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
     - [How big an element on a form is](architecture/frontend/layout.md): what an element asks for, what the container gives it, and what its control spends on its own frame.

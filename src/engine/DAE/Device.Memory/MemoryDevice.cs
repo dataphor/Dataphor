@@ -392,6 +392,12 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		// debt-memory-device-transaction-isolation; revisit when that ticket is taken up.
 		protected override void InternalBeginTransaction(IsolationLevel isolationLevel)
 		{
+			// At the outermost begin rather than at the outermost commit, because a device whose commit does more after this
+			// class's - SimpleDevice saves its tables - can still fail there, and the rollback that follows needs the record.
+			// What an earlier transaction left here was committed, or reconciled by the rollback that ended it.
+			if (Transactions.Count == 1)
+				_alteredTableVars = null;
+
 			#if USEMEMORYDEVICETRANSACTIONS
 			FTransactions.BeginTransaction(AIsolationLevel);
 			#endif
@@ -467,6 +473,74 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			InternalRollbackTransaction(FTransactions.CurrentTransaction());
 			FTransactions.EndTransaction(false);
 			#endif
+		}
+
+		// The table variables an alter table has reached since this session's outermost transaction began. Compared by
+		// reference, as NativeTables.IndexOf finds a table's storage.
+		private System.Collections.Generic.HashSet<Schema.TableVar> _alteredTableVars;
+
+		/// <summary>
+		/// Brings the table of each table variable an <c>alter table</c> reached in the transaction back into step with the
+		/// definition the catalog's undo has just restored, keeping the rows the undo of the rows left.
+		/// </summary>
+		/// <remarks>
+		/// Not in <see cref="InternalRollbackTransaction()"/>, which runs before the catalog's undo: the definition is still the
+		/// altered one there, and the rows are undone against the trees built for it. After both undos the rows are the ones
+		/// the table held under the restored definition before the transaction began, so the reconciliation has no row to
+		/// refuse - unless another transaction wrote to the table meanwhile, which this device does not prevent (see the NOTE
+		/// on <see cref="InternalBeginTransaction"/>); a refusal is then logged and thrown, and leaves the table as it was.
+		/// A table whose trees already match its definition - one altered at a level still open, or one whose alteration was
+		/// refused - is left as it is (NativeTable.Reconcile).
+		/// </remarks>
+		// NOTE: an alternative was to reconcile lazily, comparing a table's trees with its definition on each access, which
+		// would also reach the copies held by other sessions and processes (bug-altering-a-memory-table-reaches-one-process).
+		// Not taken: every scan would pay for deriving the access paths, and nothing on a table variable says cheaply that its
+		// definition changed.
+		protected internal override void AfterCatalogRollback()
+		{
+			if (_alteredTableVars == null)
+				return;
+
+			try
+			{
+				Exception exception = null;
+				foreach (Schema.TableVar tableVar in _alteredTableVars)
+				{
+					try
+					{
+						ReconcileNativeTable(tableVar, ServerProcess.ValueManager);
+					}
+					catch (Exception E)
+					{
+						exception = E;
+						ServerProcess.ServerSession.Server.LogError(E);
+					}
+				}
+
+				if (exception != null)
+					throw exception;
+			}
+			finally
+			{
+				// Kept across a nested rollback: what an outer level altered is still to be undone if that level is.
+				if (!InTransaction)
+					_alteredTableVars = null;
+			}
+		}
+
+		/// <summary>Brings the table that stores the given table variable back into step with it, where there is one.</summary>
+		private void ReconcileNativeTable(Schema.TableVar tableVar, IValueManager manager)
+		{
+			NativeTables tables = GetTables(tableVar.Scope);
+			lock (tables)
+			{
+				// Nothing to bring into step where the table has not been touched yet: there is no NativeTable, and the one
+				// built when it is first touched is built from the table variable as it then is. The same holds for a table
+				// dropped in a rolled-back transaction, whose storage may be gone or built afresh.
+				int tableIndex = tables.IndexOf(tableVar);
+				if (tableIndex >= 0)
+					tables[tableIndex].Reconcile(manager);
+			}
 		}
 		
 		protected NativeTable EnsureNativeTable(Schema.TableVar tableVar)
@@ -561,15 +635,19 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				// failed with "keeps no access path that can be read in". The DropTableNode arm below reaches no further, and
 				// no shipped library or sample carries the tag; filed as bug-altering-a-memory-table-reaches-one-process.
 				Schema.TableVar tableVar = ((AlterTableNode)planNode).TableVar;
-				NativeTables tables = GetTables(tableVar.Scope);
-				lock (tables)
+
+				// Rolling the alteration back puts the definition back and nothing else, so the table is recorded for
+				// AfterCatalogRollback to bring back into step afterwards. Recorded before the reconciliation, so that one this
+				// refuses is covered as well; its trees never moved, and the later call finds nothing to do. A refused alteration
+				// whose transaction commits instead is not covered: see the NOTE on NativeTable.Reconcile.
+				if (InTransaction)
 				{
-					// Nothing to bring into step where the table has not been touched yet: there is no NativeTable, and the one
-					// built when it is first touched is built from the altered table variable.
-					int tableIndex = tables.IndexOf(tableVar);
-					if (tableIndex >= 0)
-						tables[tableIndex].Reconcile(program.ValueManager);
+					if (_alteredTableVars == null)
+						_alteredTableVars = new System.Collections.Generic.HashSet<Schema.TableVar>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+					_alteredTableVars.Add(tableVar);
 				}
+
+				ReconcileNativeTable(tableVar, program.ValueManager);
 				return null;
 			}
 			else if (planNode is DropTableNode)

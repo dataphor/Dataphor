@@ -1884,6 +1884,18 @@ namespace Alphora.Dataphor.DAE.Schema
 			}
 		}
 		
+		/// <summary>
+		/// Called by the server process once a rollback has undone the catalog's changes as well, on each device session it
+		/// rolled back the level on. Does nothing unless a device overrides it.
+		/// </summary>
+		/// <remarks>
+		/// For a device that keeps state derived from a table's definition. The process rolls back every other device session
+		/// before the catalog device session, so <see cref="RollbackTransaction"/> runs while the definition is still the one
+		/// the transaction left, and only this call comes after the definition has been put back. The in-memory device
+		/// rebuilds here the trees an <c>alter table</c> in the rolled-back level changed.
+		/// </remarks>
+		protected internal virtual void AfterCatalogRollback() { }
+
 		// InTransaction
 		public bool InTransaction { get { return _transactions.Count > 0; } }
 

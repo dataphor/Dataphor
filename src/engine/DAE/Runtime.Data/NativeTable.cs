@@ -955,13 +955,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// left alone except where the whole table is rebuilt.
 		/// </para>
 		/// </remarks>
-		// NOTE: the memory device's own rollback is a no-op - the engine's undo log drives it, see the accepted-tradeoff NOTE
-		// in MemoryDeviceSession - so an alteration that is rolled back leaves the trees as the alteration made them. Where it
-		// added an order, that is a tree maintained on every write that nothing reads. Where it took one away, or changed the order
-		// the rows are kept in, the table variable offers an order again that no tree keeps and a read in it fails (measured
-		// 2026-12-18). The reverse happens where an alteration this refuses is caught and its transaction committed: the trees
-		// stay as they were and the catalog keeps the altered definition. Both are filed as
-		// bug-rolling-back-an-alteration-leaves-a-memory-table-unreadable.
+		// NOTE: a rolled-back alteration is brought back into step by MemoryDeviceSession.AfterCatalogRollback, which calls this
+		// once the catalog has restored the definition. What is left is the reverse case: an alteration this refuses, whose error
+		// is caught and whose transaction is then committed, leaves the trees as they were while the catalog keeps the altered
+		// definition. Nothing is rolled back there, so no hook runs; whether a refused alter table should undo its own catalog
+		// changes is the blocked question refused-alteration-keeps-the-new-definition.
 		public void Reconcile(IValueManager manager)
 		{
 			_lock.EnterWriteLock();
