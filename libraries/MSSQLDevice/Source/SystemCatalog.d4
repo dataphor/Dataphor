@@ -667,7 +667,14 @@ begin
 			create operator System.iLike(System.Name, System.String) class "SQLDevice.SQLLike" static tags {{ DAE.IsSystem = "true" }},
 		    create operator System.Min(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Min" }} static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.Max(System.String) class "SQLDevice.SQLAggregateOperator" attributes {{ "OperatorName" = "Max" }} static tags {{ DAE.IsSystem = "true" }},
-			create operator System.iAddition(System.String, System.String) class "SQLDevice.SQLAddition" static tags {{ DAE.IsSystem = "true" }}, 
+			// The cast to nvarchar(max) is what keeps a concatenation whole (#109). T-SQL types the + of two non-max nvarchar
+			// operands as an nvarchar of at most 4,000 characters and cuts a longer result down to that without an error. A
+			// String parameter is an nvarchar sized to its value below 4,000 characters since device-mssql-string-parameters,
+			// and a String column the device creates an nvarchar(n) since MSSQLString, so two operands that each fit could
+			// add up to a result the server shortened, where 3.1's varchar parameters held 8,000. Measured 2026-12-18 on SQL
+			// Server 2025: two 3,000-character parameters concatenated to 4,000 characters before this map and to 6,000 after
+			// it. One cast is enough, because a + with a max operand is max; a chain A + B + C reaches this map once per +.
+			create operator System.iAddition(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "(cast({{0}} as nvarchar(max)) + {{1}})" }},
 			// CompareText is ordinal *ignoring case* where iCompare and its relatives in the block above are ordinal and
 			// case-sensitive - the engine's StringCompareTextNode is String.Compare(..., OrdinalIgnoreCase), and Globalization.d4
 			// in TestFramework.Coverage.Scripts pins the rule - so this map must not be folded back into that block.
