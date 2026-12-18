@@ -56,6 +56,8 @@ Changing those two fallbacks to `SetLineInfo` moves the reported line of every e
 - the development environment navigates to an error's position when a script fails;
 - the coverage scripts `DebugBreakpoints`, `DebugStepping` and `DebugLibrary` assert lines inside operators they create.
 
+A fourth reader arrives with `feat-errors-carry-the-source-they-came-from`, which attaches the source an error came from to the error. For an error inside an operator body it attaches the operator's whole declaration rather than the lines around the failure, precisely because of this defect: a node that went through `SetLineInfo` carries a line relative to the declaration, which would index the declaration's text directly, and a node that got its line from one of the two fallback sites carries an absolute one, so no single offset is right for every node kind. Fixing this makes that case windowable like every other, and the `NOTE:` at that call site says so.
+
 There is also a question the fix has to answer rather than assume: whether the compiler should instead stop *adding* the declaration's line into the operator's locator, which is the other end of the same sum. The two are not equivalent - the locator's line is what tells the debugger where an operator's text begins in its document - so this wants deciding with the debugger's own use of it in view rather than from the error message alone.
 
 ## What a reader sees today
