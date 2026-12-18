@@ -629,7 +629,11 @@ namespace Alphora.Dataphor.DAE.Compiling
 				}
 			
 			PlanNode node = null;
-			plan.PushSourceContext(sourceContext);
+			// A compile given no source context of its own inherits the enclosing one rather than hiding it: the two callers that
+			// push a script and then call an overload taking no context - loading an object from the catalog store, and recompiling
+			// an operator into an application transaction - are compiling exactly that script, and a null here left
+			// ProcessSourceContext with nothing to take the operator's text, its stored locator and its line offset from.
+			plan.PushSourceContext(sourceContext ?? plan.SourceContext);
 			try
 			{
 				try
@@ -11497,8 +11501,14 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 
 			// Each right node is a call, which emits as an expression. Wrapped as CompileExpressionStatement wraps a call, so
-			// that the compiled statement emits as statements: an operator loaded from the catalog store has no declaration
-			// text, and emitting it (Script, catalog verify, export) rebuilds its body from these nodes (Operator.EmitStatement).
+			// that the compiled statement emits as statements: emitting an operator that carries no declaration text (Script,
+			// catalog verify, export) rebuilds its body from these nodes (Operator.EmitStatement).
+			// NOTE: the route that reached this was an operator loaded from the catalog store, which carried no declaration text
+			// until fix-a-nested-compile-hides-the-script-being-compiled gave the catalog load its source context back. Such an
+			// operator now emits the text it was written with, so what is left reaching the rebuild is an operator compiled with
+			// no source context at all, which only the engine itself does - no test takes that route, so this wrapping has no
+			// coverage of its own any more. GrantInOperatorReloadTest.AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScript-
+			// RunsBackIn still passes but no longer reaches it. If a reachable route to the rebuild appears again, pin it there.
 			for (int index = 0; index < node.NodeCount; index++)
 			{
 				ExpressionStatementNode statementNode = new ExpressionStatementNode(node.Nodes[index]);

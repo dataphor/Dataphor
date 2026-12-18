@@ -22,6 +22,7 @@ docs/migration-notes/d4-language/printed-and-scripted-d4.md	f8b835a612c1	A state
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	1e272077bd32	A view that gives itself a tag its
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b64fbd068c6c	`Script` now returns the declaration of a scalar
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b7c008f5524f	A table's row rule written with the deprecated
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	6976d1392bc8	An operator that has been through a catalog
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	7ba0c4425ef3	A rolled-back change to a column's default or
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	1acabed3b617	A constraint on a whole row created by
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	c2a3c2946e4f	A change to a data type's checks, default

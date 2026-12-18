@@ -51,12 +51,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
-		/// The second arm: an operator loaded from the catalog store carries no declaration text, so Script and every other
-		/// emission rebuild its body from the compiled nodes (Operator.EmitStatement). A grant compiled to bare calls of the
-		/// right operators, which emit as expressions where a statement belongs, so emitting such an operator failed with
+		/// The second arm: emitting an operator whose body grants. A grant compiled to bare calls of the right operators,
+		/// which emit as expressions where a statement belongs, so emitting such an operator failed with
 		/// "Unknown statement class "CallExpression"" - which is what dataphor catalog verify reports. The script is also
 		/// run back in, because emitted text that does not compile would be no better.
 		/// </summary>
+		/// <remarks>
+		/// The route this case took to that emission was the restart: an operator loaded from the catalog store carried no
+		/// declaration text, so Script and every other emission rebuilt its body from the compiled nodes
+		/// (Operator.EmitStatement). fix-a-nested-compile-hides-the-script-being-compiled gave the catalog load its source
+		/// context back, so a loaded operator now carries the text it was written with and is scripted from that - the
+		/// assertions below hold either way, because what they pin is that the script a loaded operator comes back as compiles
+		/// and runs. The rebuild itself no longer has a route a test takes; the NOTE at the wrapping in
+		/// Compiler.CompileSecurityStatement says so at the site.
+		/// </remarks>
 		[Test]
 		public void AnOperatorThatGrantsCanBeScriptedAfterARestartAndTheScriptRunsBackIn()
 		{
