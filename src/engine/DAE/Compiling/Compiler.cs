@@ -11653,32 +11653,24 @@ namespace Alphora.Dataphor.DAE.Compiling
 					}
 					return result;
 				}
-				catch (CompilerException exception)
+				// Neither clause catches an exception it would only rethrow: see LocateCompilerException.
+				catch (CompilerException exception) when (LocateCompilerException(plan, expression, exception))
 				{
-					if ((exception.Line == -1) && (expression.Line != -1))
-					{
-						exception.Line = expression.Line;
-						exception.LinePos = expression.LinePos;
-					}
-					if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
-						exception.Locator = plan.SourceContext.Locator.Locator;
 					throw;
 				}
-				catch (Exception exception)
+				catch (Exception exception) when (!(exception is CompilerException) && !((exception is DataphorException) && (exception is ILocatorException)))
 				{
 					if (!(exception is DataphorException))
 						throw new CompilerException(CompilerException.Codes.InternalError, ErrorSeverity.System, CompilerErrorLevel.NonFatal, expression, exception);
-						
-					if (!(exception is ILocatorException))
-						throw 
-							new CompilerException(CompilerException.Codes.CompilerMessage, CompilerErrorLevel.NonFatal, expression, exception, exception.Message) 
-							{ 
-								Locator = 
-									(plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null) 
-										? plan.SourceContext.Locator.Locator 
-										: null
-							};
-					throw;
+
+					throw
+						new CompilerException(CompilerException.Codes.CompilerMessage, CompilerErrorLevel.NonFatal, expression, exception, exception.Message)
+						{
+							Locator =
+								(plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
+									? plan.SourceContext.Locator.Locator
+									: null
+						};
 				}
 			}
 			finally
@@ -11687,6 +11679,30 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>Gives a compiler error passing out of <paramref name="expression"/> that expression's line and the plan's locator where it has none yet, and returns false so that it passes on uncaught.</summary>
+		/// <remarks>
+		/// Called from an exception filter rather than from a catch that rethrows, because of what a rethrow costs on Windows
+		/// x64: a catch handler runs on top of the frames the exception is leaving, and a throw from inside one starts a new
+		/// dispatch above them, so an error caught and rethrown by each of N nested CompileExpression calls holds N
+		/// dispatches on the stack at once. A long binary expression nests one call per term, and measured 2026-12-18 an
+		/// unknown identifier at the head of 200 terms (<c>NoSuchThing + 1 + ... + 1</c>) overflowed the stack and took the
+		/// process down, where the same expression without the error compiled at 3,000 terms (#108). A filter runs in the
+		/// search pass, before anything is unwound, and the error then crosses every level as an ordinary unwind. The
+		/// annotation is the same as the catch made: innermost first, and only where nothing deeper has set it. The plan's
+		/// source context is the same too, because the one place that changes it, Compile, catches everything raised under it.
+		/// </remarks>
+		private static bool LocateCompilerException(Plan plan, Expression expression, CompilerException exception)
+		{
+			if ((exception.Line == -1) && (expression.Line != -1))
+			{
+				exception.Line = expression.Line;
+				exception.LinePos = expression.LinePos;
+			}
+			if (String.IsNullOrEmpty(exception.Locator) && plan != null && plan.SourceContext != null && plan.SourceContext.Locator != null)
+				exception.Locator = plan.SourceContext.Locator.Locator;
+			return false;
+		}
+
 		// PlanNode - (class determined via instruction lookup from the server catalog)
 		//		Nodes[0] - AOperand
 		public static PlanNode EmitUnaryNode(Plan plan, string instruction, PlanNode operand)
