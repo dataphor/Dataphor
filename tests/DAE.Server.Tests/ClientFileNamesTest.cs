@@ -122,7 +122,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>Server.GetFileNames for the named library and the client environment.</summary>
 		/// <remarks>
 		/// Reached by reflection because the method is internal to the server assembly and the repository has no
-		/// InternalsVisibleTo convention to use instead - the precedent CompiledScalarExpressionTest and ReplCommand both cite
+		/// InternalsVisibleTo convention to use instead - the precedent MSSQLBinaryParameterTest and ReplCommand both cite
 		/// for the members they reach this way. Widening it would put a client-download question on the server's public surface.
 		/// The exception the method raises is rethrown as itself rather than inside the TargetInvocationException reflection
 		/// wraps it in, so that a case asserting a failure names the failure the server actually produces.

@@ -217,10 +217,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// The stopped template instance every script's server is copied from: the library folders of <see cref="Libraries"/>
-		/// with Frontend and the helper library registered. Shared with <see cref="CompiledScalarExpressionTest"/>, which runs
-		/// a named subset of the same corpus, so that there is one copy of this and of <see cref="RunScript"/>.
+		/// with Frontend and the helper library registered.
 		/// </summary>
-		internal static TestServerInstance BuildTemplateInstance()
+		private static TestServerInstance BuildTemplateInstance()
 		{
 			TestServerInstance template = new TestServerInstance("Template", Libraries);
 			try
@@ -325,7 +324,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>Runs the script, with the second Dataphor server its entry asks for; returns null if it succeeded, else its error text.</summary>
-		internal static string Execute(TestServerInstance template, CoverageEntry entry)
+		private static string Execute(TestServerInstance template, CoverageEntry entry)
 		{
 			if (entry.LinkedServer != true)
 				return RunScript(template, entry);

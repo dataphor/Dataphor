@@ -150,7 +150,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <remarks>
 		/// MSSQLCommand exposes a parameter's value to its own cursor class as an internal member, and the repository has no
 		/// InternalsVisibleTo convention to use instead, so reflection is what reads it from here - the precedent
-		/// CompiledScalarExpressionTest and ClientFileNamesTest both cite. It has to be read before the cursor is disposed:
+		/// StatementChangeCheckTest and ClientFileNamesTest both cite. It has to be read before the cursor is disposed:
 		/// disposing it closes the server cursor, which clears the command's parameters.
 		/// </remarks>
 		private static string ParameterDefinitionOf(SQLParameter parameter)

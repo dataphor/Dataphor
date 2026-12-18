@@ -21,7 +21,7 @@ namespace Alphora.Dataphor.Common.Tests
 	/// </summary>
 	/// <remarks>
 	/// Reflection because EndpointDescriptor is internal to the protocol assembly and the repository has no
-	/// InternalsVisibleTo convention to use instead - the precedent MSSQLBinaryParameterTest and CompiledScalarExpressionTest
+	/// InternalsVisibleTo convention to use instead - the precedent MSSQLBinaryParameterTest and StatementChangeCheckTest
 	/// both cite. The alternative, driving this through two real clients, needs a secured server and two certificate names
 	/// to tell the cases apart, and still cannot see which factory either client was handed.
 	/// </remarks>

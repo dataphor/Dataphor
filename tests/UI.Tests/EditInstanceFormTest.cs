@@ -79,8 +79,8 @@ namespace Alphora.Dataphor.UI.Tests
 		/// </summary>
 		/// <remarks>
 		/// Reflection reads the rule because it is private to the dialog and the repository has no
-		/// <c>InternalsVisibleTo</c> convention to use instead - the precedent <c>MSSQLBinaryParameterTest</c>,
-		/// <c>CompiledScalarExpressionTest</c> and <c>ClientFileNamesTest</c> all cite.
+		/// <c>InternalsVisibleTo</c> convention to use instead - the precedent <c>MSSQLBinaryParameterTest</c> and
+		/// <c>ClientFileNamesTest</c> both cite.
 		/// </remarks>
 		[TestCase("", true, Description = "nothing named, which is how the subject name comes to be used")]
 		[TestCase("   ", true, Description = "nothing named but whitespace")]

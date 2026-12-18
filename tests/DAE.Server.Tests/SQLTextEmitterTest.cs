@@ -53,8 +53,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// </remarks>
 	// [Parallelizable]: nothing here starts an engine, prepares a plan or touches process-wide state - each case builds a
-	// tree and a fresh emitter. The note on CompiledScalarExpressionTest enumerates this assembly's parallel fixtures and
-	// says why that matters; this one is in that list.
+	// tree and a fresh emitter. Almost every other fixture in this assembly starts an engine and so is not parallel; the
+	// note on CoverageScripts says what two engines in one process share.
 	[Parallelizable(ParallelScope.Self)]
 	[TestFixture]
 	public class SQLTextEmitterTest

@@ -86,16 +86,16 @@ These documents are long and are in no set of `CHECKED`. Do not add them: the re
 
 | Document | Words | Why it is outside |
 |---|---|---|
-| `docs/modernization-plan.md` | 55,732 | It is the anchor every ticket names, one per workstream section; splitting those sections moves those anchors, which is a decision of its own. |
-| `docs/modernization-plan/known-defects.md` | 13,733 | NOTE: accepted tradeoff — the defect register is append-only and consulted **by number**, from tickets, documents and code comments that say "K5" with no link, so neither way of splitting it under a gate pays for itself: by the workstream that fixes each defect, WS2 alone is 8,732 of its words and would need re-splitting by sub-area every few weeks as the port finds more; by K-number range, mechanical and stable, every "K5" citation in the repository then needs a lookup table to find its page. Kept outside the gate; revisit by splitting it by K-number range, with the index carrying the ranges, if it passes about 25,000 words (roughly double today) or if anyone starts reading it front to back rather than looking a number up. |
-| `docs/modernization-plan/appendix-a-spike-results.md` | 1,302 | A record of what one survey measured, with the procedure that reproduces it, not prose a reader navigates. |
+| `docs/modernization-plan.md` | 70,646 | It is the anchor every ticket names, one per workstream section; splitting those sections moves those anchors, which is a decision of its own. |
+| `docs/modernization-plan/known-defects.md` | 22,538 | NOTE: accepted tradeoff — the defect register is append-only and consulted **by number**, from tickets, documents and code comments that say "K5" with no link, so neither way of splitting it under a gate pays for itself: by the workstream that fixes each defect, WS2 alone is 8,732 of its words and would need re-splitting by sub-area every few weeks as the port finds more; by K-number range, mechanical and stable, every "K5" citation in the repository then needs a lookup table to find its page. Kept outside the gate; revisit by splitting it by K-number range, with the index carrying the ranges, if it passes about 25,000 words (roughly double today) or if anyone starts reading it front to back rather than looking a number up. |
+| `docs/modernization-plan/appendix-a-spike-results.md` | 1,411 | A record of what one survey measured, with the procedure that reproduces it, not prose a reader navigates. |
 | `docs/modernization-plan/appendix-b-inventory.md` | 400 | The same: what that survey counted. |
-| `docs/perf-baseline.md` | 3,779 | A record of measurements with the procedure that produced them, not architecture prose. |
-| `docs/coverage-report.md` | 3,567 | The same: the output of one measured run. |
-| `docs/precompilation-research.md` | 3,249 | The same: what one research pass measured, with the procedure that reproduces it and the recommendation it supports. |
+| `docs/perf-baseline.md` | 3,827 | A record of measurements with the procedure that produced them, not architecture prose. |
+| `docs/coverage-report.md` | 3,845 | The same: the output of one measured run. |
+| `docs/precompilation-research.md` | 6,912 | The same: what one research pass measured, with the procedure that reproduces it and the recommendation it supports. |
 | the converted user, developer and reference documentation | — | Its structure comes from the books it was converted from. |
 
-Counts re-measured 2026-12-01 with this tool's own rule (`--limit 0` against a set holding them). `docs/migration-notes.md` used to be on this list; it is inside the gate now, as the index of the second set. The plan's three record pages joined it when `debt-split-the-modernization-plan` moved them out of the plan — `tools/docs-split-plan/README.md` says what that move did.
+Counts re-measured 2026-12-18 with this tool's own rule (`--limit 0` against a set holding them). They drift with every ticket that edits one of these pages, so re-measure the row rather than trusting the figure beside it. `docs/migration-notes.md` used to be on this list; it is inside the gate now, as the index of the second set. The plan's three record pages joined it when `debt-split-the-modernization-plan` moved them out of the plan — `tools/docs-split-plan/README.md` says what that move did.
 
 ## CI
 

@@ -472,7 +472,6 @@ System.ColumnConstraintsNode	System	Alphora.Dataphor.DAE
 System.ColumnDefaultsNode	System	Alphora.Dataphor.DAE
 System.ColumnEventHandlersNode	System	Alphora.Dataphor.DAE
 System.CommitApplicationTransactionNode	System	Alphora.Dataphor.DAE
-System.CompiledScalarNode	System	Alphora.Dataphor.DAE
 System.CompleteApplicationTransactionNode	System	Alphora.Dataphor.DAE
 System.CompoundScalarEqualNode	System	Alphora.Dataphor.DAE
 System.CompoundScalarReadAccessorNode	System	Alphora.Dataphor.DAE

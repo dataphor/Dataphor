@@ -20,10 +20,9 @@ namespace DAE.Benchmarks
 {
 	/// <summary>
 	/// The benchmark program's entry point and the BenchmarkDotNet configuration every measurement runs under.
-	/// <see cref="EngineBenchmarks"/>, <see cref="CatalogLoadBenchmarks"/> and
-	/// <see cref="ExpressionCompilationBenchmarks"/> hold the measurements themselves; README.md says how to run this and
-	/// what a run costs, and docs/perf-baseline.md and docs/precompilation-research.md carry the numbers, one document per
-	/// benchmark class (the last two classes share the second document, a section each).
+	/// <see cref="EngineBenchmarks"/> and <see cref="CatalogLoadBenchmarks"/> hold the measurements themselves; README.md
+	/// says how to run this and what a run costs, and docs/perf-baseline.md and docs/precompilation-research.md carry the
+	/// numbers, one document per benchmark class.
 	/// </summary>
 	public static class Program
 	{
@@ -56,8 +55,7 @@ namespace DAE.Benchmarks
 		/// <summary>
 		/// How many measured iterations each benchmark of <see cref="EngineBenchmarks"/> runs; see
 		/// <see cref="WarmupCount"/> for why the count is stated rather than found, and
-		/// <see cref="CatalogLoadBenchmarks.IterationCount"/> and
-		/// <see cref="ExpressionCompilationBenchmarks.IterationCount"/> for the two classes that state a different one.
+		/// <see cref="CatalogLoadBenchmarks.IterationCount"/> for the class that states a different one.
 		/// </summary>
 		/// <remarks>
 		/// Ten, not five: the two engine-start benchmarks vary by about a sixth of their mean between iterations on the
@@ -79,19 +77,16 @@ namespace DAE.Benchmarks
 		/// BenchmarkSwitcher.FromAssembly call would see neither.
 		/// </para>
 		/// <para>
-		/// The order is measured rather than arbitrary. EngineBenchmarks stays first, which is the position its recorded
-		/// numbers in docs/perf-baseline.md were taken in. ExpressionCompilationBenchmarks goes before
-		/// CatalogLoadBenchmarks and not after it: its untimed setup work - a server start, a 30,000-row fill and a few
-		/// hundred prepares - costs about 11 s in a fresh process and about 155 s in one that has already run the catalog
-		/// class, which is 2 1/2 minutes of a run's wall clock for nothing. (Why is not chased down; the likeliest reason is
-		/// the heap that eighteen catalog-loading cases leave behind, which every allocation afterwards pays for. The
-		/// measured scans themselves move by only a few per cent, so what suffers is the clock rather than the numbers.)
+		/// The order is measured rather than arbitrary: EngineBenchmarks stays first, which is the position its recorded
+		/// numbers in docs/perf-baseline.md were taken in, and a class measured after eighteen catalog-loading cases pays for
+		/// the heap they leave behind. (WS14's removed expression-compilation class was ordered ahead of
+		/// CatalogLoadBenchmarks for that reason, at a cost of 2 1/2 minutes of wall clock when it ran after it;
+		/// docs/precompilation-research.md records what it measured.)
 		/// </para>
 		/// </remarks>
 		private static readonly (Type BenchmarkClass, int IterationCount)[] EveryBenchmarkClass =
 			[
 				(typeof(EngineBenchmarks), IterationCount),
-				(typeof(ExpressionCompilationBenchmarks), ExpressionCompilationBenchmarks.IterationCount),
 				(typeof(CatalogLoadBenchmarks), CatalogLoadBenchmarks.IterationCount)
 			];
 
@@ -116,20 +111,7 @@ namespace DAE.Benchmarks
 					// and the classes run different counts; each states its own. A filter that matches nothing in one of
 					// them is not a failure - the check below counts what all of them measured.
 					foreach ((Type benchmarkClass, int iterationCount) in EveryBenchmarkClass)
-						try
-						{
-							// Before and after, so that no class is ever measured with the expression-compilation prototype on:
-							// ExpressionCompilationBenchmarks is the only class that turns it on, its switches are process-wide,
-							// and a setup of its own that failed before its cleanup ran would otherwise leave them set.
-							ExpressionCompilationBenchmarks.TurnThePrototypeOff();
-							summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(iterationCount)));
-						}
-						finally
-						{
-							// Its server, its catalog and its 30,000-row table go as soon as its own cases are over, rather than
-							// at the end of the run: a class measured after it should not be measured beside them.
-							ExpressionCompilationBenchmarks.DisposeTheSharedServer();
-						}
+						summaries.AddRange(BenchmarkSwitcher.FromTypes([benchmarkClass]).Run(arguments, Configuration(iterationCount)));
 			}
 			finally
 			{
