@@ -1,0 +1,58 @@
+/*
+	Dataphor
+	© Copyright 2000-2008 Alphora
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+// System.Integration's Copy and Insert. Each runs the copy on two processes of its own, stops them afterwards,
+// returns a line for every row the target refused, and ends with the counts.
+
+create table IntegrationSource { ID : String, Name : String, key { ID } };
+create table IntegrationTarget { ID : String, Name : String, key { ID }, constraint NameIsNotRefused Name <> 'Refused' };
+insert table { row { 'A' ID, 'First' Name }, row { 'B' ID, 'Second' Name } } into IntegrationSource;
+
+// Into an empty target: every row is inserted.
+begin
+	var LResult : String := Copy(IntegrationSource, IntegrationTarget);
+	if LResult <> '2 Rows Copied, 0 Rows Failed' then
+		raise Error('Copy into an empty table answered: ' + LResult);
+	if Count(IntegrationTarget) <> 2 then
+		raise Error('Copy into an empty table left ' + Count(IntegrationTarget).ToString() + ' rows');
+end;
+
+// Into a target that has the rows: a changed row is updated, an unchanged one counts as copied, and a row the target
+// refuses is reported against its key, and the copy goes on.
+update IntegrationSource set { Name := 'Changed' } where ID = 'A';
+insert row { 'C' ID, 'Refused' Name } into IntegrationSource;
+begin
+	var LResult : String := Copy(IntegrationSource, IntegrationTarget);
+	if IndexOf(LResult, '{ ID := C } - ') <> 0 then
+		raise Error('Copy did not report the refused row first: ' + LResult);
+	if IndexOf(LResult, '2 Rows Copied, 1 Rows Failed') < 0 then
+		raise Error('Copy over existing rows answered: ' + LResult);
+	if not exists (IntegrationTarget where ID = 'A' and Name = 'Changed') then
+		raise Error('Copy did not update the changed row');
+	if exists (IntegrationTarget where ID = 'C') then
+		raise Error('Copy kept the refused row');
+end;
+
+// Insert only inserts.
+create table IntegrationInserted { ID : String, Name : String, key { ID } };
+begin
+	var LResult : String := Insert(IntegrationSource where ID <> 'C', IntegrationInserted);
+	if LResult <> '2 Rows Copied, 0 Rows Failed' then
+		raise Error('Insert answered: ' + LResult);
+	if Count(IntegrationInserted) <> 2 then
+		raise Error('Insert left ' + Count(IntegrationInserted).ToString() + ' rows');
+end;
+
+// A refused row whose key is not a String is reported like any other; it used to end the copy with a cast error.
+create table IntegrationNumbered { ID : Integer, Name : String, key { ID } };
+create table IntegrationNumberedTarget { ID : Integer, Name : String, key { ID }, constraint NameIsNotRefused Name <> 'Refused' };
+insert table { row { 1 ID, 'Refused' Name }, row { 2 ID, 'Kept' Name } } into IntegrationNumbered;
+begin
+	var LResult : String := Copy(IntegrationNumbered, IntegrationNumberedTarget);
+	if IndexOf(LResult, '{ ID := 1 } - ') <> 0 then
+		raise Error('Copy did not report the refused row by its Integer key: ' + LResult);
+	if IndexOf(LResult, '1 Rows Copied, 1 Rows Failed') < 0 then
+		raise Error('Copy with an Integer key answered: ' + LResult);
+end;

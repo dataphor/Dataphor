@@ -4,6 +4,7 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace Alphora.Dataphor.Libraries.System.Integration
@@ -139,121 +140,133 @@ namespace Alphora.Dataphor.Libraries.System.Integration
 			ProcessInfo info = new ProcessInfo(program.ServerProcess.ServerSession.SessionInfo);
 			info.UseImplicitTransactions = false;
 			IServerProcess targetProcess = ((IServerSession)program.ServerProcess.ServerSession).StartProcess(info);
-			try
-			{
-				Program targetProgram = new Program((ServerProcess)targetProcess);
-				targetProgram.Code = targetTable;
-				targetProgram.Start(null);
-				try
-				{
-					// Have the target program use the main program's context
-					Stack oldTargetContext = targetProgram.SwitchContext(program.Stack);
-					try
+			// The server log receives a cleanup failure that follows the copy's error, because the attachment that carries it
+			// does not cross the wire. The context switches are left as finally blocks: they touch only this process's stack.
+			Action<Exception> reportCleanupFailure = program.ServerProcess.ServerSession.Server.LogError;
+			return
+				ExceptionUtility.RunThenCleanup
+				(
+					() =>
 					{
-						info.DefaultIsolationLevel = IsolationLevel.Browse;
-						IServerProcess sourceProcess = ((IServerSession)program.ServerProcess.ServerSession).StartProcess(info);
-						try
-						{
-							Program sourceProgram = new Program((ServerProcess)sourceProcess);
-							sourceProgram.Code = sourceTable;
-							sourceProgram.Start(null);
-							try
-							{
-								// Have the source program use the main program's context
-								Stack oldSourceContext = sourceProgram.SwitchContext(program.Stack);
-								try
+						Program targetProgram = new Program((ServerProcess)targetProcess);
+						targetProgram.Code = targetTable;
+						targetProgram.Start(null);
+						return
+							ExceptionUtility.RunThenCleanup
+							(
+								() =>
 								{
-									ITable source = (ITable)sourceTable.Execute(sourceProgram);
+									// Have the target program use the main program's context
+									Stack oldTargetContext = targetProgram.SwitchContext(program.Stack);
 									try
 									{
-										source.Open();
-
-										// TODO: allow cross-process row copies for streamed types
-										// There is a MarshalRow call in the LocalProcess, would that solve this problem?
-										using (Row row = new Row(targetProcess.ValueManager, sourceTable.DataType.CreateRowType()))
-										{
-											DataParams paramsValue = new DataParams();
-											paramsValue.Add(new DataParam("ASourceRow", row.DataType, DAE.Language.Modifier.Const, row));
-
-											IServerStatementPlan target = targetProcess.PrepareStatement(new D4TextEmitter().Emit(targetStatement), paramsValue);
-											try
+										info.DefaultIsolationLevel = IsolationLevel.Browse;
+										IServerProcess sourceProcess = ((IServerSession)program.ServerProcess.ServerSession).StartProcess(info);
+										ExceptionUtility.RunThenCleanup
+										(
+											() =>
 											{
-												target.CheckCompiled();
-
-												while (source.Next())
-												{
-													row.ClearValues();
-													targetProcess.BeginTransaction(IsolationLevel.Isolated);
-													try
+												Program sourceProgram = new Program((ServerProcess)sourceProcess);
+												sourceProgram.Code = sourceTable;
+												sourceProgram.Start(null);
+												ExceptionUtility.RunThenCleanup
+												(
+													() =>
 													{
-														source.Select(row);
-														target.Execute(paramsValue);
-														targetProcess.CommitTransaction();
-														succeededUpdateCount++;
-													}
-													catch (Exception exception)
-													{
-														failedUpdateCount++;
-														targetProcess.RollbackTransaction();
-														if (result.Length < 100000)
-															result.Append(KeyValuesToString(displaySourceKey, row) + " - " + exception.Message + "\r\n");
-														else
+														// Have the source program use the main program's context
+														Stack oldSourceContext = sourceProgram.SwitchContext(program.Stack);
+														try
 														{
-															if (!maxResultLengthMessageWritten)
-															{
-																result.Append(Strings.Get("MaxResultLengthExceeded"));
-																maxResultLengthMessageWritten = true;
-															}
-														}
-													}
+															ITable source = (ITable)sourceTable.Execute(sourceProgram);
+															ExceptionUtility.RunThenCleanup
+															(
+																() =>
+																{
+																	source.Open();
 
-													// Yield in case our process is aborted.
-													program.CheckAborted();
-												}
-											}
-											finally
-											{
-												targetProcess.UnprepareStatement(target);
-											}
-										}
+																	// TODO: allow cross-process row copies for streamed types
+																	// There is a MarshalRow call in the LocalProcess, would that solve this problem?
+																	using (Row row = new Row(targetProcess.ValueManager, sourceTable.DataType.CreateRowType()))
+																	{
+																		DataParams paramsValue = new DataParams();
+																		paramsValue.Add(new DataParam("ASourceRow", row.DataType, DAE.Language.Modifier.Const, row));
+
+																		IServerStatementPlan target = targetProcess.PrepareStatement(new D4TextEmitter().Emit(targetStatement), paramsValue);
+																		ExceptionUtility.RunThenCleanup
+																		(
+																			() =>
+																			{
+																				target.CheckCompiled();
+
+																				while (source.Next())
+																				{
+																					row.ClearValues();
+																					targetProcess.BeginTransaction(IsolationLevel.Isolated);
+																					try
+																					{
+																						source.Select(row);
+																						target.Execute(paramsValue);
+																						targetProcess.CommitTransaction();
+																						succeededUpdateCount++;
+																					}
+																					catch (Exception exception)
+																					{
+																						failedUpdateCount++;
+																						// NOTE: a rollback that fails here ends the copy with its own error and the row's is lost; if that is ever reported, attach the row's error to it rather than going on with the transaction still open.
+																						targetProcess.RollbackTransaction();
+																						if (result.Length < 100000)
+																							result.Append(KeyValuesToString(displaySourceKey, row) + " - " + exception.Message + "\r\n");
+																						else
+																						{
+																							if (!maxResultLengthMessageWritten)
+																							{
+																								result.Append(Strings.Get("MaxResultLengthExceeded"));
+																								maxResultLengthMessageWritten = true;
+																							}
+																						}
+																					}
+
+																					// Yield in case our process is aborted.
+																					program.CheckAborted();
+																				}
+																			},
+																			() => targetProcess.UnprepareStatement(target),
+																			reportCleanupFailure
+																		);
+																	}
+																},
+																() => source.Close(),
+																reportCleanupFailure
+															);
+														}
+														finally
+														{
+															sourceProgram.SwitchContext(oldSourceContext);	// Don't let the source program cleanup the main context
+														}
+													},
+													() => sourceProgram.Stop(null),
+													reportCleanupFailure
+												);
+											},
+											() => ((IServerSession)program.ServerProcess.ServerSession).StopProcess(sourceProcess),
+											reportCleanupFailure
+										);
+
+										result.AppendFormat(Strings.Get("Results"), succeededUpdateCount, failedUpdateCount);
+										return result.ToString();
 									}
 									finally
 									{
-										source.Close();
+										targetProgram.SwitchContext(oldTargetContext);	// Don't let the target program cleanup the main context
 									}
-								}
-								finally
-								{
-									sourceProgram.SwitchContext(oldSourceContext);	// Don't let the source program cleanup the main context
-								}
-							}
-							finally
-							{
-								sourceProgram.Stop(null);
-							}
-						}
-						finally
-						{
-							((IServerSession)program.ServerProcess.ServerSession).StopProcess(sourceProcess);
-						}
-
-						result.AppendFormat(Strings.Get("Results"), succeededUpdateCount, failedUpdateCount);
-						return result.ToString();
-					}
-					finally
-					{
-						targetProgram.SwitchContext(oldTargetContext);	// Don't let the target program cleanup the main context
-					}
-				}
-				finally
-				{
-					targetProgram.Stop(null);
-				}
-			}
-			finally
-			{
-				((IServerSession)program.ServerProcess.ServerSession).StopProcess(targetProcess);
-			}
+								},
+								() => targetProgram.Stop(null),
+								reportCleanupFailure
+							);
+					},
+					() => ((IServerSession)program.ServerProcess.ServerSession).StopProcess(targetProcess),
+					reportCleanupFailure
+				);
 		}
 
 		public static Statement GenerateInsertStatement(TableNode sourceTable, TableNode targetTable, Expression targetExpression)
@@ -351,7 +364,8 @@ namespace Alphora.Dataphor.Libraries.System.Integration
 			{
 				if (result.Length > 0)
 					result.Append(", ");
-				result.Append(column.Column.Name + " := " + (row.HasValue(column.Column.Name) ? (string)row[column.Column.Name] : "<nil>"));
+				// Converted rather than cast, because a key column need not be a String.
+				result.Append(column.Column.Name + " := " + (row.HasValue(column.Column.Name) ? Convert.ToString(row[column.Column.Name], CultureInfo.InvariantCulture) : "<nil>"));
 			}
 			return "{ " + result.ToString() + " }";
 		}

@@ -47,6 +47,7 @@
 { "script": "IStringLibrary", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "LexerException: \";\" expected" },
 { "script": "ImplicitConversions", "status": "pass" },
 { "script": "IntegerLibrary", "status": "pass" },
+{ "script": "Integration", "status": "pass", "register": ["System.Integration"] },
 { "script": "Internet", "status": "pass", "register": ["System.Internet"] },
 { "script": "JoinKeyInference", "status": "pass" },
 { "script": "KeyAffectingUpdate", "status": "pass" },

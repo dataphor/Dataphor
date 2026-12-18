@@ -1762,20 +1762,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			{
 				for (int index = 0; index < number; index++)
 				{
-					try
-					{
-						if (plans[index] != null)
-							processes[index].UnprepareStatement(plans[index]);
-						if (processes[index] != null)
-							sessions[index].StopProcess(processes[index]);
-						if (sessions[index] != null)
-							server.Disconnect(sessions[index]);
-					}
-					catch (Exception exception)
-					{
-						// Swallowed, so that every session is cleaned up and an error from preparing them is not replaced.
-						SystemExecuteAsyncNode.LogSwallowedError(program.ServerProcess.ServerSession.Server, exception);
-					}
+					// Each step runs whatever the one before it did, so a failed unprepare still stops the process and disconnects.
+					CleanupErrors errors = new CleanupErrors();
+					errors.Run(() => { if (plans[index] != null) processes[index].UnprepareStatement(plans[index]); });
+					errors.Run(() => { if (processes[index] != null) sessions[index].StopProcess(processes[index]); });
+					errors.Run(() => { if (sessions[index] != null) server.Disconnect(sessions[index]); });
+					// Swallowed, so that every session is cleaned up and an error from preparing them is not replaced.
+					if (errors.Exception != null)
+						SystemExecuteAsyncNode.LogSwallowedError(program.ServerProcess.ServerSession.Server, errors.Exception);
 				}
 			}
 		}

@@ -50,7 +50,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"TestFramework",
 			"TestFramework.Coverage.Scripts",
 			"TestFramework.Perf",
-			"System.Internet"
+			"System.Internet",
+			"System.Integration"
 		];
 
 		public const string ScriptsLibrary = "TestFramework.Coverage.Scripts";

@@ -238,7 +238,7 @@ docs/migration-notes/extensions-platform.md	58affc6d7504	The Dataphor assemblies
 docs/migration-notes/extensions-platform.md	b4bb0dc2ecd3	Third-party components used by an extension need versions
 docs/migration-notes/extensions-platform.md	71597e5c379f	`PathUtility.GetInstallationDirectory()` returns the folder one level above the
 docs/migration-notes/extensions-platform.md	5d416e6530bf	`PathUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor.Windows`) gained the overload
-docs/migration-notes/extensions-platform.md	eba56379cc24	`ExceptionUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor`) gained
+docs/migration-notes/extensions-platform.md	b1dfa9b8e002	`ExceptionUtility` (assembly `Alphora.Dataphor`, namespace `Alphora.Dataphor`) gained
 docs/migration-notes/extensions-platform.md	80053c33604c	.NET APIs that no longer exist or throw
 docs/migration-notes/extensions-platform.md	f1bb641d1c9c	Code that reaches through a Dataphor connection to
 docs/migration-notes/extensions-platform.md	2256298e8bd3	Dataphor references Newtonsoft.Json 13 instead of 9 (the
@@ -379,6 +379,7 @@ docs/migration-notes/catalog-and-libraries.md	4e962a13d46c	An operator whose bod
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	9885245efde0	The engine orders two `Binary` or two `Graphic`
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	a03a148fb762	A comparison the engine has no way of
 docs/migration-notes/d4-language.md	03f6b9da95e5	An account's own login password is stored as
+docs/migration-notes/d4-language.md	306d8f7db786	System.Integration's `Copy` reports a row the target refuses
 docs/migration-notes/extensions-engine.md	1129cf9da6e6	`Alphora.Dataphor.DAE.Schema.SecurityUtility` gains `HashPassword(string)`, which returns the stored form
 docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Schema.SecurityUtility's EncryptPassword and DecryptPassword are the session
 docs/migration-notes/extensions-engine.md	02d663758c64	`Compiler.IsOrderUnique(Plan, Schema.TableVar, Schema.Order)` answers true for an order
