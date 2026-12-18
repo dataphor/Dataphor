@@ -113,15 +113,16 @@ TestSearchable('TestUnenforcedKey order by { U }', 'TestUnenforcedKey browse by 
 
 // A restriction by that same key's columns, which is where debt-a-seek-needs-a-condition-per-claimed-column was. The
 // composition is the whole of it: the restriction is an equality against every column of a key, so the planner answered it
-// with a seek; { U } does not lead the clustering key's order, so an ordered read by { U } is inserted; a key the server
-// does not police is not counted as making that order tell two rows apart (Compiler.IsOrderUnique), so it is completed to
-// { U, A }; and the source then claims two columns where the restriction holds one condition. The seek built its search
-// value from the claim rather than from the key it was asked to look up, so the statement failed to compile with "Index
-// was outside the bounds of the array", naming no table, no column and no statement - on an empty table too, the data
-// being beside the point. It is answered by a scan of the matching range now. The count is what is pinned and not the
-// algorithm: which algorithm this shape gets is what decide-what-an-unchecked-uniqueness-rule-promises may change, and
-// NodeOptimization already asserts SeekTable for a full-key equality, which is the half of the plan choice that must not
-// move.
+// with a seek; { U } does not lead the clustering key's order, so an ordered read by { U } is inserted; the device offers
+// that read as { U, A }, because NativeTable.AccessPaths completes an unenforced key's order with the clustering key
+// whatever the compiler relies on; and the source then claims two columns where the restriction holds one condition. The
+// seek built its search value from the claim rather than from the key it was asked to look up, so the statement failed to
+// compile with "Index was outside the bounds of the array", naming no table, no column and no statement - on an empty
+// table too, the data being beside the point. It is answered by a scan of the matching range now. The completion is the
+// device's own doing and no longer the compiler's - Compiler.IsOrderUnique counts this key as making the order total
+// (docs/reference/tags.md, Enforced) - but the claim is still a column longer than the conditions in hand, which is what
+// keeps this a scan. The count is what is pinned and not the algorithm, and NodeOptimization already asserts SeekTable for
+// a full-key equality, which is the half of the plan choice that must not move.
 CheckCount('TestUnenforcedKey where U = 20', 1);
 CheckCount('TestUnenforcedKey where U = 25', 1);
 CheckCount('TestUnenforcedKey where U = 15', 0);
@@ -132,33 +133,28 @@ CheckRestrictionCount('TestUnenforcedKey where A = 2', 1, 'SeekTable');
 
 drop table TestUnenforcedKey;
 
-// The same declaration with the promise broken - two rows share a value in the unenforced key's columns - which is the
-// reproduction of bug-sorting-by-an-unenforced-key-column-fails. The compiler counted a key the engine does not police as
-// making an order unique (Compiler.IsOrderUnique), so a partial order over that key's columns was never completed with the
-// clustering key, and the buffer every engine-side sort materializes into - which carries that one order and no keys, so
-// its clustered tree is keyed on the order alone - refused the second of the two rows with the tree's own "Duplicate key
-// violation", naming no table, no column and no statement.
+// The same declaration with the promise broken - two rows share a value in the unenforced key's columns. A key tagged
+// DAE.Enforced = "false" is a uniqueness rule the application promises and asks the server not to check, and the server
+// relies on that promise when it plans and orders the table (docs/reference/tags.md, Enforced). So where an application
+// breaks its own promise, which of two answers a read gets depends on who serves it: the device's index for such a key is
+// deliberately non-unique (NativeTable.AccessPaths), so the rows go in and a read the device can serve answers from its own
+// tree; a read the engine has to materialize into a buffer carries the order the statement asked for and no keys, so that
+// buffer's clustered tree is keyed on the order alone and the second of two tied rows has nowhere to go - and is refused by
+// name rather than answered from a sequence nothing determines. That asymmetry is the behaviour this block pins.
 create table TestUnenforcedKeyDuplicates in System.Temp { A : Byte, U : Byte, key { A }, key { U } tags { DAE.Enforced = "false" } };
 
+// The four rows are accepted, two of them sharing a U value: no key constraint is compiled for a key the server was told
+// not to check, and the index the device keys on that key's columns is not a unique one.
 TestUnenforcedKeyDuplicates := table { row { 1 A, 10 U }, row { 2, 20 }, row { 3, 20 }, row { 4, 30 } };
 
-// The restriction is what takes the device's own tree out of the picture: the engine has to sort, and the sort is what
-// failed. The browse reaches the same sort for the same reason, so before the fix this comparison raised on whichever side
-// it opened first; after it both complete the order to { U asc, A asc } and agree.
-TestSearchable('(TestUnenforcedKeyDuplicates where A > 0) order by { U }', 'TestUnenforcedKeyDuplicates browse by { U }');
-
-// The plain order is served from the device's own tree, which is keyed on the order completed with the table's key, so it
-// succeeded before the fix as well and must go on succeeding.
+// The plain order is still offered by the device and still read from its own tree, which is keyed on { U } followed by the
+// table's clustering key, so the tie between the two rows sharing a U value is broken by { A } ascending and the sequence
+// is determined. Written out rather than given to CheckCount because Count's argument grammar does not accept an order by
+// clause, and four characters in a stated sequence are also what rules out an answer that dropped one of the tied rows.
 CheckSupported('System.Temp', 'select TestUnenforcedKeyDuplicates order by { U }');
-TestSearchable('TestUnenforcedKeyDuplicates order by { U }', 'TestUnenforcedKeyDuplicates browse by { U }');
-
-// The sequence of each arm stated outright: the tie between the two rows sharing a U value is broken by the clustering key,
-// ascending, which is what the engine says a partial order means. This is also what rules out a sort that agreed with the
-// browse by dropping the duplicate row from both - four characters, in a stated sequence. It is written out rather than
-// given to CheckCount because Count's argument grammar does not accept an order by or browse by clause.
 begin
 	var LOrder : String := '';
-	var LCursor : cursor(typeof(TestUnenforcedKeyDuplicates)) := cursor((TestUnenforcedKeyDuplicates where A > 0) order by { U });
+	var LCursor : cursor(typeof(TestUnenforcedKeyDuplicates)) := cursor(TestUnenforcedKeyDuplicates order by { U });
 	try
 		while LCursor.Next() do
 			LOrder := LOrder + (A from LCursor.Select()).ToString();
@@ -166,19 +162,18 @@ begin
 		LCursor.Close();
 	end;
 	if LOrder <> '1234' then
-		raise Error("(TestUnenforcedKeyDuplicates where A > 0) order by { U } gave the rows in the sequence " + LOrder + ", not 1234.");
-
-	LOrder := '';
-	LCursor := cursor(TestUnenforcedKeyDuplicates browse by { U });
-	try
-		while LCursor.Next() do
-			LOrder := LOrder + (A from LCursor.Select()).ToString();
-	finally
-		LCursor.Close();
-	end;
-	if LOrder <> '1234' then
-		raise Error("TestUnenforcedKeyDuplicates browse by { U } gave the rows in the sequence " + LOrder + ", not 1234.");
+		raise Error("TestUnenforcedKeyDuplicates order by { U } gave the rows in the sequence " + LOrder + ", not 1234.");
 end;
+
+// The two reads the engine has to buffer instead. A restriction takes the device's tree out of the picture, so the engine
+// sorts; a browse needs its cursor keyed on exactly the order it navigates by, which is one the device does not offer now
+// that the order is not completed. Each materializes a buffer keyed on { U } alone and each refuses the pair of rows that
+// tie. The code is asserted rather than the message, error codes being the compatibility surface: 104242 is the refusal out
+// of a buffer, which names what could not be told apart and leaves the table out, a buffer having no name an application
+// could look up (NativeTable.DuplicateKeyError). CheckErrorCode also fails where a code's message table entry is missing,
+// which is what holds that entry in RuntimeException.resx.
+CheckErrorCode('begin var LCursor : cursor(typeof(TestUnenforcedKeyDuplicates)) := cursor((TestUnenforcedKeyDuplicates where A > 0) order by { U }); LCursor.Close(); end;', 104242);
+CheckErrorCode('begin var LCursor : cursor(typeof(TestUnenforcedKeyDuplicates)) := cursor(TestUnenforcedKeyDuplicates browse by { U }); LCursor.Close(); end;', 104242);
 
 drop table TestUnenforcedKeyDuplicates;
 

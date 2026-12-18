@@ -22,7 +22,7 @@ The flag has few readers, and none of them is handed a derived table variable:
 - `alter table ... create key` reads it on the key being added.
 - The `Keys` catalog operator reports it as a column. This is the one that *would* show the wrong answer to a user, over a derived expression - and it cannot be reached at all right now, for an unrelated reason (`bug-the-keys-of-an-expression-cannot-be-read`).
 
-So the wrong value is dormant rather than harmful. What makes it worth fixing is that the next thing to ask "is this key policed?" about a derived table variable gets a confident wrong answer, and nothing warns. `bug-sorting-by-an-unenforced-key-column-fails` is the first such reader: it needs exactly this question answered for the table variable a sort's plan node carries, and because the flag cannot be trusted there it reads the metadata tag instead, with a remark pointing here. That workaround is what this ticket retires.
+So the wrong value is dormant rather than harmful. What makes it worth fixing is that the next thing to ask "is this key policed?" about a derived table variable gets a confident wrong answer, and nothing warns. `Compiler.IsOrderUnique` was briefly such a reader: `bug-sorting-by-an-unenforced-key-column-fails` made it ask whether a key is policed, and because the flag cannot be trusted on a derived table variable it read the metadata tag instead, with a remark pointing here. `decide-what-an-unchecked-uniqueness-rule-promises` has since settled that the engine relies on an unenforced key when it plans and orders a table (`docs/reference/tags.md`, `Enforced`), so that predicate asks the question no longer and reads neither record. The workaround is gone, and so is the one reader this ticket was going to unblock.
 
 ## What done looks like
 
@@ -33,6 +33,6 @@ So the wrong value is dormant rather than harmful. What makes it worth fixing is
 
 Either way the check is the same: an unenforced key inherited through a `where`, a projection, a rename, an `adorn`, each join flavour and a `create table ... from` must all report unpoliced. `tests/libraries/TestFramework.Coverage.Scripts/Documents/JoinKeyInference.d4` is where the join half of that belongs; it already characterizes what each join infers.
 
-When this lands, `Compiler.IsOrderUnique` goes back to reading `Schema.Key.Enforced` and loses the remark that explains why it does not.
+No reader goes back to the flag when this lands: the ones that remain are `NativeTable.AccessPaths`, which is only ever asked about a base table's own keys, and the `Keys` catalog operator, which is the one that would show a user the wrong answer and cannot be reached at all yet. That weakens the case for the work without removing it - the record is still wrong, and the next reader of it still gets a confident wrong answer with nothing to warn them.
 
 `TableNode.CopyKey` is also edited by `bug-the-keys-of-an-expression-cannot-be-read`, which is in flight: it gives that method and its order counterpart a `Plan` first parameter, so that the keys and orders of a derived table variable carry a catalog identifier again. That is a different fact at the same site and does not change anything this ticket has to decide; expect the signature, not the body, to have moved.

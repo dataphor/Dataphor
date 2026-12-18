@@ -1400,12 +1400,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				return;
 			}
 
-			// The rows are checked before any flag moves, because the check reads the table and has to read it as the engine
-			// still describes it: a key the engine has been told to police is one the compiler may read the table in on its own
-			// (Compiler.IsOrderUnique), and the rows that break such a key are exactly the ones that read cannot buffer -
-			// SortTableBase.InternalOpen refuses the second row sharing a value, with the storage's duplicate-key error rather
-			// than the engine's own. alter table ... create key has the same ordering for the same reason: it checks the rows
-			// before the key is part of the table.
+			// The rows are checked before any flag moves, so that a statement the check refuses leaves the table described
+			// exactly as it was: the key gains its constraint below, and this check is what decides whether it may. What keeps
+			// the check from reading the table in the very key it is checking is ValidateKeyOverExistingRows taking that key
+			// out rather than the order of these statements - the compiler may read a table in any non-sparse key of it,
+			// policed or not (Compiler.IsOrderUnique), and the rows that break such a key are exactly the ones that read cannot
+			// buffer, SortTableBase.InternalOpen refusing the second row sharing a value. alter table ... create key has the
+			// same ordering for the same reason: it checks the rows before the key is part of the table.
 			for (int index = 0; index < count; index++)
 				if (narrowed[index])
 					ValidateKeyOverExistingRows(plan, program, tableVar, index, isSparse[index]);

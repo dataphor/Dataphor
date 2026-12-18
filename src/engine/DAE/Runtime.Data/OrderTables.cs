@@ -171,10 +171,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		/// clustered tree on the order alone (Compiler.FindClusteringOrder falls back to the first order where there is no key).
 		/// A tree's entries are keyed, so an order that arrives partial surfaces here as the tree refusing the second of two rows
 		/// that tie - reported as error 104242, naming the order they could not be told apart by (NativeTable.DuplicateKeyError),
-		/// where it used to be the tree's own <c>Duplicate key violation</c> naming no table, no column and no statement. That is what
-		/// bug-sorting-by-an-unenforced-key-column-fails was: IsOrderUnique counted a key the engine does not police. No guard is
-		/// added here on purpose - re-deriving the compile-time answer would mean asking IsOrderUnique, and so GetUniqueSort,
-		/// once per cursor open, for a condition that now has no known way to arise.
+		/// where it used to be the tree's own <c>Duplicate key violation</c> naming no table, no column and no statement. That
+		/// report is the whole of the handling here, and the condition it reports does arise: an order over the columns of a key
+		/// tagged DAE.Enforced = "false" is counted total (Compiler.IsOrderUnique), because such a key is a promise the engine
+		/// relies on (docs/reference/tags.md, Enforced), so an application that breaks its own promise sends rows that tie into
+		/// this buffer. No guard is added here on purpose - re-deriving the compile-time answer would mean asking IsOrderUnique,
+		/// and so GetUniqueSort, once per cursor open, and it would answer the same thing it answered while compiling. Only the
+		/// insert below can discover that the data contradicts the declaration, and reporting that is what the tag promises.
 		/// </para>
 		/// </remarks>
 		protected override void InternalOpen()

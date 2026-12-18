@@ -197,8 +197,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			foreach (Schema.Key key in tableVar.Keys)
 			{
 				Schema.Order keyOrder = manager.OrderFromKey(key);
-				// A key that is neither sparse nor unenforced tells any two rows of the table apart on its own, so it is its own
-				// access path; one that is either does not, so its path is the completed order
+				// A key the engine polices tells any two rows of the table apart on its own, so it is its own access path. A
+				// sparse key does not - it permits any number of rows with no value in one of its columns - and an unenforced
+				// one does, but on a promise this device declines to depend on, so for either the path is the completed order.
+				// NOTE: accepted tradeoff - the index kept for an unenforced key that is not the clustering key is deliberately
+				// non-unique, where Compiler.IsOrderUnique does rely on the promise such a key makes
+				// (docs/reference/tags.md, Enforced). Aligning the two by keying the index on the key itself was weighed and
+				// declined: it breaks the use case the declaration exists for. The header of the 2009 Alphora coverage script
+				// TestSargabilityWithConversion.d4, which this port inherited unaltered, states as one of the things that script
+				// verifies that the internal index created to support an unenforced key is created non-unique, and its body swaps
+				// two rows' values for such a key inside one transaction with a deferred transition constraint policing the same
+				// columns - a sequence whose intermediate state holds a duplicate and which only a non-unique index tolerates.
+				// Measured 2026-12-18: keying the index on the key itself as well fails that script, Orders and Tables. Storage
+				// that keeps more than it must can never make the compiler's reliance wrong, so the asymmetry costs nothing.
+				// Revisit if a decision withdraws the deferred-enforcement pattern.
 				AddAccessPath(accessPaths, (!key.IsSparse && key.Enforced) ? keyOrder : AccessPathOrder(manager, clusteringKeyOrder, keyOrder));
 			}
 

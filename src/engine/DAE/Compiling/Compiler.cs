@@ -3659,28 +3659,26 @@ namespace Alphora.Dataphor.DAE.Compiling
 		
 		/// <summary>Whether the given order tells any two rows of the given table variable apart on its own.</summary>
 		/// <remarks>
-		/// Only a key the engine actually polices answers this. An unenforced key (DAE.Enforced = "false") is a promise the
-		/// application makes that nothing checks, so two rows may share its values however the promise was meant; an order over
-		/// its columns is then not total, and EnsureOrderUnique has to complete it like any other partial order, or the sort
-		/// buffer built on it refuses the second of those rows (SortTableBase.InternalOpen). NativeTable.AccessPaths holds the
-		/// same of an unenforced key, for the same reason. Filed as bug-sorting-by-an-unenforced-key-column-fails.
+		/// <para>
+		/// Any non-sparse key answers this, whether or not the engine polices it. A key tagged DAE.Enforced = "false" is a
+		/// uniqueness rule the application promises and asks the engine not to check, and the engine relies on that promise when
+		/// it plans and orders a table variable - an order over such a key's columns is a total order, so EnsureOrderUnique
+		/// leaves it as the statement wrote it (docs/reference/tags.md, Enforced). A sparse key is the one that does not answer:
+		/// it states outright that rows leaving one of its columns with no value are exempt from the rule, so any number of them
+		/// may share an order built over those columns.
+		/// </para>
+		/// <para>
+		/// Relying on a promise the data breaks is what the tag's documentation says it costs: the read is refused by name rather
+		/// than answered from a sequence nothing determines. A read the device can serve from an index of its own still answers,
+		/// because NativeTable.AccessPaths declines to depend on the promise - see the NOTE there - and one the engine has to
+		/// materialize into a buffer refuses the second of two rows that tie, naming the order it could not tell them apart by
+		/// (SortTableBase.InternalOpen, NativeTable.DuplicateKeyError).
+		/// </para>
 		/// </remarks>
 		public static bool IsOrderUnique(Plan plan, Schema.TableVar tableVar, Schema.Order order)
 		{
 			foreach (Schema.Key key in tableVar.Keys)
-				// The tag and not Schema.Key.Enforced, deliberately, and the asymmetry with IsSparse beside it is not an
-				// oversight: key inference carries IsSparse and the key's metadata to an inherited key but drops Enforced,
-				// which then reads true on every key of a restrict, a project or a join over an unenforced one (TableNode.CopyKey,
-				// Schema.TableVar.CopyTableVar). debt-key-inference-drops-whether-a-key-is-policed owns that gap; when it lands,
-				// this reads key.Enforced again and this remark goes with it. Compiler.GetEnforced is the wrong reader here even
-				// though it understands the deprecated Storage.Enforced spelling: it rewrites the metadata it is handed, and a
-				// predicate the compiler asks repeatedly of live catalog keys must not edit them. CompileKeyDefinition has
-				// already translated the deprecated spelling by the time any key exists, so a plain read is enough - a checked one,
-				// which refuses a value that is neither true nor false rather than letting Convert.ToBoolean raise under the
-				// compiler's catch-all. The two records of the fact do agree on a key of the table itself: alter table ... alter key
-				// ... alter tags used to write the tag and act on nothing, and AlterTableVarNode.ReDeriveKeys now puts
-				// Schema.Key.Enforced and the key's constraint back in step with the tag the statement wrote.
-				if (!key.IsSparse && GetBooleanTag(key.MetaData, "DAE.Enforced", true) && OrderIncludesKey(plan, order, key))
+				if (!key.IsSparse && OrderIncludesKey(plan, order, key))
 					return true;
 			return false;
 		}
