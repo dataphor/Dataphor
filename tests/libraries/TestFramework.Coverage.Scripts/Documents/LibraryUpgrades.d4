@@ -198,8 +198,8 @@ end;
 // 1.0.10 from the start, so the three upgrades saved below are all within the ceiling and the fourth, at 1.0.11, is above it.
 // Order comes from UpgradeVersionsNode keying its result on Version, not from the directory listing: by file name
 // Upgrade.1.0.10.d4 sorts before Upgrade.1.0.2.d4, so the trace would read 1;10;2; if the listing were what decided. The
-// shipped libraries reach these revisions - Frontend's folder holds Upgrade.2.0.2.d4 and Upgrade.2.0.15.d4 - so this is the
-// product's own case and not a contrived one.
+// 3.x Frontend library shipped upgrades past revision nine - Upgrade.2.0.2.d4 through Upgrade.2.0.15.d4, deleted in 4.0 -
+// so this is a case the product has met and not a contrived one.
 begin
 	CreateLibrary(LibraryDescriptor('UpgradeTeens', VersionNumber(1, 0, 10), "", list(FileReference){}, list(LibraryReference){}));
 	RegisterLibrary('UpgradeTeens');
@@ -325,16 +325,16 @@ begin
 	DropLibrary('UpgradeBase');
 end;
 
-// The two liberties the one shipped upgrade script takes, which nothing above covers. Frontend's Upgrades/Upgrade.2.0.8.d4
-// opens with RollbackTransaction(), registers and upgrades another library, and closes with BeginTransaction(): it discards
-// the transaction the upgrade machinery opened for it, works outside one, and hands a fresh one back. So an upgrade script
-// may upgrade another library - UpgradeNested is deliberately not a requisite of UpgradeNesting, so the nested call is the
-// only thing that can upgrade it, and the trace tells the two apart - and it may replace its own transaction. The closing
-// BeginTransaction is not decoration: the machinery records the version and commits on the script's process after the script
-// returns, so a script that leaves its transaction and does not open another fails on that commit with "No transaction in
-// progress for this process" - measured by removing it, 2026-11-23. The opening RollbackTransaction is not what makes the
-// nested call work, also measured: the nested call succeeds without it, because the transaction the machinery opens has
-// written nothing to the catalog store yet and so holds no write lock on it.
+// The two liberties the 3.x Frontend library's Upgrade.2.0.8.d4 took, which nothing above covers. That script, deleted in
+// 4.0, opened with RollbackTransaction(), registered and upgraded another library, and closed with BeginTransaction(): it
+// discarded the transaction the upgrade machinery opened for it, worked outside one, and handed a fresh one back. So an
+// upgrade script may upgrade another library - UpgradeNested is deliberately not a requisite of UpgradeNesting, so the
+// nested call is the only thing that can upgrade it, and the trace tells the two apart - and it may replace its own
+// transaction. The closing BeginTransaction is not decoration: the machinery records the version and commits on the script's
+// process after the script returns, so a script that leaves its transaction and does not open another fails on that commit
+// with "No transaction in progress for this process" - measured by removing it, 2026-11-23. The opening RollbackTransaction
+// is not what makes the nested call work, also measured: the nested call succeeds without it, because the transaction the
+// machinery opens has written nothing to the catalog store yet and so holds no write lock on it.
 begin
 	CreateLibrary(LibraryDescriptor('UpgradeNested', VersionNumber(1, 0, 0), "", list(FileReference){}, list(LibraryReference){}));
 	CreateLibrary(LibraryDescriptor('UpgradeNesting', VersionNumber(1, 0, 0), "", list(FileReference){}, list(LibraryReference){}));

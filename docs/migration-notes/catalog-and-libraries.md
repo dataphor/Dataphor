@@ -1,6 +1,6 @@
 # Migration notes: Catalog and libraries
 
-The `.d4l` descriptors, registering, attaching, upgrading and dropping libraries, the System library's version, and library assemblies and their dependencies. Where the catalog itself is kept is on [the catalog store](catalog-and-libraries/the-catalog-store.md).
+The `.d4l` descriptors, registering, attaching, upgrading and dropping libraries, the System library's version, and library assemblies and their dependencies. Where the catalog itself is kept is on [the catalog store](catalog-and-libraries/the-catalog-store.md), and the upgrade scripts a library ships are on [upgrading a library](catalog-and-libraries/upgrading-a-library.md).
 
 Part of the [migration notes](../migration-notes.md); that page is the index and says how to use these.
 

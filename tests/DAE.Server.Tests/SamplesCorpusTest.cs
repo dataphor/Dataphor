@@ -287,10 +287,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// Registers the sample, which pulls in the libraries it requires.
 		/// </summary>
-		// NOTE: a library's Upgrades\Upgrade.<version>.d4 scripts are deliberately not run here. The one such folder under
-		// samples/ is Sample.Demo's, whose single statement alters a table that registration does not create, so running it
-		// would only assert that it fails. The WS7 work item library-upgrade-scripts owns establishing what runs those
-		// scripts at all, and debt-library-upgrades-coverage owns testing the upgrade machinery.
 		private static void Register(TestServerInstance instance, string sampleName)
 		{
 			instance.ExecuteScript(String.Format("EnsureLibraryRegistered('{0}');", sampleName));

@@ -75,7 +75,7 @@ create operator AddUserBase_Insert(var ARow : typeof(AddUserBase[]), var APerfor
 begin
 	result := false;
 	APerformUpdate := false;
-	CreateUser(ARow.ID, ARow.Name, ARow.Password); //, ARow.Group_Name);
+	CreateUser(ARow.ID, ARow.Name, ARow.Password);
 end;
 attach operator AddUserBase_Insert to AddUserBase on before insert;
 
@@ -83,8 +83,7 @@ attach operator AddUserBase_Insert to AddUserBase on before insert;
 create view AddUser
 	AddUserBase
 	{
-		constraint PasswordValid Password = ConfirmPassword static tags { DAE.SimpleMessage = "Password and Confirm Password must match." }//,
-//		reference AddUser_Group { Group_Name } references Group { Name } tags { DAE.Enforced = "true", Frontend.Detail.Visible = "false", Frontend.Lookup.Title = "Group" }
+		constraint PasswordValid Password = ConfirmPassword static tags { DAE.SimpleMessage = "Password and Confirm Password must match." }
 	}
 	tags
 	{
@@ -370,7 +369,7 @@ begin
 end;
 attach operator UserRole_Delete to UserRole on before delete;
 
-// TODO: Right, GroupRightAssignment, RoleRightAssignment, UserRightAssignment
+// TODO: Right, RoleRightAssignment, UserRightAssignment
 //* View: Right
 create view Right
 	Rights over { Name }

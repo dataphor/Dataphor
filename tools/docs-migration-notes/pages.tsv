@@ -374,6 +374,7 @@ docs/migration-notes/catalog-and-libraries/the-catalog-store.md	50ad09fa7120	The
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	ce5fcb570327	A transaction holds the catalog store's write lock
+docs/migration-notes/catalog-and-libraries/upgrading-a-library.md	b656554655d1	The shipped libraries `Security`, `Frontend`, `System.Platform`, `System.Internet`, `Connection`
 docs/migration-notes/catalog-and-libraries.md	0e6dd2ead65b	The `TestFramework` and `TestFramework.StressTest` test libraries register on
 docs/migration-notes/catalog-and-libraries.md	4e962a13d46c	An operator whose body grants, revokes or reverts a
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	9885245efde0	The engine orders two `Binary` or two `Graphic`

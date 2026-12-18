@@ -27,6 +27,7 @@ A running list of every change that an existing application, a deployment or a c
 - [D4 values](migration-notes/d4-values.md): value lifetime — binary and graphic values, lists, rows, cursors, assignment.
 - [Catalog and libraries](migration-notes/catalog-and-libraries.md): `.d4l` descriptors, library registration and upgrade, library assemblies.
   - [The catalog store](migration-notes/catalog-and-libraries/the-catalog-store.md): where a server keeps its catalog - the embedded store, the SQL Server and PostgreSQL stores, and the store's write lock.
+  - [Upgrading a library](migration-notes/catalog-and-libraries/upgrading-a-library.md): the upgrade scripts a library ships, and what upgrading a kept catalog in place does with them.
 - [Devices and connections](migration-notes/devices-and-connections.md): the SQL Server, PostgreSQL and ODBC devices, the parked ones, what reaches a back end differently.
   - [Operators pushed into a device](migration-notes/devices-and-connections/operators-pushed-into-a-device.md): what a D4 operator answers when the expression holding it is pushed into a SQL device rather than evaluated by the engine.
   - [Positions inside a value](migration-notes/devices-and-connections/positions-inside-a-value.md): where a piece of a value starts and ends, and where one piece of text is found inside another, when the expression doing it is pushed into a SQL device.

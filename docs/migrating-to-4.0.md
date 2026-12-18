@@ -50,9 +50,9 @@ The application *is* its libraries, so this step is what the rebuild step regist
 
 **The file formats are unchanged.** `.d4l`, `.dfd`, `.dfdx` and `.dnt` keep their formats, so the files move as they are; there is no conversion step for a form document.
 
-**Register from scripts; do not try to upgrade a library in place.** `UpgradeLibrary` records the descriptor's version whether or not an upgrade script ran, and several shipped libraries' `Upgrades\` folders stop well below the version their descriptors claim, so an in-place upgrade does not acquire the objects a later registration script added. Registration from the current scripts is the supported route, and it is what the next step does.
+**Register from scripts; do not try to upgrade a library in place.** The shipped libraries carry no upgrade scripts in 4.0, and `UpgradeLibrary` records the descriptor's version whether or not an upgrade script ran, so on a kept 3.x catalog it records the new version and changes nothing: the catalog does not acquire the objects a later registration script added. Registration from the current scripts is the supported route, and it is what the next step does.
 
-Notes pages for this step: [catalog-and-libraries.md](migration-notes/catalog-and-libraries.md) — `.d4l` descriptors, registration, attach and upgrade, the `System` library's version, and how a library assembly finds its private dependencies; [the-catalog-store.md](migration-notes/catalog-and-libraries/the-catalog-store.md) — where the catalog itself is kept; and [forms-and-the-windows-client.md](migration-notes/forms-and-the-windows-client.md) — form documents and node behaviour.
+Notes pages for this step: [catalog-and-libraries.md](migration-notes/catalog-and-libraries.md) — `.d4l` descriptors, registration, attach and upgrade, the `System` library's version, and how a library assembly finds its private dependencies; [the-catalog-store.md](migration-notes/catalog-and-libraries/the-catalog-store.md) — where the catalog itself is kept; [upgrading-a-library.md](migration-notes/catalog-and-libraries/upgrading-a-library.md) — the upgrade scripts the shipped libraries no longer carry; and [forms-and-the-windows-client.md](migration-notes/forms-and-the-windows-client.md) — form documents and node behaviour.
 
 ## Rebuild the catalog
 
