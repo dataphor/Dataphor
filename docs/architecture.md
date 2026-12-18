@@ -41,7 +41,7 @@ A client connects and gets a session, a session starts processes, and a process 
 
 ## How an error is reported
 
-Where an error's position comes from, what source text it carries and how much, and everything that shows the two - the details string, the two client dialogs, the D4 operator that returns them and the fault that crosses the wire: [how-an-error-is-reported.md](architecture/how-an-error-is-reported.md).
+Where an error's position comes from, what source text it carries and how much, and everything that shows the two - the details string, the two client dialogs, the D4 operator that returns them and the fault that crosses the wire - and which error is reported when the cleanup after a failure fails too: [how-an-error-is-reported.md](architecture/how-an-error-is-reported.md).
 
 ## Value lifetime
 

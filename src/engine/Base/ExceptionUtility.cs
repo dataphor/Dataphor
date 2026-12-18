@@ -6,7 +6,9 @@
 #define INVERTEXCEPTIONDESCRIPTIONS
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using System.Text;
 
 namespace Alphora.Dataphor
@@ -93,10 +95,11 @@ namespace Alphora.Dataphor
 			#endif
 		}
 		
-		private static void InternalDetailedDescription(StringBuilder builder, Exception exception)
+		private static void InternalDetailedDescription(StringBuilder builder, Exception exception, HashSet<Exception> described)
 		{
+			described.Add(exception);
 			if (exception.InnerException != null)
-				InternalDetailedDescription(builder, exception.InnerException);
+				InternalDetailedDescription(builder, exception.InnerException, described);
 				
 			if (builder.Length > 0)
 				builder.Append("\r\n");
@@ -118,14 +121,25 @@ namespace Alphora.Dataphor
 				if (exception.StackTrace != null)
 					builder.AppendFormat("\r\n---- Stack Trace ----\r\n{0}", exception.StackTrace);
 			}
+
+			// An attachment already described - the exception itself, or one an attachment cycle leads back to - is
+			// left out rather than described again, so a cycle ends.
+			foreach (Exception cleanupFailure in GetCleanupFailures(exception))
+				if (!described.Contains(cleanupFailure))
+				{
+					builder.Append("\r\n---- While cleaning up afterwards ----");
+					InternalDetailedDescription(builder, cleanupFailure, described);
+				}
 		}
 
 		/// <summary> Builds a string containing a detailed description of a given exception. </summary>
+		/// <remarks> Each level is followed by the cleanup failures attached to it (see <see cref="AttachCleanupFailure"/>). </remarks>
 		public static string DetailedDescription(Exception exception)
 		{
 			#if INVERTEXCEPTIONDESCRIPTIONS
 			StringBuilder builder = new StringBuilder();
-			InternalDetailedDescription(builder, exception);
+			// Compared by identity, whatever Equals an exception type overrides; this namespace's own ReferenceEqualityComparer hashes through GetHashCode, which a type can override too.
+			InternalDetailedDescription(builder, exception, new HashSet<Exception>(System.Collections.Generic.ReferenceEqualityComparer.Instance));
 			return builder.ToString();
 			#else
 			try
@@ -197,8 +211,199 @@ namespace Alphora.Dataphor
 		{
 			for (int index = 0; index < indent; index++)
 				builder.Append("\t");
-				
+
 			builder.AppendLine(message);
+		}
+
+		// The key in Exception.Data under which the cleanup failures attached to an exception are kept, as a List<Exception>.
+		private const string CleanupFailuresKey = "Alphora.Dataphor.CleanupFailures";
+
+		/// <summary> Runs <paramref name="work"/>, then <paramref name="cleanup"/> however the work ended. </summary>
+		/// <remarks>
+		/// If the work fails, its exception propagates unchanged, with its stack. If the cleanup then fails too, the
+		/// cleanup's exception is attached to the work's (see <see cref="AttachCleanupFailure"/>) and handed to
+		/// <paramref name="reportCleanupFailure"/>, rather than replacing it as a <c>finally</c> block would. If the work
+		/// succeeds, a failure of the cleanup propagates as it is: it is then the only error.
+		/// </remarks>
+		public static void RunThenCleanup(Action work, Action cleanup, Action<Exception> reportCleanupFailure = null)
+		{
+			// A catch and not a finally: only a catch can see which exception is in flight, and `throw;` inside it keeps that exception's stack.
+			try
+			{
+				work();
+			}
+			catch (Exception failure)
+			{
+				CleanupAfterFailure(failure, cleanup, reportCleanupFailure);
+				throw;
+			}
+			cleanup();
+		}
+
+		/// <summary> Runs <paramref name="work"/> and returns its result, running <paramref name="cleanup"/> however the work ended. </summary>
+		/// <remarks> The rule is <see cref="RunThenCleanup(Action, Action, Action{Exception})"/>'s. </remarks>
+		public static T RunThenCleanup<T>(Func<T> work, Action cleanup, Action<Exception> reportCleanupFailure = null)
+		{
+			T result;
+			try
+			{
+				result = work();
+			}
+			catch (Exception failure)
+			{
+				CleanupAfterFailure(failure, cleanup, reportCleanupFailure);
+				throw;
+			}
+			cleanup();
+			return result;
+		}
+
+		/// <summary>
+		/// For a catch block that cleans up and then rethrows: runs <paramref name="cleanup"/>, and attaches any failure of
+		/// it to <paramref name="failure"/> and hands it to <paramref name="reportCleanupFailure"/>. Never throws.
+		/// </summary>
+		public static void CleanupAfterFailure(Exception failure, Action cleanup, Action<Exception> reportCleanupFailure = null)
+		{
+			try
+			{
+				cleanup();
+			}
+			catch (Exception cleanupFailure)
+			{
+				// A cleanup that rethrows a stored error can throw the very exception in flight, which is no second failure.
+				if (!Object.ReferenceEquals(cleanupFailure, failure))
+				{
+					AttachCleanupFailure(failure, cleanupFailure);
+					ReportCleanupFailure(reportCleanupFailure, cleanupFailure);
+				}
+			}
+		}
+
+		/// <summary>
+		/// Records <paramref name="cleanupFailure"/> on <paramref name="failure"/> as a failure that happened while cleaning
+		/// up after it, so that whatever shows <paramref name="failure"/> in detail shows it too. Never throws.
+		/// </summary>
+		/// <remarks>
+		/// The record is kept in <see cref="Exception.Data"/>, in this process only: no fault contract carries it, so an
+		/// exception that crosses the wire arrives without it. Where it cannot be kept, the cleanup failure is written to
+		/// the trace instead, because this runs while an error is already in flight and must not replace it.
+		/// </remarks>
+		public static void AttachCleanupFailure(Exception failure, Exception cleanupFailure)
+		{
+			if (cleanupFailure == null || Object.ReferenceEquals(cleanupFailure, failure))
+				return;
+
+			// NOTE: a DataphorException copy constructor (DataphorException(Exception) and its subclasses') flattens an exception into a new one without its Data, so an attachment on the exception it copies is lost; if a lost attachment is ever reported, have the copy constructor carry CleanupFailuresKey over.
+			try
+			{
+				IDictionary data = failure?.Data;
+				if (data != null && !data.IsReadOnly)
+				{
+					object recorded = data[CleanupFailuresKey];
+					if (recorded == null)
+					{
+						data[CleanupFailuresKey] = new List<Exception> { cleanupFailure };
+						return;
+					}
+
+					if (recorded is List<Exception> cleanupFailures)
+					{
+						cleanupFailures.Add(cleanupFailure);
+						return;
+					}
+				}
+			}
+			catch
+			{
+				// Data refused the record; fall through to the trace.
+			}
+
+			TraceCleanupFailure(cleanupFailure);
+		}
+
+		/// <summary> The cleanup failures recorded on <paramref name="exception"/>, oldest first; empty when there are none. Never throws. </summary>
+		public static IReadOnlyList<Exception> GetCleanupFailures(Exception exception)
+		{
+			try
+			{
+				if (exception?.Data?[CleanupFailuresKey] is List<Exception> cleanupFailures)
+					return cleanupFailures.ToArray();
+			}
+			catch
+			{
+				// An exception type whose Data throws has no attachments to show.
+			}
+			return Array.Empty<Exception>();
+		}
+
+		private static void ReportCleanupFailure(Action<Exception> reportCleanupFailure, Exception cleanupFailure)
+		{
+			if (reportCleanupFailure == null)
+				return;
+
+			try
+			{
+				reportCleanupFailure(cleanupFailure);
+			}
+			catch
+			{
+				TraceCleanupFailure(cleanupFailure);
+			}
+		}
+
+		private static void TraceCleanupFailure(Exception cleanupFailure)
+		{
+			try
+			{
+				System.Diagnostics.Trace.WriteLine(String.Format("Failure while cleaning up after another failure:\r\n{0}", DetailedDescription(cleanupFailure)));
+			}
+			catch
+			{
+				// The trace is the last place left to put it.
+			}
+		}
+	}
+
+	/// <summary>
+	/// Runs a sequence of cleanup steps that must all run, and reports the first of their failures with every later one
+	/// attached to it (see <see cref="ExceptionUtility.AttachCleanupFailure"/>).
+	/// </summary>
+	public sealed class CleanupErrors
+	{
+		/// <summary> Runs <paramref name="step"/>; a failure of it is recorded, not thrown. </summary>
+		public void Run(Action step)
+		{
+			try
+			{
+				step();
+			}
+			catch (Exception exception)
+			{
+				Add(exception);
+			}
+		}
+
+		/// <summary> Records <paramref name="exception"/>: the first one recorded becomes <see cref="Exception"/>, and each later one is attached to it. </summary>
+		public void Add(Exception exception)
+		{
+			if (exception == null)
+				return;
+
+			if (_exception == null)
+				_exception = exception;
+			else
+				ExceptionUtility.AttachCleanupFailure(_exception, exception);
+		}
+
+		private Exception _exception;
+		/// <summary> The first failure recorded; null when nothing failed. </summary>
+		public Exception Exception { get { return _exception; } }
+
+		/// <summary> Throws <see cref="Exception"/> if anything failed, keeping the stack it was first thrown with. </summary>
+		public void ThrowIfAny()
+		{
+			if (_exception != null)
+				ExceptionDispatchInfo.Throw(_exception);
 		}
 	}
 }

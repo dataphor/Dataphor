@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -114,13 +115,17 @@ namespace Alphora.Dataphor.Cli
 		/// A cause whose message repeats the one above it is left out. The engine's exceptions often wrap a framework
 		/// exception and carry its message outright - a division by zero reaches here as two exceptions reading
 		/// "Attempted to divide by zero" - and printing that twice says nothing and reads as a fault in the tool.
+		/// After the causes comes each failure that happened while cleaning up afterwards, one per line, read from
+		/// every level of the chain because a wrapper puts the exception that carries them in its inner exception.
 		/// </remarks>
 		public static string Describe(Exception exception)
 		{
 			StringBuilder result = new StringBuilder(exception.Message);
 			string written = exception.Message;
+			HashSet<Exception> described = new HashSet<Exception>(System.Collections.Generic.ReferenceEqualityComparer.Instance) { exception };
 			for (Exception cause = exception.InnerException; cause != null; cause = cause.InnerException)
 			{
+				described.Add(cause);
 				if (cause.Message == written)
 					continue;
 				result.AppendLine();
@@ -128,7 +133,22 @@ namespace Alphora.Dataphor.Cli
 				result.Append(cause.Message);
 				written = cause.Message;
 			}
+			AppendCleanupFailures(result, exception, described);
 			return result.ToString();
+		}
+
+		// A failure already described is skipped, which is what ends an attachment cycle.
+		private static void AppendCleanupFailures(StringBuilder result, Exception exception, HashSet<Exception> described)
+		{
+			for (Exception level = exception; level != null; level = level.InnerException)
+				foreach (Exception cleanupFailure in ExceptionUtility.GetCleanupFailures(level))
+					if (described.Add(cleanupFailure))
+					{
+						result.AppendLine();
+						result.Append("  while cleaning up afterwards: ");
+						result.Append(cleanupFailure.Message);
+						AppendCleanupFailures(result, cleanupFailure, described);
+					}
 		}
 	}
 }
