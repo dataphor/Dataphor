@@ -440,8 +440,9 @@ namespace Alphora.Dataphor.Cli
 	/// </para>
 	/// <para>
 	/// Only <see cref="ConnectionOptions"/> makes one, in its private connect methods, and only its OnASession methods
-	/// close one, after the command's work. It is not <see cref="IDisposable"/> so that no command can close one in a
-	/// <c>using</c>, whose <c>finally</c> would let a failed teardown replace the error the command failed with.
+	/// close one, after the command's work - or the Ctrl+C handler below, during it. It is not
+	/// <see cref="IDisposable"/> so that no command can close one in a <c>using</c>, whose <c>finally</c> would let a
+	/// failed teardown replace the error the command failed with.
 	/// </para>
 	/// </remarks>
 	internal sealed class ConnectedSession

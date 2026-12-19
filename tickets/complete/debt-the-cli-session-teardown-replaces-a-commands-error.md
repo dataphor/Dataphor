@@ -66,3 +66,29 @@ Run after `dotnet build Dataphor.slnx` (0 warnings and 0 errors; a `--no-increme
 - `ConnectedSession` stays a top-level `internal` class in `ConnectionOptions.cs`, not a private class nested inside `ConnectionOptions`. Nesting it would stop other files from even naming it, but that would mean re-indenting the class. Without `IDisposable` and with both connect methods private, no other file can get one anyway.
 - Overload choice between the two `OnASession` methods: lambdas that return a value bind to `Func<IServerSession, T>`. Block lambdas with no `return` bind to `Action<IServerSession>` (used by `catalog verify` and `set-admin-password`). The method group `FromTheServer` binds to the `Func` overload. The build checks all of this.
 - The lambdas mutate captured locals (`scriptsRun`, `failedScripts` and `stopped` in rebuild, `results` in test, `documents` and `index` in `--isolate`). This is the same data flow as before, now through a closure.
+
+## Review findings
+
+Read the implement diff (`ticket(implement): debt-the-cli-session-teardown-replaces-a-commands-error`) before the handoff, then `ConnectionOptions.cs`, `ExceptionUtility.RunThenCleanup`/`CleanupAfterFailure` and `Failure.Describe` in `Program.cs` whole.
+
+**Checked, and right:**
+- **The rule at every site.** All ten former `using`/hand-written teardown sites now go through `OnASession`/`OnASessionInProcess`, which call `ExceptionUtility.RunThenCleanup(work, connected.Close)`. `grep -rn "ConnectedSession\|connection.Connect(" src/hosts/Cli` finds only `ConnectionOptions.cs` and the two still-correct Ctrl+C comments. `Connect` and `ConnectInProcessTo` are private and `ConnectedSession` is no longer `IDisposable`, so the old shape cannot come back from another file.
+- **Nested attachment is printed.** The in-process teardown attaches a failed `engine.Stop` to the disconnect's error, and `OnASession` then attaches that error to the work's error. `Failure.AppendCleanupFailures` recurses into each attached failure, so both lines appear under the work's error.
+- **Connect failures.** `ConnectRemotely` and the in-process connect now attach a failed `Dispose`/`Stop` to the connect error with `CleanupAfterFailure`, where a failed cleanup used to replace it. The `engine.Start()` wrap is unchanged.
+- **Early exits and captured state.** `catalog export` uses `null` to mean "nothing to write", which is unambiguous because `EvaluateString` maps nil to `String.Empty`. `catalog rebuild`, `library register` and `library test` (both modes) return their early exit codes out of the lambda, and the session is closed before the caller returns them. In `--isolate`, `RunIsolated` returns only after the engine has stopped, and `Test`'s `finally` deletes the isolation directory after that, as before. The no-documents path still returns `ExitCode.Success` from `RunIsolated` and goes on to the summary, as before.
+- **Ctrl+C.** `Interrupted` still claims the teardown with `Interlocked.Exchange`, and a later `Close` finds nothing left to run. The mechanism is unchanged.
+- **Docs.** `connecting.md` and `when-cleanup-fails-too.md` were updated. `d4-group.md`, the plan's `tool-d4-repl` row, `LineReader.cs:81` and `ReplCommand.cs:42` name `ConnectedSession`'s Ctrl+C handler, and that is still accurate. No migration note is needed: the `dataphor` tool is new in 4.0.
+
+**Found and fixed in this pass:**
+- **Minor, fixed:** the `ConnectedSession` remark said only the OnASession methods close one, but the Ctrl+C handler closes one too. Reworded in `ConnectionOptions.cs`.
+
+**Major findings:** none. The change is confined to the tool's own session handling and changes no compatibility surface.
+
+**Tripwires:** none new. The `try`/`finally` that disposes the evaluated value in `LibraryCommands.Evaluate` and `CatalogCommands`' value readers has the same shape this ticket removed, but it is a value dispose, not a teardown that can fail in a way that matters, and it is outside this ticket's scope. No ticket or note was filed for it.
+
+**Tests:** none added or cut. Per the project rule, a behaviour change owes a characterization test. The rule's branching is already pinned by `CleanupFailureTest`, and every exit path of the converted commands is exercised by the `Cli*` fixtures. To reach "work fails, then teardown fails" through the tool, a test would need fault injection into `dataphor`'s internals, which the assembly does not expose by convention. That path is verified by reading the code, as the handoff said, and I agree that is the right call.
+
+**What was run** (after `dotnet build Dataphor.slnx`: 0 errors, no new warnings from `Dataphor.Cli`):
+- `dotnet test tests/DAE.Server.Tests --no-build -- "NUnit.Where=class =~ '^Alphora\.Dataphor\.DAE\.Server\.Tests\.Cli[A-Z]'"` returned 63 passed and 0 failed, exit 0, in 1 m 38 s. These are every fixture of the tool. The diff touches nothing outside `src/hosts/Cli` and two docs pages, so this is the whole neighbouring ring.
+- `dotnet test tests/Common.Tests --no-build --filter "FullyQualifiedName~CleanupFailureTest"` returned 5 passed.
+- No engine area was touched, so no coverage scripts were run.
