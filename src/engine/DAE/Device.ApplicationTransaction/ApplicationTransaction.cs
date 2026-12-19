@@ -44,6 +44,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 
 		private static void Cleanup(ServerProcess process, ApplicationTransaction transaction)
 		{
+			// NOTE: every failure here is recorded and then dropped - nothing throws or logs it - so it cannot replace the rollback's error in EndApplicationTransaction's finally, and it is never reported either; if a lost cleanup failure is ever needed, collect into a CleanupErrors and attach it to the rollback's error, or log it.
 			Exception exception = null;
 			foreach (Operation operation in transaction.Operations)
 				try

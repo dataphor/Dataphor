@@ -543,7 +543,7 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 			if ((Transactions.Count == 1) && Device.AutoSave)
 			{
 				HybridDictionary tables = new HybridDictionary();
-				Exception lastException = null;
+				CleanupErrors errors = new CleanupErrors();
 				foreach (Operation operation in Transactions.CurrentTransaction().Operations)
 				{
 					if (!(tables.Contains(operation.TableVar)))
@@ -559,12 +559,11 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 						}
 						catch (Exception exception)
 						{
-							lastException = exception;
+							errors.Add(exception);
 						}
 					}
 				}
-				if (lastException != null)
-					throw lastException;
+				errors.ThrowIfAny();
 			}
 		}
 	}
