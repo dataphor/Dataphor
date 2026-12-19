@@ -763,6 +763,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (IsBreakable)
 					program.Yield(this, true);
 					
+				// Compared by identity, not by isNew: a RuntimeException given its locator here is new to the debugger but is still the
+				// caught object. A bare rethrow keeps the stack down to the node that raised it; throwing the object restarts it here.
+				if (Object.ReferenceEquals(toThrow, exception))
+					throw;
 				throw toThrow;
 			}
 			#endif

@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
@@ -660,11 +661,20 @@ namespace Alphora.Dataphor.DAE.Server
 
 		#region Exceptions
 		
+		/// <summary>
+		/// Passes on an exception an engine call caught: logs it if <see cref="LogErrors"/> is on, then rethrows it,
+		/// keeping the stack it was thrown with.
+		/// </summary>
+		/// <remarks>
+		/// Never returns: the result type lets a call site read <c>throw WrapException(exception);</c>, a
+		/// <c>throw</c> that is never reached. A call made for the return value alone now throws.
+		/// </remarks>
 		public Exception WrapException(Exception exception)
 		{
 			if (_logErrors)
 				LogError(exception);
 				
+			ExceptionDispatchInfo.Throw(exception);
 			return exception;
 		}
 

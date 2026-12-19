@@ -215,6 +215,26 @@ namespace Alphora.Dataphor
 			builder.AppendLine(message);
 		}
 
+		/// <summary>
+		/// For a method that decides what a caught exception is passed on as: if <paramref name="passedOn"/> is
+		/// <paramref name="caught"/> itself, rethrows it here, keeping the stack it was thrown with; otherwise returns
+		/// <paramref name="passedOn"/>, a replacement, for the caller to throw.
+		/// </summary>
+		/// <remarks>
+		/// <c>throw caught;</c> on an exception that has already been thrown restarts its stack at that line, losing every
+		/// frame between the fault and the catch; a bare <c>throw;</c> keeps them but is only available inside the catch
+		/// itself. The rethrow here appends the current frames after a <c>--- End of stack trace from previous location ---</c>
+		/// line. A replacement starts its own stack where the caller throws it, and keeps the caught exception, with its
+		/// stack, as its inner exception.
+		/// </remarks>
+		// NOTE: the kept stack runs through every plan node frame down to the fault, which D4 call depth (MaxCallDepth) bounds; if a deep recursion ever makes the server context unwieldy in the client dialog or the log, cap it where it is shown (DataphorFaultUtility.ExceptionToFault, DetailedDescription), not by dropping the stack here.
+		public static Exception RethrowIfUnchanged(Exception caught, Exception passedOn)
+		{
+			if (Object.ReferenceEquals(passedOn, caught))
+				ExceptionDispatchInfo.Throw(caught);
+			return passedOn;
+		}
+
 		// The key in Exception.Data under which the cleanup failures attached to an exception are kept, as a List<Exception>.
 		private const string CleanupFailuresKey = "Alphora.Dataphor.CleanupFailures";
 

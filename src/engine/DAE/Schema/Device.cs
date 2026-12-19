@@ -1702,9 +1702,20 @@ namespace Alphora.Dataphor.DAE.Schema
 			return false;
         }
 
-		// All exceptions from the device layer must come through this point
+		/// <summary>
+		/// Passes on an exception a device call caught: rethrows it, keeping its stack, or returns the replacement for the
+		/// caller to throw - a <see cref="DeviceException"/> on a connection or transaction failure, which also sets
+		/// <c>ServerProcess.StopError</c>.
+		/// </summary>
+		/// <remarks>
+		/// All exceptions from the device layer must come through this point. A call site reads
+		/// <c>throw WrapException(exception);</c>; when the exception is passed on unchanged that <c>throw</c> is never
+		/// reached, and a call made for the return value alone now throws.
+		/// </remarks>
         public Exception WrapException(Exception exception)
         {
+			Exception caught = exception;
+
 			// IsConnectionFailure
 			if (IsConnectionFailure(exception))
 			{
@@ -1719,7 +1730,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				exception = new DeviceException(DeviceException.Codes.TransactionFailure, ErrorSeverity.Environment, exception, Device.Name);
 			}
 			
-			return InternalWrapException(exception);
+			return ExceptionUtility.RethrowIfUnchanged(caught, InternalWrapException(exception));
         }
 
 		// Transactions

@@ -152,9 +152,17 @@ namespace Alphora.Dataphor.DAE.Server
 			return exception;
 		}
 		
+		/// <summary>
+		/// Passes on an exception a remote call caught: rethrows it, keeping its stack, when it can cross the wire as it is
+		/// (see <see cref="EnsureRemotableException"/>), or returns the remotable copy for the caller to throw.
+		/// </summary>
+		/// <remarks>
+		/// A call site reads <c>throw WrapException(exception);</c>; when the exception is passed on unchanged that
+		/// <c>throw</c> is never reached, and a call made for the return value alone now throws.
+		/// </remarks>
 		public static Exception WrapException(Exception exception)
 		{			
-			return EnsureRemotableException(exception);
+			return ExceptionUtility.RethrowIfUnchanged(exception, EnsureRemotableException(exception));
 		}
 		
 		private void EnsureCatalogCaches()
