@@ -599,17 +599,29 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		/// </remarks>
 		protected bool InProcessRollback { get { return ServerProcess.InTransaction && ServerProcess.CurrentTransaction.InRollback; } }
 
+		/// <summary>
+		/// Whether a create or drop of a table this session receives now is one the catalog logs, for a rollback of the open
+		/// level to undo.
+		/// </summary>
+		/// <remarks>
+		/// Not outside a transaction, nor while the process is rolling back, when the create or drop is itself an undo. And not
+		/// in a loading context, where the catalog logs no definition change: the catalog loads a table an earlier transaction
+		/// created, at the first reference to it since the server started, by sending the device a create in one, and the server
+		/// creates and drops the tables it checks a transaction's constraints with in one. Taking such a load for a create made
+		/// the transaction's drop of a table it had merely loaded free the table's rows (K67).
+		/// </remarks>
+		private bool CatalogLogsDefinitionChange { get { return InTransaction && !InProcessRollback && !ServerProcess.IsLoading(); } }
+
 		/// <summary>Whether a drop of the given table this session receives now keeps the table's storage rather than freeing it.</summary>
 		/// <remarks>
-		/// In a transaction, with two exceptions, both drops that nothing can give back. One received while the process is
-		/// rolling back is the undo of a create in the level being rolled back. And one at the level that created the table is
-		/// undone only together with that create, which leaves the table gone either way: it frees the storage at once, as
-		/// every drop did until 4.0, and so does not hold on to a table that a transaction creates, fills and drops for its own
-		/// use. Outside a transaction a drop cannot be rolled back.
+		/// Where the catalog logs the drop (<see cref="CatalogLogsDefinitionChange"/>), with one exception, a drop that nothing
+		/// can give back: one at the level that created the table is undone only together with that create, which leaves the
+		/// table gone either way. It frees the storage at once, as every drop did until 4.0, and so does not hold on to a table
+		/// that a transaction creates, fills and drops for its own use.
 		/// </remarks>
 		protected bool DefersDrop(Schema.TableVar tableVar)
 		{
-			return KeepsDroppedTables && InTransaction && !InProcessRollback && !CreatedAtThisLevel(tableVar);
+			return KeepsDroppedTables && CatalogLogsDefinitionChange && !CreatedAtThisLevel(tableVar);
 		}
 
 		/// <remarks>
@@ -825,7 +837,7 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 				Schema.TableVar tableVar = ((CreateTableVarBaseNode)planNode).GetTableVar();
 				EnsureNativeTable(tableVar);
 				ForgetDroppedTable(tableVar);
-				if (InTransaction && !InProcessRollback)
+				if (CatalogLogsDefinitionChange)
 					RecordCreatedTable(tableVar);
 				return null;
 			}
@@ -884,9 +896,10 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 							#if USEMEMORYDEVICETRANSACTIONS
 							RemoveTransactionReferences(nativeTable.TableVar);
 							#endif
-							// In a transaction and not rolling back, this is a drop at the level that created the table (or one in a
-							// session that keeps no dropped table, whose log Execute has already forgotten), so nothing can bring it
-							// back and nothing logged against it is to be undone.
+							// In a transaction and not rolling back, this is a drop at the level that created the table, one in a
+							// loading context, which the catalog does not log, or one in a session that keeps no dropped table, whose
+							// log Execute has already forgotten; so nothing can bring it back and nothing logged against it is to be
+							// undone.
 							if (InTransaction && !InProcessRollback)
 								ForgetUndoOf(tableVar);
 							ForgetDroppedTable(tableVar);

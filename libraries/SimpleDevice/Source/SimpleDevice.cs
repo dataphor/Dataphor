@@ -231,12 +231,20 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 			}
 		}
 		
+		// Matched by name (Schema.Objects), so a table created under a dropped table's name shares the dropped table's mark.
 		private Schema.Objects _loadedTables = new Schema.Objects();
 		public bool IsLoaded(Schema.TableVar tableVar)
 		{
 			return _loadedTables.Contains(tableVar);
 		}
-		
+
+		/// <summary>Takes off the table's name the mark that its file has been read, so that the next read of the table loads it.</summary>
+		internal void ForgetLoaded(Schema.TableVar tableVar)
+		{
+			lock (_loadedTables)
+				_loadedTables.SafeRemove(tableVar.Name);
+		}
+
 		public void LoadTable(ServerProcess process, Schema.TableVar tableVar)
 		{
 			lock (_loadedTables)
@@ -332,18 +340,18 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 					// never read before the drop, so the storage the memory device kept is none - and the header the drop took
 					// says whether the rows in memory are the ones in the file. Deleting the file here, as this did until 4.0,
 					// made a rolled-back drop lose the table's rows on disk as well (K67).
-					Device.Headers.Add(TakeDroppedHeader(tableVar) ?? new SimpleDeviceHeader(tableVar, 0));
+					DroppedHeader dropped = TakeDroppedHeader(tableVar);
+					if (dropped == null)
+						Device.Headers.Add(new SimpleDeviceHeader(tableVar, 0));
+					else
+						GiveBack(dropped);
 				}
 				else
 				{
 					SimpleDeviceHeader header = new SimpleDeviceHeader(tableVar, 0);
 					Device.Headers.Add(header);
 					if (!ServerProcess.IsLoading() && ((Device.ReconcileMode & ReconcileMode.Command) != 0))
-					{
-						string fileName = Device.GetTableVarFileName(tableVar);
-						if (File.Exists(fileName))
-							File.Delete(fileName);
-					}
+						ClearFileFor(tableVar);
 				}
 			}
 			else if (planNode is DropTableNode)
@@ -353,33 +361,119 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 				if (DefersDrop(tableVar) && Device.Headers.TryGetValue(tableVar, out header) && (header.TableVar == tableVar))
 				{
 					if (_droppedHeaders == null)
-						_droppedHeaders = new System.Collections.Generic.List<SimpleDeviceHeader>();
-					_droppedHeaders.Add(header);
+						_droppedHeaders = new System.Collections.Generic.List<DroppedHeader>();
+					_droppedHeaders.Add(new DroppedHeader(header, Device.IsLoaded(tableVar)));
 				}
 				Device.Headers.Remove(tableVar);
 			}
 			return result;
 		}
-		
-		// The header of each table this session dropped while a transaction was open, which the catalog's undo of the drop puts
-		// back. Kept for the same span as the storage the memory device keeps (MemoryDeviceSession.ReleaseDroppedTables).
-		// NOTE: a table dropped and created again under the same name in one transaction shares its file with the new table, and
-		// that create deletes the file; rolling the transaction back then gives the old table back with the rows the memory
-		// device kept, if it had read them, and with none on disk. The file is named after the table, so closing this needs the
-		// create to leave the file alone while a drop of the same name is pending: bug-a-rolled-back-drop-and-create-empties-a-simple-device-file.
-		private System.Collections.Generic.List<SimpleDeviceHeader> _droppedHeaders;
 
-		private SimpleDeviceHeader TakeDroppedHeader(Schema.TableVar tableVar)
+		// What this session keeps about each table it dropped while a transaction was open, which the catalog's undo of the drop
+		// gives back. Kept for the same span as the storage the memory device keeps (MemoryDeviceSession.ReleaseDroppedTables).
+		// The file is named after the table, so a table created under the dropped table's name in the same transaction would
+		// read the dropped table's rows from it: that create sets the file aside under another name rather than deleting it,
+		// the undo of the drop puts it back, and the release deletes it once the drop is final. The device marks a table as read
+		// by name (SimpleDevice.IsLoaded), so a read of the new table marks the dropped one as well; where the dropped table had
+		// not been read before the drop, its rows are only in the file, and the undo takes the mark off so that they are loaded.
+		private System.Collections.Generic.List<DroppedHeader> _droppedHeaders;
+
+		private sealed class DroppedHeader
+		{
+			public DroppedHeader(SimpleDeviceHeader header, bool wasLoaded)
+			{
+				Header = header;
+				WasLoaded = wasLoaded;
+			}
+
+			public readonly SimpleDeviceHeader Header;
+
+			// Whether the device had read the table's file by the time of the drop, and so holds its rows in the storage the
+			// memory device kept.
+			public readonly bool WasLoaded;
+
+			// Whether a table created under the same file name has taken the file over, and where the file was set aside: null
+			// where there was no file to set aside.
+			public bool ClaimedFile;
+			public string AsidePath;
+		}
+
+		private DroppedHeader TakeDroppedHeader(Schema.TableVar tableVar)
 		{
 			if (_droppedHeaders != null)
 				for (int index = 0; index < _droppedHeaders.Count; index++)
-					if (_droppedHeaders[index].TableVar == tableVar)
+					if (_droppedHeaders[index].Header.TableVar == tableVar)
 					{
-						SimpleDeviceHeader header = _droppedHeaders[index];
+						DroppedHeader dropped = _droppedHeaders[index];
 						_droppedHeaders.RemoveAt(index);
-						return header;
+						return dropped;
 					}
 			return null;
+		}
+
+		/// <summary>
+		/// Clears the file a table this session is creating will be saved in, so that the new table does not read the rows of an
+		/// earlier table of the same name from it.
+		/// </summary>
+		/// <remarks>
+		/// Where the file belongs to a table this session dropped in a transaction that can still be rolled back, it is set aside
+		/// for the undo of the drop rather than deleted. The latest such drop is the one: with a drop and a create at one level
+		/// and another drop and create of the same name at a nested one, the nested create takes over the file of the table the
+		/// outer create made.
+		/// </remarks>
+		private void ClearFileFor(Schema.TableVar tableVar)
+		{
+			string fileName = Device.GetTableVarFileName(tableVar);
+			DroppedHeader dropped = null;
+			if (_droppedHeaders != null)
+				for (int index = _droppedHeaders.Count - 1; index >= 0; index--)
+					if (!_droppedHeaders[index].ClaimedFile && IsSameFile(Device.GetTableVarFileName(_droppedHeaders[index].Header.TableVar), fileName))
+					{
+						dropped = _droppedHeaders[index];
+						break;
+					}
+
+			if (dropped == null)
+			{
+				if (File.Exists(fileName))
+					File.Delete(fileName);
+				return;
+			}
+
+			// NOTE: a server that stops abruptly before the transaction ends leaves the file under this name: the catalog never
+			// recorded the drop, so the dropped table comes back at the next start without its rows, as it did when this deleted
+			// the file, and the file stays beside the others unread. If that shows up, restoring the set-aside files at start
+			// needs a record of which drop each belongs to.
+			if (File.Exists(fileName))
+			{
+				string asidePath = fileName + "." + Guid.NewGuid().ToString("N") + ".dropped";
+				File.Move(fileName, asidePath);
+				dropped.AsidePath = asidePath;
+			}
+			dropped.ClaimedFile = true;
+		}
+
+		// Windows file names ignore case, so two table names that differ only in case share a file.
+		private static bool IsSameFile(string fileName, string otherFileName)
+		{
+			return String.Equals(fileName, otherFileName, StringComparison.OrdinalIgnoreCase);
+		}
+
+		/// <summary>Puts back the header and the file of a table this session dropped, as the catalog's undo of the drop gives the table back.</summary>
+		private void GiveBack(DroppedHeader dropped)
+		{
+			Device.Headers.Add(dropped.Header);
+			if (dropped.ClaimedFile)
+			{
+				// The table created under the name meanwhile may have saved a file of its own there.
+				string fileName = Device.GetTableVarFileName(dropped.Header.TableVar);
+				if (dropped.AsidePath != null)
+					File.Move(dropped.AsidePath, fileName, true);
+				else if (File.Exists(fileName))
+					File.Delete(fileName);
+			}
+			if (!dropped.WasLoaded)
+				Device.ForgetLoaded(dropped.Header.TableVar);
 		}
 
 		/// <summary>
@@ -391,16 +485,35 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 			// The kept headers first, matched by reference: the device's are keyed by name, and a table created again under
 			// the same name in the same transaction holds that name there.
 			if (_droppedHeaders != null)
-				foreach (SimpleDeviceHeader header in _droppedHeaders)
-					if (header.TableVar == tableVar)
-						return header;
+				foreach (DroppedHeader dropped in _droppedHeaders)
+					if (dropped.Header.TableVar == tableVar)
+						return dropped.Header;
 			return Device.Headers[tableVar];
 		}
 
 		protected override void ReleaseDroppedTables()
 		{
 			base.ReleaseDroppedTables();
+			System.Collections.Generic.List<DroppedHeader> droppedHeaders = _droppedHeaders;
 			_droppedHeaders = null;
+			if (droppedHeaders != null)
+				foreach (DroppedHeader dropped in droppedHeaders)
+					if (dropped.AsidePath != null)
+						DeleteFileSetAside(dropped.AsidePath);
+		}
+
+		// Logged rather than thrown: this runs as a transaction begins and as the session closes, and a file left under a name
+		// set aside is never read, since the device reads a table's file only by the table's own name.
+		private void DeleteFileSetAside(string asidePath)
+		{
+			try
+			{
+				File.Delete(asidePath);
+			}
+			catch (Exception exception) when ((exception is IOException) || (exception is UnauthorizedAccessException))
+			{
+				ServerProcess.ServerSession.Server.LogError(exception);
+			}
 		}
 
 		protected override void InternalInsertRow(Program program, Schema.TableVar tableVar, IRow row, BitArray valueFlags)

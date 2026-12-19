@@ -292,21 +292,30 @@ namespace Alphora.Dataphor.DAE.Server
 			// Perform shutdown processing as configured for each device
 			if (_catalog != null)
 			{
-				Schema.Device device;
+				// The catalog device last. A device's own shutdown may compile against the catalog - the simple device saves a
+				// table with changes not yet saved - and once the catalog device has stopped, the first catalog access starts it
+				// again, which needs a catalog device session, which starts it again, until the process dies of a stack overflow.
+				System.Collections.Generic.List<Schema.Device> devices = new System.Collections.Generic.List<Schema.Device>();
+				System.Collections.Generic.List<Schema.Device> catalogDevices = new System.Collections.Generic.List<Schema.Device>();
 				foreach (Schema.Object objectValue in _catalog)
 				{
-					if (objectValue is Schema.Device)
+					if (objectValue is CatalogDevice)
+						catalogDevices.Add((Schema.Device)objectValue);
+					else if (objectValue is Schema.Device)
+						devices.Add((Schema.Device)objectValue);
+				}
+				devices.AddRange(catalogDevices);
+
+				foreach (Schema.Device device in devices)
+				{
+					try
 					{
-						device = (Schema.Device)objectValue;
-						try
-						{
-							if (device.Running)
-								device.Stop(_systemProcess);
-						}
-						catch (Exception exception)
-						{
-							LogError(new ServerException(ServerException.Codes.DeviceShutdownError, exception, device.Name));
-						}
+						if (device.Running)
+							device.Stop(_systemProcess);
+					}
+					catch (Exception exception)
+					{
+						LogError(new ServerException(ServerException.Codes.DeviceShutdownError, exception, device.Name));
 					}
 				}
 			}
