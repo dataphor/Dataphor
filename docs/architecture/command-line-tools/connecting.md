@@ -4,7 +4,7 @@ The two shapes a `dataphor` command gets a session in, and where the configurati
 
 ## The two connection shapes
 
-Every command that reaches a server gets a session one of two ways, behind one small seam (`ConnectedSession`, which carries the session and whatever has to be taken down with it).
+Every command that reaches a server gets a session one of two ways, behind one small seam (`ConnectedSession`, which carries the session and whatever has to be taken down with it). A command never holds that session itself: it hands its work to `ConnectionOptions.OnASession`, which opens the session, runs the work, and then closes the session and stops an engine started in this process by the rule on [when-cleanup-fails-too.md](../how-an-error-is-reported/when-cleanup-fails-too.md). So a command that fails reports its own error, with a failure of the teardown printed beneath it. Ctrl+C runs the same teardown from a handler.
 
 **A server somewhere else.** A `DataSession` over a `ConnectionAlias` built from `--host`, `--instance` and `--port`, or over the name of a saved alias given with `--alias`. This is the shipped client stack reaching a real server over a socket, exactly as the Windows client does. With a port given, the client builds the service address from it; without one it asks the machine's listener where the named instance is.
 

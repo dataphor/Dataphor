@@ -184,8 +184,7 @@ namespace Alphora.Dataphor.Cli
 				if (parseResult.GetValue(available))
 					entries = OnDisk(LibraryDirectoriesOf(parseResult, connection), problems);
 				else
-					using (ConnectedSession session = connection.Connect(parseResult))
-						entries = FromTheServer(session.Session);
+					entries = connection.OnASession(parseResult, FromTheServer);
 
 				if (asJson)
 					writer.WriteLine(SerializeListing(entries));
@@ -470,19 +469,29 @@ namespace Alphora.Dataphor.Cli
 
 			try
 			{
-				using (ConnectedSession session = connection.Connect(parseResult))
-					for (int index = 0; index < names.Length; index++)
-						if (!RegisterOne(session.Session, names[index], withReconciliation, output, error))
+				bool allRegistered =
+					connection.OnASession
+					(
+						parseResult,
+						session =>
 						{
-							if (names.Length > 1)
-								output.WriteLine
-								(
-									index == 0
-										? String.Format("Stopped at \"{0}\", the first of {1} libraries; the ones after it were not attempted.", names[index], names.Length)
-										: String.Format("Stopped at \"{0}\", library {1} of {2}; the {3} before it {4} registered, and the ones after it were not attempted.", names[index], index + 1, names.Length, index, index == 1 ? "is" : "are")
-								);
-							return ExitCode.Failure;
+							for (int index = 0; index < names.Length; index++)
+								if (!RegisterOne(session, names[index], withReconciliation, output, error))
+								{
+									if (names.Length > 1)
+										output.WriteLine
+										(
+											index == 0
+												? String.Format("Stopped at \"{0}\", the first of {1} libraries; the ones after it were not attempted.", names[index], names.Length)
+												: String.Format("Stopped at \"{0}\", library {1} of {2}; the {3} before it {4} registered, and the ones after it were not attempted.", names[index], index + 1, names.Length, index, index == 1 ? "is" : "are")
+										);
+									return false;
+								}
+							return true;
 						}
+					);
+				if (!allRegistered)
+					return ExitCode.Failure;
 			}
 			catch (Exception exception)
 			{
@@ -1109,18 +1118,27 @@ namespace Alphora.Dataphor.Cli
 				}
 				else
 				{
-					using (ConnectedSession session = connection.Connect(parseResult))
-					{
-						List<string> documents;
-						int code = DocumentsToRun(session.Session, libraryName, parseResult.GetValue(document), out documents, error);
-						if (code != ExitCode.Success)
-							return code;
+					// DocumentsToRun's exit code where it refused, and null once the documents have run.
+					int? exit =
+						connection.OnASession
+						(
+							parseResult,
+							session =>
+							{
+								List<string> documents;
+								int code = DocumentsToRun(session, libraryName, parseResult.GetValue(document), out documents, error);
+								if (code != ExitCode.Success)
+									return (int?)code;
 
-						if (!asJson)
-							WriteRunHeader(writer, libraryName, documents.Count, false, null);
-						foreach (string name in documents)
-							results.Add(Run(session.Session, libraryName, name, seconds, asJson ? null : writer, error));
-					}
+								if (!asJson)
+									WriteRunHeader(writer, libraryName, documents.Count, false, null);
+								foreach (string name in documents)
+									results.Add(Run(session, libraryName, name, seconds, asJson ? null : writer, error));
+								return null;
+							}
+						);
+					if (exit.HasValue)
+						return exit.Value;
 				}
 
 				if (asJson)
@@ -1177,34 +1195,44 @@ namespace Alphora.Dataphor.Cli
 			{
 				ServerConfiguration configuration = connection.InProcessConfiguration(parseResult);
 				configuration.InstanceDirectory = Path.Combine(isolationDirectory, IsolatedInstanceFolderName(index, documents));
-				using (ConnectedSession session = connection.ConnectInProcessTo(parseResult, configuration))
-				{
-					// Registered in every engine, document by document, so that each document meets the same catalog: the
-					// document system is the Frontend library's, and a library's test documents nearly always need the
-					// library's own objects. The current library is put back afterwards for the reason
-					// CatalogCommands.RestoreTheCurrentLibrary records - registering a library leaves the session's
-					// current library set to it, and a document must not create its objects somewhere else here than it
-					// would in the shared mode.
-					string currentLibrary = EvaluateString(session.Session, "LibraryName()");
-					Execute(session.Session, String.Format("EnsureLibraryRegistered('{0}');", Quoted(DocumentLibraryName)));
-					Execute(session.Session, String.Format("EnsureLibraryRegistered('{0}');", Quoted(libraryName)));
-					if (EvaluateString(session.Session, "LibraryName()") != currentLibrary)
-						Execute(session.Session, String.Format("SetLibrary('{0}');", Quoted(currentLibrary)));
+				// An exit code where the run ends here, and null once a document has run.
+				int? exit =
+					connection.OnASessionInProcess
+					(
+						parseResult,
+						configuration,
+						session =>
+						{
+							// Registered in every engine, document by document, so that each document meets the same
+							// catalog: the document system is the Frontend library's, and a library's test documents nearly
+							// always need the library's own objects. The current library is put back afterwards for the
+							// reason CatalogCommands.RestoreTheCurrentLibrary records - registering a library leaves the
+							// session's current library set to it, and a document must not create its objects somewhere else
+							// here than it would in the shared mode.
+							string currentLibrary = EvaluateString(session, "LibraryName()");
+							Execute(session, String.Format("EnsureLibraryRegistered('{0}');", Quoted(DocumentLibraryName)));
+							Execute(session, String.Format("EnsureLibraryRegistered('{0}');", Quoted(libraryName)));
+							if (EvaluateString(session, "LibraryName()") != currentLibrary)
+								Execute(session, String.Format("SetLibrary('{0}');", Quoted(currentLibrary)));
 
-					if (documents == null)
-					{
-						int code = DocumentsToRun(session.Session, libraryName, parseResult.GetValue(document), out documents, error);
-						if (code != ExitCode.Success)
-							return code;
-						if (!asJson)
-							WriteRunHeader(writer, libraryName, documents.Count, true, isolationDirectory);
-						if (documents.Count == 0)
-							return ExitCode.Success;
-					}
+							if (documents == null)
+							{
+								int code = DocumentsToRun(session, libraryName, parseResult.GetValue(document), out documents, error);
+								if (code != ExitCode.Success)
+									return (int?)code;
+								if (!asJson)
+									WriteRunHeader(writer, libraryName, documents.Count, true, isolationDirectory);
+								if (documents.Count == 0)
+									return ExitCode.Success;
+							}
 
-					results.Add(Run(session.Session, libraryName, documents[index], seconds, asJson ? null : writer, error));
-					index++;
-				}
+							results.Add(Run(session, libraryName, documents[index], seconds, asJson ? null : writer, error));
+							index++;
+							return null;
+						}
+					);
+				if (exit.HasValue)
+					return exit.Value;
 			}
 			return ExitCode.Success;
 		}

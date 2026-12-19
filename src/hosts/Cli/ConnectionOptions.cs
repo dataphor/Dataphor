@@ -180,8 +180,50 @@ namespace Alphora.Dataphor.Cli
 				result.AddError("--port takes a TCP port number from 1 to 65535. Leave it out to ask the machine's listener where the instance is.");
 		}
 
+		/// <summary>
+		/// Opens a session over whichever of the two connection shapes the command line asked for, runs
+		/// <paramref name="work"/> on it and returns what it answers, then closes the session - and stops the engine that
+		/// <c>--in-process</c> started - however the work ended.
+		/// </summary>
+		/// <remarks>
+		/// This is the only way a command gets a session, so that no command can close one in a <c>using</c> or a
+		/// <c>finally</c>: either would let a teardown that failed replace the error the command failed with, and the
+		/// operator would be told why the session could not be closed instead of why the command did not work. The rule
+		/// is the one on docs/architecture/how-an-error-is-reported/when-cleanup-fails-too.md: after work that failed, a
+		/// teardown failure is attached to the work's error, which <c>Failure.Describe</c> prints beneath it; after work
+		/// that succeeded, it is the error.
+		/// </remarks>
+		public T OnASession<T>(ParseResult parseResult, Func<IServerSession, T> work)
+		{
+			ConnectedSession connected = Connect(parseResult);
+			return ExceptionUtility.RunThenCleanup(() => work(connected.Session), connected.Close);
+		}
+
+		/// <summary><see cref="OnASession{T}"/> for work that answers nothing.</summary>
+		public void OnASession(ParseResult parseResult, Action<IServerSession> work)
+		{
+			ConnectedSession connected = Connect(parseResult);
+			ExceptionUtility.RunThenCleanup(() => work(connected.Session), connected.Close);
+		}
+
+		/// <summary>
+		/// <see cref="OnASession{T}"/> on an engine started in this process on <paramref name="configuration"/>, with the
+		/// credentials the command line gave.
+		/// </summary>
+		/// <remarks>
+		/// For <c>library test --isolate</c>, which gives each document an engine of its own in a directory of its own: it
+		/// takes <see cref="InProcessConfiguration(ParseResult)"/> and replaces the instance directory, so that every other
+		/// setting of the engine it starts is the one the command line asked for. This returns only once that engine has
+		/// stopped.
+		/// </remarks>
+		public T OnASessionInProcess<T>(ParseResult parseResult, ServerConfiguration configuration, Func<IServerSession, T> work)
+		{
+			ConnectedSession connected = ConnectInProcessTo(parseResult, configuration);
+			return ExceptionUtility.RunThenCleanup(() => work(connected.Session), connected.Close);
+		}
+
 		/// <summary>Opens a session over whichever of the two connection shapes the command line asked for.</summary>
-		public ConnectedSession Connect(ParseResult parseResult)
+		private ConnectedSession Connect(ParseResult parseResult)
 		{
 			string instanceName = InstanceNameOf(parseResult);
 			return
@@ -253,9 +295,9 @@ namespace Alphora.Dataphor.Cli
 				dataSession.Open();
 				return new ConnectedSession(dataSession.ServerSession, dataSession.Dispose);
 			}
-			catch
+			catch (Exception exception)
 			{
-				dataSession.Dispose();
+				ExceptionUtility.CleanupAfterFailure(exception, dataSession.Dispose);
 				throw;
 			}
 		}
@@ -269,12 +311,7 @@ namespace Alphora.Dataphor.Cli
 		/// Starts an engine in this process on <paramref name="configuration"/>, with the credentials the command line
 		/// gave, and opens a session on it.
 		/// </summary>
-		/// <remarks>
-		/// Public for <c>library test --isolate</c>, which gives each document an engine of its own in a directory of its
-		/// own: it takes <see cref="InProcessConfiguration(ParseResult)"/> and replaces the instance directory, so that
-		/// every other setting of the engine it starts is the one the command line asked for.
-		/// </remarks>
-		public ConnectedSession ConnectInProcessTo(ParseResult parseResult, ServerConfiguration configuration)
+		private ConnectedSession ConnectInProcessTo(ParseResult parseResult, ServerConfiguration configuration)
 		{
 			SessionInfo sessionInfo = new SessionInfo();
 			ApplyCredentials(parseResult, sessionInfo);
@@ -313,22 +350,14 @@ namespace Alphora.Dataphor.Cli
 					new ConnectedSession
 					(
 						session,
-						delegate
-						{
-							try
-							{
-								engine.Disconnect(session);
-							}
-							finally
-							{
-								engine.Stop();
-							}
-						}
+						// A disconnect that failed still stops the engine, which would otherwise hold its catalog store open,
+						// and a stop that then failed too is attached to the disconnect's error rather than replacing it.
+						() => ExceptionUtility.RunThenCleanup(() => engine.Disconnect(session), engine.Stop)
 					);
 			}
-			catch
+			catch (Exception exception)
 			{
-				engine.Stop();
+				ExceptionUtility.CleanupAfterFailure(exception, engine.Stop);
 				throw;
 			}
 		}
@@ -405,10 +434,17 @@ namespace Alphora.Dataphor.Cli
 
 	/// <summary>A server session and whatever has to be taken down with it, whichever way it was opened.</summary>
 	/// <remarks>
+	/// <para>
 	/// The teardown matters most for an engine started in this process: a server left running holds its catalog store
 	/// open, so it is stopped on every path out - a D4 error, a failure writing the result, and an interrupt.
+	/// </para>
+	/// <para>
+	/// Only <see cref="ConnectionOptions"/> makes one, in its private connect methods, and only its OnASession methods
+	/// close one, after the command's work. It is not <see cref="IDisposable"/> so that no command can close one in a
+	/// <c>using</c>, whose <c>finally</c> would let a failed teardown replace the error the command failed with.
+	/// </para>
 	/// </remarks>
-	internal sealed class ConnectedSession : IDisposable
+	internal sealed class ConnectedSession
 	{
 		public ConnectedSession(IServerSession session, Action teardown)
 		{
@@ -430,7 +466,8 @@ namespace Alphora.Dataphor.Cli
 			get { return _session; }
 		}
 
-		public void Dispose()
+		/// <summary>Runs the teardown, unless the interrupt handler has already claimed it.</summary>
+		public void Close()
 		{
 			Console.CancelKeyPress -= Interrupted;
 
@@ -444,7 +481,7 @@ namespace Alphora.Dataphor.Cli
 		{
 			try
 			{
-				Dispose();
+				Close();
 			}
 			catch (Exception exception)
 			{

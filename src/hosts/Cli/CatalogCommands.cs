@@ -203,31 +203,40 @@ namespace Alphora.Dataphor.Cli
 				else if (parseResult.GetValue(serverState))
 					expression = parseResult.GetValue(includeSecrets) ? ScriptServerStateWithSecretsExpression : ScriptServerStateExpression;
 
-				string script;
-				using (ConnectedSession session = connection.Connect(parseResult))
-				{
-					// ScriptLibrary of a library the server has not registered does not raise: it emits the objects of the
-					// named library, and a library that is not loaded has none, so it answers with an empty script (measured
-					// 2026-11-30). An export that wrote an empty file and exited 0 is exactly the silent success this verb
-					// must not have - a deployment would carry that file forward as its application's catalog.
-					if (!String.IsNullOrEmpty(libraryName) && !IsLoaded(session.Session, libraryName))
-					{
-						error.WriteLine
-						(
-							String.Format
-							(
-								"Library \"{0}\" is not registered on this server, so there is nothing to write. {1}",
-								libraryName,
-								IsAvailable(session.Session, libraryName)
-									? String.Format("The server has it available; register it first, with \"dataphor catalog rebuild --register {0}\".", libraryName)
-									: "The server has no library of that name either; \"dataphor d4 eval Libraries\" lists the ones it has available."
-							)
-						);
-						return ExitCode.Failure;
-					}
+				// Null where there is nothing to write, which the server's answer never is: EvaluateString turns a nil into
+				// an empty string.
+				string script =
+					connection.OnASession
+					(
+						parseResult,
+						session =>
+						{
+							// ScriptLibrary of a library the server has not registered does not raise: it emits the objects of
+							// the named library, and a library that is not loaded has none, so it answers with an empty script
+							// (measured 2026-11-30). An export that wrote an empty file and exited 0 is exactly the silent
+							// success this verb must not have - a deployment would carry that file forward as its
+							// application's catalog.
+							if (!String.IsNullOrEmpty(libraryName) && !IsLoaded(session, libraryName))
+							{
+								error.WriteLine
+								(
+									String.Format
+									(
+										"Library \"{0}\" is not registered on this server, so there is nothing to write. {1}",
+										libraryName,
+										IsAvailable(session, libraryName)
+											? String.Format("The server has it available; register it first, with \"dataphor catalog rebuild --register {0}\".", libraryName)
+											: "The server has no library of that name either; \"dataphor d4 eval Libraries\" lists the ones it has available."
+									)
+								);
+								return null;
+							}
 
-					script = EvaluateString(session.Session, expression);
-				}
+							return EvaluateString(session, expression);
+						}
+					);
+				if (script == null)
+					return ExitCode.Failure;
 
 				string path = parseResult.GetValue(outputFile);
 				int exitCode;
@@ -407,16 +416,20 @@ namespace Alphora.Dataphor.Cli
 			try
 			{
 				List<CatalogObjectEntry> failures = new List<CatalogObjectEntry>();
-				int objectsChecked;
+				int objectsChecked = 0;
 				// Started inside the connection rather than around it: what the report says is how long the walk took, and an
 				// engine that --in-process starts in this process costs seconds of its own before the walk begins.
-				Stopwatch timer;
-				using (ConnectedSession session = connection.Connect(parseResult))
-				{
-					timer = Stopwatch.StartNew();
-					objectsChecked = Walk(session.Session, failures, asJson ? null : writer);
-					timer.Stop();
-				}
+				Stopwatch timer = null;
+				connection.OnASession
+				(
+					parseResult,
+					session =>
+					{
+						timer = Stopwatch.StartNew();
+						objectsChecked = Walk(session, failures, asJson ? null : writer);
+						timer.Stop();
+					}
+				);
 
 				if (asJson)
 					writer.WriteLine(Serialize(objectsChecked, timer.Elapsed, failures));
@@ -691,41 +704,50 @@ namespace Alphora.Dataphor.Cli
 			bool stopped = false;
 			try
 			{
-				using (ConnectedSession session = connection.Connect(parseResult))
-				{
-					// Read before the first registration and put back after the last one; see RestoreTheCurrentLibrary.
-					// Only where there is a script to run, because with none there is nothing the current library can
-					// affect: the session is closed as soon as the registrations are done.
-					string libraryForTheScripts = ((libraries.Length > 0) && (scripts.Count > 0)) ? CurrentLibraryOf(session.Session) : null;
-
-					for (int index = 0; index < libraries.Length; index++)
-						// A registration that failed stops the run whether --stop-on-error was given or not, where a
-						// script that failed stops it only with that switch. The difference is independence: a rebuild
-						// script set is usually independent enough that an operator wants the whole list of failures,
-						// where a script set missing a library it needs is not independent of anything and would give a
-						// list of failures that all say the same thing.
-						if (!Register(session.Session, libraries[index], connection, parseResult, output, error))
+				// An exit code where the run ended early, and null where it went on to the scripts and the summary below.
+				int? exit =
+					connection.OnASession
+					(
+						parseResult,
+						session =>
 						{
-							output.WriteLine(String.Format("Rebuild failed: {0} of {1} libraries were registered and no script was run.", index, libraries.Length));
-							return ExitCode.Failure;
-						}
+							// Read before the first registration and put back after the last one; see
+							// RestoreTheCurrentLibrary. Only where there is a script to run, because with none there is nothing
+							// the current library can affect: the session is closed as soon as the registrations are done.
+							string libraryForTheScripts = ((libraries.Length > 0) && (scripts.Count > 0)) ? CurrentLibraryOf(session) : null;
 
-					RestoreTheCurrentLibrary(session.Session, libraryForTheScripts, output);
+							for (int index = 0; index < libraries.Length; index++)
+								// A registration that failed stops the run whether --stop-on-error was given or not, where a
+								// script that failed stops it only with that switch. The difference is independence: a rebuild
+								// script set is usually independent enough that an operator wants the whole list of failures,
+								// where a script set missing a library it needs is not independent of anything and would give
+								// a list of failures that all say the same thing.
+								if (!Register(session, libraries[index], connection, parseResult, output, error))
+								{
+									output.WriteLine(String.Format("Rebuild failed: {0} of {1} libraries were registered and no script was run.", index, libraries.Length));
+									return (int?)ExitCode.Failure;
+								}
 
-					foreach (RebuildScript current in scripts)
-					{
-						scriptsRun++;
-						if (!RunScript(session.Session, current, output, error))
-						{
-							failedScripts++;
-							if (parseResult.GetValue(stopOnError))
+							RestoreTheCurrentLibrary(session, libraryForTheScripts, output);
+
+							foreach (RebuildScript current in scripts)
 							{
-								stopped = true;
-								break;
+								scriptsRun++;
+								if (!RunScript(session, current, output, error))
+								{
+									failedScripts++;
+									if (parseResult.GetValue(stopOnError))
+									{
+										stopped = true;
+										break;
+									}
+								}
 							}
+							return null;
 						}
-					}
-				}
+					);
+				if (exit.HasValue)
+					return exit.Value;
 			}
 			catch (Exception exception)
 			{

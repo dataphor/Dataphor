@@ -931,14 +931,12 @@ namespace Alphora.Dataphor.Cli
 
 			try
 			{
-				// The session's teardown is a cleanup of the same nest as the stop, so it is not a using: a using's teardown that
-				// failed would replace the error before it.
-				ConnectedSession session = connection.Connect(parseResult);
-				ExceptionUtility.RunThenCleanup
+				connection.OnASession
 				(
-					() =>
+					parseResult,
+					session =>
 					{
-						IServerProcess process = session.Session.StartProcess(new ProcessInfo(session.Session.SessionInfo));
+						IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 						ExceptionUtility.RunThenCleanup
 						(
 							() =>
@@ -947,10 +945,9 @@ namespace Alphora.Dataphor.Cli
 								paramsValue.Add(DataParam.Create(process, "APassword", password));
 								process.Execute(String.Format("SetPassword('{0}', APassword);", Engine.AdminUserID), paramsValue);
 							},
-							() => session.Session.StopProcess(process)
+							() => session.StopProcess(process)
 						);
-					},
-					session.Dispose
+					}
 				);
 			}
 			catch (Exception exception)

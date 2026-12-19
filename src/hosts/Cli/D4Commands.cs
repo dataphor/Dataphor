@@ -245,8 +245,9 @@ namespace Alphora.Dataphor.Cli
 
 		/// <summary>Opens the connection the command line asked for, runs the script over it and writes the result.</summary>
 		/// <remarks>
-		/// The connection is disposed on every path out of here, which is what stops an engine started by --in-process:
-		/// a D4 error, a failure writing the result, and an exception from the engine itself all pass through the using.
+		/// The connection is closed on every path out of here, which is what stops an engine started by --in-process:
+		/// a D4 error, a failure writing the result, and an exception from the engine itself all pass through
+		/// <see cref="ConnectionOptions.OnASession{T}"/>.
 		/// </remarks>
 		private static int Execute(ParseResult parseResult, ConnectionOptions connection, Option<string> output, string script, DebugLocator locator, ScriptExecuteOption options)
 		{
@@ -259,8 +260,7 @@ namespace Alphora.Dataphor.Cli
 					options
 				);
 
-			using (ConnectedSession session = connection.Connect(parseResult))
-				return writer.Write(session.Session, script ?? String.Empty, locator) ? ExitCode.Success : ExitCode.Failure;
+			return connection.OnASession(parseResult, session => writer.Write(session, script ?? String.Empty, locator) ? ExitCode.Success : ExitCode.Failure);
 		}
 	}
 }
