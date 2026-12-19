@@ -714,7 +714,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				}
 				
 				if ((toThrow == null) && (exception is ControlError))
-					throw exception;
+					throw;
 
 				if ((toThrow == null) && (exception is NullReferenceException))
 				{

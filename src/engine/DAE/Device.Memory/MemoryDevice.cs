@@ -523,7 +523,7 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			{
 				if (_alteredTableVars != null)
 				{
-					Exception exception = null;
+					CleanupErrors errors = new CleanupErrors();
 					foreach (Schema.TableVar tableVar in _alteredTableVars)
 					{
 						// A table still dropped is not brought into step. It was dropped at a level still open, or the undo of
@@ -539,13 +539,12 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 						}
 						catch (Exception E)
 						{
-							exception = E;
+							errors.Add(E);
 							ServerProcess.ServerSession.Server.LogError(E);
 						}
 					}
 
-					if (exception != null)
-						throw exception;
+					errors.ThrowIfAny();
 				}
 			}
 			finally

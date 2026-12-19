@@ -73,7 +73,8 @@ namespace Alphora.Dataphor
 			if (Disposed != null)
 				Disposed(this, EventArgs.Empty);
 
-			Exception exception = null;
+			// Created on the first failure only: the memory device disposes a list of this kind on every row it inserts, updates or deletes.
+			CleanupErrors errors = null;
 			while (Count > 0)
 				try
 				{
@@ -81,11 +82,12 @@ namespace Alphora.Dataphor
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					if (errors == null)
+						errors = new CleanupErrors();
+					errors.Add(E);
 				}
 				
-			if (exception != null)
-				throw exception;
+			errors?.ThrowIfAny();
 		}
 
 		/// <summary> <c>ItemDispose</c> is called by contained items when they are disposed. </summary>

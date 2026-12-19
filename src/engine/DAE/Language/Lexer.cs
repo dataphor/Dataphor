@@ -179,6 +179,7 @@ namespace Alphora.Dataphor.DAE.Language
 			}
 			catch (Exception exception)
 			{
+				// NOTE: accepted tradeoff - the error stored here is thrown with a plain throw (CheckType, NextToken, PeekToken, PeekTokenSymbol), restarting its stack at that throw, because it can be thrown many times and an ExceptionDispatchInfo rethrow would add to its saved trace each time; revisit if a report needs the stack it was first raised with (capture an ExceptionDispatchInfo when it is stored and throw that).
 				token.Type = TokenType.Error;
 				token.Error = exception;
 			}

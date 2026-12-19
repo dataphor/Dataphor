@@ -15,6 +15,7 @@ using System.Text;
 using System.Threading;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.ExceptionServices;
 
 using Alphora.Dataphor.DAE.Language;
 using Alphora.Dataphor.DAE.Language.D4;
@@ -595,12 +596,27 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		public override object InternalExecute(Program program)
 		{
+			object error;
+			bool isReraise;
 			if (NodeCount > 0)
-				program.Stack.ErrorVar = Nodes[0].Execute(program);
-			if (program.Stack.ErrorVar == null)
+			{
+				error = Nodes[0].Execute(program);
+				// Re-raising the error the enclosing handler caught (on E : Error do raise E;) is passing it on unchanged.
+				isReraise = (error != null) && Object.ReferenceEquals(error, program.Stack.ErrorVar);
+				program.Stack.ErrorVar = error;
+			}
+			else
+			{
+				error = program.Stack.ErrorVar;
+				isReraise = true;
+			}
+			if (error == null)
 				throw new RuntimeException(RuntimeException.Codes.NilEncountered);
 			program.ReportThrow();
-			throw (Exception)program.Stack.ErrorVar;
+			if (isReraise)
+				ExceptionDispatchInfo.Throw((Exception)error);
+			// NOTE: accepted tradeoff - any other raise is a plain throw, which starts the error's stack here, rather than an ExceptionDispatchInfo rethrow on every raise: that would add the current frames to the saved trace of an error value kept in a variable and raised again and again (a retry loop), and only a plain throw resets it. TryExceptNode clears ErrorVar after each handled error, so a later raise of the stored value lands here. Revisit if a report needs the first raise's stack for a stored error value.
+			throw (Exception)error;
 		}
 		
 		public override Statement EmitStatement(EmitMode mode)

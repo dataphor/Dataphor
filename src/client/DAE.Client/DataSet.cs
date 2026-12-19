@@ -1780,7 +1780,7 @@ namespace Alphora.Dataphor.DAE.Client
 			if (DataChanged != null)
 				DataChanged(this, EventArgs.Empty);
 				
-			Exception firstException = null;
+			CleanupErrors errors = new CleanupErrors();
 			foreach (DataLink link in EnumerateLinks())
 			{
 				try
@@ -1789,12 +1789,10 @@ namespace Alphora.Dataphor.DAE.Client
 				}
 				catch (Exception exception)
 				{
-					if (firstException == null)
-						firstException = exception;
+					errors.Add(exception);
 				}
 			}
-			if (firstException != null)
-				throw firstException;
+			errors.ThrowIfAny();
 		}
 		
 		/// <summary> Occurs when the active row's position within the buffer changes. </summary>
@@ -1853,7 +1851,7 @@ namespace Alphora.Dataphor.DAE.Client
 		/// <summary> Occurs in reponse to any change in the state of the DataSet. </summary>
 		protected virtual void StateChanged()
 		{
-			Exception firstException = null;
+			CleanupErrors errors = new CleanupErrors();
 			foreach (DataLink link in EnumerateLinks())
 			{
 				try
@@ -1862,12 +1860,10 @@ namespace Alphora.Dataphor.DAE.Client
 				}
 				catch (Exception exception)
 				{
-					if (firstException == null)
-						firstException = exception;
+					errors.Add(exception);
 				}
 			}
-			if (firstException != null)
-				throw firstException;
+			errors.ThrowIfAny();
 		}
 		
 		#endregion

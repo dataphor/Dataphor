@@ -10,6 +10,7 @@ using System.IO;
 using System.Text;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 
 using Alphora.Dataphor;
 
@@ -243,7 +244,7 @@ namespace Alphora.Dataphor.DAE.Connection
 				throw localException;
 				
 			if (mustThrow)
-				throw exception;
+				ExceptionDispatchInfo.Throw(exception);
 		}
 
 		/// <summary>Indicates whether the given exception indicates a transaction failure such as a deadlock or rollback on the target system.</summary>		

@@ -84,7 +84,7 @@ namespace Alphora.Dataphor.DAE.Client
 					dataphorConnection.Open();
 					return dataphorConnection;
 				} 
-				catch (Exception E)
+				catch (Exception)
 				{
 					serverInfo.LastTryFailed = true;
 
@@ -94,7 +94,7 @@ namespace Alphora.Dataphor.DAE.Client
 					if (serverIndex != startIndex)
 						serverInfo = ServerList[serverIndex];
 					else
-						throw E;
+						throw;
 				}
 			}
 		}

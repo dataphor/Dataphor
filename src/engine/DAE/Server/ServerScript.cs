@@ -102,6 +102,7 @@ namespace Alphora.Dataphor.DAE.Server
 		
 		public void CheckParsed()
 		{
+			// NOTE: accepted tradeoff - a stored error is thrown with a plain throw, restarting its stack here, because it can be thrown many times and an ExceptionDispatchInfo rethrow would add to its saved trace each time; revisit if a report needs the stack it was first raised with (capture an ExceptionDispatchInfo when it is stored and throw that).
 			if (_messages.HasErrors())
 				throw _messages.FirstError;
 			// TODO: throw an AggregateException if there is more than 1 error

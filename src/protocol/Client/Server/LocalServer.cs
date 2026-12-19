@@ -301,7 +301,7 @@ namespace Alphora.Dataphor.DAE.Server
 			catch (Exception E)
 			{
 				_internalServer.LogError(E);
-				throw E;
+				throw;
 			}
 		}
 		

@@ -822,7 +822,7 @@ namespace Alphora.Dataphor.DAE.Client
 							CompilerMessages messages = new CompilerMessages();
 							messages.Add(exception);
 							ErrorsOccurred(messages);
-							throw exception;
+							throw;
 						}
 						
 						_plan = _cursor.Plan;

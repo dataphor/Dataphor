@@ -408,7 +408,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 			ApplicationTransaction transaction = GetTransaction(program.ServerProcess, iD);
 			try
 			{
-				Exception exception = null;
+				CleanupErrors errors = new CleanupErrors();
 
 				if (transaction.Prepared)
 				{
@@ -423,7 +423,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 							}
 							catch (Exception E)
 							{
-								exception = E;
+								errors.Add(E);
 								program.ServerProcess.ServerSession.Server.LogError(E);
 							}
 						}
@@ -441,8 +441,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 
 				EndApplicationTransaction(program.ServerProcess, iD);
 
-				if (exception != null)
-					throw exception;
+				errors.ThrowIfAny();
 			}
 			finally
 			{
@@ -2326,7 +2325,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 		
 		protected void InternalRollbackTransaction(ApplicationTransactionDeviceTransaction transaction)
 		{
-			Exception exception = null;
+			CleanupErrors errors = new CleanupErrors();
 			int operationIndex;
 			foreach (Operation operation in transaction.Operations)
 			{
@@ -2339,7 +2338,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					errors.Add(E);
 					ServerProcess.ServerSession.Server.LogError(E);
 				}
 			}
@@ -2355,13 +2354,12 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					errors.Add(E);
 					ServerProcess.ServerSession.Server.LogError(E);
 				}
 			}
 			
-			if (exception != null)
-				throw exception;
+			errors.ThrowIfAny();
 		}
 
 		protected override void InternalRollbackTransaction()

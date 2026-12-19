@@ -732,10 +732,10 @@ namespace Alphora.Dataphor.DAE.Schema
 							{
 								((ServerCatalogDeviceSession)program.CatalogDeviceSession).SetLibraryOwner(loadedLibrary.Name, loadedLibrary.Owner.ID);
 							}
-							catch (Exception registerException)
+							catch (Exception)
 							{
 								loadedLibrary.DetachLibrary();
-								throw registerException;
+								throw;
 							}
 
 							isLoaded = true; // If we reach this point, a subsequent exception must unload the library

@@ -1821,7 +1821,7 @@ namespace Alphora.Dataphor.DAE.Schema
 			InsertOperation insertOperation;
 			UpdateOperation updateOperation;
 			DeleteOperation deleteOperation;
-			Exception exception = null;
+			CleanupErrors errors = new CleanupErrors();
 			Program program = new Program(ServerProcess);
 			program.Start(null);
 			try
@@ -1853,7 +1853,7 @@ namespace Alphora.Dataphor.DAE.Schema
 					}
 					catch (Exception E)
 					{
-						exception = E;
+						errors.Add(E);
 						ServerProcess.ServerSession.Server.LogError(E);
 					}
 				}
@@ -1863,8 +1863,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				program.Stop(null);
 			}
 			
-			if (exception != null)
-				throw exception;
+			errors.ThrowIfAny();
 		}
 		
 		protected abstract void InternalRollbackTransaction();

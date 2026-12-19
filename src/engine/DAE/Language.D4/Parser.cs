@@ -83,7 +83,7 @@ namespace Alphora.Dataphor.DAE.Language.D4
 								break;
 							}
 							else
-								throw exception;
+								throw;
 						}
 					}
 
@@ -393,7 +393,7 @@ namespace Alphora.Dataphor.DAE.Language.D4
 					return new EmptyStatement();
 				}
 				else
-					throw exception;
+					throw;
 			}
 		}
 		

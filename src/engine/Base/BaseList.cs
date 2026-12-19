@@ -525,7 +525,8 @@ namespace Alphora.Dataphor
 			if (Disposed != null)
 				Disposed(this, EventArgs.Empty);
 
-			Exception exception = null;
+			// Created on the first failure only, so that a disposal that succeeds allocates nothing; DisposableList<T> says why that matters.
+			CleanupErrors errors = null;
 			while (Count > 0)
 				try
 				{
@@ -533,11 +534,12 @@ namespace Alphora.Dataphor
 				}
 				catch (Exception E)
 				{
-					exception = E;
+					if (errors == null)
+						errors = new CleanupErrors();
+					errors.Add(E);
 				}
 				
-			if (exception != null)
-				throw exception;
+			errors?.ThrowIfAny();
 		}
 
 		#if USEFINALIZER

@@ -33,5 +33,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(stackTrace, Does.Contain("RaiseNode.InternalExecute"), "the frame the error was raised in");
 			Assert.That(stackTrace, Does.Contain("ServerProcess.Execute"), "the entry point of the call");
 		}
+
+		/// <summary>
+		/// A handler that re-raises the error it caught - a bare <c>raise;</c>, or <c>raise</c> of its own error variable -
+		/// passes that error on unchanged, so the error keeps the frame of the raise that first threw it as well as gaining
+		/// the frame of the re-raise.
+		/// </summary>
+		[TestCase("try raise Error('boom'); except raise; end;", TestName = "{m}(bare raise)")]
+		[TestCase("try raise Error('boom'); except on E : Error do raise E; end;", TestName = "{m}(raise of the handler variable)")]
+		public void ReRaisingTheCaughtErrorKeepsTheFrameOfTheFirstRaise(string script)
+		{
+			DataphorException error = Assert.Throws<DataphorException>(() => Process.Execute(script, null));
+
+			string stackTrace = error.StackTrace;
+			int raiseFrames = stackTrace.Split("RaiseNode.InternalExecute").Length - 1;
+			Assert.That(raiseFrames, Is.EqualTo(2), "the frame of the first raise and of the re-raise, in:\r\n" + stackTrace);
+		}
 	}
 }

@@ -23,7 +23,7 @@
   <!-- The legacy menu types are gone from this assembly (ContextMenuStrip, MenuStrip and ToolStripMenuItem replace
        them); WFDEV006 is an error here so a shell that throws PlatformNotSupportedException cannot come back. -->
   <PropertyGroup>
-    <WarningsAsErrors>WFDEV006</WarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);WFDEV006</WarningsAsErrors>
   </PropertyGroup>
 
   <!-- Constants: the legacy Release set without SIGNASSEMBLIES (signing is set in Directory.Build.props), which leaves none, plus DEBUG;TRACE in Debug as legacy Debug had them. Set outright; see Directory.Build.props. -->

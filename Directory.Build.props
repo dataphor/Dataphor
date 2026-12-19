@@ -150,10 +150,16 @@
     NOTE: a project that sets NoWarn outright loses this, the way D4Runner.csproj does with its own `649`. Harmless
     today - that project is not UseWindowsForms - but the next UI project that needs a NoWarn of its own has to write
     $(NoWarn) into it, or it will fail to build with 35 WFO1000 errors and no clue where the suppression went.
+
+    CA2200 is an error everywhere: rethrowing a caught exception by name (`throw e;`) restarts its stack at the rethrow,
+    so the trace reported for it no longer starts at the fault (docs/architecture/how-an-error-is-reported.md). Use
+    `throw;` inside a catch, or ExceptionDispatchInfo.Throw outside one. A project that sets WarningsAsErrors of its own
+    must append to $(WarningsAsErrors), as with NoWarn above, or it silently drops this.
   -->
   <PropertyGroup>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>WFO1000</NoWarn>
+    <WarningsAsErrors>$(WarningsAsErrors);CA2200</WarningsAsErrors>
   </PropertyGroup>
 
 </Project>
