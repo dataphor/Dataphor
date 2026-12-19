@@ -1,0 +1,187 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+// A drop table rolled back, on the in-memory device and on the simple device that keeps each table in a file. The reproduction
+// of bug-rolling-back-a-drop-empties-a-memory-table (K67): the device freed a dropped table's rows at the drop, the catalog's
+// undo of the drop then asked it to create the table, and it built an empty one, so the rollback reported success and gave
+// the table back with none of its rows. The simple device also deleted the table's file. And the undo log of the rows was
+// forgotten at the drop, so a transaction that changed the table before dropping it could not be undone even with the
+// storage kept. The device now keeps a dropped table's storage and its undo log until the drop can no longer be rolled back.
+//
+// Every block here is nested: the harness runs the script inside one implicit transaction, so BeginTransaction opens a second
+// level. RolledBackDropTest (C#) covers the outermost level, where the device session has already ended its transaction by
+// the time the catalog's undo reaches it, and the simple device's table read back from its file after a restart.
+
+// The drop rolled back. The table is read, searched by its key and written to afterwards.
+create table TestRolledBackDrop in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestRolledBackDrop;
+
+begin
+	BeginTransaction();
+	drop table TestRolledBackDrop;
+	RollbackTransaction();
+end;
+
+CheckCount('TestRolledBackDrop', 2);
+if (B from TestRolledBackDrop[2]) <> 2 then
+	raise Error('A rolled-back drop did not give back the row found by its key.');
+insert table { row { 3 A, 3 B } } into TestRolledBackDrop;
+CheckCount('TestRolledBackDrop', 3);
+
+drop table TestRolledBackDrop;
+
+// Rows changed before the drop in the same transaction. Keeping the storage alone gives back the rows as they were at the
+// drop; the undo of those changes has to be kept as well, and replayed against the kept storage before the catalog's undo
+// gives it back.
+create table TestRolledBackDropWithRows in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestRolledBackDropWithRows;
+
+begin
+	BeginTransaction();
+	insert table { row { 3 A, 3 B } } into TestRolledBackDropWithRows;
+	update TestRolledBackDropWithRows where A = 2 set { B := 20 };
+	delete TestRolledBackDropWithRows where A = 1;
+	drop table TestRolledBackDropWithRows;
+	RollbackTransaction();
+end;
+
+if TestRolledBackDropWithRows <> table { row { 1 A, 1 B }, row { 2 A, 2 B } } then
+	raise Error('A rolled-back drop did not undo the changes made to the table before it.');
+
+drop table TestRolledBackDropWithRows;
+
+// The table dropped and created again under the same name before the rollback. The new table is a new table variable with
+// storage of its own, so it neither finds the old rows nor leaves its own behind once the rollback has given the old table back.
+create table TestDropAndCreate in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestDropAndCreate;
+
+begin
+	BeginTransaction();
+	Execute('drop table TestDropAndCreate');
+	Execute('create table TestDropAndCreate in System.Temp { A : Byte, B : Byte, key { A } }');
+	Execute('CheckCount(''TestDropAndCreate'', 0)');
+	Execute('insert table { row { 9 A, 9 B } } into TestDropAndCreate');
+	RollbackTransaction();
+end;
+
+if TestDropAndCreate <> table { row { 1 A, 1 B }, row { 2 A, 2 B } } then
+	raise Error('A rolled-back drop and create gave back the new table rather than the old one.');
+
+drop table TestDropAndCreate;
+
+// The drop in a nested transaction that commits, and the outer one rolled back: the committed level's undo is the outer
+// level's now, and so is the drop's.
+create table TestDropNestedCommitted in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestDropNestedCommitted;
+
+begin
+	BeginTransaction();
+	delete TestDropNestedCommitted where A = 1;
+	BeginTransaction();
+	drop table TestDropNestedCommitted;
+	CommitTransaction();
+	RollbackTransaction();
+end;
+
+if TestDropNestedCommitted <> table { row { 1 A, 1 B }, row { 2 A, 2 B } } then
+	raise Error('Rolling back the transaction around a committed nested drop did not give the table back as it was.');
+
+drop table TestDropNestedCommitted;
+
+// The drop in a nested transaction that is rolled back, and the outer one committed: the table is back, with what the outer
+// level did to it kept.
+create table TestDropNestedRolledBack in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestDropNestedRolledBack;
+
+begin
+	BeginTransaction();
+	delete TestDropNestedRolledBack where A = 1;
+	BeginTransaction();
+	drop table TestDropNestedRolledBack;
+	RollbackTransaction();
+	CommitTransaction();
+end;
+
+if TestDropNestedRolledBack <> table { row { 2 A, 2 B } } then
+	raise Error('A drop rolled back in a nested transaction did not give the table back as the outer transaction left it.');
+
+drop table TestDropNestedRolledBack;
+
+// An order dropped and then the table dropped, both rolled back. The kept storage carries the trees the alteration left, and
+// is given back before the catalog restores the order, so it must still be brought into step with the restored definition
+// afterwards (K66).
+create table TestAlterAndDropRolledBack in System.Temp { A : Byte, B : Byte, key { A }, order { B } };
+insert table { row { 1 A, 2 B }, row { 2 A, 1 B } } into TestAlterAndDropRolledBack;
+
+begin
+	BeginTransaction();
+	alter table TestAlterAndDropRolledBack { drop order { B } };
+	drop table TestAlterAndDropRolledBack;
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterAndDropRolledBack', 2);
+CheckSupported('System.Temp', 'select TestAlterAndDropRolledBack order by { B }');
+TestSearchable('TestAlterAndDropRolledBack order by { B }', 'TestAlterAndDropRolledBack browse by { B }');
+
+drop table TestAlterAndDropRolledBack;
+
+// A drop that is committed keeps nothing a later table of the same name can see: the storage held until the drop can no
+// longer be rolled back belongs to the dropped table variable, not to the name.
+create table TestDropCommitted in System.Temp { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestDropCommitted;
+
+begin
+	BeginTransaction();
+	drop table TestDropCommitted;
+	CommitTransaction();
+end;
+
+create table TestDropCommitted in System.Temp { A : Byte, B : Byte, key { A } };
+CheckCount('TestDropCommitted', 0);
+
+drop table TestDropCommitted;
+
+// A table created and dropped by one level - here created by an inner level that commits into it - cannot be given back
+// by any rollback without its create being undone too, so its drop still frees the storage at once and forgets what was
+// logged against it. The rollback must then find nothing of it to undo, and leave the name free.
+begin
+	BeginTransaction();
+	BeginTransaction();
+	Execute('create table TestCreatedAndDropped in System.Temp { A : Byte, B : Byte, key { A } }');
+	CommitTransaction();
+	Execute('insert table { row { 1 A, 1 B } } into TestCreatedAndDropped');
+	Execute('drop table TestCreatedAndDropped');
+	RollbackTransaction();
+end;
+
+create table TestCreatedAndDropped in System.Temp { A : Byte, B : Byte, key { A } };
+CheckCount('TestCreatedAndDropped', 0);
+
+drop table TestCreatedAndDropped;
+
+// The simple device. Its session takes the table's header off the device at the drop, and the undo of the rows changed
+// before the drop - which the rollback runs before the catalog's undo - counts each against that header, so it has to be
+// kept as well as the storage. The table's file is not looked at here: the rows are the memory device's until the
+// implicit transaction the harness runs this script in commits, and RolledBackDropTest reads a table back from its file.
+create device TestRolledBackDropSimple class "SimpleDevice.SimpleDevice";
+
+create table TestRolledBackDropSimpleTable in TestRolledBackDropSimple { A : Byte, B : Byte, key { A } };
+insert table { row { 1 A, 1 B }, row { 2 A, 2 B } } into TestRolledBackDropSimpleTable;
+
+begin
+	BeginTransaction();
+	insert table { row { 3 A, 3 B } } into TestRolledBackDropSimpleTable;
+	delete TestRolledBackDropSimpleTable where A = 1;
+	drop table TestRolledBackDropSimpleTable;
+	RollbackTransaction();
+end;
+
+if TestRolledBackDropSimpleTable <> table { row { 1 A, 1 B }, row { 2 A, 2 B } } then
+	raise Error('A rolled-back drop on the simple device did not give the table back as it was.');
+insert table { row { 3 A, 3 B } } into TestRolledBackDropSimpleTable;
+CheckCount('TestRolledBackDropSimpleTable', 3);
+
+drop table TestRolledBackDropSimpleTable;
+drop device TestRolledBackDropSimple;

@@ -2386,6 +2386,10 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 		
 		public override NativeTables GetTables(Schema.TableVarScope scope) { return Transaction.Tables; }
 		
+		// A drop never reaches the memory device's arm here (InternalExecute below answers it), so the undo log of the dropped
+		// table is forgotten, as it always was.
+		protected override bool KeepsDroppedTables { get { return false; } }
+
 		protected override object InternalExecute(Program program, PlanNode planNode)
 		{
 			if (planNode is CreateTableVarBaseNode)

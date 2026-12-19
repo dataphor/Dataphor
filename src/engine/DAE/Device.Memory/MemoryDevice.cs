@@ -359,6 +359,18 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 					FTransactions = null;
 				}
 				#endif
+
+				// The rollback base.Dispose would do, done first: undoing the rows of an open level needs the storage of a table
+				// dropped in it, and the storage is released below, while the session still has its process.
+				try
+				{
+					if (Transactions != null)
+						EnsureTransactionsRolledback();
+				}
+				finally
+				{
+					ReleaseDroppedTables();
+				}
 			}
 			finally
 			{
@@ -394,9 +406,14 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		{
 			// At the outermost begin rather than at the outermost commit, because a device whose commit does more after this
 			// class's - SimpleDevice saves its tables - can still fail there, and the rollback that follows needs the record.
-			// What an earlier transaction left here was committed, or reconciled by the rollback that ended it.
+			// What an earlier transaction left here was committed, or reconciled by the rollback that ended it. The same holds for
+			// the storage of a table it dropped: the drop was committed, or the rollback could not give the table back.
 			if (Transactions.Count == 1)
+			{
 				_alteredTableVars = null;
+				_createdTableVars = null;
+				ReleaseDroppedTables();
+			}
 
 			#if USEMEMORYDEVICETRANSACTIONS
 			FTransactions.BeginTransaction(AIsolationLevel);
@@ -410,6 +427,8 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			#if USEMEMORYDEVICETRANSACTIONS
 			FTransactions.EndTransaction(true);
 			#endif
+
+			EndCreatedTables(true);
 		}
 		
 		#if USEMEMORYDEVICETRANSACTIONS
@@ -473,6 +492,8 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			InternalRollbackTransaction(FTransactions.CurrentTransaction());
 			FTransactions.EndTransaction(false);
 			#endif
+
+			EndCreatedTables(false);
 		}
 
 		// The table variables an alter table has reached since this session's outermost transaction began. Compared by
@@ -498,33 +519,46 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		// definition changed.
 		protected internal override void AfterCatalogRollback()
 		{
-			if (_alteredTableVars == null)
-				return;
-
 			try
 			{
-				Exception exception = null;
-				foreach (Schema.TableVar tableVar in _alteredTableVars)
+				if (_alteredTableVars != null)
 				{
-					try
+					Exception exception = null;
+					foreach (Schema.TableVar tableVar in _alteredTableVars)
 					{
-						ReconcileNativeTable(tableVar, ServerProcess.ValueManager);
-					}
-					catch (Exception E)
-					{
-						exception = E;
-						ServerProcess.ServerSession.Server.LogError(E);
-					}
-				}
+						// A table still dropped is not brought into step. It was dropped at a level still open, or the undo of
+						// its drop failed, and its storage is kept only for an undo that may yet give it back. The definition
+						// the catalog last had for it need not be one its rows fit - an alteration the device refused, caught
+						// and committed leaves exactly that (K65) - so reconciling it could only fail.
+						if (IsDropped(tableVar))
+							continue;
 
-				if (exception != null)
-					throw exception;
+						try
+						{
+							ReconcileNativeTable(tableVar, ServerProcess.ValueManager);
+						}
+						catch (Exception E)
+						{
+							exception = E;
+							ServerProcess.ServerSession.Server.LogError(E);
+						}
+					}
+
+					if (exception != null)
+						throw exception;
+				}
 			}
 			finally
 			{
-				// Kept across a nested rollback: what an outer level altered is still to be undone if that level is.
+				// Kept across a nested rollback: what an outer level altered or dropped is still to be undone if that level is.
 				if (!InTransaction)
+				{
 					_alteredTableVars = null;
+					// After the reconciliation, which reaches a table altered and then dropped through its kept storage. The
+					// catalog's undo has given back every table it could, and taken it off the list as it did; one still on it
+					// is a drop whose undo failed, and nothing will ask for its storage again.
+					ReleaseDroppedTables();
+				}
 			}
 		}
 
@@ -535,11 +569,184 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			lock (tables)
 			{
 				// Nothing to bring into step where the table has not been touched yet: there is no NativeTable, and the one
-				// built when it is first touched is built from the table variable as it then is. The same holds for a table
-				// dropped in a rolled-back transaction, whose storage may be gone or built afresh.
+				// built when it is first touched is built from the table variable as it then is. A table dropped in the
+				// rolled-back transaction and given back by the catalog's undo is here, with the storage the drop kept (see
+				// DefersDrop), and is brought into step like any other.
 				int tableIndex = tables.IndexOf(tableVar);
 				if (tableIndex >= 0)
 					tables[tableIndex].Reconcile(manager);
+			}
+		}
+
+		/// <summary>
+		/// Whether this session keeps the storage of a table dropped in a transaction until the drop can no longer be rolled
+		/// back, so that the catalog's undo of the drop gives the table back with its rows.
+		/// </summary>
+		/// <remarks>
+		/// False for a session that answers a drop itself (the application transaction device's) and for the catalog device's,
+		/// whose tables are the system catalog's and are not dropped in ordinary use: both drop as they always have.
+		/// </remarks>
+		protected virtual bool KeepsDroppedTables { get { return true; } }
+
+		/// <summary>
+		/// Whether the server process is rolling a transaction back. A create table this session receives then is the catalog's
+		/// undo of a drop, and a drop is the undo of a create.
+		/// </summary>
+		/// <remarks>
+		/// Asked of the process rather than of this session: the process rolls back every device session before the catalog's,
+		/// so by the time the catalog's undo reaches this session it has already ended the level, and after the outermost one it
+		/// is in no transaction at all.
+		/// </remarks>
+		protected bool InProcessRollback { get { return ServerProcess.InTransaction && ServerProcess.CurrentTransaction.InRollback; } }
+
+		/// <summary>Whether a drop of the given table this session receives now keeps the table's storage rather than freeing it.</summary>
+		/// <remarks>
+		/// In a transaction, with two exceptions, both drops that nothing can give back. One received while the process is
+		/// rolling back is the undo of a create in the level being rolled back. And one at the level that created the table is
+		/// undone only together with that create, which leaves the table gone either way: it frees the storage at once, as
+		/// every drop did until 4.0, and so does not hold on to a table that a transaction creates, fills and drops for its own
+		/// use. Outside a transaction a drop cannot be rolled back.
+		/// </remarks>
+		protected bool DefersDrop(Schema.TableVar tableVar)
+		{
+			return KeepsDroppedTables && InTransaction && !InProcessRollback && !CreatedAtThisLevel(tableVar);
+		}
+
+		/// <remarks>
+		/// Kept wherever this session keeps dropped tables, and where it does not defer the drop it forgets the log itself, by
+		/// reference (ForgetUndoOf). A deferred drop keeps it so that a rollback undoes, against the kept storage, the rows the
+		/// transaction changed before the drop. The removal this replaces matches a table by name, and so would also take the
+		/// log of an earlier table of the same name dropped in the same transaction and waiting to be given back - which is
+		/// also why a drop received during a rollback, the undo of a create, keeps it: the levels still open were begun before
+		/// that table existed and hold nothing logged against it. Outside a transaction there is no log.
+		/// </remarks>
+		protected override bool KeepsUndoLogOfDroppedTable(Schema.TableVar tableVar)
+		{
+			return KeepsDroppedTables;
+		}
+
+		/// <summary>Forgets what the open levels logged against the given table, matched by reference, as its storage is freed.</summary>
+		private void ForgetUndoOf(Schema.TableVar tableVar)
+		{
+			foreach (Schema.DeviceTransaction transaction in Transactions)
+				for (int index = transaction.Operations.Count - 1; index >= 0; index--)
+				{
+					Operation operation = transaction.Operations[index];
+					if (operation.TableVar == tableVar)
+					{
+						transaction.Operations.RemoveAt(index);
+						operation.Dispose();
+					}
+				}
+		}
+
+		// The table variables this session created while a transaction was open, each with the depth of the level its create
+		// belongs to now: an inner level that commits hands its creates to the level it commits into, as the catalog does its
+		// undo of them, and one that rolls back takes them with it. Compared by reference.
+		private System.Collections.Generic.Dictionary<Schema.TableVar, int> _createdTableVars;
+
+		private void RecordCreatedTable(Schema.TableVar tableVar)
+		{
+			if (_createdTableVars == null)
+				_createdTableVars = new System.Collections.Generic.Dictionary<Schema.TableVar, int>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+			_createdTableVars[tableVar] = Transactions.Count;
+		}
+
+		private bool CreatedAtThisLevel(Schema.TableVar tableVar)
+		{
+			int depth;
+			return (_createdTableVars != null) && _createdTableVars.TryGetValue(tableVar, out depth) && (depth == Transactions.Count);
+		}
+
+		/// <summary>Hands the creates of the level that is ending to the level around it, or forgets them.</summary>
+		/// <remarks>Called before the level is taken off Transactions, so its depth is the count.</remarks>
+		private void EndCreatedTables(bool committed)
+		{
+			if (_createdTableVars == null)
+				return;
+
+			int depth = Transactions.Count;
+			if (depth <= 1)
+			{
+				_createdTableVars = null;
+				return;
+			}
+
+			foreach (Schema.TableVar tableVar in new System.Collections.Generic.List<Schema.TableVar>(_createdTableVars.Keys))
+				if (_createdTableVars[tableVar] == depth)
+				{
+					if (committed)
+						_createdTableVars[tableVar] = depth - 1;
+					else
+						_createdTableVars.Remove(tableVar);
+				}
+		}
+
+		// The storage of each table this session dropped while a transaction was open, left in the collection it was in: the
+		// undo of the rows, which the rollback runs before the catalog's undo, finds it there, and the catalog's undo of the drop
+		// gives it back by asking for the same table variable again. Nothing else reaches it, because the catalog no longer
+		// resolves the dropped table variable, and a table created under the same name is a new table variable with storage of
+		// its own (NativeTables.IndexOf matches by reference).
+		// NOTE: the storage of a committed drop is held until this session's next outermost transaction begins or the session
+		// closes, rather than released at the commit, for the reason the comment in InternalBeginTransaction gives. If a session
+		// that drops a large table and then sits idle ever shows up as holding memory, release a committed drop once every
+		// device's commit has succeeded, which needs a call from the server process after the commit, as AfterCatalogRollback
+		// is after the rollback.
+		private System.Collections.Generic.List<DroppedTable> _droppedTables;
+
+		private sealed class DroppedTable
+		{
+			public DroppedTable(NativeTables tables, NativeTable nativeTable)
+			{
+				Tables = tables;
+				NativeTable = nativeTable;
+			}
+
+			public readonly NativeTables Tables;
+			public readonly NativeTable NativeTable;
+		}
+
+		private void KeepDroppedTable(NativeTables tables, NativeTable nativeTable)
+		{
+			if (_droppedTables == null)
+				_droppedTables = new System.Collections.Generic.List<DroppedTable>();
+			_droppedTables.Add(new DroppedTable(tables, nativeTable));
+		}
+
+		/// <summary>Whether the storage of the given table variable is kept for a drop that can still be rolled back.</summary>
+		private bool IsDropped(Schema.TableVar tableVar)
+		{
+			return (_droppedTables != null) && _droppedTables.Exists(droppedTable => droppedTable.NativeTable.TableVar == tableVar);
+		}
+
+		/// <summary>Takes the table variable's storage off the list of kept storage, where it is on it, and leaves it where it is.</summary>
+		private void ForgetDroppedTable(Schema.TableVar tableVar)
+		{
+			if (_droppedTables != null)
+				_droppedTables.RemoveAll(droppedTable => droppedTable.NativeTable.TableVar == tableVar);
+		}
+
+		/// <summary>Frees the storage this session kept for the tables it dropped, which nothing can give back any longer.</summary>
+		/// <remarks>A device that keeps more about a dropped table than its storage releases that here as well.</remarks>
+		protected virtual void ReleaseDroppedTables()
+		{
+			if (_droppedTables == null)
+				return;
+
+			System.Collections.Generic.List<DroppedTable> droppedTables = _droppedTables;
+			_droppedTables = null;
+			foreach (DroppedTable droppedTable in droppedTables)
+			{
+				lock (droppedTable.Tables)
+				{
+					// Gone already where the device stopped meanwhile, which drops every table it holds.
+					int tableIndex = droppedTable.Tables.IndexOf(droppedTable.NativeTable.TableVar);
+					if ((tableIndex >= 0) && (droppedTable.Tables[tableIndex] == droppedTable.NativeTable))
+					{
+						droppedTable.NativeTable.Drop(ServerProcess.ValueManager);
+						droppedTable.Tables.RemoveAt(tableIndex);
+					}
+				}
 			}
 		}
 		
@@ -613,7 +820,13 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			}
 			else if (planNode is CreateTableVarBaseNode)
 			{
-				EnsureNativeTable(((CreateTableVarBaseNode)planNode).GetTableVar());
+				// Where this is the catalog's undo of a drop the session deferred, the table variable is the one dropped and its
+				// storage is still in the collection, so this gives it back as it is rather than building it afresh.
+				Schema.TableVar tableVar = ((CreateTableVarBaseNode)planNode).GetTableVar();
+				EnsureNativeTable(tableVar);
+				ForgetDroppedTable(tableVar);
+				if (InTransaction && !InProcessRollback)
+					RecordCreatedTable(tableVar);
 				return null;
 			}
 			else if (planNode is AlterTableNode)
@@ -652,6 +865,10 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 			}
 			else if (planNode is DropTableNode)
 			{
+				// A drop that can be rolled back keeps the table's rows and leaves its storage where it is, for the catalog's undo
+				// of the drop to give back. That undo is a create table of the same table variable, which reaches the arm above.
+				// Freeing the storage here, as this did until 4.0, left that create to build an empty table, and a rolled-back
+				// drop gave the table back with none of its rows (K67).
 				Schema.TableVar tableVar = ((DropTableNode)planNode).Table;
 				NativeTables tables = GetTables(tableVar.Scope);
 				lock (tables)
@@ -660,11 +877,22 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 					if (tableIndex >= 0)
 					{
 						NativeTable nativeTable = tables[tableIndex];
-						#if USEMEMORYDEVICETRANSACTIONS
-						RemoveTransactionReferences(nativeTable.TableVar);
-						#endif
-						nativeTable.Drop(program.ValueManager);
-						tables.RemoveAt(tableIndex);
+						if (DefersDrop(tableVar))
+							KeepDroppedTable(tables, nativeTable);
+						else
+						{
+							#if USEMEMORYDEVICETRANSACTIONS
+							RemoveTransactionReferences(nativeTable.TableVar);
+							#endif
+							// In a transaction and not rolling back, this is a drop at the level that created the table (or one in a
+							// session that keeps no dropped table, whose log Execute has already forgotten), so nothing can bring it
+							// back and nothing logged against it is to be undone.
+							if (InTransaction && !InProcessRollback)
+								ForgetUndoOf(tableVar);
+							ForgetDroppedTable(tableVar);
+							nativeTable.Drop(program.ValueManager);
+							tables.RemoveAt(tableIndex);
+						}
 					}
 				}
 				return null;

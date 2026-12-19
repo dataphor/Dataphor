@@ -1288,7 +1288,9 @@ namespace Alphora.Dataphor.Frontend.Server.Device
 			if (planNode is CreateTableNode)
 			{
 				Schema.TableVar tableVar = ((CreateTableNode)planNode).Table;
-				if (!ServerProcess.IsLoading() && ((Device.ReconcileMode & ReconcileMode.Command) != 0))
+				// Not for the catalog's undo of a drop, which gives the table back as it was (K67): clearing would delete the
+				// designers' or document types' file, which the drop left alone.
+				if (!ServerProcess.IsLoading() && !InProcessRollback && ((Device.ReconcileMode & ReconcileMode.Command) != 0))
 				{
 					switch (tableVar.Name)
 					{

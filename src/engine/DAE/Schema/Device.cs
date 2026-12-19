@@ -1912,6 +1912,21 @@ namespace Alphora.Dataphor.DAE.Schema
 				RollbackTransaction();
         }
         
+        /// <summary>
+        /// Whether what the open transaction levels logged against a table this session is about to drop is kept, rather than
+        /// forgotten before the device sees the drop.
+        /// </summary>
+        /// <remarks>
+        /// Forgetting it is right for a device that frees a dropped table's storage at once: a rollback replaying the log would
+        /// find nothing to replay it against. The in-memory device keeps the storage of a table dropped in a transaction until
+        /// the drop can no longer be rolled back, and keeps the log with it, so that a rollback gives the table back with the
+        /// rows it held before the transaction rather than the rows it held at the drop.
+        /// </remarks>
+        protected virtual bool KeepsUndoLogOfDroppedTable(TableVar tableVar)
+        {
+			return false;
+        }
+
         // Execute
         protected virtual object InternalExecute(Program program, PlanNode planNode)
         {
@@ -1926,7 +1941,7 @@ namespace Alphora.Dataphor.DAE.Schema
 			ServerProcess.CheckNotHalfCommitted();
 
 			var dropTableNode = planNode as DropTableNode;
-			if (dropTableNode != null)
+			if ((dropTableNode != null) && !KeepsUndoLogOfDroppedTable(dropTableNode.Table))
 				RemoveTransactionReferences(dropTableNode.Table);
 
 			try

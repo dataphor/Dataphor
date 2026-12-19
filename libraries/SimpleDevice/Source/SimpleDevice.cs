@@ -326,36 +326,99 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 			if (planNode is CreateTableNode)
 			{
 				Schema.TableVar tableVar = ((CreateTableNode)planNode).Table;
-				SimpleDeviceHeader header = new SimpleDeviceHeader(tableVar, 0);
-				Device.Headers.Add(header);
-				if (!ServerProcess.IsLoading() && ((Device.ReconcileMode & ReconcileMode.Command) != 0)) 
+				if (InProcessRollback)
 				{
-					string fileName = Device.GetTableVarFileName(tableVar);
-					if (File.Exists(fileName))
-						File.Delete(fileName);
+					// The catalog's undo of a drop. The table's file holds its rows - the only copy of them where the table was
+					// never read before the drop, so the storage the memory device kept is none - and the header the drop took
+					// says whether the rows in memory are the ones in the file. Deleting the file here, as this did until 4.0,
+					// made a rolled-back drop lose the table's rows on disk as well (K67).
+					Device.Headers.Add(TakeDroppedHeader(tableVar) ?? new SimpleDeviceHeader(tableVar, 0));
+				}
+				else
+				{
+					SimpleDeviceHeader header = new SimpleDeviceHeader(tableVar, 0);
+					Device.Headers.Add(header);
+					if (!ServerProcess.IsLoading() && ((Device.ReconcileMode & ReconcileMode.Command) != 0))
+					{
+						string fileName = Device.GetTableVarFileName(tableVar);
+						if (File.Exists(fileName))
+							File.Delete(fileName);
+					}
 				}
 			}
 			else if (planNode is DropTableNode)
-				Device.Headers.Remove(((DropTableNode)planNode).Table);
+			{
+				Schema.TableVar tableVar = ((DropTableNode)planNode).Table;
+				SimpleDeviceHeader header;
+				if (DefersDrop(tableVar) && Device.Headers.TryGetValue(tableVar, out header) && (header.TableVar == tableVar))
+				{
+					if (_droppedHeaders == null)
+						_droppedHeaders = new System.Collections.Generic.List<SimpleDeviceHeader>();
+					_droppedHeaders.Add(header);
+				}
+				Device.Headers.Remove(tableVar);
+			}
 			return result;
 		}
 		
+		// The header of each table this session dropped while a transaction was open, which the catalog's undo of the drop puts
+		// back. Kept for the same span as the storage the memory device keeps (MemoryDeviceSession.ReleaseDroppedTables).
+		// NOTE: a table dropped and created again under the same name in one transaction shares its file with the new table, and
+		// that create deletes the file; rolling the transaction back then gives the old table back with the rows the memory
+		// device kept, if it had read them, and with none on disk. The file is named after the table, so closing this needs the
+		// create to leave the file alone while a drop of the same name is pending: bug-a-rolled-back-drop-and-create-empties-a-simple-device-file.
+		private System.Collections.Generic.List<SimpleDeviceHeader> _droppedHeaders;
+
+		private SimpleDeviceHeader TakeDroppedHeader(Schema.TableVar tableVar)
+		{
+			if (_droppedHeaders != null)
+				for (int index = 0; index < _droppedHeaders.Count; index++)
+					if (_droppedHeaders[index].TableVar == tableVar)
+					{
+						SimpleDeviceHeader header = _droppedHeaders[index];
+						_droppedHeaders.RemoveAt(index);
+						return header;
+					}
+			return null;
+		}
+
+		/// <summary>
+		/// The header of the given table: the device's, or the one this session took aside when it dropped the table, which is
+		/// the one the undo of the rows reaches, because that runs before the catalog's undo puts the header back.
+		/// </summary>
+		private SimpleDeviceHeader HeaderFor(Schema.TableVar tableVar)
+		{
+			// The kept headers first, matched by reference: the device's are keyed by name, and a table created again under
+			// the same name in the same transaction holds that name there.
+			if (_droppedHeaders != null)
+				foreach (SimpleDeviceHeader header in _droppedHeaders)
+					if (header.TableVar == tableVar)
+						return header;
+			return Device.Headers[tableVar];
+		}
+
+		protected override void ReleaseDroppedTables()
+		{
+			base.ReleaseDroppedTables();
+			_droppedHeaders = null;
+		}
+
 		protected override void InternalInsertRow(Program program, Schema.TableVar tableVar, IRow row, BitArray valueFlags)
 		{
 			base.InternalInsertRow(program, tableVar, row, valueFlags);
-			Device.Headers[tableVar].TimeStamp += 1;
+			HeaderFor(tableVar).TimeStamp += 1;
 		}
 		
 		protected override void InternalUpdateRow(Program program, Schema.TableVar tableVar, IRow oldRow, IRow newRow, BitArray valueFlags)
 		{
 			base.InternalUpdateRow(program, tableVar, oldRow, newRow, valueFlags);
-			Device.Headers[tableVar].TimeStamp += 1;
+			HeaderFor(tableVar).TimeStamp += 1;
 		}
 		
 		protected override void InternalDeleteRow(Program program, Schema.TableVar tableVar, IRow row)
 		{
 			base.InternalDeleteRow(program, tableVar, row);
-			Device.Headers[tableVar].TimeStamp += 1;
+			HeaderFor(tableVar).TimeStamp += 1;
 		}
 
 		protected override void InternalCommitTransaction()
@@ -370,6 +433,10 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 					if (!(tables.Contains(operation.TableVar)))
 					{
 						tables.Add(operation.TableVar, null);
+						// A table the transaction dropped has no header and nothing to save; what was logged against it stays in
+						// the log until the transaction ends (MemoryDeviceSession.KeepsUndoLogOfDroppedTable).
+						if (!Device.Headers.ContainsKey(operation.TableVar))
+							continue;
 						try
 						{
 							Device.SaveTable(ServerProcess, operation.TableVar);

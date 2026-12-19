@@ -61,6 +61,11 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 
 		#region Execute
 		
+		// The tables here are the system catalog's, which nothing drops in ordinary use, and this session keeps a header for
+		// each that a drop does not remove; a drop here frees the storage at once, as it always did, rather than taking the
+		// deferred path no catalog table has been through.
+		protected override bool KeepsDroppedTables { get { return false; } }
+
 		protected override object InternalExecute(Program program, PlanNode planNode)
 		{
 			if ((planNode is BaseTableVarNode) || (planNode is OrderNode))
