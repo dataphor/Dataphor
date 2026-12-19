@@ -466,6 +466,9 @@ namespace Alphora.Dataphor.DAE.Device.Simple
 			if (dropped.ClaimedFile)
 			{
 				// The table created under the name meanwhile may have saved a file of its own there.
+				// NOTE: a move refused here - the file held open by another program, say a backup or a virus scanner - fails the
+				// catalog's undo of the drop, leaving the file aside. If that shows up, retry the move, or log it and leave the file for
+				// an operator, since the rows the memory device kept are given back either way where the table had been read.
 				string fileName = Device.GetTableVarFileName(dropped.Header.TableVar);
 				if (dropped.AsidePath != null)
 					File.Move(dropped.AsidePath, fileName, true);
