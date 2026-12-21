@@ -1243,6 +1243,81 @@ end;
 			}
 		}
 
+		/// <summary>The table the concatenation case below reads, on the device under test.</summary>
+		private const string ConcatenationTableName = "ConcatenationTest";
+
+		/// <summary>The operator the concatenation case below calls, whose two arguments reach the server as parameters.</summary>
+		private const string ConcatenationOperatorName = "ConcatenationTestProbe";
+
+		/// <summary>How long each operand of the concatenation case is: short enough for an nvarchar(n), long enough that two of them are not.</summary>
+		private const int ConcatenationOperandLength = 3000;
+
+		/// <summary>
+		/// A string concatenation the device evaluates comes back whole when the two operands together are longer than the
+		/// 4,000 characters an nvarchar(n) can hold, from two parameters and from two columns alike (#109).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// T-SQL types the + of two non-max nvarchar operands as an nvarchar of at most 4,000 characters, and cuts a longer
+		/// result down to that without an error. A String parameter is an nvarchar sized to its value below 4,000 characters,
+		/// and a String column the device creates is an nvarchar(n), so before the fix both of these came back as their first
+		/// 4,000 characters (measured 2026-12-18 on SQL Server 2025). The device casts the left operand of every + to
+		/// nvarchar(max) now, which the Query.Extend.StringConcatenation golden pins.
+		/// </para>
+		/// <para>
+		/// The parameter half is the one an application meets: an operator argument, a variable or a value from an enclosing
+		/// query reaches the server as a parameter, while a literal written in the expression is sent as a literal, and T-SQL
+		/// reads an ASCII literal as a varchar, whose + holds 8,000. That is why the parameter half calls an operator rather than
+		/// writing the two values into the expression.
+		/// </para>
+		/// </remarks>
+		[Test]
+		public void AConcatenationPastWhatNVarCharCanNameComesBackWhole()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("concatenate two strings through a SQL Server device"));
+
+			string left = new String('a', ConcatenationOperandLength);
+			string right = new String('b', ConcatenationOperandLength);
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n" +
+						"create table {1} in {2} {{ ID : Integer, A : String tags {{ Storage.Length = \"{3}\" }}, B : String tags {{ Storage.Length = \"{3}\" }}, key {{ ID }} }};\r\n" +
+						"insert row {{ 1 ID, \"{4}\" A, \"{5}\" B }} into {1};\r\n" +
+						"create operator {6}(X : String, Y : String) : String begin result := ({1} add {{ X + Y XY }})[1 by {{ ID }}].XY; end;\r\n",
+					DeviceLibraryName,
+					ConcatenationTableName,
+					DeviceUnderTestName,
+					ConcatenationOperandLength,
+					left,
+					right,
+					ConcatenationOperatorName
+				)
+			);
+			try
+			{
+				string fromParameters = (string)_instance.Evaluate(String.Format("{0}.{1}(\"{2}\", \"{3}\")", DeviceLibraryName, ConcatenationOperatorName, left, right));
+				string fromColumns = (string)_instance.Evaluate(String.Format("({0}.{1} add {{ A + B AB }})[1 by {{ ID }}].AB", DeviceLibraryName, ConcatenationTableName));
+
+				Assert.Multiple
+				(
+					() =>
+					{
+						Assert.That(fromParameters.Length, Is.EqualTo(left.Length + right.Length), "the concatenation of two parameters came back shortened.");
+						Assert.That(fromParameters, Is.EqualTo(left + right), "the concatenation of two parameters came back as something other than the two values.");
+						Assert.That(fromColumns.Length, Is.EqualTo(left.Length + right.Length), "the concatenation of two columns came back shortened.");
+						Assert.That(fromColumns, Is.EqualTo(left + right), "the concatenation of two columns came back as something other than the two values.");
+					}
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop operator {1}(String, String);\r\ndrop table {2};\r\n", DeviceLibraryName, ConcatenationOperatorName, ConcatenationTableName));
+			}
+		}
+
 		/// <summary>The table the nilable-Boolean case below writes, on the device under test.</summary>
 		private const string NilBooleanTableName = "NilBooleanTest";
 
