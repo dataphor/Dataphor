@@ -6,6 +6,8 @@ severity: cosmetic
 likelihood: normal-use
 tradeoffs: Sending the server's stack with every error discloses server internals to every client and makes every fault, and every stored error value, larger; a maintainer may prefer to stop labelling the client's stack as the server's rather than send the server's.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut. Which way to fix it is settled: take the arm that discloses nothing new - never present the client's stack as the server's, and do not start sending the server's stack to clients.
+
 Found by the implement stage of `debt-engine-api-calls-reset-the-stack-of-the-error-they-pass-on`, which made the engine keep an error's stack from the fault to the API entry point. That stack now reaches the server log and an in-process client intact, but not a remote client.
 
 ## What happens

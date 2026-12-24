@@ -6,6 +6,8 @@ severity: wrong-result
 likelihood: unusual
 tradeoffs: No form document in this repository uses the feature at all, so nothing here can reproduce it and nothing here would notice the fix; a maintainer may reasonably wait for a real application to report it rather than change a path no test covers.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut. Correction to `likelihood:` - existing applications do use `sourcelinktype="Surrogate"`, so this is reachable outside this repository even though no form here uses it.
+
 # Unlinking a shared data source subscribes to it again
 
 A form element can be told to take its data from another form's data source rather than open its own - `sourcelinktype="Surrogate"` in a form document, which is one of the three values that attribute accepts. The client implements it by handing the one source a reference to the other: `Source.Surrogate`. While that reference is set, the sharing source listens to the shared one, so that it follows along when the shared data is reopened.

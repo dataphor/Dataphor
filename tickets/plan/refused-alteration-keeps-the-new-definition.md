@@ -13,6 +13,8 @@ if-nothing: Nothing breaks further; the disagreement stays reachable exactly as 
 reversible: yes — A adds only a comment; B or C can still be chosen later.
 confidence: low — turns on whether statement atomicity for alter table is worth a behaviour change, which is the owner's call.
 checked: 2026-12-18
+decision: A
+decision-note: Also file a backlog ticket for option B.
 ----
 Blocked category: the specification is silent - D4 has no rule for a statement that fails part-way through inside a transaction other than 3.1's behaviour (it is not undone), and changing that for `alter table` is a change to language semantics, which the project rules forbid without a ticket that says so. Unblocked by the owner choosing an option above.
 

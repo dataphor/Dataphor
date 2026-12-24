@@ -6,6 +6,8 @@ severity: wrong-result
 likelihood: normal-use
 tradeoffs: It is only the position in an error message, the message itself has always been right, and the fix moves the line number of every expression in every operator body at once - which the debugger's breakpoints, the development environment's error navigation and three coverage scripts are all calibrated against today - so a maintainer may well prefer a known-wrong number to a change that broad.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut. The debugger's breakpoints and the error position must both be right afterwards; check the coverage scripts the ticket names.
+
 # The line an error inside an operator body is reported at overshoots
 
 ## What happens

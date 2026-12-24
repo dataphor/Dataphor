@@ -8,6 +8,8 @@ severity: corruption
 likelihood: unusual
 tradeoffs: Closing it needs the loaded form's unread content to travel from the running client to the designer, which means either a new member on the public `IHost` interface — a compatibility surface a custom host implementation would stop compiling against — or a cast to the concrete `Host` class, which is fragile; and the case needs a running application whose form the client has already warned it could not fully read, then a live design session on that very form. The copy arm is cheaper to close but loses only the fidelity of a copy the user asked for, never content the document already held.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut. The interface question is settled: do not add a member to the public `IHost`. Carry the unread content through a separate, optional interface that `Host` implements and the designer tests for; a host without it keeps today's behaviour.
+
 # Two designer paths still drop what the load could not read
 
 `bug-form-designer-save-drops-what-it-could-not-load` makes the ordinary designer keep the elements and attributes a form document's load could not read and write them back on save. It does that by keeping the unread XML from the deserializer that loaded the document, which the designer owns.

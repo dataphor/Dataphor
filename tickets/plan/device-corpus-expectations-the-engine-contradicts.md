@@ -1,6 +1,8 @@
 description: Dozens of recorded checks of the database-device test corpus disagree with what Dataphor itself answers today, or cannot run at all because their own text is broken. Someone has to say which record wins, and whether that old text may be repaired.
 architecture: docs/modernization-plan.md#ws3-test-suite
 files: tests/libraries/TestFramework.Coverage.Devices/Documents/InsertDeviceCase.d4, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, tests/DAE.Server.Tests/DeviceCoverageCorpus.cs
+decision: other
+decision-note: Go primarily with what the implementation does, then with what seems most reasonable and least likely to break an existing application. The target application's source is available on the owner's machine for questions of what an existing application does; its location is in the git-ignored file tickets/.logs/target-application.txt. Read it only; never write its path, name, schema or code into a ticket, a tracked file or a commit message.
 ----
 **Blocked category: the specification contradicts itself, and the project's rules forbid resolving it without a ruling.** What unblocks it is one ruling in two parts: **when a recorded expectation of the device-coverage corpus disagrees with what the engine answers today, which of the two is the specification - and may a check whose own text cannot compile be repaired or switched off?** Everything below is measured evidence and a proposed answer; nothing here needs more investigation first.
 

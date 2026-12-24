@@ -6,6 +6,8 @@ severity: wrong-result
 likelihood: normal-use
 tradeoffs: It is shared code that every SQL device and every SQL-backed catalog store goes through, to fix something that costs nothing visible on SQL Server - a maintainer may reasonably say that the honest failure the prerequisite ticket delivers is enough, that nesting against a SQL device is simply not supported, and that the misleading "No transaction in progress" of the second arm could be answered far more cheaply by reporting the failure that took the level away.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut. Required: the second arm (an error handled inside `try ... commit;` on a PostgreSQL device must not be replaced by *No transaction in progress*). Do the savepoint design if it stays contained; if it does not, deliver the honest error, document nesting over a SQL device as unsupported, and put savepoints back in `backlog/`.
+
 ## What a reader needs to know first
 
 D4 lets a transaction be started inside another one, and the language says what that means: rolling the inner one back undoes the inner one's work and leaves the outer transaction running. A SQL device does not keep that promise, because it starts a transaction on the database only for the *outermost* level: `SQLDeviceSession.InternalBeginTransaction`, `InternalCommitTransaction` and `InternalRollbackTransaction` in `libraries/SQLDevice/Source/SQLDevice.cs` each act only when `Transactions.Count == 1`. An inner level exists in the engine and nowhere in the database.
