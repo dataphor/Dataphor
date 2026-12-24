@@ -73,6 +73,7 @@ docs/migration-notes/d4-values.md	830d4b1e4259	An error raised inside a cursor o
 docs/migration-notes/d4-values.md	1b15e98209fc	`Distinct` over a list - `AList.Distinct()` - now removes the
 docs/migration-notes/d4-values.md	52f460784b79	A `foreach` loop whose body is a single
 docs/migration-notes/d4-values.md	c4b049e76fe2	A `case` statement whose branch body is a single
+docs/migration-notes/d4-values.md	cca1a17716a7	An aggregate operator written in D4 (`create aggregate
 docs/migration-notes/catalog-and-libraries.md	6543ac104c22	The `PGSQLConnection` library is built and shipped again,
 docs/migration-notes/catalog-and-libraries.md	23495360e85f	The `TestFramework` test library no longer requires `MSSQLDevice`
 docs/migration-notes/catalog-and-libraries.md	56d432b6ae6b	No test library creates a SQL Server device

@@ -19,9 +19,8 @@
 	Why the manifest entry turns implicit transactions off: for the reason DebugBreakpoints records. The Operators table
 	answers from committed data only, and the harness runs a whole document inside one implicit transaction.
 
-	What is not here. An aggregate operator after a change of user rights belongs to
-	bug-calling-an-aggregate-operator-after-a-rights-change-ends-the-server, and the source text an error carries beside its
-	position belongs to ErrorSource.
+	What is not here. An aggregate operator after a change of user rights is AggregateOperatorRecompile's, and the source
+	text an error carries beside its position is ErrorSource's.
 */
 
 // The line and column an error reports, out of its message: a located error reads "<message> (<locator>@<line>:<column>)".

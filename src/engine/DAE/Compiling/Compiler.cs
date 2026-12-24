@@ -7383,15 +7383,17 @@ namespace Alphora.Dataphor.DAE.Compiling
 			//APlan.AcquireCatalogLock(AOperator, LockMode.Exclusive);
 			try
 			{
+				PlanNode saveInitializationNode = operatorValue.Initialization.BlockNode;
+				PlanNode saveAggregationNode = operatorValue.Aggregation.BlockNode;
+				PlanNode saveFinalizationNode = operatorValue.Finalization.BlockNode;
 				bool isATObject = operatorValue.IsATObject;
 				if (!isATObject)
 					plan.PushGlobalContext();
 				try
 				{
-					PlanNode saveInitializationNode = operatorValue.Initialization.BlockNode;
-					int saveInitializationDisplacement = operatorValue.Initialization.StackDisplacement;
-					PlanNode saveAggregationNode = operatorValue.Aggregation.BlockNode;
-					PlanNode saveFinalizationNode = operatorValue.Finalization.BlockNode;
+					// Cleared first because BindAggregateOperatorBlock builds a call to this operator, and building a call to an operator
+					// that still has it set recompiles that operator: the two called each other until the stack ran out.
+					operatorValue.ShouldRecompile = false;
 					operatorValue.Dependencies.Clear();
 					operatorValue.IsBuiltin = Instructions.Contains(Schema.Object.Unqualify(operatorValue.OperatorName));
 					Plan localPlan = new Plan(plan.ServerProcess);
@@ -7409,10 +7411,15 @@ namespace Alphora.Dataphor.DAE.Compiling
 									localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 									try
 									{
+										// The text is parsed whole, as RecompileOperator does and for the same reason: each block then has the position it
+										// had when the operator was first compiled. A block's own text is not a statement either, as it begins with the
+										// keyword that names the block.
+										CreateAggregateOperatorStatement statement;
+
 										// Report dependencies for the signature and return types
-										if (operatorValue.DeclarationText != null)
+										if (operatorValue.SourceText != null)
 										{
-											CreateAggregateOperatorStatement statement = new Parser().ParseAggregateOperatorDeclaration(operatorValue.DeclarationText);
+											statement = (CreateAggregateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
 
 											foreach (FormalParameter formalParameter in statement.FormalParameters)
 												CompileTypeSpecifier(localPlan, formalParameter.TypeSpecifier, true);
@@ -7429,6 +7436,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 												operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
 											foreach (Schema.Object objectValue in dependencies)
 												localPlan.AttachDependency(objectValue);
+
+											statement = (CreateAggregateOperatorStatement)operatorValue.EmitStatement(EmitMode.ForCopy);
 										}
 
 										int initializationDisplacement = 0;
@@ -7440,71 +7449,38 @@ namespace Alphora.Dataphor.DAE.Compiling
 												
 											if (operatorValue.Initialization.ClassDefinition == null)
 											{
-												LineInfo saveCompilingOffset = new LineInfo(localPlan.CompilingOffset);
-												localPlan.CompilingOffset.Line = -(operatorValue.Initialization.LineInfo.Line - 1);
-												localPlan.CompilingOffset.LinePos = 0;
-												try
-												{
-													int symbolCount = localPlan.Symbols.Count;
-													operatorValue.Initialization.BlockNode = CompileStatement(localPlan, new Parser().ParseStatement(operatorValue.InitializationText, null)); //AOperator.Initialization.BlockNode.EmitStatement(EmitMode.ForCopy)); 
-													initializationDisplacement = localPlan.Symbols.Count - symbolCount;
-												}
-												finally
-												{
-													localPlan.CompilingOffset.SetFromLineInfo(saveCompilingOffset);
-
-												}
+												int symbolCount = localPlan.Symbols.Count;
+												operatorValue.Initialization.BlockNode = CompileStatement(localPlan, statement.Initialization.Block);
+												initializationDisplacement = localPlan.Symbols.Count - symbolCount;
 											}
 				
 											if (operatorValue.Aggregation.ClassDefinition == null)
 											{
-												LineInfo saveCompilingOffset = new LineInfo(localPlan.CompilingOffset);
-												localPlan.CompilingOffset.Line = -(operatorValue.Aggregation.LineInfo.Line - 1);
-												localPlan.CompilingOffset.LinePos = 0;
+												localPlan.Symbols.PushFrame();
 												try
 												{
-													localPlan.Symbols.PushFrame();
-													try
-													{
-														foreach (Schema.Operand operand in operatorValue.Operands)
-															localPlan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
+													foreach (Schema.Operand operand in operatorValue.Operands)
+														localPlan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
 
-														operatorValue.Aggregation.BlockNode = CompileStatement(localPlan, new Parser().ParseStatement(operatorValue.AggregationText, null)); //AOperator.Aggregation.BlockNode.EmitStatement(EmitMode.ForCopy)));
-													}
-													finally
-													{
-														localPlan.Symbols.PopFrame();
-													}
+													operatorValue.Aggregation.BlockNode = CompileStatement(localPlan, statement.Aggregation.Block);
 												}
 												finally
 												{
-													localPlan.CompilingOffset.SetFromLineInfo(saveCompilingOffset);
-
+													localPlan.Symbols.PopFrame();
 												}
 											}
 
 											if (operatorValue.Finalization.ClassDefinition == null)
-											{
-												LineInfo saveCompilingOffset = new LineInfo(localPlan.CompilingOffset);
-												localPlan.CompilingOffset.Line = -(operatorValue.Finalization.LineInfo.Line - 1);
-												localPlan.CompilingOffset.LinePos = 0;
-												try
-												{
-													operatorValue.Finalization.BlockNode = CompileStatement(localPlan, new Parser().ParseStatement(operatorValue.FinalizationText, null)); //AOperator.Finalization.BlockNode.EmitStatement(EmitMode.ForCopy)), LResultVar);
-												}
-												finally
-												{
-													localPlan.CompilingOffset.SetFromLineInfo(saveCompilingOffset);
-
-												}
-											}
+												operatorValue.Finalization.BlockNode = CompileStatement(localPlan, statement.Finalization.Block);
 										}
 										finally
 										{
 											localPlan.Symbols.PopWindow();
 										}
 
-										BindAggregateOperatorBlock(plan, operatorValue);
+										// In the local plan, as the blocks were: an error in the binding then stops the recompile below, and the types and
+										// sorts the binding uses become dependencies of this operator rather than of whatever is calling it.
+										BindAggregateOperatorBlock(localPlan, operatorValue);
 
 										/*
 										localPlan.Symbols.PushWindow(0);
@@ -7542,10 +7518,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 
 										localPlan.CheckCompiled();
 
-										if (operatorValue.Initialization.BlockNode != null)
-										{
+										if (operatorValue.Initialization.ClassDefinition == null)
 											operatorValue.Initialization.StackDisplacement = initializationDisplacement;
-										}
 											
 										operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
 										operatorValue.IsRemotable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRemotable", operatorValue.IsRemotable.ToString()));
@@ -7588,7 +7562,17 @@ namespace Alphora.Dataphor.DAE.Compiling
 						localPlan.Dispose();
 					}
 
-					operatorValue.ShouldRecompile = false;
+					// The rule RecompileOperator ends with. Nothing translates an aggregate operator into an application transaction yet,
+					// so today this always clears the flag.
+					operatorValue.ShouldRecompile = operatorValue.IsATObject && (plan.ApplicationTransactionID == Guid.Empty);
+				}
+				catch
+				{
+					operatorValue.Initialization.BlockNode = saveInitializationNode;
+					operatorValue.Aggregation.BlockNode = saveAggregationNode;
+					operatorValue.Finalization.BlockNode = saveFinalizationNode;
+					operatorValue.ShouldRecompile = true;
+					throw;
 				}
 				finally
 				{

@@ -1,0 +1,128 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	An aggregate operator compiled again after a change to its owner's rights
+
+	Granting, refusing or reverting a right marks every operator the user owns, and the next call compiled to one has the
+	operator compiled again. For an aggregate operator that call never came back: the compile recompiled the same operator
+	without end, and the stack overflow ended the server process. A regression therefore ends the test run instead of failing
+	this script, which is why these cases are not in AggregateOperators.
+
+	Every call is passed to Evaluate or Execute as a string so that it is compiled after the change. This document is compiled before
+	any of it runs, and a call compiled then uses the blocks the operator already had. The strings given to Evaluate also
+	differ before and after the change, by a comment: it keeps the plan of an expression it has seen, a change of rights does
+	not discard that plan, and the same string would run the old blocks again and prove nothing.
+
+	What to compare with. An error is compared whole, position included, with the one the same call gave before the change;
+	ErrorPositions pins that position against this kind of operator's text. The manifest entry turns implicit transactions
+	off because the ObjectDependencies table answers from committed data only.
+*/
+
+// The signature is spread over several lines so that a position counted from a block instead of from the declaration
+// cannot come out right by chance.
+create aggregate operator TestRecompiledAggregate
+(
+	AValue : Integer,
+	AWeight : Integer
+) : String
+initialization
+begin
+	var LCount := 0;
+	var LTotal := 0;
+end
+aggregation
+begin
+	var LWeight := ToByte(AWeight);
+	LCount := LCount + 1;
+	LTotal := LTotal + AValue * AWeight;
+end
+finalization
+begin
+	var LTotalByte := ToByte(LTotal);
+	result := LCount.ToString() + ' rows, ' + LTotal.ToString();
+end;
+
+// Two blocks are host classes and one is D4, so only that one is compiled again.
+create aggregate operator TestRecompiledMixedAggregate(AValue : Integer) : Integer
+initialization class "System.CountInitializationNode"
+aggregation
+begin
+	var LTwice := AValue * 2;
+	result := result + LTwice;
+end
+finalization class "System.EmptyFinalizationNode";
+
+// No D4 at all, so there is no text to compile again.
+create aggregate operator TestRecompiledHostAggregate(AValue : Integer) : Integer
+initialization class "System.IntegerInitializationNode"
+aggregation class "System.IntegerSumAggregationNode"
+finalization class "System.EmptyFinalizationNode";
+
+create operator TestRecompiledAnswers(const AWhen : String) : String
+begin
+	var LComment := '/* ' + AWhen + ' */ ';
+	result :=
+		(Evaluate(LComment + "TestRecompiledAggregate({ V, W } from table { row { 3 V, 5 W }, row { 4 V, 6 W } })") as String) + '; '
+			+ (Evaluate(LComment + "TestRecompiledMixedAggregate(V from table { row { 3 V }, row { 4 V } }).ToString()") as String) + '; '
+			+ (Evaluate(LComment + "TestRecompiledHostAggregate(V from table { row { 3 V }, row { 4 V } }).ToString()") as String);
+end;
+
+create operator TestRecompiledError(const ACall : String) : String
+begin
+	result := 'no error';
+	try
+		Execute(ACall);
+	except
+		on E : Error do
+			result := E.GetErrorDescription();
+	end;
+end;
+
+create operator TestRecompiledDependencyCount() : Integer
+begin
+	var LID := ObjectID('TestRecompiledAggregate(Integer, Integer)');
+	result := Count(ObjectDependencies where Object_ID = LID);
+end;
+
+begin
+	var LAggregationCall := "TestRecompiledAggregate({ V, W } from table { row { 1 V, 300 W } });";
+	var LFinalizationCall := "TestRecompiledAggregate({ V, W } from table { row { 300 V, 1 W } });";
+
+	var LAnswers := TestRecompiledAnswers('before');
+	var LAggregationError := TestRecompiledError(LAggregationCall);
+	var LFinalizationError := TestRecompiledError(LFinalizationCall);
+	var LDependencyCount := TestRecompiledDependencyCount();
+
+	if LAnswers <> '2 rows, 39; 14; 7' then
+		raise Error('Before the change of rights the aggregate operators answered ' + LAnswers);
+	if IndexOf(LAggregationError, 'outside the range of System.Byte values') < 0 then
+		raise Error('The aggregation block did not fail on the conversion: ' + LAggregationError);
+	if IndexOf(LFinalizationError, 'outside the range of System.Byte values') < 0 then
+		raise Error('The finalization block did not fail on the conversion: ' + LFinalizationError);
+	if LAggregationError = LFinalizationError then
+		raise Error('The two blocks failed at the same position, so neither position is being checked: ' + LAggregationError);
+
+	GrantRightToUser('System.CreateTable', 'Admin');
+
+	var LAnswersAfter := TestRecompiledAnswers('after');
+	if LAnswersAfter <> LAnswers then
+		raise Error('After the change of rights the aggregate operators answered ' + LAnswersAfter + ', not ' + LAnswers);
+	if TestRecompiledError(LAggregationCall) <> LAggregationError then
+		raise Error('The aggregation block, compiled again, reported ' + TestRecompiledError(LAggregationCall) + ', not ' + LAggregationError);
+	if TestRecompiledError(LFinalizationCall) <> LFinalizationError then
+		raise Error('The finalization block, compiled again, reported ' + TestRecompiledError(LFinalizationCall) + ', not ' + LFinalizationError);
+
+	// The sorts that ordering its arguments uses are the operator's own dependencies, not those of whatever calls it first.
+	if TestRecompiledDependencyCount() <> LDependencyCount then
+		raise Error('Compiled again, the aggregate operator has ' + TestRecompiledDependencyCount().ToString() + ' dependencies, not ' + LDependencyCount.ToString());
+end;
+
+drop operator TestRecompiledDependencyCount();
+drop operator TestRecompiledError(const String);
+drop operator TestRecompiledAnswers(const String);
+drop aggregate operator TestRecompiledHostAggregate(Integer);
+drop aggregate operator TestRecompiledMixedAggregate(Integer);
+drop aggregate operator TestRecompiledAggregate(Integer, Integer);
