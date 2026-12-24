@@ -165,7 +165,13 @@ namespace Alphora.Dataphor.DAE.Server
 				try
 				{
 					foreach (ServerHandler handler in _handlers)
+					{
 						handler.Invoke(program);
+
+						// A handler that lost the transaction in a call of its own and handled the error has had every level rolled back,
+						// this one and its list of handlers with them.
+						program.ServerProcess.CheckInTransaction();
+					}
 					program.ServerProcess.InternalCommitTransaction();
 				}
 				catch (Exception exception)

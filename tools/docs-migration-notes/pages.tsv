@@ -354,7 +354,7 @@ docs/migration-notes/devices-and-connections/values-rendered-as-text.md	526f6f0a
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	dbc5e0627b2b	**A query a SQL Server refuses no longer
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	d3939fa9b464	**A statement whose transaction a SQL Server has
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	a5ab42ff076e	**A statement no longer fails because the connection
-docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	12dfa5ff8276	**A program that handles the error that lost
+docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	3a00cc2ba1eb	**A program that handles the error that lost
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going
 docs/migration-notes/devices-and-connections.md	e75a0132fcb5	A device user's and a server link user's password are
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed

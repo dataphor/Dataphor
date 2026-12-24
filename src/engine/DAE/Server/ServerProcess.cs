@@ -1375,7 +1375,7 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 		}
 
-		private void CheckInTransaction()
+		internal void CheckInTransaction()
 		{
 			if (!InTransaction)
 			{
@@ -1383,6 +1383,18 @@ namespace Alphora.Dataphor.DAE.Server
 					ExceptionDispatchInfo.Throw(_transactionLossCause);
 				throw new ServerException(ServerException.Codes.NoTransactionActive);
 			}
+		}
+
+		/// <summary>Refuses to commit a transaction a device has lost its part of, whether or not its levels have been rolled back yet.</summary>
+		/// <remarks>
+		/// Committing one would keep the other participants' part of it, or nothing at all with no error: a back end may answer the
+		/// commit of a transaction it has given up by quietly rolling it back, as PostgreSQL does.
+		/// </remarks>
+		private void CheckTransactionNotLost()
+		{
+			CheckInTransaction();
+			if (_stopErrorCause != null)
+				ExceptionDispatchInfo.Throw(_stopErrorCause);
 		}
 
 		/// <summary>Refuses work on a transaction level whose commit has already failed part-way: such a level can only be rolled back.</summary>
@@ -1485,7 +1497,7 @@ namespace Alphora.Dataphor.DAE.Server
 			BeginCall();
 			try
 			{
-				InternalPrepareTransaction();
+				RunAsTransactionalCall(InternalPrepareTransaction);
 			}
 			catch (Exception E)
 			{
@@ -1503,7 +1515,7 @@ namespace Alphora.Dataphor.DAE.Server
 			BeginCall();
 			try
 			{
-				InternalCommitTransaction();
+				RunAsTransactionalCall(InternalCommitTransaction);
 			}
 			catch (Exception E)
 			{
@@ -1512,6 +1524,33 @@ namespace Alphora.Dataphor.DAE.Server
 			finally
 			{
 				EndCall();
+			}
+		}
+
+		/// <summary>Runs a prepare or a commit so that a device failure its deferred handlers and checks meet is acted on as it is inside a statement.</summary>
+		/// <remarks>
+		/// A program's own prepare or commit is inside a call already. One the client makes is not, and an <c>Execute</c> in a deferred
+		/// handler was then the outermost call, which begins by forgetting a failure still pending: the commit reported success. A
+		/// failure pending from before is forgotten here for the same reason as there; it left the client its levels.
+		/// </remarks>
+		private void RunAsTransactionalCall(Action action)
+		{
+			if (_transactionalCallDepth > 0)
+			{
+				action();
+				return;
+			}
+
+			StopError = false;
+			_outermostCallHadTransaction = InTransaction;
+			_transactionalCallDepth++;
+			try
+			{
+				action();
+			}
+			finally
+			{
+				_transactionalCallDepth--;
 			}
 		}
 
@@ -1577,7 +1616,7 @@ namespace Alphora.Dataphor.DAE.Server
 				// The begin is all or nothing: the failing participant has begun nothing, so undo this level on those that began it.
 				// NOTE: a device's WrapException sets StopError on a connection or transaction failure, which during a statement makes
 				// EndTransactionalCall roll back every level. A begin called by the client that fails that way unwinds only its own level
-				// here, and the next BeginTransactionalCall clears StopError, so the outer levels are kept; rolling them back too would be
+				// here, and the client's next call or commit clears StopError, so the outer levels are kept; rolling them back too would be
 				// a separate decision.
 				transaction.InRollback = true;
 				try
@@ -1686,14 +1725,7 @@ namespace Alphora.Dataphor.DAE.Server
 		
 		protected internal void InternalPrepareTransaction()
 		{
-			CheckInTransaction();
-
-			// A device has lost its part of the transaction and the call that met the failure has not ended yet, so the levels are
-			// still open. Committing one would keep the other participants' part of it, or nothing at all with no error: a back end may
-			// answer the commit of a transaction it has given up by quietly rolling it back, as PostgreSQL does. Only inside a call,
-			// because a failure met outside one leaves the levels open for the client (see the note in InternalBeginTransaction).
-			if ((_transactionalCallDepth > 0) && (_stopErrorCause != null))
-				ExceptionDispatchInfo.Throw(_stopErrorCause);
+			CheckTransactionNotLost();
 
 			ServerTransaction transaction = _transactions.CurrentTransaction();
 
@@ -1744,6 +1776,8 @@ namespace Alphora.Dataphor.DAE.Server
 					program.Stop(null);
 				}
 				
+				// Again, because what ran above can meet a loss and handle the error itself.
+				CheckTransactionNotLost();
 				transaction.Prepared = true;
 			}
 		}
@@ -2316,7 +2350,8 @@ namespace Alphora.Dataphor.DAE.Server
 		}
 
 		// The device failure over which EndTransactionalCall rolled back every transaction of the process; null if it has not, or
-		// if that is over with: the next call from the client has begun, or a program has begun again (see InternalBeginTransaction)
+		// if that is over with because another has been begun (see InternalBeginTransaction). Kept over calls that run with no
+		// transaction, so that a client which ends the lost one some statements later is still told what became of it.
 		private Exception _transactionLossCause;
 
 		// Whether the outermost transactional call had a transaction, its own implicit one or the client's, when it began
@@ -2432,13 +2467,10 @@ namespace Alphora.Dataphor.DAE.Server
 			BeginCall();
 			try
 			{
-				// Only for the outermost call: a stop error or a loss met by a nested one is for the calls around it to act on and
-				// report. Clearing it here at every depth let an error handler's next Execute hide both.
+				// Only for the outermost call, here and below: a stop error or a loss met by a nested one is for the calls around it to
+				// act on and report. Clearing it here at every depth let an error handler's next Execute hide both.
 				if (_transactionalCallDepth == 0)
-				{
 					StopError = false;
-					_transactionLossCause = null;
-				}
 				int nestingLevel = _transactions.Count;
 				if ((_transactions.Count == 0) && UseImplicitTransactions)
 				{
@@ -2448,7 +2480,11 @@ namespace Alphora.Dataphor.DAE.Server
 				if (_transactions.Count > 0)
 					_transactions.CurrentTransaction().Prepared = false;
 				if (_transactionalCallDepth == 0)
+				{
 					_outermostCallHadTransaction = _transactions.Count > 0;
+					if (_outermostCallHadTransaction)
+						_transactionLossCause = null;
+				}
 				_transactionalCallDepth++;
 				return nestingLevel;
 			}
@@ -2476,10 +2512,17 @@ namespace Alphora.Dataphor.DAE.Server
 		{
 			try
 			{
+				// Whether this call has a transaction to answer for: one it began with, or one its program began and left open, which
+				// is found lost just below
+				bool answersForTransaction = _outermostCallHadTransaction;
 				if (StopError && (_transactionalCallDepth <= _stopErrorCallDepth))
 				{
-					if ((_transactions.Count > 0) && (_transactionLossCause == null))
-						_transactionLossCause = _stopErrorCause;
+					if (_transactions.Count > 0)
+					{
+						answersForTransaction = true;
+						if (_transactionLossCause == null)
+							_transactionLossCause = _stopErrorCause;
+					}
 
 					while (_transactions.Count > 0)
 						try
@@ -2498,7 +2541,7 @@ namespace Alphora.Dataphor.DAE.Server
 				// The error this call reports although its own work raised none. A program that handled the failure that lost its
 				// transaction would otherwise be told that its work is stored.
 				Exception callFailure = null;
-				if ((exception == null) && (_transactionalCallDepth == 1) && _outermostCallHadTransaction)
+				if ((exception == null) && (_transactionalCallDepth == 1) && answersForTransaction)
 					callFailure = _transactionLossCause;
 				
 				// The flag is read at the end of the call, so the statement that switches implicit transactions off used to abandon

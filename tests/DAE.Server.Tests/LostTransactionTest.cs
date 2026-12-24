@@ -48,6 +48,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				create table CheckedTable {{ ID : Integer, key {{ ID }} }};
 				create reference CheckedTable_OtherTable CheckedTable {{ ID }} references OtherTable {{ ID }};
 			", LosingDevice.ClassName));
+
+			foreach ((string table, string lose) in new[] { ("HandledDirectly", LoseDirectly), ("HandledInACall", LoseInACallOfItsOwn) })
+				Instance.ExecuteScript(String.Format(@"
+					create table {0} {{ ID : Integer, key {{ ID }} }};
+					create operator On{0}(const ARow : row {{ ID : Integer }})
+					begin
+						try {1} except end;
+						Execute('Count(OtherTable);');
+					end;
+					attach operator On{0} to {0} on after insert tags {{ DAE.IsDeferred = ""true"" }};
+				", table, lose));
 		}
 
 		[SetUp]
@@ -114,6 +125,41 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Process.CommitTransaction();
 			Assert.That(RowCount("LossTable where ID = 2"), Is.EqualTo(1));
 			Assert.That(RowCount("LossTable"), Is.EqualTo(1));
+		}
+
+		// The commit runs the deferred handlers, so the loss is met inside it. The client's used to report success where the handler met
+		// the loss directly, and "Collection was modified" where it met it in a call, which rolled back the level whose handlers were running.
+		[TestCase("HandledDirectly")]
+		[TestCase("HandledInACall")]
+		public void ALossADeferredHandlerHandlesFailsTheCommit(string table)
+		{
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript(String.Format("insert row {{ 1 ID }} into {0};", table));
+			AssertReportsTheLoss(() => Process.CommitTransaction());
+			while (Process.InTransaction)
+				Process.RollbackTransaction();
+
+			AssertReportsTheLoss(() => ExecuteScript(String.Format("insert row {{ 2 ID }} into {0};", table)));
+			Assert.That(RowCount(table), Is.EqualTo(0));
+		}
+
+		// With implicit transactions off a program can leave its transaction for a later statement to commit. Both used to succeed
+		// in silence, and the commit said that no transaction was in progress.
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void TheLossOfATransactionLeftOpenIsReportedByItsCommit(string lose)
+		{
+			ExecuteScript("SetUseImplicitTransactions(false);");
+			Action losingStatement = () => ExecuteScript("begin BeginTransaction(); insert row { 1 ID } into LossTable; try " + lose + " except end; end;");
+			if (lose == LoseDirectly)
+				AssertReportsTheLoss(losingStatement);
+			else
+				losingStatement();
+
+			Process.Evaluate("1", null);
+			AssertReportsTheLoss(() => ExecuteScript("CommitTransaction();"));
+			ExecuteScript("SetUseImplicitTransactions(true);");
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
 		}
 
 		// A program that manages its own transactions lost only the one it began, so beginning another is the end of the matter. The
