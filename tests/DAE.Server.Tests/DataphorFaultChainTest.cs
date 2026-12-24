@@ -67,6 +67,60 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				AssertChain(shapes[index], results[index]);
 		}
 
+		/// <summary>
+		/// A level that recorded no server context on the server has none on the client: the stack the client threw the
+		/// rebuilt error with is shown as a stack trace, never as the server's.
+		/// </summary>
+		[Test]
+		public void AReceivedErrorDoesNotShowTheReceiversStackAsTheServerContext()
+		{
+			DataphorException sent = ThrowAndCatch(new DataphorException(ErrorSeverity.User, 101, "boom"));
+
+			DataphorException received = ThrowAndCatch(RoundTrip(sent));
+
+			Assert.That(received.GetServerContext(), Is.Empty);
+			string description = ExceptionUtility.DetailedDescription(received);
+			Assert.That(description, Does.Not.Contain("---- Server Context ----"));
+			Assert.That(description, Does.Contain("---- Stack Trace ----\r\n" + received.StackTrace));
+		}
+
+		/// <summary>
+		/// A server that relays another server's error - over a server link, say - passes on the server context it was given,
+		/// whether it sends the error as it is or copies it first, and does not replace it with its own stack.
+		/// </summary>
+		[Test]
+		public void ARelayedErrorKeepsTheOriginalServerContext()
+		{
+			const string originalContext = "   at Original.Server.Frame()";
+			DataphorException sent = new DataphorException(ErrorSeverity.User, 101, "boom", null, originalContext, null);
+
+			DataphorException relayed = ThrowAndCatch(RoundTrip(sent));
+			DataphorException received = ThrowAndCatch(RoundTrip(relayed));
+
+			Assert.That(received.GetServerContext(), Is.EqualTo(originalContext), "relayed as it is");
+			Assert.That(new DataphorException(relayed).GetServerContext(), Is.EqualTo(originalContext), "copied");
+			Assert.That(new DataphorException(relayed, null).GetServerContext(), Is.EqualTo(originalContext), "copied with an inner exception");
+			Assert.That(ExceptionUtility.DetailedDescription(received), Does.Contain("---- Server Context ----\r\n" + originalContext));
+		}
+
+		private static DataphorException RoundTrip(DataphorException exception)
+		{
+			return DataphorFaultUtility.FaultToException(DataphorFaultUtility.ExceptionToFault(exception));
+		}
+
+		/// <summary>Gives the exception a stack trace, which it has only once it has been thrown.</summary>
+		private static DataphorException ThrowAndCatch(DataphorException exception)
+		{
+			try
+			{
+				throw exception;
+			}
+			catch (DataphorException caught)
+			{
+				return caught;
+			}
+		}
+
 		/// <summary>One level of a chain: how to build it, and what it must report once it has come back.</summary>
 		public sealed class Level
 		{

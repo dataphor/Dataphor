@@ -51,7 +51,7 @@ namespace Alphora.Dataphor
 		{
 			HResult = OR_E_EXCEPTION;
 			DataphorException dataphorException = exception as DataphorException;
-			_serverContext = exception.StackTrace;
+			_serverContext = dataphorException?.ServerContext ?? exception.StackTrace;
 			if (dataphorException != null)
 			{
 				_code = dataphorException.Code;
@@ -69,7 +69,7 @@ namespace Alphora.Dataphor
 		{
 			HResult = OR_E_EXCEPTION;
 			DataphorException dataphorException = exception as DataphorException;
-			_serverContext = exception.StackTrace;
+			_serverContext = dataphorException?.ServerContext ?? exception.StackTrace;
 			if (dataphorException != null)
 			{
 				_code = dataphorException.Code;
@@ -155,9 +155,14 @@ namespace Alphora.Dataphor
 			return _details != null ? _details : String.Empty;
 		}
 		
+		/// <summary> The stack recorded on the server the error came from; empty where none was recorded. </summary>
+		/// <remarks>
+		/// Never this exception's own <see cref="Exception.StackTrace"/>: on a client that rebuilt the exception from a
+		/// fault, that is the client's stack, and an exception cannot tell which process it is in.
+		/// </remarks>
 		public string GetServerContext()
 		{
-			return _serverContext != null ? _serverContext : (StackTrace != null ? StackTrace : String.Empty);
+			return _serverContext != null ? _serverContext : String.Empty;
 		}
 
 		public static string GetMessage(ResourceManager resourceManager, int errorCode)

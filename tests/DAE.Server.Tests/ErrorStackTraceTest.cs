@@ -14,7 +14,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// to the entry point of the call.
 	/// </summary>
 	/// <remarks>
-	/// The stack is an error's server context (<c>DataphorException.GetServerContext</c>). Two seams used to restart it
+	/// The stack is what locates an error in the server log and in an in-process client. Two seams used to restart it
 	/// with <c>throw &lt;the same object&gt;;</c>: <c>PlanNode.Execute</c>'s catch, on every plan node the error crossed,
 	/// and the <c>WrapException</c> methods every engine API call ends with. One case covers both, because an error raised
 	/// by a D4 <c>raise</c> crosses each: the raise node's own <c>Execute</c> and the statement block's, then

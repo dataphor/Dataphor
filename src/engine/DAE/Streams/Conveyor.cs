@@ -503,7 +503,8 @@ namespace Alphora.Dataphor.DAE.Streams
 	/// error, recursively - plus the details, server context and located-exception extras, which is exactly the
 	/// information a raised error already crosses the wire as. So a client's view of an error value and of a raised
 	/// error are now the same thing. A fault is larger than BOP's XML (measured 946 bytes for a two-level error against
-	/// BOP's ~200), and like the wire path it carries the server-side stack trace in ServerContext.
+	/// BOP's ~200). Like the wire path, it carries a server-side stack trace in ServerContext only for a level that was
+	/// copied into a DataphorException, as a foreign one is; a level that was one already usually has none.
 	/// 
 	/// A foreign exception type does not survive as itself: ExceptionToFault wraps anything that is not a
 	/// DataphorException in one, keeping its message and taking code 500000 (ApplicationError) and severity

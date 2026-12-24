@@ -114,12 +114,13 @@ namespace Alphora.Dataphor
 				details = dataphorException.GetServerContext();
 				if (details != String.Empty)
 					builder.AppendFormat("\r\n---- Server Context ----\r\n{0}", details);
+				else
+					AppendStackTrace(builder, exception);
 			}
 			else
 			{
 				builder.AppendFormat("{0} --->\r\n{1}", exception.GetType().Name, exception.Message);
-				if (exception.StackTrace != null)
-					builder.AppendFormat("\r\n---- Stack Trace ----\r\n{0}", exception.StackTrace);
+				AppendStackTrace(builder, exception);
 			}
 
 			// An attachment already described - the exception itself, or one an attachment cycle leads back to - is
@@ -130,6 +131,12 @@ namespace Alphora.Dataphor
 					builder.Append("\r\n---- While cleaning up afterwards ----");
 					InternalDetailedDescription(builder, cleanupFailure, described);
 				}
+		}
+
+		private static void AppendStackTrace(StringBuilder builder, Exception exception)
+		{
+			if (exception.StackTrace != null)
+				builder.AppendFormat("\r\n---- Stack Trace ----\r\n{0}", exception.StackTrace);
 		}
 
 		/// <summary> Builds a string containing a detailed description of a given exception. </summary>
@@ -227,7 +234,7 @@ namespace Alphora.Dataphor
 		/// line. A replacement starts its own stack where the caller throws it, and keeps the caught exception, with its
 		/// stack, as its inner exception.
 		/// </remarks>
-		// NOTE: the kept stack runs through every plan node frame down to the fault, which D4 call depth (MaxCallDepth) bounds; if a deep recursion ever makes the server context unwieldy in the client dialog or the log, cap it where it is shown (DataphorFaultUtility.ExceptionToFault, DetailedDescription), not by dropping the stack here.
+		// NOTE: the kept stack runs through every plan node frame down to the fault, which D4 call depth (MaxCallDepth) bounds; if a deep recursion ever makes a server context or stack trace unwieldy in the client dialog or the log, cap it where it is shown (DataphorFaultUtility.ExceptionToFault, DetailedDescription), not by dropping the stack here.
 		public static Exception RethrowIfUnchanged(Exception caught, Exception passedOn)
 		{
 			if (Object.ReferenceEquals(passedOn, caught))

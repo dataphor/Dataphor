@@ -71,7 +71,11 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 		{
 			DataphorException dataphorException = exception as DataphorException;
 			if (dataphorException != null)
-				return new NativeCLIException(dataphorException.Message, dataphorException.Code, DataphorSeverityToNativeCLISeverity(dataphorException.Severity), dataphorException.GetDetails(), dataphorException.GetServerContext(), WrapException(dataphorException.InnerException));
+			{
+				// This runs on the server, so the exception's own stack is a server context here.
+				string serverContext = dataphorException.ServerContext ?? dataphorException.StackTrace ?? String.Empty;
+				return new NativeCLIException(dataphorException.Message, dataphorException.Code, DataphorSeverityToNativeCLISeverity(dataphorException.Severity), dataphorException.GetDetails(), serverContext, WrapException(dataphorException.InnerException));
+			}
 			
 			if (exception != null)
 				return new NativeCLIException(exception.Message, WrapException(exception.InnerException));

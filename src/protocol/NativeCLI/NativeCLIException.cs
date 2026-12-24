@@ -141,9 +141,10 @@ namespace Alphora.Dataphor.DAE.NativeCLI
 			return _details != null ? _details : String.Empty;
 		}
 		
+		/// <summary> The stack the server sent with the error; empty where it sent none. Never this exception's own stack, which is the client's. </summary>
 		public string GetServerContext()
 		{
-			return _serverContext != null ? _serverContext : (StackTrace != null ? StackTrace : String.Empty);
+			return _serverContext != null ? _serverContext : String.Empty;
 		}
 	}
 }
