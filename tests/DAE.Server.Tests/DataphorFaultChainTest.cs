@@ -11,6 +11,7 @@ using System.Text;
 using NUnit.Framework;
 
 using Alphora.Dataphor.DAE.Contracts;
+using Alphora.Dataphor.DAE.NativeCLI;
 
 namespace Alphora.Dataphor.DAE.Server.Tests
 {
@@ -101,6 +102,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(new DataphorException(relayed).GetServerContext(), Is.EqualTo(originalContext), "copied");
 			Assert.That(new DataphorException(relayed, null).GetServerContext(), Is.EqualTo(originalContext), "copied with an inner exception");
 			Assert.That(ExceptionUtility.DetailedDescription(received), Does.Contain("---- Server Context ----\r\n" + originalContext));
+		}
+
+		/// <summary>
+		/// The native interface sends the server's stack for every Dataphor error, recorded or not, unlike a DataphorFault. It is
+		/// taken explicitly where the error is wrapped, because GetServerContext does not supply it.
+		/// </summary>
+		[Test]
+		public void ANativeClientIsSentTheServersStack()
+		{
+			DataphorException raised = ThrowAndCatch(new DataphorException(ErrorSeverity.User, 101, "boom"));
+
+			NativeCLIException received = NativeCLIFaultUtility.FaultToException(NativeCLIFaultUtility.ExceptionToFault(NativeCLIUtility.WrapException(raised)));
+
+			Assert.That(raised.StackTrace, Is.Not.Empty);
+			Assert.That(received.GetServerContext(), Is.EqualTo(raised.StackTrace));
 		}
 
 		private static DataphorException RoundTrip(DataphorException exception)

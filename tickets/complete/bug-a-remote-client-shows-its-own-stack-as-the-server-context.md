@@ -38,6 +38,32 @@ Both failed before the fix, for the reason each describes.
 ## Known gaps
 
 - The fix was not re-run through a server in a separate process. The ticket judged the pair of static fault methods enough, and its out-of-process evidence was taken before the fix.
-- No test covers the native interface: neither that `WrapException` still sends the stack, nor the removed fallback in `NativeCLIException`, which nothing in the tree calls.
+- No test covers the removed fallback in `NativeCLIException`, which no product code calls.
 - A Release build was not run.
 - For most errors a remote client still cannot see where on the server the fault was. That is the settled choice above.
+
+## Review findings
+
+**Read:** the whole implement diff; every producer and reader of `ServerContext`; every caller of the two copy constructors; `PlanNode.Execute`'s wrapping test; both fault utilities; every document that mentions a server context or `GetDetailedErrorDescription`.
+
+**Found and fixed (minor):**
+
+- `NativeCLIUtility.WrapException` now holds the only code that puts an unrecorded server stack in what the native interface sends, and nothing tested it. Added `DataphorFaultChainTest.ANativeClientIsSentTheServersStack`, which wraps a thrown error, sends it as a native fault and checks that the server's stack arrives.
+
+**Checked, nothing to change:**
+
+- *Mislabelling by another route:* the copy constructors label the copied exception's stack as a server context, which would be wrong on a client. Their only callers are `DataphorFaultUtility.ExceptionToFault`/`ExceptionsToFaults` and `RemoteServer.EnsureRemotableException`, which report a server's errors. The exception is a client program that sends the server a `System.Error` value holding a foreign exception: its client stack would be recorded as a server context. This was so before the change and no code in the tree does it, so it is noted here only and no ticket is filed.
+- *Error wrapping:* a rebuilt error's `ServerContext` is still null, so `PlanNode.Execute` decides as it did before. The copy constructors return non-null in every case where they did before.
+- *Programs that read the heading:* nothing in the tree parses `---- Server Context ----`; the one other occurrence is a pasted report inside a comment in `DeferredConstraintChecking.d4`.
+- *Documentation:* the architecture page and the migration entries match the code. The sample output on the `GetDetailedErrorDescription` page is out of date, but carries an accepted-tradeoff note and shows neither heading.
+- *Resource cleanup, performance, type safety:* the change adds only string selection on the error path, so there was nothing to find.
+
+**Major findings, new tickets and tripwires:** none; nothing found needs a design change or depends on a later condition.
+
+**Validation:**
+
+- `dotnet build Dataphor.slnx` (Debug): 0 errors.
+- `tests/DAE.Server.Tests`: 111 passed, 0 failed, 2 skipped (`EntryLibrary` and `Exceptions`, recorded known failures that failed in their recorded way), exit code 0, 2 m 54 s. Filter: the implement stage's five fixtures plus `CompileErrorSourceClientTest`, `ErrorLocationTest`, `ErrorSourceWindowTest`, `ErrorValueClientTest`, `ConveyorTest`, `FailedRegistrationCleanupTest`, `NativeSession*`, `RemoteValidateTest`, `OutOfProcessProtocolTest` and `ContractParityTest`, and the scripts `EntryLibrary`, `ErrorLocations`, `ErrorSource`, `Exceptions`, `ReproContextError`, `ServerLink` and `DeferredConstraintChecking`.
+- `tests/Common.Tests`, `CleanupFailureTest`: 5 passed.
+- `check_size.py`, `check_notes.py`, `check_paths.py` and `check_links.py`: 0 errors.
+- Not run: a Release build and the full suite, which CI runs, and a by-hand check against a server in another process.
