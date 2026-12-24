@@ -224,6 +224,32 @@ begin
 	end;
 end;
 
+// A breakpoint still stops the program at its own statement after a change to the rights of the operator's owner, which has
+// the operator compiled again, out of the text the catalog keeps, the next time a call to it is compiled. The value is what
+// tells the statement from its neighbour: the operator used to come back with every line one short - the lines above its
+// begin - so the statement after this one answered to this line, and a check of the line alone would have passed.
+begin
+	GrantRightToUser('System.CreateTable', 'Admin');
+	if not(Debug.ToggleBreakpoint(LLocator, LFirstLine, -1)) then
+		raise Error('The breakpoint for the case after a change of user rights was not set');
+
+	var LProcessID := StartProcess();
+	try
+		Debug.AttachProcess(LProcessID);
+		ExecuteAsync(LProcessID, 'TestDebugTarget(1);');
+		TestDebugAwaitPause(LProcessID, 'the first breakpoint after a change of user rights, at ' + LLocator + '@' + (LFirstLine).ToString());
+		if (Debug.GetProcesses() where Process_ID = LProcessID)[].Line <> LFirstLine then
+			raise Error('After a change of user rights the paused process reports line ' + ((Debug.GetProcesses() where Process_ID = LProcessID)[].Line).ToString() + ', not ' + (LFirstLine).ToString());
+		if (Debug.GetStack(LProcessID, 0) where Index = 2)[].Value <> '7' then
+			raise Error('After a change of user rights the first breakpoint stopped the program with LTotal at ' + (Debug.GetStack(LProcessID, 0) where Index = 2)[].Value + ', not the 7 it holds before the statement the breakpoint is on');
+		if Debug.ToggleBreakpoint(LLocator, LFirstLine, -1) then
+			raise Error('Clearing the breakpoint after a change of user rights reported it as set');
+		Debug.Run();
+	finally
+		StopProcess(LProcessID);
+	end;
+end;
+
 Debug.Stop();
 
 if exists (Debug.GetDebuggers() where Session_ID = SessionID()) then

@@ -31,17 +31,32 @@ namespace Alphora.Dataphor.DAE.Debug
 		}
 		
 		/// <summary>
-		/// Constructs a new DebugLocator based on a source locator and current line information.
+		/// Constructs a new DebugLocator for a position within the text that the given source locator names the start of.
 		/// </summary>
-		/// <param name="locator">The source locator.</param>
-		/// <param name="line">The current line number (1-based)</param>
-		/// <param name="linePos">The current line position (1-based)</param>
+		/// <param name="locator">The source locator. One with no line names a text of its own rather than a place in a document, so the position is already the one to report.</param>
+		/// <param name="line">The line number within that text (1-based), or less than 1 for no position, which is reported as the start of the text.</param>
+		/// <param name="linePos">The line position within that text (1-based). Only on the first line does the text share its line with what precedes it, so only there is it moved.</param>
+		/// <remarks>
+		/// The other half of the subtraction LineInfo.RelativeTo makes when the position is given to a plan node.
+		/// </remarks>
 		public DebugLocator(DebugLocator locator, int line, int linePos) : base()
 		{
 			_locator = locator.Locator;
-			_line = locator.Line < 1 ? line : (locator.Line + Math.Max(line - 1, 0));
-            linePos = Math.Max(linePos - 1, 0);
-			_linePos = locator.Line == line ? Math.Max(locator.LinePos - 1, 0) + linePos : linePos;
+			if (locator.Line < 1)
+			{
+				_line = line;
+				_linePos = linePos;
+			}
+			else if (line < 1)
+			{
+				_line = locator.Line;
+				_linePos = locator.LinePos;
+			}
+			else
+			{
+				_line = locator.Line + line - 1;
+				_linePos = line == 1 ? linePos + Math.Max(locator.LinePos - 1, 0) : linePos;
+			}
 		}
 		
 		[DataMember]

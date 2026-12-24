@@ -86,10 +86,10 @@ namespace Alphora.Dataphor.DAE.Debug
 		/// <see cref="MaxContextLength"/> characters. Returns null where there is nothing useful to show, and never throws.
 		/// </summary>
 		/// <remarks>
-		/// The total form of <see cref="CopyContext"/>, for source a position cannot be indexed into: it shows the text from
-		/// its start rather than a window round the failing line, and numbers no line, because a number counted from the start
-		/// of this text is not the number the error reports. Text longer than the cap is cut at it and ends in an ellipsis, so
-		/// that what an error carries stays bounded whatever it was handed.
+		/// The total form of <see cref="CopyContext"/>, for source the error's position is not in - an error raised in another
+		/// text while this one was running, or one with no position: it shows the text from its start rather than a window round
+		/// a line, and numbers no line, because the error names none of them. Text longer than the cap is cut at it and ends in
+		/// an ellipsis, so that what an error carries stays bounded whatever it was handed.
 		/// </remarks>
 		public static string CopySource(string script)
 		{
@@ -104,6 +104,42 @@ namespace Alphora.Dataphor.DAE.Debug
 					return script.Substring(0, MaxContextLength) + "...";
 
 				return script;
+			}
+			catch
+			{
+				return null;
+			}
+		}
+
+		/// <summary>
+		/// The lines of a declaration around <paramref name="line"/>, under the declaration's own first line, as the source to
+		/// show with an error raised there. Returns null where the line is not one of the declaration's, and never throws.
+		/// </summary>
+		/// <param name="line">The failing line, counted from 1 at the start of <paramref name="declaration"/>.</param>
+		/// <param name="firstLine">The number the declaration's first line has in the document it is part of, which is what the lines are numbered from.</param>
+		/// <remarks>
+		/// The first line is kept because it is what names the operator: the position an error reports names only the document the
+		/// operator was declared in. A line of "..." stands for the lines left out between the two. The first line is not counted
+		/// against <see cref="MaxContextLength"/>, which is sized so that the failing line always fits in the window itself.
+		/// </remarks>
+		public static string CopyDeclarationContext(string declaration, int line, int firstLine)
+		{
+			// The same rule as CopyContext: null rather than an error that replaces the one being described.
+			try
+			{
+				if (String.IsNullOrEmpty(declaration))
+					return null;
+
+				List<string> lines = SplitLines(declaration);
+				if ((line < 1) || (line > lines.Count))
+					return null;
+
+				int first = Math.Max(0, line - 1 - ContextLines);
+				string window = CopyLines(lines, first, Math.Min(lines.Count - 1, line - 1 + ContextLines), firstLine);
+				if (first == 0)
+					return window;
+
+				return CopyLines(lines, 0, 0, firstLine) + (first > 1 ? "\r\n...\r\n" : "\r\n") + window;
 			}
 			catch
 			{
@@ -149,6 +185,12 @@ namespace Alphora.Dataphor.DAE.Debug
 			if (!anyText)
 				return null;
 
+			return CopyLines(lines, first, last, 1);
+		}
+
+		/// <summary>The given lines, each numbered - the first line of the whole list being <paramref name="firstLine"/> - and cut to the two limits above.</summary>
+		private static string CopyLines(List<string> lines, int first, int last, int firstLine)
+		{
 			StringBuilder result = new StringBuilder();
 			for (int index = first; index <= last; index++)
 			{
@@ -156,7 +198,7 @@ namespace Alphora.Dataphor.DAE.Debug
 				if (text.Length > MaxContextLineLength)
 					text = text.Substring(0, MaxContextLineLength) + "...";
 
-				string entry = String.Format("{0}: {1}", index + 1, text);
+				string entry = String.Format("{0}: {1}", index + firstLine, text);
 				if ((result.Length > 0) && ((result.Length + 2 + entry.Length) > MaxContextLength))
 					break;
 
@@ -165,7 +207,7 @@ namespace Alphora.Dataphor.DAE.Debug
 				result.Append(entry);
 			}
 
-			return result.Length == 0 ? null : result.ToString();
+			return result.ToString();
 		}
 
 		/// <summary>The lines of a script, taking \r\n, \n and a lone \r as a line break and keeping none of them.</summary>

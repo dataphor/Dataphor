@@ -724,9 +724,15 @@ namespace Alphora.Dataphor.DAE.Compiling
 			_compilingOffsets.Add(lineInfo);
 		}
 		
+		/// <summary>Pushes an object being created out of the text already being compiled.</summary>
+		/// <remarks>
+		/// The offset in force is inherited, because creating an object does not change which text is being compiled: a column
+		/// added by an expression in an operator body is still part of that body. A copy of it, because creating an operator moves
+		/// the offset to that operator's declaration in place (Compiler.ProcessSourceContext).
+		/// </remarks>
 		public void PushCreationObject(Schema.Object objectValue)
 		{
-			PushCreationObject(objectValue, new LineInfo(LineInfo.StartingOffset));
+			PushCreationObject(objectValue, new LineInfo(CompilingOffset));
 		}
 		
 		public void PopCreationObject()
@@ -735,6 +741,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			_compilingOffsets.RemoveAt(_compilingOffsets.Count - 1);
 		}
 		
+		/// <summary>The lines and columns of the script being compiled that come before the text positions are kept relative to; null or zero where that text is the whole script.</summary>
 		public LineInfo CompilingOffset
 		{
 			get

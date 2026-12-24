@@ -479,11 +479,12 @@ namespace Alphora.Dataphor.DAE.Runtime
 			}
 		}
 		
-		/// <summary>The source around the given node, as text to show with an error raised there; null where none is available.</summary>
+		/// <summary>The source around an error raised under the given node, as text to show with it; null where none is available.</summary>
 		/// <remarks>
 		/// <para>
 		/// Three sources, nearest first. The operator the error is inside, where the stack is inside one and that operator kept
-		/// the text it was written with; failing that the program's own script, which is the dynamic or ad-hoc case - a statement
+		/// the text it was written with: the lines around the position the error reports, under the operator's first line, or the
+		/// whole of it where that position is not in it; failing that the program's own script, which is the dynamic or ad-hoc case - a statement
 		/// the program built and ran, the one a position alone says least about - windowed round the failing line, and only where
 		/// the stack is still inside that script rather than inside a text of its own; failing that nothing, which leaves whatever
 		/// RuntimeException.SetContext already put there.
@@ -493,18 +494,14 @@ namespace Alphora.Dataphor.DAE.Runtime
 		/// never replace the error it was describing.
 		/// </para>
 		/// </remarks>
-		public string GetSourceContext(PlanNode planNode)
+		public string GetSourceContext(PlanNode planNode, ILocatorException error)
 		{
 			try
 			{
 				Schema.Operator originatingOperator = _stack.CurrentOriginatingOperator;
 				if (originatingOperator != null)
 				{
-					// NOTE: the operator's whole declaration rather than the lines around the failure: a node inside an operator body
-					// carries a line relative to the declaration where SetLineInfo set it and an absolute one where the compiler's two
-					// fallback sites did (bug-an-error-inside-an-operator-body-is-reported-at-the-wrong-line), so no single offset
-					// indexes the text for every node kind. Window this the way the script case below is windowed once that is fixed.
-					string operatorSource = SourceUtility.CopySource(originatingOperator.SourceText);
+					string operatorSource = GetOperatorSourceContext(originatingOperator, error);
 					if (operatorSource != null)
 						return operatorSource;
 				}
@@ -528,6 +525,33 @@ namespace Alphora.Dataphor.DAE.Runtime
 			{
 				return null;
 			}
+		}
+		
+		/// <summary>The part of an operator's text to show with an error raised inside it; null for an operator that kept no text.</summary>
+		/// <remarks>
+		/// Placed by the position the error reports and not by the node being executed, which need not be the one that failed: an
+		/// error inside a cursor's operation gets its source from the first enclosing frame back in the operator, and that frame's
+		/// node is on a later line. Another operator, or the script calling this one, can come from the same document, so a
+		/// position in the same document is still not one in this text until its line is found to be. The start of the declaration
+		/// is where GetLocation puts a node that has no line, such as one out of a view the operator reads, and nothing in a body
+		/// can be there, so it is taken as no position rather than as a failure on the first line.
+		/// </remarks>
+		private static string GetOperatorSourceContext(Schema.Operator operatorValue, ILocatorException error)
+		{
+			DebugLocator locator = operatorValue.Locator;
+			if 
+			(
+				(error != null) && (locator != null) && (error.Locator == locator.Locator) 
+					&& ((error.Line != locator.Line) || (error.LinePos != locator.LinePos))
+			)
+			{
+				int firstLine = Math.Max(locator.Line, 1);
+				string window = SourceUtility.CopyDeclarationContext(operatorValue.SourceText, error.Line - firstLine + 1, firstLine);
+				if (window != null)
+					return window;
+			}
+			
+			return SourceUtility.CopySource(operatorValue.SourceText);
 		}
 		
 		public DebugLocator GetCurrentLocation()

@@ -16,7 +16,7 @@ At **compile time** the position comes from the statement or expression being co
 
 ## The source text
 
-A position alone is useless to anyone who is not looking at the script, so an error also carries the text it came from: a compile error a window of the script round the failing line, a run-time error the operator or the program it is inside. How that text is found, cut and capped, and where each kind of error has it filled in, is on a page of its own: [how-an-error-is-reported/the-source-text.md](how-an-error-is-reported/the-source-text.md).
+A position alone is useless to anyone who is not looking at the script, so an error also carries the text it came from: a compile error a window of the script round the failing line, a run-time error a window of the operator or the program it is inside. How that text is found, cut and capped, and where each kind of error has it filled in, is on a page of its own: [how-an-error-is-reported/the-source-text.md](how-an-error-is-reported/the-source-text.md).
 
 ## Where the two are shown
 

@@ -1,0 +1,184 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	The line and the column a run-time error is reported at
+
+	ErrorLocations asserts which source text an error is reported against. This asserts the two numbers after it: each case
+	below fails on the ToByte(300) of a known line, and the error has to name the line and the column that text is at in
+	this document - the ones an editor shows for it, both counted from 1, with a tab counting as one column.
+
+	How an expected line is written. A node of an operator body carries its position relative to the operator's own
+	declaration, and the error adds where that declaration starts, which the catalog publishes as Operators.Line. So a case
+	gives the line of the failure counted from its create operator line, that line being 1, and TestErrorPositionCheck adds
+	the catalog's half. That keeps the expected lines right when something is added above them, and it is the same sum
+	DebugBreakpoints addresses a breakpoint with. The columns are the document's own.
+
+	Why the manifest entry turns implicit transactions off: for the reason DebugBreakpoints records. The Operators table
+	answers from committed data only, and the harness runs a whole document inside one implicit transaction.
+
+	What is not here. An aggregate operator after a change of user rights belongs to
+	bug-calling-an-aggregate-operator-after-a-rights-change-ends-the-server, and the source text an error carries beside its
+	position belongs to ErrorSource.
+*/
+
+// The line and column an error reports, out of its message: a located error reads "<message> (<locator>@<line>:<column>)".
+// Everything after the last '@' is the position, because the position ends the message.
+create operator TestErrorPositionOf(const AMessage : String) : String
+begin
+	var LStart := LastIndexOf(AMessage, '@') + 1;
+	var LEnd := LastIndexOf(AMessage, ')');
+	result := if (LStart < 1) or (LEnd < LStart) then AMessage else SubString(AMessage, LStart, LEnd - LStart);
+end;
+
+// Runs a call that must fail and compares where the error says it failed with where it did. ALine counts from the create
+// operator line of AOperatorName, which is line 1.
+create operator TestErrorPositionCheck(const ACase : String, const ACall : String, const AOperatorName : String, const ALine : Integer, const AColumn : Integer)
+begin
+	var LMessage := '';
+	try
+		Execute(ACall);
+	except
+		on E : Error do
+			LMessage := E.GetErrorDescription();
+	end;
+	if IndexOf(LMessage, 'outside the range of System.Byte values') < 0 then
+		raise Error(ACase + ': the call did not fail on the conversion the case is about: ' + LMessage);
+
+	// OperatorName is qualified with the session's current library, so it is matched rather than compared.
+	var LDeclarationLine := (Operators where OperatorName like '%' + AOperatorName)[].Line;
+	var LExpected := (LDeclarationLine + ALine - 1).ToString() + ':' + AColumn.ToString();
+	if TestErrorPositionOf(LMessage) <> LExpected then
+		raise Error(ACase + ': the error was reported at ' + TestErrorPositionOf(LMessage) + ', not at ' + LExpected + ', where the failing text is: ' + LMessage);
+end;
+
+// A plain expression in a body.
+create operator TestErrorPositionPlain() : Byte
+begin
+	var LBefore := 1;
+	result := ToByte(300);
+end;
+
+TestErrorPositionCheck('A plain expression in an operator body', 'TestErrorPositionPlain();', 'TestErrorPositionPlain', 4, 12);
+
+// An expression inside add { ... }. The compiler tracks what each added column depends on under an object of the column's
+// own, which is what used to lose the operator's starting line.
+create operator TestErrorPositionExtend() : Byte
+begin
+	result :=
+		(
+			table { row { 300 V } }
+				add { ToByte(V) B }
+		)[].B;
+end;
+
+TestErrorPositionCheck('An expression inside add in an operator body', 'TestErrorPositionExtend();', 'TestErrorPositionExtend', 6, 11);
+
+// An expression that ends on a later line is reported where it starts.
+create operator TestErrorPositionSpanning() : Byte
+begin
+	result := ToByte
+	(
+		300
+	);
+end;
+
+TestErrorPositionCheck('An expression spanning several lines of an operator body', 'TestErrorPositionSpanning();', 'TestErrorPositionSpanning', 3, 12);
+
+// Line 1 of the declaration is the one line whose columns need the declaration's own column added.
+create operator TestErrorPositionOneLine() : Byte begin result := ToByte(300); end;
+
+TestErrorPositionCheck('An operator written on one line', 'TestErrorPositionOneLine();', 'TestErrorPositionOneLine', 1, 67);
+
+/* The declaration starts here */ create operator TestErrorPositionPartWay() : Byte begin result := ToByte(300); end;
+
+TestErrorPositionCheck('An operator declared part-way along a line', 'TestErrorPositionPartWay();', 'TestErrorPositionPartWay', 1, 101);
+
+// Part-way along its line again, failing on a later line, whose columns the declaration's own column must not move.
+/* The declaration starts here */ create operator TestErrorPositionPartWayBelow() : Byte
+begin
+	result := ToByte(300);
+end;
+
+TestErrorPositionCheck('A later line of an operator declared part-way along a line', 'TestErrorPositionPartWayBelow();', 'TestErrorPositionPartWayBelow', 3, 12);
+
+// An operator called by another operator reports its own position, not its caller's.
+create operator TestErrorPositionCaller() : Byte
+begin
+	var LBefore := 1;
+	var LAnother := 2;
+	result := TestErrorPositionPlain();
+end;
+
+TestErrorPositionCheck('An operator called by another operator', 'TestErrorPositionCaller();', 'TestErrorPositionPlain', 4, 12);
+
+// A block of an aggregate operator, which has a position of its own relative to the declaration.
+create aggregate operator TestErrorPositionAggregate(AValue : Integer) : Integer
+initialization
+begin
+	result := 0;
+end
+aggregation
+begin
+	var LConverted := ToByte(AValue);
+	result := result + 1;
+end
+finalization
+begin
+end;
+
+TestErrorPositionCheck('The aggregation block of an aggregate operator', 'TestErrorPositionAggregate(V from table { row { 300 V } });', 'TestErrorPositionAggregate', 8, 20);
+
+// Outside any operator. The lines count from the operator above the block, which is only there to be counted from.
+create operator TestErrorPositionMarker() begin end;
+
+begin
+	var LMessage := '';
+	try
+		var LFailure := ToByte
+		(
+			300
+		);
+	except
+		on E : Error do
+			LMessage := E.GetErrorDescription();
+	end;
+	var LExpected := ((Operators where OperatorName like '%TestErrorPositionMarker')[].Line + 5).ToString() + ':19';
+	if TestErrorPositionOf(LMessage) <> LExpected then
+		raise Error('An expression spanning several lines of a script, inside no operator, was reported at ' + TestErrorPositionOf(LMessage) + ', not at ' + LExpected + ': ' + LMessage);
+end;
+
+// A change to the rights of an operator's owner has the operator compiled again out of the text the catalog keeps, the next
+// time a call to it is compiled. Every line of the body used to come out short by the lines above its begin, so this
+// signature is spread over several: the shift would otherwise be too small to tell from an off-by-one.
+create operator TestErrorPositionRecompiled
+(
+	const AValue : Integer
+) : Byte
+begin
+	var LBefore := 1;
+	result := ToByte(AValue);
+end;
+
+TestErrorPositionCheck('Before a change of user rights', 'TestErrorPositionRecompiled(300);', 'TestErrorPositionRecompiled', 7, 12);
+
+GrantRightToUser('System.CreateTable', 'Admin');
+
+TestErrorPositionCheck('An operator compiled again after a change of user rights', 'TestErrorPositionRecompiled(300);', 'TestErrorPositionRecompiled', 7, 12);
+TestErrorPositionCheck('An add expression compiled again after a change of user rights', 'TestErrorPositionExtend();', 'TestErrorPositionExtend', 6, 11);
+TestErrorPositionCheck('An operator declared part-way along a line, compiled again after a change of user rights', 'TestErrorPositionPartWay();', 'TestErrorPositionPartWay', 1, 101);
+
+drop operator TestErrorPositionRecompiled(const Integer);
+drop operator TestErrorPositionMarker();
+drop operator TestErrorPositionAggregate(Integer);
+drop operator TestErrorPositionCaller();
+drop operator TestErrorPositionPartWayBelow();
+drop operator TestErrorPositionPartWay();
+drop operator TestErrorPositionOneLine();
+drop operator TestErrorPositionSpanning();
+drop operator TestErrorPositionExtend();
+drop operator TestErrorPositionPlain();
+drop operator TestErrorPositionCheck(const String, const String, const String, const Integer, const Integer);
+drop operator TestErrorPositionOf(const String);

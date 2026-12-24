@@ -63,6 +63,35 @@ namespace Alphora.Dataphor.DAE.Language
 			EndLinePos = lineInfo.EndLinePos;
 		}
 
+		/// <summary>This position, given in a script, as a position in the text that starts at the given offset into that script.</summary>
+		/// <param name="offset">The lines and columns that come before the text (Plan.CompilingOffset), or null where the script is the text.</param>
+		/// <remarks>
+		/// Only the first line of the text shares its line with what comes before it, so only there does the column move. The
+		/// start and the end are taken separately, and one that has no line keeps none: a statement the engine emitted rather
+		/// than parsed has no position in any text, and subtracting from its -1 would give it one.
+		/// </remarks>
+		public LineInfo RelativeTo(LineInfo offset)
+		{
+			LineInfo result = new LineInfo(this);
+			if (offset != null)
+			{
+				if (Line != -1)
+				{
+					result.Line = Line - offset.Line;
+					if (result.Line == 1)
+						result.LinePos = LinePos - offset.LinePos;
+				}
+
+				if (EndLine != -1)
+				{
+					result.EndLine = EndLine - offset.Line;
+					if (result.EndLine == 1)
+						result.EndLinePos = EndLinePos - offset.LinePos;
+				}
+			}
+			return result;
+		}
+
 		public static LineInfo Empty = new LineInfo();		
 		public static LineInfo StartingOffset = new LineInfo(0, 0, 0, 0);
 		public static LineInfo StartingLine = new LineInfo(1, 1, 1, 1);

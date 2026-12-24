@@ -443,25 +443,27 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			set { _lineInfo = value; }
 		}
 		
+		/// <summary>Gives the node a position in the script being compiled, start and end.</summary>
+		/// <remarks>
+		/// What the node keeps is relative to the text it is compiled from: the script itself, or for a node of an operator body
+		/// that operator's own declaration, whose create operator line is line 1. DebugLocator(DebugLocator, int, int) adds back
+		/// where that text starts. A position assigned to the node any other way skips the subtraction and is counted twice.
+		/// </remarks>
 		public void SetLineInfo(Plan plan, LineInfo lineInfo)
 		{
 			if (lineInfo != null)
-			{
-				if (_lineInfo == null)
-					_lineInfo = new LineInfo();
-				
-				if (plan.CompilingOffset != null)
-				{
-					_lineInfo.Line = lineInfo.Line - plan.CompilingOffset.Line;
-					_lineInfo.LinePos = lineInfo.LinePos - ((plan.CompilingOffset.Line == lineInfo.Line) ? plan.CompilingOffset.LinePos : 0);
-					_lineInfo.EndLine = lineInfo.EndLine - plan.CompilingOffset.Line;
-					_lineInfo.EndLinePos = lineInfo.EndLinePos - ((plan.CompilingOffset.Line == lineInfo.EndLine) ? plan.CompilingOffset.LinePos : 0);
-				}
-				else
-				{
-					_lineInfo.SetFromLineInfo(lineInfo);
-				}
-			}
+				_lineInfo = lineInfo.RelativeTo(plan.CompilingOffset);
+		}
+
+		/// <summary>Gives the node only the start of a position in the script being compiled, relative to the same text SetLineInfo's is.</summary>
+		/// <remarks>
+		/// For a node reported at where it starts. Program.GetLocation reports a node that has failed at its end line where it has
+		/// one, which for an expression spanning several lines is not the line a person would look at. A statement with no
+		/// position gives the node a position of -1 rather than none, so that an enclosing expression does not fill in its own.
+		/// </remarks>
+		public void SetStartPosition(Plan plan, LineInfo lineInfo)
+		{
+			SetLineInfo(plan, lineInfo == null ? new LineInfo() : new LineInfo(lineInfo.Line, lineInfo.LinePos, -1, -1));
 		}
 
 		public int Line 
@@ -755,7 +757,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// one the error was actually raised in.
 				IContextException contextException = toThrow as IContextException;
 				if ((contextException != null) && String.IsNullOrEmpty(contextException.Context))
-					contextException.Context = program.GetSourceContext(this);
+					contextException.Context = program.GetSourceContext(this, toThrow as ILocatorException);
 				
 				if (isNew)
 					program.ReportThrow();

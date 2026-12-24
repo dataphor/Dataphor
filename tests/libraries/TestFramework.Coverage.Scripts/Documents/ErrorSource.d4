@@ -22,13 +22,17 @@
 	window.
 
 	Two cases: a script that fails while it is being compiled, and one that fails while it is running. Both are windowed
-	round the failing line, which is what these pin. A run-time error raised inside an *operator* carries that operator's
-	whole declaration instead and is covered by RuntimeErrorSourceTest in tests/DAE.Server.Tests, which is also where the
-	case that the text survives a restart lives, the stored text being the one nobody is looking at.
+	round the failing line, which is what these pin. A run-time error raised inside an *operator* carries the lines round the
+	failure under the operator's own first line, which the last case below pins; RuntimeErrorSourceTest in
+	tests/DAE.Server.Tests is where the case that the text survives a restart lives, the stored text being the one nobody is
+	looking at.
 
 	A third case holds the window to the text its line actually indexes: a cursor created in an operator body, failing while
 	the calling program has a script of its own, carries that operator's declaration rather than a window of the caller's
 	script.
+
+	A fourth holds it to the position the error reports: the same cursor in a longer operator, where the frame that supplies
+	the source is several lines below the expression that failed.
 
 	ErrorSourceWindowTest in tests/DAE.Server.Tests covers the window's boundaries - a position past the end of the
 	script, no position at all, an overlong line - which no D4 script can produce, and
@@ -141,4 +145,57 @@ begin
 
 	if IndexOf(LCaught, 'LErrorSourceCursorNeighbour') >= 0 then
 		raise Error('A run-time error raised inside a cursor created in an operator body carried the source of the script that called the operator, which is not the text its line indexes: ' + LCaught);
+end;
+
+// The window is cut at the position the error reports, not at the statement that was running when the source was filled in.
+// A cursor's operations run on a stack that names no operator, so the source comes from the first enclosing frame back in the
+// operator - here the if statement, six lines below the expression that failed, far enough that a window round it would not
+// reach the expression at all.
+create operator TestErrorSourceLongOperator()
+begin
+	var LErrorSourceSkipped := 1;
+	var LErrorSourceNear := 2;
+	var LErrorSourceNearer := 3;
+	var LErrorSourceFailing := cursor(table { row { 300 V } } add { ToByte(V) B });
+	var LErrorSourceAfter := 4;
+	try
+		var LErrorSourceFar := 5;
+		var LErrorSourceFarther := 6;
+		var LErrorSourceFarthest := 7;
+		if LErrorSourceFailing.Next() then
+			var LRow := LErrorSourceFailing.Select();
+	finally
+		LErrorSourceFailing.Close();
+	end;
+end;
+
+begin
+	var LCaught := '';
+	try
+		TestErrorSourceLongOperator();
+	except on E : Error do
+		LCaught := E.GetDetailedErrorDescription();
+	end;
+
+	if IndexOf(LCaught, 'outside the range of System.Byte values') < 0 then
+		raise Error('A cursor over a value that will not fit a Byte did not fail at run time: ' + LCaught);
+
+	// The operator's first line, which names it, and then the lines round the failure.
+	if IndexOf(LCaught, 'create operator TestErrorSourceLongOperator') < 0 then
+		raise Error('A run-time error raised inside an operator does not show the line that names the operator: ' + LCaught);
+	if IndexOf(LCaught, 'LErrorSourceNearer := 3') < 0 then
+		raise Error('A run-time error raised inside an operator does not show the line above the failing one: ' + LCaught);
+	if IndexOf(LCaught, 'LErrorSourceSkipped') >= 0 then
+		raise Error('A run-time error raised inside an operator shows a line three above the failing one, so its source is not a window: ' + LCaught);
+	if IndexOf(LCaught, 'LErrorSourceFarthest') >= 0 then
+		raise Error('A run-time error raised inside an operator shows the lines round the statement that was running, not round the position it reports: ' + LCaught);
+
+	// The number in front of the failing line is the line the message reports, so that the two can be read together. The
+	// message ends "...@<line>:<column>)", and it is the first thing in the text to say so.
+	var LFrom := IndexOf(LCaught, 'System.Byte values (');
+	var LPosition := SubString(LCaught, LFrom, IndexOf(SubString(LCaught, LFrom), ')'));
+	var LAt := LastIndexOf(LPosition, '@') + 1;
+	var LLine := SubString(LPosition, LAt, LastIndexOf(LPosition, ':') - LAt);
+	if IndexOf(LCaught, LLine + ': ' + Unicode({ 9 }) + 'var LErrorSourceFailing') < 0 then
+		raise Error('The source of a run-time error raised inside an operator does not number the failing line ' + LLine + ', which is the line the error reports: ' + LCaught);
 end;

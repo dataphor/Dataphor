@@ -14,7 +14,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
 	/// The source text an error carries: <see cref="SourceUtility.CopyContext"/>, which cuts the window out of the script,
-	/// over the boundaries of the script and of the position it is given; and
+	/// over the boundaries of the script and of the position it is given; <see cref="SourceUtility.CopyDeclarationContext"/>,
+	/// which cuts it out of an operator's declaration and keeps the line that names the operator; and
 	/// <see cref="LocatedExceptionExtensions.AppendContext"/>, which is the one wording both exception types show it in.
 	/// </summary>
 	/// <remarks>
@@ -99,6 +100,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(lines.Length, Is.EqualTo(4), "five lines of 400 characters do not fit the cap, so the fifth is dropped whole");
 			for (int index = 0; index < lines.Length; index++)
 				Assert.That(lines[index], Is.EqualTo(String.Format("{0}: {1}", index + 1, line)), "a line was cut part-way through");
+		}
+
+		/// <summary>
+		/// The window for an error inside an operator, numbered from the line the declaration has in its document, which is 41
+		/// here. A line the declaration does not have is refused rather than clamped as a script's is: the caller then shows the
+		/// whole declaration, the position being one in some other text.
+		/// </summary>
+		[TestCase(1, "41: one\r\n42: two\r\n43: three", TestName = "TheWindowInADeclaration(the first line is not shown twice)")]
+		[TestCase(4, "41: one\r\n42: two\r\n43: three\r\n44: four\r\n45: five\r\n46: six", TestName = "TheWindowInADeclaration(a window that starts right below the first line leaves nothing out)")]
+		[TestCase(6, "41: one\r\n...\r\n44: four\r\n45: five\r\n46: six\r\n47: seven", TestName = "TheWindowInADeclaration(the lines left out are marked)")]
+		[TestCase(0, null, TestName = "TheWindowInADeclaration(a line before it is not in it)")]
+		[TestCase(8, null, TestName = "TheWindowInADeclaration(a line past its end is not in it)")]
+		public void TheWindowInADeclaration(int line, string expected)
+		{
+			Assert.That(SourceUtility.CopyDeclarationContext(SevenLines, line, 41), Is.EqualTo(expected));
 		}
 
 		private static TestCaseData Case(string name, string script, int line, string expected)

@@ -24,11 +24,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// <para>
 	/// What reads the text is the author's own comment, which no emission rebuilt from the compiled nodes can contain - the
-	/// trick <c>LoadedOperatorSourceTest</c> reads the stored declaration with. A run-time error inside an operator body
-	/// carries the whole declaration rather than a window round the failing line, because a node of an operator body carries
-	/// a line relative to the declaration where <c>SetLineInfo</c> set it and an absolute one where the compiler's two
-	/// fallback sites did: see the NOTE at <c>Program.GetSourceContext</c> and
-	/// bug-an-error-inside-an-operator-body-is-reported-at-the-wrong-line.
+	/// trick <c>LoadedOperatorSourceTest</c> reads the stored declaration with. It is beside the failing line because a
+	/// run-time error inside an operator body carries the lines round the failure, under the operator's first line, rather
+	/// than the whole declaration.
 	/// </para>
 	/// <para>
 	/// A TestServerInstance of its own because it stops and starts the server.
@@ -67,7 +65,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					Does.Contain("The author's own comment"),
 					"the error carries no source text from the operator it was raised inside:\r\n" + error.Context
 				);
-				// The whole declaration, its header included, which is what makes the text readable as an operator at all.
+				// The declaration's first line, which is what makes the text readable as an operator at all.
 				Assert.That(error.Context, Does.Contain("create operator ProbeFailsAtRunTime"));
 				// And it reaches what a person actually reads: every client shows the details, and so does GetDetailedErrorDescription.
 				Assert.That(error.GetDetails(), Does.Contain("Source:"));

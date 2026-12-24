@@ -1063,10 +1063,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				{
 					var result = InternalCompileStatement(plan, statement);
 					if (result.LineInfo == null)
-					{
-						result.Line = statement.Line;
-						result.LinePos = statement.LinePos;
-					}
+						result.SetStartPosition(plan, statement.LineInfo);
 					return result;
 				}
 				catch (Exception exception)
@@ -6990,11 +6987,16 @@ namespace Alphora.Dataphor.DAE.Compiling
 											localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 											try
 											{
+												// The operator's text is parsed whole rather than as a body on its own, so that line 1 is the create operator
+												// line, as it was when the operator was first compiled: the locator the operator keeps starts there, and a
+												// position counted from the body's begin is short by the lines of the declaration above it.
+												Statement block;
+
 												// Report dependencies for the signature and return types
-												if (operatorValue.DeclarationText != null)
+												if (operatorValue.SourceText != null)
 												{
-													Parser parser = new Parser();
-													CreateOperatorStatement statement = parser.ParseOperatorDeclaration(operatorValue.DeclarationText);
+													CreateOperatorStatement statement = (CreateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
+													block = statement.Block.Block;
 
 													foreach (FormalParameter formalParameter in statement.FormalParameters)
 														CompileTypeSpecifier(localPlan, formalParameter.TypeSpecifier, true);
@@ -7011,9 +7013,11 @@ namespace Alphora.Dataphor.DAE.Compiling
 														operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
 													foreach (Schema.Object objectValue in dependencies)
 														localPlan.AttachDependency(objectValue);
+
+													block = operatorValue.Block.BlockNode.EmitStatement(EmitMode.ForCopy);
 												}
 
-												PlanNode blockNode = BindOperatorBlock(localPlan, operatorValue, CompileOperatorBlock(localPlan, operatorValue, operatorValue.BodyText != null ? new Parser().ParseStatement(operatorValue.BodyText, null) : operatorValue.Block.BlockNode.EmitStatement(EmitMode.ForCopy)));
+												PlanNode blockNode = BindOperatorBlock(localPlan, operatorValue, CompileOperatorBlock(localPlan, operatorValue, block));
 												localPlan.CheckCompiled();
 												operatorValue.Block.BlockNode = blockNode;
 												operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
@@ -11666,10 +11670,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 						throw new CompilerException(CompilerException.Codes.ExpressionExpected, expression);
 
 					if (result.LineInfo == null)
-					{
-						result.Line = expression.Line;
-						result.LinePos = expression.LinePos;
-					}
+						result.SetStartPosition(plan, expression.LineInfo);
 					return result;
 				}
 				catch (CompilerException exception)

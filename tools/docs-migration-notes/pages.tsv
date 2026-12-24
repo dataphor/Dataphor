@@ -398,7 +398,8 @@ docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	70c
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	5c3b8e90d173	`SQLQuery`, the operator that runs a statement of
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	a3540cbc853d	A SQL Server device now adopts a `geography`
 docs/migration-notes/devices-and-connections/column-types-a-device-declares.md	dd48c038d854	Two new D4 types for a SQL Server
-docs/migration-notes/d4-language/what-an-error-carries.md	02ac26e30e37	An error's *details* - the text a client's
+docs/migration-notes/d4-language/what-an-error-carries.md	245ad2a33df7	An error's *details* - the text a client's
+docs/migration-notes/d4-language/what-an-error-carries.md	bc34865ff9c9	A run-time error names the line and the
 docs/migration-notes/d4-language/tables-in-memory.md	2cb0cf7df8df	An `update` that a table on the in-memory
 docs/migration-notes/d4-language/tables-in-memory.md	1c5410f92ffb	An `update` of a table on the in-memory
 docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` that a table on the

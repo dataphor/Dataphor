@@ -26,6 +26,12 @@ Column defaults and other expressions stored with a table may behave the same wa
 
 The error names the document the constraint was written in and its line there. Where that is not known, it gives no line rather than a line of another file.
 
+## A second case: a view
+
+An error inside a view has no line at all, because a view is compiled from an expression the engine wrote back out rather than from the text its author typed. `Program.GetLocation` then reports the start of whatever text is running. Measured 2026-12-24, after the operator-body fix: `create view PV PT add { ToByte(V) B }` over a row with `V` = 300, read on line 27 by an operator declared on line 22, is reported at 22:1, the `create operator` line. The same view read directly by a script is reported at 1:1 whichever line reads it. It was the same line before that fix.
+
+The nearest useful answer without storing the view's own position is the line of the statement or expression that reads the view: leave the error unplaced where the failing node has no line, so that the first enclosing node that has one places it.
+
 ## Related
 
 `bug-an-error-inside-an-operator-body-is-reported-at-the-wrong-line` corrects positions inside operator bodies and does not change this one. A trial of that fix gave the same line, 14, for the case above. It also makes an error show the operator's lines around the reported position, so for this case those lines will not contain the failure.
