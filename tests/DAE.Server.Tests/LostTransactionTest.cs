@@ -206,6 +206,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(FindError(exception, TransactionFailure), Is.Null, exception.ToString());
 		}
 
+		// The statement's own implicit transaction, under the one whose rollback failed, used to stay open, and what later statements
+		// wrote went into it and was discarded with the process.
+		[Test]
+		public void AnInnerRollbackThatFailsLeavesNoTransactionOpen()
+		{
+			((LosingDevice)Instance.Server.Catalog.Objects["LossDevice"]).FailNextRollback = true;
+			Exception exception = Assert.Catch((Action)(() => ExecuteScript("begin BeginTransaction(); insert row { 1 ID } into LossTable; raise Error('ended early'); end;")));
+
+			Assert.That(exception.ToString(), Does.Contain(LosingDeviceSession.RollbackFailureMessage));
+			Assert.That(Process.TransactionCount, Is.EqualTo(0));
+		}
+
 		private static Exception AssertReportsTheLoss(Action call)
 		{
 			Exception exception = Assert.Catch(call);
@@ -219,12 +231,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return (int)Process.Evaluate(String.Format("Count({0})", tableExpression), null).AsNative;
 		}
 
-		/// <summary>A device that reports the loss of its transaction when a row with a negative ID is inserted. Its siblings, in TransactionBeginTest and PartialCommitTest, fail a begin and a commit instead.</summary>
+		/// <summary>A device that reports the loss of its transaction when a row with a negative ID is inserted, and fails a rollback when told to. Its siblings, in TransactionBeginTest and PartialCommitTest, fail a begin and a commit instead.</summary>
 		public class LosingDevice : MemoryDevice
 		{
 			public const string ClassName = "Test.LosingDevice";
 
 			public LosingDevice(int iD, string name) : base(iD, name) {}
+
+			public bool FailNextRollback { get; set; }
 
 			protected override Schema.DeviceSession InternalConnect(ServerProcess serverProcess, Schema.DeviceSessionInfo deviceSessionInfo)
 			{
@@ -247,6 +261,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				if (iD < 0)
 					throw new TransactionLostException(FailureMessage(iD));
 				base.InternalInsertRow(program, table, row, valueFlags);
+			}
+
+			public const string RollbackFailureMessage = "The test device failed the rollback.";
+
+			protected override void InternalRollbackTransaction()
+			{
+				base.InternalRollbackTransaction();
+				LosingDevice device = (LosingDevice)Device;
+				if (device.FailNextRollback)
+				{
+					device.FailNextRollback = false;
+					throw new InvalidOperationException(RollbackFailureMessage);
+				}
 			}
 
 			protected override bool IsTransactionFailure(Exception exception)

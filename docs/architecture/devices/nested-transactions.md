@@ -31,6 +31,8 @@ SQL Server discards a transaction outright on some errors and refuses to go back
 
 Going back to a savepoint is tried even then, because PostgreSQL gives an aborted transaction back usable. If it succeeds, the transaction is no longer lost.
 
+A connection can also be found closed, by an inner rollback for instance, while outer levels are still open. `RequestConnection` replaces a closed connection only when no transaction was on it. With one on it the statement fails with 114112, because on a new connection the outer levels would commit without the work the lost one held.
+
 ## What the catalog must not undo twice
 
 A rolled-back `create table` or `drop table` has two parts: the table in the database and its definition in the catalog. The catalog device session undoes the definition, after the other devices have rolled back, by running the opposite statement, which the device is then sent too. Where the database has already undone the level, that statement is wrong: a table the savepoint has just given back would be created a second time, or dropped with its rows. So `SQLDeviceSession` ignores a definition change during a rollback if the database undid the level.

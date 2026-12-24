@@ -2511,6 +2511,20 @@ namespace Alphora.Dataphor.DAE.Server
 			return (nestingLevel == 0) && (_transactions.Count > 0) && (_transactions[0].ImplicitCallDepth == _transactionalCallDepth);
 		}
 
+		/// <summary>Rolls back each level above the given one, whatever the rollback of an inner one threw.</summary>
+		/// <remarks>Stops early only if a rollback did not end its level, which would otherwise be tried for ever.</remarks>
+		private CleanupErrors RollbackLevelsAbove(int nestingLevel)
+		{
+			CleanupErrors errors = new CleanupErrors();
+			int lastCount = _transactions.Count + 1;
+			while ((_transactions.Count > nestingLevel) && (_transactions.Count < lastCount))
+			{
+				lastCount = _transactions.Count;
+				errors.Run(InternalRollbackTransaction);
+			}
+			return errors;
+		}
+
 		internal void EndTransactionalCall(int nestingLevel, Exception exception)
 		{
 			try
@@ -2558,33 +2572,24 @@ namespace Alphora.Dataphor.DAE.Server
 				// the defect this guard fixes.
 				if (UseImplicitTransactions || EndingOwnImplicitTransaction(nestingLevel))
 				{
-					try
-					{
-						while (_transactions.Count > nestingLevel)
-							if ((exception != null) || (callFailure != null))
-								InternalRollbackTransaction();
-							else
-							{
-								try
-								{
-									InternalPrepareTransaction();
-									InternalCommitTransaction();
-								}
-								catch (Exception localException)
-								{
-									callFailure = localException;
-									InternalRollbackTransaction();
-								}
-							}
-					}
-					catch (Exception rollbackException)
-					{
-						// A rollback that fails still leaves the loop, as it always has; after a failed commit or a lost transaction,
-						// though, that failure is the error this call reports, with the rollback's attached to it rather than in its place.
-						if (callFailure == null)
-							throw;
-						ExceptionUtility.AttachCleanupFailure(callFailure, rollbackException);
-					}
+					while ((_transactions.Count > nestingLevel) && (exception == null) && (callFailure == null))
+						try
+						{
+							InternalPrepareTransaction();
+							InternalCommitTransaction();
+						}
+						catch (Exception localException)
+						{
+							callFailure = localException;
+						}
+
+					// After a failed commit or a lost transaction, that failure is the error this call reports, with a rollback's attached
+					// to it rather than in its place.
+					CleanupErrors rollbackErrors = RollbackLevelsAbove(nestingLevel);
+					if (callFailure == null)
+						rollbackErrors.ThrowIfAny();
+					else if (rollbackErrors.Exception != null)
+						ExceptionUtility.AttachCleanupFailure(callFailure, rollbackErrors.Exception);
 				}
 
 				if (callFailure != null)
@@ -2603,10 +2608,8 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 			finally
 			{
-				// Residual path: a call now always ends the transaction it began, so one is still standing here only if the block
-				// above threw before reaching it. That takes a level stacked on top of it whose rollback itself failed, which is the
-				// only way out of that loop that leaves a level behind - InternalRollbackTransaction pops the level it ends in a
-				// finally, whether or not it throws, so the single-level shapes always come out empty. Nobody will end what is left
+				// Residual path: a call always ends the transaction it began, so one is still standing here only if a rollback above
+				// failed without ending its level, which InternalRollbackTransaction does in a finally. Nobody will end what is left
 				// on its own call's behalf again, so it becomes an ordinary open transaction, the session's to commit or roll back.
 				if (EndingOwnImplicitTransaction(nestingLevel))
 					_transactions[0].ImplicitCallDepth = 0;

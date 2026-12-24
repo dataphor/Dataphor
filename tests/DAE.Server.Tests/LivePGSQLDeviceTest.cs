@@ -1645,6 +1645,61 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(TablesOnTheServer(tableName), Is.EqualTo(0), "the table is still in the database although the catalog no longer holds it.");
 		}
 
+		/// <summary>
+		/// A connection lost inside an inner transaction takes the outer one with it. The session opens another connection for a statement
+		/// that finds its own closed, and on that one the outer transaction would commit without the work done before the loss.
+		/// </summary>
+		[Test]
+		public void AConnectionLostAtAnInnerRollbackCostsTheOuterTransaction()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("lose a connection inside a transaction on a PostgreSQL device"));
+
+			WithTheTransactionFailureTable
+			(
+				() =>
+				{
+					NestedDeviceLevelCases.OnAProcess
+					(
+						_instance,
+						process =>
+						{
+							process.BeginTransaction(IsolationLevel.CursorStability);
+							process.ExecuteScript(InsertIntoTheTransactionFailureTable(1));
+							process.BeginTransaction(IsolationLevel.CursorStability);
+							process.ExecuteScript(InsertIntoTheTransactionFailureTable(2));
+
+							EndTheDevicesConnections();
+							Assert.Catch(() => process.RollbackTransaction());
+
+							Exception failure = Assert.Catch
+							(
+								() =>
+								{
+									process.ExecuteScript(InsertIntoTheTransactionFailureTable(3));
+									process.CommitTransaction();
+								},
+								"the outer transaction was committed although the work it had done was lost with the connection."
+							);
+							Assert.That
+							(
+								InProcessTestFixture.FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
+								Is.Not.Null,
+								FrontendFixture.FlattenMessages(failure)
+							);
+						}
+					);
+					Assert.That(TransactionFailureRowCount(), Is.EqualTo(0), "part of a transaction whose connection was lost is in the table.");
+				}
+			);
+		}
+
+		private static void EndTheDevicesConnections()
+		{
+			using (PostgreSQLConnection connection = new PostgreSQLConnection(TestEnvironment.PGSQLConnectionStringFor("postgres")))
+				connection.Execute(String.Format("select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = '{0}'", DatabaseName));
+		}
+
 		private static readonly string AStatementOnTheDevice = String.Format("SQLDevice.SQLExecute('{0}.{1}', 'select 1');", DeviceLibraryName, DeviceUnderTestName);
 
 		private static long TablesOnTheServer(string nativeTableName)

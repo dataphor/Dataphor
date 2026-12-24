@@ -4082,6 +4082,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			// throw got here first.
 			if ((connectionHeader.Connection == null) || !connectionHeader.Connection.IsConnectionValid())
 			{
+				if (!isBrowseCursor && (connectionHeader.Connection != null) && connectionHeader.Connection.InTransaction)
+					RaiseConnectionLostInTransaction(connectionHeader.Connection);
+
 				// SafeRemove rather than Remove: a header the pool has already dropped is not in it, and Remove is
 				// RemoveAt(IndexOf(value)), which raises IndexOutOfRangeException at an index of -1 rather than doing
 				// nothing. For a header still in its pool the two are identical.
@@ -4104,6 +4107,24 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			}
 
 			return connectionHeader;
+		}
+
+		/// <summary>Reports a connection found closed with this session's transaction on it.</summary>
+		/// <remarks>
+		/// Another connection would let the outer levels go on and commit without the work the lost one held. The connection stays in the
+		/// pool until the outermost level ends, so that whatever is tried before then fails as well.
+		/// </remarks>
+		private void RaiseConnectionLostInTransaction(SQLConnection connection)
+		{
+			_transactionFailure = true;
+			try
+			{
+				connection.CheckConnectionValid();
+			}
+			catch (Exception exception)
+			{
+				throw WrapException(exception);
+			}
 		}
 
 		/// <summary>Gives the connection a savepoint for each transaction level inside the outermost one that has none on it yet.</summary>
@@ -4284,6 +4305,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		}
 
 		// Whether the transaction level this session ended last was undone by the database, definitions included
+		// NOTE: that a rollback undoes definitions is true of SQL Server and PostgreSQL and is assumed of every connection class. A device
+		// over a database that commits them by itself would need the class to say so here, or a rolled-back create leaves its table behind.
 		private bool _databaseUndidLastLevel;
 
 		/// <summary>Ends the innermost of several levels on each connection that has a savepoint for it, which is each one used at that level.</summary>

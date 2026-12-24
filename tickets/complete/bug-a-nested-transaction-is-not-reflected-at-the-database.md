@@ -1,7 +1,6 @@
 description: A transaction inside another transaction did not exist at the database, so rolling back the inner one could leave its work in place or destroy the outer one, and on PostgreSQL one failed statement cost everything. Database savepoints now make an inner rollback undo exactly the inner work, and make a refused statement undo only itself.
-prereq: bug-a-lost-transaction-is-reported-as-no-transaction
 architecture: docs/modernization-plan.md#ws7-devices-and-libraries
-files: src/engine/DAE/Connection/SQLConnection.cs, src/engine/DAE/Connection/ConnectionException.cs, src/engine/DAE/Connection/ConnectionException.resx, src/engine/Server/Connection/DotNetConnection.cs, src/engine/Server/Connection/DotNetCommand.cs, src/engine/Server/Connection/DotNetCursor.cs, src/engine/Server/Connection/MSSQLConnection.cs, libraries/PGSQLConnection/Source/PostgreSQLConnection.cs, libraries/PGSQLConnection/Source/PostgreSQLCommand.cs, libraries/SQLDevice/Source/SQLDevice.cs, src/engine/DAE/Schema/Device.cs, src/engine/DAE/Device.Memory/MemoryDevice.cs, src/engine/DAE/Server/ServerProcess.cs, src/engine/DAE/Store/SQLStore.cs, tests/DAE.Server.Tests/NestedDeviceLevelCases.cs, tests/DAE.Server.Tests/PGSQLStatementSavepointTest.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, docs/architecture/devices/nested-transactions.md, docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md, docs/migration-notes/devices-and-connections/the-postgresql-device.md, docs/users-guide/dataphor-service.md, AGENTS.md
+files: src/engine/DAE/Connection/SQLConnection.cs, src/engine/DAE/Connection/ConnectionException.cs, src/engine/DAE/Connection/ConnectionException.resx, src/engine/Server/Connection/DotNetConnection.cs, src/engine/Server/Connection/DotNetCommand.cs, src/engine/Server/Connection/DotNetCursor.cs, src/engine/Server/Connection/MSSQLConnection.cs, libraries/PGSQLConnection/Source/PostgreSQLConnection.cs, libraries/PGSQLConnection/Source/PostgreSQLCommand.cs, libraries/SQLDevice/Source/SQLDevice.cs, src/engine/DAE/Schema/Device.cs, src/engine/DAE/Device.Memory/MemoryDevice.cs, src/engine/DAE/Server/ServerProcess.cs, src/engine/DAE/Store/SQLStore.cs, tests/DAE.Server.Tests/NestedDeviceLevelCases.cs, tests/DAE.Server.Tests/PGSQLStatementSavepointTest.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, tests/DAE.Server.Tests/LostTransactionTest.cs, docs/architecture/devices/nested-transactions.md, docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md, docs/migration-notes/devices-and-connections/the-postgresql-device.md, docs/users-guide/dataphor-service.md, AGENTS.md
 difficulty: hard
 repro: verified
 ----
@@ -66,3 +65,43 @@ Everything through `--filter`, on PostgreSQL 16.2 and SQL Server 2016 LocalDB. A
 ## Documents changed
 
 A new architecture page and its links, two migration notes and corrections to two others, the user's guide, the Developer's Guide sentence on nested transactions, and `AGENTS.md` (counts and corpus figures). Two planning tickets were updated: `device-corpus-expectations-the-engine-contradicts` (check 893 and the changed message) and `refused-alteration-keeps-the-new-definition` (its option B rested on this defect).
+
+## Review findings
+
+The implement diff was read first, then the code around it: the device session, the connection, command and cursor classes, and how the process begins, commits and rolls back a level.
+
+### Fixed in this pass
+
+- **An outer transaction could commit without its earlier work.** If the connection was found dead when an inner transaction was rolled back, the rollback raised but the outer level stayed open. The next statement got a new connection from `RequestConnection`, and the outer commit reported success with everything before the loss gone. `RequestConnection` now replaces a closed connection only when no transaction was on it; otherwise the statement fails with 114112 and the connection stays in the pool, so that a commit fails too. Test: `LivePGSQLDeviceTest.AConnectionLostAtAnInnerRollbackCostsTheOuterTransaction`, which failed before the fix. The code is shared by every SQL device; it was run on PostgreSQL only.
+- **A statement could leave its own transaction open.** `ServerProcess.EndTransactionalCall` stopped at the first rollback that threw. If that was an inner one, the statement's implicit transaction stayed open and later statements' work went into it. The implement stage fixed the same loop in the two teardown paths but not here. It now rolls back every level and reports the first error. Test: `LostTransactionTest.AnInnerRollbackThatFailsLeavesNoTransactionOpen`, which failed before the fix and needs no database server.
+- **Documents.** The architecture page and the migration note say what a lost connection costs an outer transaction, `pages.tsv` has the note's new key, and the case counts in `AGENTS.md` are updated.
+
+### Tripwires
+
+- A device whose database commits definition changes by itself would lose the compensating statement. `NOTE:` at `SQLDeviceSession._databaseUndidLastLevel`.
+- More than 64 writing statements in one PostgreSQL transaction: the implementer's `NOTE:` on `PostgreSQLConnection.RunStatement` stands.
+
+### Checked, with nothing to change
+
+- **Statement savepoint states.** Each transition was traced for a refused statement, one never sent, a timeout, a failed fetch, an error on close, and a commit or level change straight after. The state follows what the server did in each.
+- **Level savepoints.** A connection first used at an inner level, one not used at that level, and one whose driver has no savepoints are each handled, and a session with no connection has nothing to undo.
+- **Skipped compensating statement.** The flag is right after a rollback, after a commit, and after a commit that fails part-way.
+- **Other users of the changed classes.** The three catalog stores do not switch the statement savepoint on, and SQLite, ODBC and OLE DB override nothing that changed.
+- **Tests.** None cut: each new one covers a separate failure or a separate server.
+- **Error codes and compatibility.** No code or operator signature changed. The new text of 127125 is quoted in no document.
+
+### Tickets filed
+
+None. Both defects had local fixes, and what is left is conditional.
+
+### What was run
+
+Regression set, one ring wider than the implement stage, after the first fix, on PostgreSQL 16 and SQL Server LocalDB, as three processes at once. No failures:
+
+- `FullyQualifiedName~PGSQL`, the SQLite store contract and `SQLTextEmitterTest`: 140 passed, 1 skipped.
+- `LiveDeviceTest`, `FullyQualifiedName~MSSQL`, `ODBCParameterTest` and `Name~Transaction.Atomicity`: 108 passed, 4 skipped.
+- The transaction, rollback, cursor, server link and device lifetime fixtures, with the transaction, cursor, device and server link scripts: 242 passed, 31 skipped. The skips are cases that need a database server, which ran in the other two, and `Transaction.Isolation.Run`, a known failure in the manifest.
+
+After the second fix, the fixtures and scripts that cover it: 97 passed, 2 skipped (they need SQL Server). `LivePGSQLDeviceTest` was then run whole on the final code: 32 passed, and the corpus case, which always shows as Skipped, held its recorded failures. So were the transaction cases of `LiveDeviceTest` and `Name~Transaction.Atomicity`: 18 passed, 3 skipped as script fragments.
+
+The build has no errors. The documentation checks (links, page sizes, migration notes, D4 examples, quoted blocks) and the path check pass. PostgreSQL 13, 14 and 18 and SQL Server 2019 and 2022 were still not run.
