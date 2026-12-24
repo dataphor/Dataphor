@@ -215,7 +215,7 @@ docs/migration-notes/extensions-user-interface/resolution-and-dots.md	5e2d66c982
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	e9f5180b7f0b	**The development environment's icons, panes and tree indentation
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	3852c78fae37	**The query analyzer's plan diagram follows the display's
 docs/migration-notes/extensions-user-interface/resolution-and-dots.md	aa8758ccfcb8	**The tag editor and the metadata editor are
-docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	31be894857b9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
+docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	e7d6d36213e9	WinForms `ContextMenu`, `MenuItem`, `MainMenu`, `ToolBar` and `StatusBar` compile
 docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	9f214bf84be4	The development environment's object-tree node base class (`Alphora.Dataphor.Dataphoria.BaseNode`,
 docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	75b2b8089f43	A new public member on the same class,
 docs/migration-notes/extensions-user-interface/menus-and-toolbars.md	aa8cf615fc80	The three drag-and-drop menus of the development environment
@@ -258,7 +258,7 @@ docs/migration-notes/deployment-and-hosting.md	fe11733cd06e	A process can be poi
 docs/migration-notes/deployment-and-hosting.md	6baf75f01456	A connection whose client has stopped sending its
 docs/migration-notes/deployment-and-hosting.md	eb3254b8630d	Anything that references the server assembly (`AlphoraDataphorServer`) needs
 docs/migration-notes/deployment-and-hosting.md	f0cc3e1c951d	A server whose listener port (8060 by default)
-docs/migration-notes/deployment-and-hosting.md	48565e474bcf	Settings folders that include the version move with
+docs/migration-notes/deployment-and-hosting.md	c0a7d9822f82	Settings folders that include the version have moved with
 docs/migration-notes/deployment-and-hosting.md	b2ca31c3c2a4	A connection alias with the `ClientConfigurationName` setting ("Config
 docs/migration-notes/deployment-and-hosting.md	3269e91f888e	A connection alias that starts a server **in
 docs/migration-notes/deployment-and-hosting.md	7e277e1fba41	The Windows client needs the **ASP.NET Core shared
