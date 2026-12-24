@@ -11,6 +11,8 @@ if-nothing: Nothing changes; the user's guide goes on suggesting a protection th
 reversible: yes — option A changes documentation only.
 confidence: low — it is a security policy choice, and whether existing sites rely on either behaviour could not be checked.
 checked: 2026-12-24
+decision: A
+decided: 2026-12-24
 ----
 Blocked: the specification is contradictory. Choosing A or B unblocks it.
 

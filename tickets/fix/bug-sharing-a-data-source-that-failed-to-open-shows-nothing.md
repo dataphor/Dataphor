@@ -7,6 +7,8 @@ severity: wrong-result
 likelihood: unusual
 tradeoffs: It only matters when the shared data has already failed to load or was never given a query, so the user is usually looking at an error anyway, and showing nothing may be thought clearer than showing unrelated data.
 ----
+**Gardener, 2026-12-24:** In the 4.0 release cut: existing applications share a data source this way, and 3.1 behaved differently.
+
 # Sharing a data source that has no data shows nothing
 
 A form element with `sourcelinktype="Surrogate"` takes its data from another form's source (the *shared* source) instead of opening its own. The element's form normally has a query of its own as well, which is used when there is nothing to share.
