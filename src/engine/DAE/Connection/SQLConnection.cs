@@ -161,6 +161,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			}
 			_inTransaction = true;
 			_transactionFailure = false;
+			_savepointCount = 0;
 		}
 
 		protected abstract void InternalCommitTransaction();
@@ -170,6 +171,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			CheckInTransaction();
 			try
 			{
+				CheckNotDoomed();
 				InternalCommitTransaction();
 			}
 			catch (Exception exception)
@@ -193,6 +195,107 @@ namespace Alphora.Dataphor.DAE.Connection
 				WrapException(exception, "rollback transaction", false);
 			}
 			_inTransaction = false;
+		}
+
+		/// <remarks>
+		/// A target system may answer the commit of a transaction it has already discarded without an error, so asking it to is not a
+		/// way to find out.
+		/// </remarks>
+		private void CheckNotDoomed()
+		{
+			if (_transactionFailure)
+				throw new ConnectionException(ConnectionException.Codes.TransactionDoomed);
+		}
+
+		/// <summary>Whether part of the transaction in progress can be undone, by rolling back to a savepoint set in it.</summary>
+		/// <remarks>False unless the connection class says otherwise, so a class that knows nothing of savepoints is never asked for one.</remarks>
+		public virtual bool SupportsSavepoints { get { return false; } }
+
+		private int _savepointCount;
+		/// <summary>The number of savepoints set in the transaction in progress and neither released nor rolled back to since.</summary>
+		public int SavepointCount { get { return _savepointCount; } }
+
+		/// <summary>
+		/// Whether a statement the target system refuses in a transaction should undo only itself, on a target system that would
+		/// otherwise abort the transaction. Ignored by a connection class whose target system does that anyway, or cannot.
+		/// </summary>
+		public bool UseStatementSavepoints { get; set; }
+
+		private static string SavepointName(int savepointNumber)
+		{
+			return "DAESavepoint" + savepointNumber.ToString();
+		}
+
+		protected virtual void InternalSetSavepoint(string name)
+		{
+			throw new NotSupportedException();
+		}
+
+		/// <summary>Sets a savepoint, inside the last one set if there is one.</summary>
+		public void SetSavepoint()
+		{
+			CheckConnectionValid();
+			CheckInTransaction();
+			try
+			{
+				CheckNotDoomed();
+				InternalSetSavepoint(SavepointName(_savepointCount + 1));
+			}
+			catch (Exception exception)
+			{
+				WrapException(exception, "set savepoint", true);
+			}
+			_savepointCount++;
+		}
+
+		protected virtual void InternalReleaseSavepoint(string name)
+		{
+			throw new NotSupportedException();
+		}
+
+		/// <summary>Forgets the last savepoint set and keeps the work done since.</summary>
+		public void ReleaseSavepoint()
+		{
+			CheckConnectionValid();
+			CheckInTransaction();
+			try
+			{
+				CheckNotDoomed();
+				InternalReleaseSavepoint(SavepointName(_savepointCount));
+			}
+			catch (Exception exception)
+			{
+				WrapException(exception, "release savepoint", true);
+			}
+			_savepointCount--;
+		}
+
+		/// <summary>Undoes the work done since the named savepoint, and removes it.</summary>
+		protected virtual void InternalRollbackToSavepoint(string name)
+		{
+			throw new NotSupportedException();
+		}
+
+		/// <summary>Undoes the work done since the last savepoint set, and forgets it.</summary>
+		/// <remarks>
+		/// Tried even when the transaction is thought to have failed: a target system that aborts a transaction rather than discarding
+		/// it gives it back usable here. One that fails has undone nothing, so the transaction can no longer be committed.
+		/// </remarks>
+		public void RollbackToSavepoint()
+		{
+			CheckConnectionValid();
+			CheckInTransaction();
+			try
+			{
+				InternalRollbackToSavepoint(SavepointName(_savepointCount));
+			}
+			catch (Exception exception)
+			{
+				_transactionFailure = true;
+				WrapException(exception, "rollback to savepoint", true);
+			}
+			_savepointCount--;
+			_transactionFailure = false;
 		}
 
 		public const int DefaultDefaultCommandTimeout = -1;

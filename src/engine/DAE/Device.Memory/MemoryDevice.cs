@@ -588,17 +588,6 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 		protected virtual bool KeepsDroppedTables { get { return true; } }
 
 		/// <summary>
-		/// Whether the server process is rolling a transaction back. A create table this session receives then is the catalog's
-		/// undo of a drop, and a drop is the undo of a create.
-		/// </summary>
-		/// <remarks>
-		/// Asked of the process rather than of this session: the process rolls back every device session before the catalog's,
-		/// so by the time the catalog's undo reaches this session it has already ended the level, and after the outermost one it
-		/// is in no transaction at all.
-		/// </remarks>
-		protected bool InProcessRollback { get { return ServerProcess.InTransaction && ServerProcess.CurrentTransaction.InRollback; } }
-
-		/// <summary>
 		/// Whether a create or drop of a table this session receives now is one the catalog logs, for a rollback of the open
 		/// level to undo.
 		/// </summary>

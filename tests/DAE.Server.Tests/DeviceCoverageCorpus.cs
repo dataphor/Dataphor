@@ -238,8 +238,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// DeviceCaseResults - a table of the corpus library, held on a device - and writes it inside a D4 <c>try ... commit</c>,
 	/// which is a nested transaction level and so reaches the database only when the outermost level commits. Run as one
 	/// statement, which is what the library's own TestPGSQLDevice.d4 and TestMSSQLDevice.d4 do, the whole corpus is one
-	/// transaction: a check that fails on the server takes that transaction with it - on PostgreSQL every server error is a
-	/// transaction failure, and the engine then rolls back every active level - so result rows written before it can go
+	/// transaction: a check that costs it, as a string SQL Server cannot convert to a number does, takes every active level
+	/// with it, so result rows written before it can go
 	/// with it, the table of applicable checks the run is walking can be emptied under it, and a later write that lands
 	/// with no transaction open is discarded without a word
 	/// (bug-a-device-write-with-no-transaction-is-silently-discarded). D4 cannot put each check in a statement of its own

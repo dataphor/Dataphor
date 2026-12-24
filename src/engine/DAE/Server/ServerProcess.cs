@@ -124,14 +124,17 @@ namespace Alphora.Dataphor.DAE.Server
 			});
 
 			if (_transactions != null)
-				errors.Run(() =>
+			{
+				// Rollback all active transactions, whatever the rollback of an inner one threw, unless a failing one has not ended its level
+				int levelCount = _transactions.Count + 1;
+				while (InTransaction && (_transactions.Count < levelCount))
 				{
-					// Rollback all active transactions
-					while (InTransaction)
-						RollbackTransaction();
+					levelCount = _transactions.Count;
+					errors.Run(RollbackTransaction);
+				}
 
-					_transactions.UnprepareDeferredConstraintChecks();
-				});
+				errors.Run(_transactions.UnprepareDeferredConstraintChecks);
+			}
 
 			errors.Run(() =>
 			{

@@ -57,64 +57,190 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
                 case SQLIsolationLevel.Serializable: _isolationLevel = System.Data.IsolationLevel.Serializable; break;
 			}
 			_transaction = _connection.BeginTransaction(_isolationLevel);
+			_statementSavepointState = StatementSavepointState.None;
+		}
+
+		// The savepoint in front of the statement being run, which is what lets a refused statement undo only itself. PostgreSQL aborts
+		// the whole transaction on any failed statement, and every later one then fails with "25P02: current transaction is aborted,
+		// commands ignored until end of transaction block".
+		private const string StatementSavepoint = "DAEStatement";
+
+		private enum StatementSavepointState
+		{
+			/// <summary>There is none, so an error the server reports costs the transaction.</summary>
+			None,
+			/// <summary>It is set, and nothing has failed since.</summary>
+			Set,
+			/// <summary>A statement has failed since it was set, and nothing has been rolled back to it yet.</summary>
+			Aborted
+		}
+
+		private StatementSavepointState _statementSavepointState;
+
+		/// <summary>Runs a statement so that, where <see cref="SQLConnection.UseStatementSavepoints"/> asks for it, the server refusing it undoes only it.</summary>
+		/// <remarks>
+		/// <para>
+		/// The savepoint is moved by text put in front of the statement, so it costs no trip to the server of its own. After a failure it
+		/// is the next statement that rolls back to it: a fetch fails with its reader still open, and nothing can be sent until that is
+		/// closed.
+		/// </para>
+		/// <para>
+		/// The state changes only once the server has answered. A driver that fails before it sends anything - a value it cannot convert
+		/// to the parameter's type - has not run the text in front of the statement either.
+		/// </para>
+		/// <para>
+		/// NOTE: each statement that writes is a subtransaction of its own, and PostgreSQL documents a cost to other sessions once one
+		/// transaction has more than 64 of them. Not measured; if a long transaction on a busy server ever shows it, a device
+		/// setting to leave <see cref="SQLConnection.UseStatementSavepoints"/> off is the place to start.
+		/// </para>
+		/// </remarks>
+		/// <param name="command">The driver's command, ready to run.</param>
+		/// <param name="executes">False for a command the server only describes, along with everything in its text.</param>
+		internal T RunStatement<T>(IDbCommand command, bool executes, Func<T> run)
+		{
+			if (!UseStatementSavepoints || !InTransaction || TransactionFailure)
+				return run();
+
+			string prefix = StatementSavepointPrefix();
+			if (executes && (command.CommandType == CommandType.Text))
+				command.CommandText = prefix + command.CommandText;
+			else
+			{
+				ExecuteDirect(prefix);
+				_statementSavepointState = StatementSavepointState.Set;
+			}
+
+			try
+			{
+				T result = run();
+				_statementSavepointState = StatementSavepointState.Set;
+				return result;
+			}
+			catch (Exception exception)
+			{
+				if (IsServerError(exception))
+					_statementSavepointState = StatementSavepointState.Set;
+				throw;
+			}
+		}
+
+		private string StatementSavepointPrefix()
+		{
+			switch (_statementSavepointState)
+			{
+				case StatementSavepointState.None : return String.Format("savepoint {0};", StatementSavepoint);
+				// Released first because setting a savepoint again under the same name keeps the earlier one too
+				case StatementSavepointState.Set : return String.Format("release savepoint {0};savepoint {0};", StatementSavepoint);
+				default : return String.Format("rollback to savepoint {0};", StatementSavepoint);
+			}
+		}
+
+		private void ExecuteDirect(string statement)
+		{
+			using (IDbCommand command = CreateDbCommand())
+			{
+				command.CommandText = statement;
+				command.ExecuteNonQuery();
+			}
+		}
+
+		/// <summary>Leaves the transaction usable and without a statement savepoint, undoing a failed statement if there was one.</summary>
+		/// <remarks>The state is cleared first, so that a failure in here is one with nothing to recover to.</remarks>
+		private void EndStatementSavepoint(bool release)
+		{
+			StatementSavepointState state = _statementSavepointState;
+			_statementSavepointState = StatementSavepointState.None;
+			string statement = state == StatementSavepointState.Aborted ? String.Format("rollback to savepoint {0};", StatementSavepoint) : String.Empty;
+			if (release && (state != StatementSavepointState.None))
+				statement += String.Format("release savepoint {0};", StatementSavepoint);
+			if (statement != String.Empty)
+				ExecuteDirect(statement);
+		}
+
+		/// <remarks>
+		/// The statement savepoint is released because the new one would be nested in it and nothing would release it after that, so a loop of
+		/// inner transactions would leave the server one savepoint deeper each time round.
+		/// </remarks>
+		protected override void InternalSetSavepoint(string name)
+		{
+			EndStatementSavepoint(true);
+			base.InternalSetSavepoint(name);
+		}
+
+		/// <remarks>Releasing a savepoint releases every later one, and the statement savepoint is always later.</remarks>
+		protected override void InternalReleaseSavepoint(string name)
+		{
+			EndStatementSavepoint(false);
+			base.InternalReleaseSavepoint(name);
+		}
+
+		protected override void InternalRollbackToSavepoint(string name)
+		{
+			_statementSavepointState = StatementSavepointState.None;
+			base.InternalRollbackToSavepoint(name);
+		}
+
+		protected override void InternalCommitTransaction()
+		{
+			EndStatementSavepoint(false);
+			base.InternalCommitTransaction();
+		}
+
+		protected override void InternalRollbackTransaction()
+		{
+			_statementSavepointState = StatementSavepointState.None;
+			base.InternalRollbackTransaction();
+		}
+
+		/// <summary>Whether the server refused the statement, which aborts the transaction, rather than the driver refusing to send it.</summary>
+		/// <remarks>
+		/// A timeout is the server's too: the driver has it cancel the statement and reports its own exception in place of the
+		/// server's (measured on Npgsql 10.0.4). A lost connection is not asked about here, because
+		/// <see cref="SQLConnection.WrapException"/> finds that out first.
+		/// </remarks>
+		private static bool IsServerError(Exception exception)
+		{
+			return (exception is PostgresException) || ((exception is NpgsqlException) && (exception.InnerException is TimeoutException));
 		}
 
 		/// <summary>
-		/// Any error the <em>server</em> reported leaves the transaction unusable, so every one of them is a transaction
-		/// failure here: PostgreSQL puts a transaction into an aborted state after any failed statement, in which every later
-		/// statement fails with <c>25P02: current transaction is aborted, commands ignored until end of transaction block</c>
-		/// until the transaction ends. There is no SQL Server equivalent.
+		/// An error the server reported costs the transaction, unless a statement savepoint is there to roll back to
+		/// (<see cref="RunStatement"/>) and the error is one that retrying the statement could get past.
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Why any <see cref="PostgresException"/> and not a table of SQLSTATE classes, which is the shape
-		/// <c>MSSQLConnection</c> uses to read an error code: PostgreSQL aborts
-		/// the transaction on <em>any</em> error unless a savepoint is in play, and none ever is - the SQL device reflects only
-		/// the outermost transaction level at the database, so nothing emits one
-		/// (bug-a-nested-transaction-is-not-reflected-at-the-database). A table of the transaction-shaped classes (25 invalid
-		/// transaction state, 40 rollback, 08 connection exception) would miss what actually starts the cascade: in the
-		/// device-coverage corpus the first server-side failure is 42883, an undefined operator. Measured 2026-12-08 against
-		/// PostgreSQL 16.2 through <c>LivePGSQLDeviceTest</c>: without this override that one failure was followed by 59
-		/// cascaded case failures, and a commit after such a failure was reported to the application as a success although the
-		/// server had kept nothing; with it the corpus reports the 8 real 42883 cases and nothing else.
-		/// <see cref="SQLConnection.WrapException"/> asks this only when <see cref="SQLConnection.InTransaction"/>, so this
-		/// must not re-check that.
+		/// Any server error rather than a table of SQLSTATE classes, which is the shape <c>MSSQLConnection</c> uses to read an error
+		/// code, because PostgreSQL aborts the transaction on any of them. Class 40, a serialization failure or a deadlock, is the one
+		/// exception to recovery: the server asks for the whole transaction to be run again, and running on from a savepoint would meet
+		/// the same conflict.
 		/// </para>
 		/// <para>
-		/// Why a <see cref="PostgresException"/> rather than every exception: a <see cref="PostgresException"/> is an error the
-		/// server reported. A client-side failure from the driver or from this class - an unknown SQL data type, a cast, a
-		/// socket error - has aborted no server transaction, and a dead connection is already handled one layer up, where
-		/// <see cref="SQLConnection.WrapException"/> raises the flag whenever <see cref="IsConnectionValid"/> is false, before
-		/// it asks this.
+		/// A failure from the driver or from this class - an unknown SQL data type, a cast - has aborted nothing.
 		/// </para>
 		/// <para>
-		/// Why the SQL Server sibling's severity mapping is not mirrored: that class answers a second question from the error
-		/// code, <c>IsUserCorrectableError</c>, and returns a <c>DataphorException</c> of severity <c>User</c> for a constraint
-		/// violation. The equivalent here (<c>SqlState</c> beginning <c>23</c>, plus <c>22001</c>) was written and measured on
-		/// the same date - a duplicate insert did produce a user-severity exception carrying <c>23505: duplicate key value
-		/// violates unique constraint</c> - and nothing can see it: the device wraps any transaction failure, which every
-		/// server error now is, in <c>DeviceException</c> 114112 of severity <c>Environment</c> (DAE/Schema/Device.cs), and
-		/// the engine wraps every statement in an implicit transaction, so the severity an application reads is
-		/// <c>Environment</c> either way. It is not free, either: returning something other than a
-		/// <see cref="ConnectionException"/> costs the catalog store the rendered statement in
-		/// <c>SQLStoreConnection.ExecuteWriteStatement</c>. The one configuration where the mapping would show is a device
-		/// defined with <c>UseTransactions = "False"</c>, where no transaction is ever begun - which is where a later ticket
-		/// wanting user severity on this device starts.
-		/// </para>
-		/// <para>
-		/// This replaces an <c>InternalWrapException</c> override that wrapped the driver's exception in a bare
-		/// <see cref="Exception"/> carrying only its message, so that it would cross a remoting boundary - which threw away
-		/// <c>PostgresException.SqlState</c>, the only thing that says what kind of failure it was. The base class's wrapping
-		/// keeps the driver's exception as the inner exception of the <see cref="ConnectionException"/>, which is where an
-		/// application now finds the SQLSTATE.
+		/// The driver's exception stays the inner exception of the <see cref="ConnectionException"/> the base class wraps it in, and that
+		/// is where an application finds the SQLSTATE.
 		/// </para>
 		/// </remarks>
 		protected override bool IsTransactionFailure(Exception exception)
 		{
-			// NOTE: accepted tradeoff - no user-severity mapping for a constraint violation here, where the SQL Server sibling
-			// has one. Written and measured 2026-12-08 and nothing could see it, for the reason the third paragraph above gives;
-			// revisit if a device is defined with UseTransactions = "False", the one configuration where it would show.
-			return exception is PostgresException;
+			// NOTE: a constraint violation (SQLSTATE class 23, and 22001) has no user-severity mapping here, where the SQL Server sibling has
+			// one. feat-pgsql-constraint-violations-are-user-errors owns adding it. The mapping was written and measured 2026-12-08, and its
+			// cost is that an error other than a ConnectionException loses the rendered statement that the catalog store reports
+			// (SQLStoreConnection.ExecuteWriteStatement).
+			if (!IsServerError(exception))
+				return false;
+
+			PostgresException serverException = exception as PostgresException;
+			bool mustRetryTransaction = (serverException != null) && serverException.SqlState.StartsWith("40", StringComparison.Ordinal);
+			if ((_statementSavepointState == StatementSavepointState.None) || mustRetryTransaction)
+			{
+				_statementSavepointState = StatementSavepointState.None;
+				return true;
+			}
+
+			_statementSavepointState = StatementSavepointState.Aborted;
+			return false;
 		}
 	}
 }

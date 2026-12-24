@@ -6,7 +6,9 @@
 	
 	Defines the expected behavior for a simple storage device that uses a SQL DBMS as it's backend.
 	The store is capable of storing integers, strings, booleans, and long text and binary data.
-	The store also manages logging and rollback of nested transactions to make up for the lack of savepoint support in the target DBMS.
+	The store also manages logging and rollback of nested transactions. That is a choice rather than a limit of the target DBMS, all of which
+	have savepoints (see SQLConnection.SetSavepoint): the log holds plain writes made on the store's own connection, it is the same code on
+	every one of them, and the server's catalog depends on it.
 */
 
 // NOTE: no #if tests this name. The timing blocks below read SQLSTORETIMING, whose define lines live in

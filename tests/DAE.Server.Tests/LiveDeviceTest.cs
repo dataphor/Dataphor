@@ -78,8 +78,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-12 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the
-		/// start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 899 pass and 63 fail (5 Type,
+		/// Measured 2026-12-12 and again, case for case the same, on 2026-12-24, against SQL Server 2016 LocalDB
+		/// (MSSQLLocalDB), on a database this fixture empties at the start of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 899 pass and 63 fail (5 Type,
 		/// 58 Operator)</b>, in 1 minute 39 seconds, and afterwards the database holds only the corpus library's own five
 		/// tables and not one of the test tables the checks create. The 752 operator cases are coverage nothing had before
 		/// December 2026: the corpus's applicability query joined on the engine's generated operator name, which carries an
@@ -114,11 +114,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// So what is left is almost all ruling. <b>Sixty-two of the 63 wait on a ruling, not on code.</b> Fifty-two are
-		/// tickets/blocked/device-corpus-expectations-the-engine-contradicts, in three arms: twenty-eight where the device
+		/// device-corpus-expectations-the-engine-contradicts', in three arms: twenty-eight where the device
 		/// and the engine agree and the recorded expectation disagrees with both, twelve whose own text cannot compile or
 		/// names a table or an operator that is not there, and twelve whose cleanup a doomed transaction destroys - the arm
 		/// that ticket gained on 2026-12-12, when bug-a-doomed-sql-server-transaction-goes-unnoticed fixed the device half of
-		/// it and left the corpus half. Ten are tickets/blocked/device-pushdown-comparison-and-order-semantics, where what a
+		/// it and left the corpus half. Ten are device-pushdown-comparison-and-order-semantics', where what a
 		/// comparison or an ordering pushed into a database ought to answer is itself the open question. <b>The one that is
 		/// work rather than ruling</b> is feat-let-a-sql-device-key-a-binary-column, a keyless table of Binary whose inferred
 		/// key has no columns because this device compares no Binary column.
@@ -177,17 +177,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			(
 				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert - 893, 894, 915, 916, 936,
 				// 937, 953, 954, 959, 960, 978 and 979 - and the one family here that is nobody's defect. SQL Server throws the
-				// whole transaction away when the conversion fails, so the table the check created in that transaction is gone,
-				// and the check's own finally-drop then cannot drop it: CheckDeviceItemFromTable runs a whole check and the drop
-				// of its finally in one statement, and so in one transaction. No device and no engine can make these pass against
-				// a server that dooms transactions - what would have to change is the shape of the check, which is why this family
-				// is now the third arm of the corpus ruling (appended there 2026-12-12).
-				// bug-a-doomed-sql-server-transaction-goes-unnoticed owned this family until that ticket landed, and the fix is
-				// visible here rather than absent: these twelve used to report the drop's SQL failure alone and now report the
-				// device's transaction failure over it, which is the engine being told the transaction is gone - the defect was
-				// that nobody was told. The pattern is still the innermost message, which is the one the roll-up prints first.
+				// whole transaction away when the conversion fails, and CheckDeviceItemFromTable runs a whole check in one statement
+				// and so in one transaction, the create of its table and the drop included. The first use of the connection after the
+				// loss reports it. No savepoint helps: SQL Server refuses to go back to one in a transaction it has doomed. What
+				// would have to change is the shape of the check, which is the third arm of the corpus ruling. The pattern is the
+				// innermost message, which the roll-up prints first; the device's transaction failure stands over it.
 				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"Cannot drop the table '[^']*TestTable', because it does not exist", RegexOptions.CultureInvariant)
+				new Regex(@"The server has discarded this transaction", RegexOptions.CultureInvariant)
 			),
 			(
 				// 14 cases, and the first of the eight families of device-corpus-expectations-the-engine-contradicts'
@@ -1763,8 +1759,8 @@ end;
 		/// The first assertion is that the refused query reports the server's error rather than the opaque one: 125 of the
 		/// corpus's recorded failures were the poisoned statement's "Unable to open cursor." or "Object reference not set to an
 		/// instance of an object.", so an error naming no cause is the defect's other face and not merely unhelpful text. The
-		/// sibling is <see cref="LivePGSQLDeviceTest.ARefusedQueryLeavesTheSessionUsable"/>, which passes with or without the
-		/// fix: the change is in the shared SQLDevice, so the PostgreSQL device has to be held to it rather than assumed safe.
+		/// sibling is <see cref="LivePGSQLDeviceTest.ARefusedQueryLeavesTheSessionUsable"/>, the same three
+		/// statements over the PostgreSQL device, which shares the code that was wrong.
 		/// </para>
 		/// <para>
 		/// This is a live case rather than a coverage script because no script the coverage runner finds may need a database
@@ -1925,8 +1921,8 @@ end;
 		/// back) rather than the server's own conversion error; and the row the statement wrote is not in the table while the row
 		/// that was there before it still is. Measured 2026-12-12 against SQL Server 2016 LocalDB, the statement reports
 		/// <em>Transaction failure on device ""TestFramework.Coverage.Base.TestDevice"". All active transactions have been rolled
-		/// back.</em> over <em>Exceptions occurred while executing SQL command.</em> over error 127125, which is the commit arm
-		/// saying the server discarded the transaction before the commit reached it.
+		/// back.</em> over <em>Exceptions occurred while executing SQL command.</em> over error 127125, which is the commit
+		/// finding that the server had already discarded the transaction.
 		/// </para>
 		/// <para>
 		/// A live case rather than a coverage script because no script the coverage runner finds may need a database server, and
@@ -1963,6 +1959,34 @@ end;
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, DoomedTransactionTableShortName));
 			}
+		}
+
+		[Test]
+		public void AnInnerRollbackUndoesADirectWriteAndKeepsTheOuterRow()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("roll back an inner transaction on a SQL Server device"));
+
+			NestedDeviceLevelCases.AnInnerRollbackUndoesADirectWriteAndKeepsTheOuterRow(_instance, DeviceLibraryName, DeviceUnderTestName);
+		}
+
+		[Test]
+		public void AnOuterCursorReadsOnAfterAnInnerTransactionEnds()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("end a transaction inside one that is reading a SQL Server table"));
+
+			NestedDeviceLevelCases.AnOuterCursorReadsOnAfterAnInnerTransactionEnds(_instance, DeviceLibraryName, DeviceUnderTestName);
+		}
+
+		[TestCase(true)]
+		[TestCase(false)]
+		public void ARolledBackDropIsGivenBackWithItsRows(bool insideAnother)
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("roll back a dropped table on a SQL Server device"));
+
+			NestedDeviceLevelCases.ARolledBackDropIsGivenBackWithItsRows(_instance, DeviceLibraryName, DeviceUnderTestName, insideAnother);
 		}
 
 		/// <summary>The table the DateTime-subtraction case below writes, on the device under test.</summary>

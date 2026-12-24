@@ -20,19 +20,31 @@ namespace Alphora.Dataphor.DAE.Connection
 		
 		protected override void Dispose(bool disposing)
 		{
-			if (_cursor != null)
+			try
 			{
-                try
-                {
-                    _cursor.Dispose();
-                }
-                finally
-                {
-					_cursor = null;
-					_record = null;
-                }
+				if (_cursor != null)
+				{
+					try
+					{
+						_cursor.Dispose();
+					}
+					catch (Exception exception)
+					{
+						// Closing a reader reads what the server still had to send, so an error in a row nobody fetched arrives
+						// here, and the connection has to hear of it: it may have cost the transaction.
+						_command.Connection.WrapException(exception, "close", true);
+					}
+					finally
+					{
+						_cursor = null;
+						_record = null;
+					}
+				}
 			}
-			base.Dispose(disposing);
+			finally
+			{
+				base.Dispose(disposing);
+			}
 		}
 		
 		protected IDataReader _cursor;

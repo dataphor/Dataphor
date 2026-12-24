@@ -11,6 +11,8 @@ using System.Text.RegularExpressions;
 
 using NUnit.Framework;
 
+using Alphora.Dataphor.DAE.Connection;
+using Alphora.Dataphor.DAE.Connection.PGSQL;
 using Alphora.Dataphor.DAE.Runtime.Data;
 
 namespace Alphora.Dataphor.DAE.Server.Tests
@@ -271,76 +273,36 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-11 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 770 pass and 166
-		/// fail (3 Type, 163 Operator)</b>. Three measurements came before it, all on the same cluster. The first, on
-		/// 2026-12-10, was the first of the whole corpus and had 763 passing and 173 failing;
-		/// bug-pgsql-device-renders-dates-and-amounts-as-wrong-text corrected five rendering maps and four checks - 120,
-		/// 709, 990 and 991 - flipped to passing, leaving 767 and 169. Then
-		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast all six of the maps over a D4 Guid, and 227
-		/// (System.Guid.ReadValue) and 993 (System.ToString(Guid)) flipped as well, leaving 769 and 167. Then
-		/// bug-pgsql-device-operator-coverage-failures made System.CompareText fold case, and 101 flipped, which is the
-		/// run above. Until debt-the-device-corpus-loses-the-results-before-its-first-failure the applicability query
-		/// matched no operator case at all, so what this fixture reported was 210 type cases and nothing whatever about
-		/// how the device translates an operator; the 726 operator cases are new coverage, and most of the failures below
-		/// are theirs.
+		/// Measured 2026-12-24 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
+		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 872 pass and 64
+		/// fail (3 Type, 61 Operator)</b>, 41 of them with a pattern here and 23 without.
 		/// </para>
 		/// <para>
-		/// The failures are not one per defect, and no family below is a verdict on this device's translation any longer.
-		/// <b>104 of the 163 operator failures record the loss of the transaction</b> - each is a case
-		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
-		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
-		/// and the corpus's own enclosing commit raises: "No transaction in progress for this process." until
-		/// bug-a-lost-transaction-is-reported-as-no-transaction, the device's transaction failure over the server's own
-		/// error since. So the case's real outcome is unknown, and the cause is the
-		/// engine's transaction handling rather than the device:
-		/// bug-a-nested-transaction-is-not-reflected-at-the-database proposes reflecting a nested D4 transaction at the
-		/// database as a savepoint, which would let these 104 report what they actually found.
+		/// It was 167 until bug-a-nested-transaction-is-not-reflected-at-the-database, and 104 of the 164 operator failures
+		/// among them said nothing about their check. Each was a case whose BeforeScript calls the corpus's own NegativeTest
+		/// helper, meaning "the server must refuse this statement". The server refused it, the whole transaction went with it,
+		/// and the corpus's own enclosing commit then failed. A refused statement costs only itself now, so those checks report
+		/// what they found: 103 of the 104 pass, and no check that passed before fails. The one left is 893,
+		/// System.ToByte(System.String), whose text had never run to its end before: its drop statement drops a table the
+		/// check has already dropped.
 		/// </para>
 		/// <para>
-		/// <b>That leaves 59 operator failures - 163 less those 104 - and they are the first operator coverage this device
-		/// has ever had.</b> The subtraction is written out because the figure has been recorded as 58, as 60 and as 62
-		/// before now, each of them this arithmetic with a different set of families taken out first: 59 is the whole
-		/// remainder and is the figure to carry. <b>None of the 59 is a verdict on this device's translation.</b>
-		/// bug-pgsql-device-operator-coverage-failures triaged all 66 of the original remainder case by case, each
-		/// against what the engine answers for the expression rather than against the recorded expectation, and found
-		/// <b>one wrong translation</b> - System.CompareText, which it corrected - against <b>34 on the corpus's own
-		/// side</b> (12 whose text cannot compile or names something that is not there, 22 whose recorded expectation
-		/// contradicts the engine, and device-corpus-expectations-the-engine-contradicts owns the ruling on all 34) and
-		/// <b>22 that are the blocked question of whether a device owes the engine's answer</b>
-		/// (device-pushdown-comparison-and-order-semantics: 19 where a value outside a D4 type's range reaches
-		/// PostgreSQL, which has no such range, and 3 where a comparison or an order is answered by the database's
-		/// collation). The remaining 3 of the 59 - 146, 148 and 717 - were device defects whose expectations are on the
-		/// corpus's own side as well, so the two tickets that corrected the device left the checks failing. That triage
-		/// and this fixture's families are not the same partition and do not add to the same totals: a family here is one
-		/// the run asserts a pattern for, which is a smaller set - 144 of the 166 failures, the 22 without a pattern
-		/// reaching the reader through the roll-up instead.
+		/// <b>None of the 61 operator failures is a verdict on this device's translation.</b> Each was compared with what the
+		/// engine answers for the expression rather than with the recorded expectation. <b>36 are on the corpus's own side</b>:
+		/// 13 whose text cannot compile or names something that is not there, 893 among them, and 23 whose recorded
+		/// expectation contradicts the engine. device-corpus-expectations-the-engine-contradicts owns the ruling on all 36.
+		/// <b>22 are the question of whether a device owes the engine's answer</b>, which
+		/// device-pushdown-comparison-and-order-semantics owns: 19 where a value outside a D4 type's range reaches PostgreSQL,
+		/// which has no such range, and 3 where a comparison or an order is answered by the database's collation. The
+		/// remaining 3 - 146, 148 and 717 - were device defects whose expectations are on the corpus's own side as well, so
+		/// the tickets that corrected the device left the checks failing. That triage and this fixture's families are not the
+		/// same partition and do not add to the same totals: a family here is one the run asserts a pattern for, and a failure
+		/// without one reaches the reader through the roll-up instead.
 		/// </para>
 		/// <para>
-		/// Re-measured 2026-12-12 against PostgreSQL 16.2, after bug-mssql-device-renders-values-as-text-the-engine-does-not
-		/// corrected the shared SQLDevice.SQLBooleanToString class that both SQL devices register for
-		/// System.ToString(System.Boolean): <b>166 failures, 144 of them with a pattern here and 22 without</b>. One check
-		/// changed side - 988, which passed against the capitalised "True" the class used to render, that being what the
-		/// corpus records, and fails against the lower-case keyword the engine answers. The run before it recorded 166 as
-		/// well, with 143 patterned and 23 not, so by these two measurements one other case moved the other way in between;
-		/// that ticket changed nothing else this device reaches and did not chase it. Which is the standing reason the
-		/// numbers here are not asserted - see the last paragraph.
-		/// </para>
-		/// <para>
-		/// Re-measured 2026-12-13 against PostgreSQL 16.2, after bug-sql-devices-render-a-decimal-with-trailing-zeros
-		/// corrected the ToString(Decimal) map to the engine's own rendering: <b>769 pass and 167 fail (3 Type, 164
-		/// Operator), 145 of them with a pattern here and 22 without</b>. One check changed side - 992, which passed
-		/// against the eight decimal places a decimal(28, 8) column stores, that being what the corpus records, and
-		/// fails against the trimmed text the engine answers. It joins the 22 of the triage above whose recorded
-		/// expectation contradicts the engine, making those 23, the corpus's own side 35 and the remainder 60; the
-		/// 104-case transaction family is unchanged. That ticket measured this same 167 and left AGENTS.md and the
-		/// user's guide saying 166, which the review of
-		/// bug-a-device-text-position-outside-the-value-answers-wrongly corrected along with this paragraph.
-		/// </para>
-		/// <para>
-		/// Eighteen of the checks that fail on the corpus's own side have a pattern below - fourteen of the 34, the
-		/// three whose device defect has been fixed and whose expectation is the corpus's as well, and 988, which joined
-		/// them when the shared Boolean rendering was corrected - every one of them
+		/// Nineteen of the checks that fail on the corpus's own side have a pattern below - fourteen of the first triage, the
+		/// three whose device defect has been fixed and whose expectation is the corpus's as well, and 988 and 992, which
+		/// joined them when the shared Boolean and Decimal renderings were corrected - every one of them
 		/// pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a
 		/// device ticket. Each was measured on 2026-12-11 with the device returning exactly what the engine returns for
 		/// the same value, or with the check's own text failing to compile. Ten expect a refusal that neither the engine
@@ -352,7 +314,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// gives "($1.00)"; 717, which expects NameFromGuid to give the underscored form of the Guid alone where the
 		/// engine's own Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes; 988, which expects
 		/// ToString(Boolean) to render "True" and "False" where the engine's own BooleanToStringNode answers the
-		/// lower-case D4 keywords; and 366 and 371, whose
+		/// lower-case D4 keywords; 992, which expects ToString(Decimal) to keep the eight decimal places its column stores
+		/// where the engine drops the zeros; and 366 and 371, whose
 		/// own insert statements call System.GroupName(String), an operator the engine does not have. Two device defects
 		/// were in this group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five
 		/// maps that rendered a date, a timestamp or an amount as text the engine does not render, and
@@ -379,7 +342,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// Two cases an earlier measurement expected back did not come back: 706 and 707, "Next() returned an unexpected
-		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the blocked ticket that owns
+		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the ticket that owns
 		/// whether a comparison or an order pushed into a database server is promised to give the engine's answer. They
 		/// pass on this cluster. They were measured against PostgreSQL 18.7 in a container, which is also where the UserID
 		/// family below was first seen, so read the ordering family as server- or collation-dependent in the same way
@@ -405,15 +368,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
 			),
 			(
-				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same blocked ticket.
+				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same ticket.
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
-			),
-			(
-				// 104 operator cases, every one of them a NegativeTest whose refusal the engine then could not report. The
-				// locator is the corpus's own enclosing commit: a check that merely mentions a lost transaction is not one.
-				"bug-a-nested-transaction-is-not-reflected-at-the-database",
-				new Regex(@"Transaction failure on device [^\r\n]*\(doc:Coverage\.Devices:Logic@", RegexOptions.CultureInvariant)
 			),
 			(
 				// 19 operator cases - 231, 462, 587 and the sixteen ToByte checks 866-869, 875-878, 888-891 and 895-898 -
@@ -1494,39 +1451,97 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			"SQLDevice.SQLExecute('" + DeviceLibraryName + "." + DeviceUnderTestName + "', 'select no_such_function()');";
 
 		/// <summary>
-		/// A statement a PostgreSQL server rejects inside a transaction leaves that transaction gone, and the engine now says
-		/// so: the error an application catches carries <c>DeviceException</c> 114112 (transaction failure, every active
-		/// transaction rolled back), the process is no longer in a transaction, and the row written before the failure is not
-		/// in the table.
+		/// A statement a PostgreSQL server rejects inside a transaction undoes only itself: the application is given the server's own
+		/// error, its process is still in the transaction, and what the transaction had written before is there once it commits.
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// The reproduction of bug-pgsql-connection-discards-the-error-code. PostgreSQL puts a transaction into an aborted
-		/// state after <em>any</em> failed statement; the connection class reported nothing, so the engine still believed it
-		/// had a transaction and issued COMMIT on a doomed one. PostgreSQL turns that commit into a rollback and answers
-		/// without an error - so the application was told its transaction had committed and the server had kept nothing
-		/// (measured on the shipped code 2026-12-08: the commit reported success, the table held no rows). That is what the
-		/// last assertion here is for. This case commits nothing itself - after the fix there is no transaction left to
-		/// commit, and <see cref="IServerProcess.CommitTransaction"/> would raise the same transaction failure again - so it
-		/// states the loss as the fact it is: the row is not in the table.
-		/// </para>
-		/// <para>
-		/// This live fixture is the lowest layer that shows it: it takes a real PostgreSQL server to abort a transaction, and
-		/// the corpus case beside it is a roll-up reported as a warning rather than an assertion. The 42883 check is as deep
-		/// as the chain is read, deliberately - the test project cannot reference Npgsql, which arrives with the library, so
-		/// the driver's own exception cannot be named by type here. It is not what distinguishes the fix: the flattening it
-		/// replaced copied the driver's message, SQLSTATE and all, into a bare Exception, so the code was in the chain's text
-		/// before as well (measured 2026-12-08). What this check guards is that the server's own code still reaches an
-		/// application through the longer chain the fix introduces, which is the part a wrapper could quietly drop. The
-		/// transaction-failure code above is the assertion that fails without the fix.
-		/// </para>
+		/// PostgreSQL aborts the whole transaction on any failed statement, and answers a commit of an aborted transaction by rolling
+		/// it back without an error. The savepoint the connection sets before each statement is what stands between that and the
+		/// application (PostgreSQLConnection.RunStatement). The test project cannot name the driver's exception, which arrives with
+		/// the library, so the SQLSTATE is looked for in the text.
 		/// </remarks>
 		[Test]
-		public void ADeviceErrorInsideATransactionRollsItBack()
+		public void ADeviceErrorInsideATransactionLeavesItUsable()
 		{
 			if (!TestEnvironment.PGSQLConfigured)
 				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("fail a statement inside a transaction on a PostgreSQL device"));
 
+			WithTheTransactionFailureTable
+			(
+				() =>
+				{
+					NestedDeviceLevelCases.OnAProcess
+					(
+						_instance,
+						process =>
+						{
+							process.BeginTransaction(IsolationLevel.CursorStability);
+							process.ExecuteScript(InsertIntoTheTransactionFailureTable(1));
+
+							Exception failure = Assert.Catch(() => process.ExecuteScript(RejectedStatement));
+							string chain = FrontendFixture.FlattenMessages(failure);
+							Assert.That(chain, Does.Contain("42883"), "the server's SQLSTATE did not survive into the exception the engine raised.");
+							Assert.That
+							(
+								InProcessTestFixture.FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
+								Is.Null,
+								String.Format("the device reported the transaction as lost. It raised:\r\n{0}", chain)
+							);
+							Assert.That(process.InTransaction, Is.True, "the engine ended the application's transaction over a statement that undid only itself.");
+
+							process.CommitTransaction();
+						}
+					);
+					Assert.That(TransactionFailureRowCount(), Is.EqualTo(1), "the row written before the failed statement is not in the table.");
+				}
+			);
+		}
+
+		/// <summary>A program that handles a device error keeps what it did before and after it, however it ends its transaction.</summary>
+		/// <remarks>
+		/// The first form used to fail with <em>No transaction in progress</em>, and the second used to report success with only the
+		/// second row stored. The third is the loss inside an inner transaction, whose rollback used to undo the outer one's row too.
+		/// </remarks>
+		[TestCase("try {0} try {2} except end; {1} commit;", 2, TestName = "AProgramThatHandlesADeviceErrorKeepsItsWork_TryCommit")]
+		[TestCase("begin {0} try Execute('{3}'); except end; {1} end;", 2, TestName = "AProgramThatHandlesADeviceErrorKeepsItsWork_OneStatement")]
+		[TestCase("begin {0} BeginTransaction(); try {1} {2} CommitTransaction(); except RollbackTransaction(); end; end;", 1, TestName = "AProgramThatHandlesADeviceErrorKeepsItsWork_InnerRollback")]
+		public void AProgramThatHandlesADeviceErrorKeepsItsWork(string program, int expectedRows)
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("handle a device error inside a transaction on a PostgreSQL device"));
+
+			WithTheTransactionFailureTable
+			(
+				() =>
+				{
+					_instance.ExecuteScript
+					(
+						String.Format
+						(
+							program,
+							InsertIntoTheTransactionFailureTable(1),
+							InsertIntoTheTransactionFailureTable(2),
+							RejectedStatement,
+							RejectedStatement.Replace("'", "''")
+						)
+					);
+					Assert.That(TransactionFailureRowCount(), Is.EqualTo(expectedRows));
+				}
+			);
+		}
+
+		private static string InsertIntoTheTransactionFailureTable(int iD)
+		{
+			return String.Format("insert table {{ row {{ {1} ID }} }} into {0};", TransactionFailureTableName, iD);
+		}
+
+		private object TransactionFailureRowCount()
+		{
+			return _instance.Evaluate(String.Format("Count({0})", TransactionFailureTableName));
+		}
+
+		private void WithTheTransactionFailureTable(Action body)
+		{
 			_instance.ExecuteScript
 			(
 				String.Format
@@ -1538,49 +1553,107 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 			try
 			{
-				IServerSession session = _instance.Connect();
-				try
-				{
-					IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-					try
-					{
-						process.BeginTransaction(IsolationLevel.CursorStability);
-						process.ExecuteScript(String.Format("insert table {{ row {{ 1 ID }} }} into {0};", TransactionFailureTableName));
-
-						Exception failure = Assert.Catch(() => process.ExecuteScript(RejectedStatement));
-						string chain = FrontendFixture.FlattenMessages(failure);
-
-						Assert.That
-						(
-							InProcessTestFixture.FindError(failure, (int)Device.DeviceException.Codes.TransactionFailure),
-							Is.Not.Null,
-							String.Format("the device did not report the transaction as failed. It raised:\r\n{0}", chain)
-						);
-						Assert.That(chain, Does.Contain("42883"), "the server's SQLSTATE did not survive into the exception the engine raised.");
-						Assert.That(process.InTransaction, Is.False, "the process is still in a transaction the server has already thrown away.");
-					}
-					finally
-					{
-						if (process.InTransaction)
-							process.RollbackTransaction();
-						session.StopProcess(process);
-					}
-				}
-				finally
-				{
-					_instance.Server.Disconnect(session);
-				}
-
-				Assert.That
-				(
-					_instance.Evaluate(String.Format("Count({0})", TransactionFailureTableName)),
-					Is.EqualTo(0),
-					"the row written before the failed statement is in the table, so the transaction was not rolled back after all."
-				);
+				body();
 			}
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table TransactionFailureTest;\r\n", DeviceLibraryName));
+			}
+		}
+
+		[Test]
+		public void AnInnerRollbackUndoesADirectWriteAndKeepsTheOuterRow()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("roll back an inner transaction on a PostgreSQL device"));
+
+			NestedDeviceLevelCases.AnInnerRollbackUndoesADirectWriteAndKeepsTheOuterRow(_instance, DeviceLibraryName, DeviceUnderTestName);
+		}
+
+		[Test]
+		public void AnOuterCursorReadsOnAfterAnInnerTransactionEnds()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("end a transaction inside one that is reading a PostgreSQL table"));
+
+			NestedDeviceLevelCases.AnOuterCursorReadsOnAfterAnInnerTransactionEnds(_instance, DeviceLibraryName, DeviceUnderTestName);
+		}
+
+		[TestCase(true)]
+		[TestCase(false)]
+		public void ARolledBackDropIsGivenBackWithItsRows(bool insideAnother)
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("roll back a dropped table on a PostgreSQL device"));
+
+			NestedDeviceLevelCases.ARolledBackDropIsGivenBackWithItsRows(_instance, DeviceLibraryName, DeviceUnderTestName, insideAnother);
+		}
+
+		/// <summary>
+		/// A table the database has already committed is dropped again when a later participant's part of the same commit fails. The
+		/// catalog's undo is skipped where the database undid the level itself, and this is the case where it did not.
+		/// </summary>
+		[Test]
+		public void ACreateTheDatabaseCommittedIsUndoneWhenTheRestOfTheCommitFails()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("fail a commit part-way over a PostgreSQL device"));
+
+			const string tableName = "partialcommittest";
+			Schema.LoadedLibrary system = _instance.Server.Catalog.LoadedLibraries[Engine.SystemLibraryName];
+			Schema.RegisteredAssembly assembly = new Schema.RegisteredAssembly(typeof(PartialCommitTest.FailingCommitDevice).Assembly, system);
+			_instance.Server.Catalog.ClassLoader.Classes.Add
+			(
+				new Schema.RegisteredClass
+				(
+					PartialCommitTest.FailingCommitDevice.ClassName,
+					system,
+					assembly,
+					typeof(PartialCommitTest.FailingCommitDevice).AssemblyQualifiedName
+				)
+			);
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"create device FailingCommitDevice class \"{0}\"; create table FailingCommitTable in FailingCommitDevice {{ ID : Integer, key {{ ID }} }};",
+					PartialCommitTest.FailingCommitDevice.ClassName
+				)
+			);
+
+			NestedDeviceLevelCases.OnAProcess
+			(
+				_instance,
+				process =>
+				{
+					// A rollback the database does undo comes first, so that the case after it cannot be right only for want of one
+					process.BeginTransaction(IsolationLevel.CursorStability);
+					process.ExecuteScript(AStatementOnTheDevice);
+					process.RollbackTransaction();
+
+					process.BeginTransaction(IsolationLevel.CursorStability);
+					// The PostgreSQL device first: a commit asks the devices in the order the process connected them
+					process.ExecuteScript(String.Format("SetLibrary('{0}'); create table {1} in {2} {{ ID : Integer, key {{ ID }} }};", DeviceLibraryName, tableName, DeviceUnderTestName));
+					process.ExecuteScript("insert row { 1 ID } into FailingCommitTable;");
+					((PartialCommitTest.FailingCommitDevice)_instance.Server.Catalog.Objects["FailingCommitDevice"]).FailNextCommit = true;
+
+					Assert.That(FrontendFixture.FlattenMessages(Assert.Catch(() => process.CommitTransaction())), Does.Contain(PartialCommitTest.FailingCommitDeviceSession.FailureMessage));
+					Assert.That(TablesOnTheServer(tableName), Is.EqualTo(1), "the database had not committed the table, so the commit did not fail part-way.");
+					process.RollbackTransaction();
+				}
+			);
+			Assert.That(TablesOnTheServer(tableName), Is.EqualTo(0), "the table is still in the database although the catalog no longer holds it.");
+		}
+
+		private static readonly string AStatementOnTheDevice = String.Format("SQLDevice.SQLExecute('{0}.{1}', 'select 1');", DeviceLibraryName, DeviceUnderTestName);
+
+		private static long TablesOnTheServer(string nativeTableName)
+		{
+			using (PostgreSQLConnection connection = new PostgreSQLConnection(TestEnvironment.PGSQLConnectionStringFor(DatabaseName)))
+			using (SQLCommand command = connection.CreateCommand(false))
+			{
+				command.Statement = String.Format("select count(*) from pg_tables where tablename = '{0}'", nativeTableName);
+				return Convert.ToInt64(command.Evaluate());
 			}
 		}
 
@@ -2693,26 +2766,14 @@ end;
 			String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, RefusedQueryTableShortName);
 
 		/// <summary>
-		/// A query the server refuses leaves the session able to run the statements after it. The sibling of
-		/// <see cref="LiveDeviceTest.ARefusedQueryDoesNotBreakTheNextStatement"/>, and it passes with or without the fix that
-		/// case is the reproduction of: the change is in the shared SQLDevice, so this device has to be held to the same
-		/// behaviour rather than assumed safe.
+		/// A query the server refuses leaves the transaction it ran in able to run the statements after it. The sibling of
+		/// <see cref="LiveDeviceTest.ARefusedQueryDoesNotBreakTheNextStatement"/>, over a server that aborts the transaction
+		/// where SQL Server keeps it.
 		/// </summary>
 		/// <remarks>
-		/// <para>
-		/// The shape differs from the sibling's in one way it has to, and the difference is this server's: PostgreSQL throws
-		/// the whole transaction away on any failed statement, so the engine rolls back with it (see
-		/// <see cref="ADeviceErrorInsideATransactionRollsItBack"/>) and the statement after a refused query necessarily runs
-		/// outside the transaction the refused one ran in. On SQL Server the transaction survives and the statement after it
-		/// runs inside the same one, which is where the device session reuses the connection the failed cursor was bound to -
-		/// the state the defect lived in. What is asserted here is what both devices owe: that the refused query reports the
-		/// server's own error, and that the session and its connection pool still work afterwards.
-		/// </para>
-		/// <para>
-		/// This device also never left a table behind, which is why the sibling's own assertion about the database holding one
-		/// has no counterpart here: the create is rolled back with the transaction the refusal destroyed, so by the time the
-		/// drop runs there is nothing on the server to drop - and the drop therefore runs against the catalog alone.
-		/// </para>
+		/// The failure is in a fetch, so the server's error arrives while the statement's reader is still open: the savepoint
+		/// taken before the statement can be gone back to only once that reader is closed, which the next statement on the
+		/// connection does. All three statements run in one transaction, because outside one each opens a connection of its own.
 		/// </remarks>
 		[Test]
 		public void ARefusedQueryLeavesTheSessionUsable()
@@ -2739,31 +2800,32 @@ end;
 								Does.Contain("division by zero"),
 								"the refused query did not report the server's own error. It raised: " + refused
 							);
+
+							Exception poisoned = null;
+							try
+							{
+								process.ExecuteScript(BlamelessRead);
+								process.ExecuteScript(RefusedQueryTableDrop);
+								process.CommitTransaction();
+							}
+							catch (Exception exception)
+							{
+								poisoned = exception;
+							}
+							Assert.That
+							(
+								poisoned,
+								Is.Null,
+								poisoned == null
+									? String.Empty
+									: "a statement after the refused query failed, carrying: " + FrontendFixture.FlattenMessages(poisoned)
+							);
 						}
 						finally
 						{
 							if (process.InTransaction)
 								process.RollbackTransaction();
 						}
-
-						Exception poisoned = null;
-						try
-						{
-							process.ExecuteScript(BlamelessRead);
-							process.ExecuteScript(RefusedQueryTableDrop);
-						}
-						catch (Exception exception)
-						{
-							poisoned = exception;
-						}
-						Assert.That
-						(
-							poisoned,
-							Is.Null,
-							poisoned == null
-								? String.Empty
-								: "a statement after the refused query failed, carrying: " + FrontendFixture.FlattenMessages(poisoned)
-						);
 					}
 					finally
 					{

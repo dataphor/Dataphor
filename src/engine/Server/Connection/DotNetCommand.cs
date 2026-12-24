@@ -160,13 +160,25 @@ namespace Alphora.Dataphor.DAE.Connection
 
 		#endregion
 
+		/// <summary>Runs the prepared command. For a descendant that has something to do in the same trip to the server.</summary>
+		protected virtual void ExecuteDbCommand()
+		{
+			_command.ExecuteNonQuery();
+		}
+
+		/// <summary>Opens a reader over the prepared command. For a descendant that has something to do in the same trip to the server.</summary>
+		protected virtual IDataReader OpenDbCommand(CommandBehavior behavior)
+		{
+			return _command.ExecuteReader(behavior);
+		}
+
 		protected override void InternalExecute()
 		{
 			PrepareCommand(true, SQLIsolationLevel.Serializable);
 			try
 			{
 				SetParameters();
-				_command.ExecuteNonQuery();
+				ExecuteDbCommand();
 				GetParameters();
 			}
 			finally
@@ -192,7 +204,7 @@ namespace Alphora.Dataphor.DAE.Connection
 		{
 			PrepareCommand(false, isolationLevel);
 			SetParameters();
-			IDataReader cursor = _command.ExecuteReader(SQLCommandBehaviorToCommandBehavior(CommandBehavior));
+			IDataReader cursor = OpenDbCommand(SQLCommandBehaviorToCommandBehavior(CommandBehavior));
 			GetParameters();
 			return new DotNetCursor(this, cursor);
 		}

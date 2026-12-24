@@ -7,6 +7,7 @@
 using System;
 using System.IO;
 using System.Data;
+using System.Data.Common;
 
 namespace Alphora.Dataphor.DAE.Connection
 {
@@ -105,6 +106,33 @@ namespace Alphora.Dataphor.DAE.Connection
 			}
 		}
 		
+		/// <remarks>The driver's own answer. ODBC's is false, whatever is behind the driver (measured on ODBC Driver 17 for SQL Server).</remarks>
+		public override bool SupportsSavepoints
+		{
+			get
+			{
+				DbTransaction transaction = _transaction as DbTransaction;
+				return (transaction != null) && transaction.SupportsSavepoints;
+			}
+		}
+
+		protected override void InternalSetSavepoint(string name)
+		{
+			((DbTransaction)_transaction).Save(name);
+		}
+
+		protected override void InternalReleaseSavepoint(string name)
+		{
+			((DbTransaction)_transaction).Release(name);
+		}
+
+		protected override void InternalRollbackToSavepoint(string name)
+		{
+			((DbTransaction)_transaction).Rollback(name);
+			// The standard keeps a savepoint that has been rolled back to
+			((DbTransaction)_transaction).Release(name);
+		}
+
 		public override bool IsConnectionValid()
 		{
 			try

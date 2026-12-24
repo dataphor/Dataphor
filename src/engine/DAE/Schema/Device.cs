@@ -1912,11 +1912,25 @@ namespace Alphora.Dataphor.DAE.Schema
                 throw new SchemaException(SchemaException.Codes.NoActiveTransaction);
         }
         
+		/// <summary>
+		/// Whether the server process is rolling a transaction back. A create table this session receives then is the catalog's
+		/// undo of a drop, and a drop is the undo of a create.
+		/// </summary>
+		/// <remarks>
+		/// Asked of the process rather than of this session: the process rolls back every device session before the catalog's,
+		/// so by the time the catalog's undo reaches this session it has already ended the level, and after the outermost one it
+		/// is in no transaction at all.
+		/// </remarks>
+		protected bool InProcessRollback { get { return ServerProcess.InTransaction && ServerProcess.CurrentTransaction.InRollback; } }
+
         // EnsureTransactionsRolledback
         protected void EnsureTransactionsRolledback()
         {
+			// Every level, whatever an inner one threw: a rollback that fails still ends its level
+			CleanupErrors errors = new CleanupErrors();
 			while (_transactions.Count > 0)
-				RollbackTransaction();
+				errors.Run(RollbackTransaction);
+			errors.ThrowIfAny();
         }
         
         /// <summary>
@@ -1967,6 +1981,21 @@ namespace Alphora.Dataphor.DAE.Schema
 				throw new SchemaException(SchemaException.Codes.CapabilityNotSupported, Enum.GetName(typeof(DeviceCapability), capability), Device.Name);
         }
         
+		/// <summary>Whether what this session works on undoes a transaction inside another one itself, so that the row operations made in it need no log here.</summary>
+		protected virtual bool SupportsNestedTransactions { get { return Device.SupportsNestedTransactions; } }
+
+		/// <summary>Whether a row operation made now is logged, for a rollback of the open level to make its inverse.</summary>
+		private bool LogsRowOperations
+		{
+			get
+			{
+				return
+					!ServerProcess.NonLogged
+						&& ((!Device.SupportsTransactions && (Transactions.Count == 1)) || (!SupportsNestedTransactions && (Transactions.Count > 1)))
+						&& !ServerProcess.CurrentTransaction.InRollback;
+			}
+		}
+
         // Row level operations are provided as implementation details only, not exposed through the Dataphor language.
         // All three ask ServerProcess.CheckNotHalfCommitted as Execute does, and all four are needed: Execute carries the plan
         // nodes a device supports (a SQL device's statements, and every read), while these three carry what BaseTableVarNode's
@@ -2003,7 +2032,7 @@ namespace Alphora.Dataphor.DAE.Schema
 			// inside #if USEMEMORYDEVICETRANSACTIONS, which no project defines. The same holds for UpdateRow below, which
 			// logs two row copies and so one stream for the new value (the old row comes from the device and holds its value
 			// as bytes), and for DeleteRow, whose copy is of such a device row and so costs none.
-			if (!ServerProcess.NonLogged && ((!Device.SupportsTransactions && (Transactions.Count == 1)) || (!Device.SupportsNestedTransactions && (Transactions.Count > 1))) && !ServerProcess.CurrentTransaction.InRollback)
+			if (LogsRowOperations)
 				Transactions.CurrentTransaction().Operations.Add(new DeleteOperation(table, (IRow)row.Copy()));
         }
         
@@ -2028,7 +2057,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				throw WrapException(exception);
 			}
 
-			if (!ServerProcess.NonLogged && ((!Device.SupportsTransactions && (Transactions.Count == 1)) || (!Device.SupportsNestedTransactions && (Transactions.Count > 1))) && !ServerProcess.CurrentTransaction.InRollback)
+			if (LogsRowOperations)
 				Transactions.CurrentTransaction().Operations.Add(new UpdateOperation(table, (IRow)newRow.Copy(), (IRow)oldRow.Copy(), valueFlags));
         }
         
@@ -2052,7 +2081,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				throw WrapException(exception);
 			}
 
-			if (!ServerProcess.NonLogged && ((!Device.SupportsTransactions && (Transactions.Count == 1)) || (!Device.SupportsNestedTransactions && (Transactions.Count > 1))) && !ServerProcess.CurrentTransaction.InRollback)
+			if (LogsRowOperations)
 				Transactions.CurrentTransaction().Operations.Add(new InsertOperation(table, (IRow)row.Copy(), null));
         }
     }

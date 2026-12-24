@@ -137,6 +137,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [The memory device](architecture/devices/the-memory-device.md): how a table in memory is stored, which orders it can be read in, and what a plan may claim about the sequence a scan gives.
       - [Altering a table on the memory device](architecture/devices/the-memory-device/altering-a-table.md): what an `alter table` does to the trees a table keeps, and how a rolled-back one is brought back into step.
       - [Dropping a table on the memory device](architecture/devices/the-memory-device/dropping-a-table.md): what a `drop table` in a transaction keeps, and how a rolled-back one gives the table back with its rows.
+    - [Transactions inside transactions on a SQL device](architecture/devices/nested-transactions.md): how a D4 transaction inside another one reaches the database as a savepoint, and what a statement the database refuses costs.
     - [The PostgreSQL device](architecture/devices/postgresql-device.md): what is proved about that one device, what is not, and how it represents a D4 value.
     - [SQL Server shape columns](architecture/devices/sql-server-shape-columns.md): how the SQL Server device carries a `geography` or `geometry` value as SQL Server's own bytes, and why it maps no comparison for one.
   - [Frontend: from schema to screen](architecture/frontend.md): how a form is derived from the catalog and built on the client.
@@ -187,7 +188,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
     - [The key an adopted table gets](migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md): what key a device gives a table it did not create, which tables it refuses for want of one, and what a write to such a table does.
     - [The column types a device declares](migration-notes/devices-and-connections/column-types-a-device-declares.md): what column type a device creates for a D4 column, and what an existing table needs.
     - [The column types a device adopts](migration-notes/devices-and-connections/column-types-a-device-adopts.md): what column type of a table a device did not create reaches the table variable, and as what D4 type.
-    - [When a statement on a device fails](migration-notes/devices-and-connections/when-a-device-statement-fails.md): what a refused statement on a SQL Server device costs the cursor, the connection and the transaction of the session that issued it.
+    - [When a statement on a device fails](migration-notes/devices-and-connections/when-a-device-statement-fails.md): what a refused statement on a SQL Server or PostgreSQL device costs the cursor, the connection and the transaction of the session that issued it, and what rolling back an inner transaction undoes.
   - [Forms and the Windows client](migration-notes/forms-and-the-windows-client.md): form documents, node behaviour, script actions, the client's own behaviour.
     - [Saving a form in the designer](migration-notes/forms-and-the-windows-client/saving-in-the-designer.md): what a *Save* in the designer writes into a document, and what it no longer writes.
     - [How big an element on a form is](migration-notes/forms-and-the-windows-client/element-sizes.md): the size a form element asks for and the size it is given, and the dots a width declared in characters buys.

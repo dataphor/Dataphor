@@ -88,6 +88,6 @@
 		<value>Provider invariant name must be specified for the generic connection.</value>
 	</data>
 	<data name="127125">
-		<value>The server discarded this transaction before the commit reached it: a statement in it failed in a way that dooms the transaction, so none of the work in it was kept.</value>
+		<value>The server has discarded this transaction: a statement in it failed in a way that dooms the transaction, so none of the work in it was kept.</value>
 	</data>
 </root>

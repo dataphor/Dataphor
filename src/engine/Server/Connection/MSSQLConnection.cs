@@ -166,10 +166,39 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// </remarks>
 		protected override void InternalCommitTransaction()
 		{
+			CheckNotZombied();
+			base.InternalCommitTransaction();
+		}
+
+		private void CheckNotZombied()
+		{
 			if (IsZombied(_transaction))
 				throw new ConnectionException(ConnectionException.Codes.TransactionDoomed);
+		}
 
-			base.InternalCommitTransaction();
+		/// <remarks>
+		/// Asked of this class rather than of the driver: SqlTransaction has savepoints, but as members of its own, and answers false
+		/// through DbTransaction (measured on Microsoft.Data.SqlClient 7.1.2).
+		/// </remarks>
+		public override bool SupportsSavepoints { get { return _transaction is SqlTransaction; } }
+
+		protected override void InternalSetSavepoint(string name)
+		{
+			CheckNotZombied();
+			((SqlTransaction)_transaction).Save(name);
+		}
+
+		/// <remarks>SQL Server has no statement for this: a savepoint nobody rolls back to costs nothing and goes with the transaction.</remarks>
+		protected override void InternalReleaseSavepoint(string name)
+		{
+			CheckNotZombied();
+		}
+
+		/// <remarks>SQL Server removes the savepoint it rolls back to. It cannot roll back part of a transaction it has doomed.</remarks>
+		protected override void InternalRollbackToSavepoint(string name)
+		{
+			CheckNotZombied();
+			((SqlTransaction)_transaction).Rollback(name);
 		}
 
 		protected override void InternalRollbackTransaction()

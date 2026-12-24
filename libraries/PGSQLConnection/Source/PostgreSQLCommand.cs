@@ -12,6 +12,17 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
             _parameterDelimiter = ":";
         }
 
+        protected override void ExecuteDbCommand()
+        {
+            ((PostgreSQLConnection)Connection).RunStatement(_command, true, _command.ExecuteNonQuery);
+        }
+
+        protected override IDataReader OpenDbCommand(CommandBehavior behavior)
+        {
+            bool executes = (behavior & System.Data.CommandBehavior.SchemaOnly) == 0;
+            return ((PostgreSQLConnection)Connection).RunStatement(_command, executes, () => _command.ExecuteReader(behavior));
+        }
+
         /// <remarks>
         /// Three things the current driver does that the Npgsql 2.0.4 this was written against did not, each read off the
         /// pinned version (10.0.4):

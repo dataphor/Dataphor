@@ -3974,6 +3974,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			connection.DefaultCommandTimeout = Device.CommandTimeout;
 			connection.DefaultUseParametersForCursors = Device.UseParametersForCursors;
 			connection.DefaultShouldNormalizeWhitespace = Device.ShouldNormalizeWhitespace;
+			connection.UseStatementSavepoints = true;
 			return connection;
 		}
 		
@@ -4095,10 +4096,33 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			}
 			
 			// Ensure the connection has an active transaction
-			if (Device.UseTransactions && (Transactions.Count > 0) && !isBrowseCursor && !connectionHeader.Connection.InTransaction)
-				connectionHeader.Connection.BeginTransaction(_isolationLevel);
-			
+			if (Device.UseTransactions && (Transactions.Count > 0) && !isBrowseCursor)
+			{
+				if (!connectionHeader.Connection.InTransaction)
+					connectionHeader.Connection.BeginTransaction(_isolationLevel);
+				SetSavepoints(connectionHeader.Connection);
+			}
+
 			return connectionHeader;
+		}
+
+		/// <summary>Gives the connection a savepoint for each transaction level inside the outermost one that has none on it yet.</summary>
+		/// <remarks>
+		/// Done when a statement first needs the connection at a level rather than when the level begins, so that a level that never
+		/// touches the device costs nothing. No work is missed: nothing runs at an outer level while an inner one is open.
+		/// </remarks>
+		private void SetSavepoints(SQLConnection connection)
+		{
+			try
+			{
+				while ((connection.SavepointCount < Transactions.Count - 1) && connection.SupportsSavepoints)
+					connection.SetSavepoint();
+			}
+			catch (Exception exception)
+			{
+				_transactionFailure = connection.TransactionFailure;
+				throw WrapException(exception);
+			}
 		}
 		
 		/// <summary>Takes the connection back from the query that is still reading on it, for the statement that needs it.</summary>
@@ -4145,13 +4169,18 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			if (index >= 0)
 			{
 				var header = _browsePool[index];
-				if (header.DeviceCursor != null)
-					header.DeviceCursor.ReleaseConnection(header, disposing);
-					
-				if (header.Connection.InTransaction)
-					header.Connection.CommitTransaction();
-					
-				header.Dispose(); // Always release browse connections
+				try
+				{
+					if (header.DeviceCursor != null)
+						header.DeviceCursor.ReleaseConnection(header, disposing);
+
+					if (header.Connection.InTransaction)
+						header.Connection.CommitTransaction();
+				}
+				finally
+				{
+					header.Dispose(); // Always release browse connections
+				}
 			}
 			else
 			{
@@ -4236,9 +4265,60 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		protected override void InternalPrepareTransaction() {}
 
+		/// <remarks>The connection class's to say rather than the device's. A session that has opened no connection has nothing to undo.</remarks>
+		protected override bool SupportsNestedTransactions
+		{
+			get
+			{
+				if (base.SupportsNestedTransactions)
+					return true;
+
+				if (!Device.UseTransactions)
+					return false;
+
+				foreach (SQLConnectionHeader header in _executePool)
+					if (!header.Connection.SupportsSavepoints)
+						return false;
+				return true;
+			}
+		}
+
+		// Whether the transaction level this session ended last was undone by the database, definitions included
+		private bool _databaseUndidLastLevel;
+
+		/// <summary>Ends the innermost of several levels on each connection that has a savepoint for it, which is each one used at that level.</summary>
+		private void EndNestedLevel(Action<SQLConnection> endSavepoint)
+		{
+			for (int index = _executePool.Count - 1; index >= 0; index--)
+			{
+				SQLConnectionHeader header = _executePool[index];
+				if (header.Connection.SavepointCount == Transactions.Count - 1)
+				{
+					// Taken back rather than disposed, because the cursor may belong to an outer level and be read again
+					if (header.DeviceCursor != null)
+						TakeTheConnectionBackFrom(header.DeviceCursor, header);
+
+					try
+					{
+						endSavepoint(header.Connection);
+					}
+					finally
+					{
+						_transactionFailure = header.Connection.TransactionFailure;
+					}
+				}
+			}
+		}
+
 		// CommitTransaction
 		protected override void InternalCommitTransaction()
 		{
+			// If another participant's part of this commit fails, what is committed here is the catalog's to undo
+			_databaseUndidLastLevel = false;
+
+			if (Transactions.Count > 1)
+				EndNestedLevel(connection => connection.ReleaseSavepoint());
+
 			if (Device.UseTransactions && (Transactions.Count == 1) && _transactionStarted)
 			{
 				for (int index = _executePool.Count - 1; index >= 0; index--)
@@ -4277,6 +4357,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		// RollbackTransaction
 		protected override void InternalRollbackTransaction()
 		{
+			// Before the connections are given up below
+			_databaseUndidLastLevel = Device.UseTransactions && ((Transactions.Count == 1) || SupportsNestedTransactions);
+
+			// A failure here is raised, where one at the outermost level is ignored: the outer levels must not go on over work that was not undone
+			if (Transactions.Count > 1)
+				EndNestedLevel(connection => connection.RollbackToSavepoint());
+
 			if (Device.UseTransactions && (Transactions.Count == 1) && _transactionStarted)
 			{
 				for (int index = _executePool.Count - 1; index >= 0; index--)
@@ -4396,6 +4483,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			}
 			else if (planNode is DDLNode)
 			{
+				// The catalog undoes the definition changes of a level after the devices have rolled it back, by sending each the
+				// opposite statement. Where the database has undone the level that statement is at best refused, and the drop that
+				// undoes a create takes with it a table of the same name that the rollback has just given back.
+				if (InProcessRollback && _databaseUndidLastLevel)
+					return null;
+
 				// NOTE: the connection is requested before the reconcile mode is tested, so a device whose mode leaves out
 				// "command" still opens a connection here and then does nothing with it. Nothing today wants otherwise, and
 				// DeviceTranslationGoldenTests works around it with a connection class that records instead of connecting.

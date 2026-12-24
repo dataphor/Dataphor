@@ -88,7 +88,7 @@ docs/migration-notes/devices-and-connections.md	eda4091b86ab	Devices and connect
 docs/migration-notes/devices-and-connections.md	db3657ef17b6	The `ODBCConnection` library ships again, so the D4
 docs/migration-notes/devices-and-connections.md	e12b715865c5	**A library's upgrade scripts no longer carry the
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	d732557a9152	The `PGSQLDevice` library is built and shipped again,
-docs/migration-notes/devices-and-connections/the-postgresql-device.md	7be8c907f812	What an application can see in the PostgreSQL
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	b179903e029c	What an application can see in the PostgreSQL
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	de64e1265fce	**`LastIndexOf` and `LastPos` over a text column that
 docs/migration-notes/devices-and-connections.md	13962dce8aab	The SQL Server device and the SQL Server
 docs/migration-notes/devices-and-connections.md	d432aaa92d33	**SQL Server 2022 is the supported minimum** for
@@ -354,7 +354,9 @@ docs/migration-notes/devices-and-connections/values-rendered-as-text.md	526f6f0a
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	dbc5e0627b2b	**A query a SQL Server refuses no longer
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	d3939fa9b464	**A statement whose transaction a SQL Server has
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	a5ab42ff076e	**A statement no longer fails because the connection
-docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	3a00cc2ba1eb	**A program that handles the error that lost
+docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	2c75039cac2e	**A program that handles the error that lost
+docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	0ba56229e955	**A statement PostgreSQL refuses undoes only itself.** PostgreSQL
+docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	82c23ec75709	**Rolling back a transaction inside another one undoes
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going
 docs/migration-notes/devices-and-connections.md	e75a0132fcb5	A device user's and a server link user's password are
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed
