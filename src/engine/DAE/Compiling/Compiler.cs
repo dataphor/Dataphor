@@ -2446,7 +2446,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 			bool objectPopped = false;
 			if (dummyCreationObject != null)
-				plan.PushCreationObject(dummyCreationObject, new LineInfo(plan.CompilingOffset)); // Push a dummy object to track dependencies hit for the left side of the expression
+				plan.PushCreationObject(dummyCreationObject); // Push a dummy object to track dependencies hit for the left side of the expression
 			try
 			{
 				if (expression.LeftExpression is IdentifierExpression)
@@ -6602,7 +6602,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				//LDummy.Library = APlan.CurrentLibrary;
 				Schema.IDataType dataType;
 				if (!trackDependencies)
-					plan.PushCreationObject(dummy, new LineInfo(plan.CompilingOffset));
+					plan.PushCreationObject(dummy);
 				try
 				{
 					plan.PushTypeOfContext();
@@ -6768,13 +6768,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					// Set the debug locator to the combination of the source context debug locator and the operator line info
 					if (plan.SourceContext.Locator != null)
 					{
-						LNode.CreateOperator.Locator = 
-							new DebugLocator
-							(
-								plan.SourceContext.Locator.Locator, 
-								plan.SourceContext.Locator.Line + lineInfo.Line - 1, 
-								lineInfo.LinePos
-							);
+						LNode.CreateOperator.Locator = new DebugLocator(plan.SourceContext.Locator, lineInfo.Line, lineInfo.LinePos);
 					}
 					else
 					{
@@ -7126,13 +7120,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					// Set the debug locator to the combination of the source context debug locator and the operator line info
 					if (plan.SourceContext.Locator != null)
 					{
-						LNode.CreateOperator.Locator = 
-							new DebugLocator
-							(
-								plan.SourceContext.Locator.Locator, 
-								plan.SourceContext.Locator.Line + lineInfo.Line - 1, 
-								lineInfo.LinePos
-							);
+						LNode.CreateOperator.Locator = new DebugLocator(plan.SourceContext.Locator, lineInfo.Line, lineInfo.LinePos);
 					}
 					else
 					{

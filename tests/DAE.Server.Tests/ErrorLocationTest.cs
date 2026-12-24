@@ -94,5 +94,37 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Process.UnprepareExpression(plan);
 			}
 		}
+
+		/// <summary>
+		/// A script need not start its document: the development environment runs a selection with the locator of the
+		/// selection's own start, here line 10 and column 5. Only the script's first line shares its line with what comes
+		/// before it, so only there does the column move.
+		/// </summary>
+		[TestCase("PartWayRuntime", "create operator {0}() : Byte begin result := ToByte(300); end; {0}();", "ToByte", 0, TestName = "AnErrorInAScriptThatStartsPartWayAlongALine(run time, in an operator declared on its first line)")]
+		[TestCase("PartWayRuntimeBelow", "create operator {0}() : Byte\r\nbegin\r\n\tresult := ToByte(300);\r\nend; {0}();", "ToByte", 2, TestName = "AnErrorInAScriptThatStartsPartWayAlongALine(run time, on a later line of that operator)")]
+		[TestCase("", "ToByte(NoSuchVariable);", "NoSuchVariable", 0, TestName = "AnErrorInAScriptThatStartsPartWayAlongALine(compile time, on its first line)")]
+		[TestCase("", "begin\r\n\tToByte(NoSuchVariable);\r\nend;", "NoSuchVariable", 1, TestName = "AnErrorInAScriptThatStartsPartWayAlongALine(compile time, on a later line)")]
+		public void AnErrorInAScriptThatStartsPartWayAlongALine(string operatorName, string script, string failing, int lineIndex)
+		{
+			script = String.Format(script, operatorName);
+			IServerScript serverScript = Process.PrepareScript(script, new Debug.DebugLocator("doc:Test:PartWay", 10, 5));
+			try
+			{
+				Exception caught = Assert.Catch(() => serverScript.Execute(null));
+
+				ILocatorException error = null;
+				for (Exception exception = caught; exception != null; exception = exception.InnerException)
+					if ((exception is ILocatorException) && (((ILocatorException)exception).Line > 0))
+						error = (ILocatorException)exception;
+				Assert.That(error, Is.Not.Null, caught.ToString());
+
+				int column = script.Split("\r\n")[lineIndex].IndexOf(failing) + 1 + (lineIndex == 0 ? 4 : 0);
+				Assert.That(error.Locator + "@" + error.Line + ":" + error.LinePos, Is.EqualTo("doc:Test:PartWay@" + (10 + lineIndex) + ":" + column), caught.ToString());
+			}
+			finally
+			{
+				Process.UnprepareScript(serverScript);
+			}
+		}
 	}
 }

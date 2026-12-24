@@ -49,8 +49,13 @@ namespace Alphora.Dataphor.DAE
                 if (locator != null && (String.IsNullOrEmpty(locatorException.Locator) || locatorException.Locator == locator.Locator))
 				{
 					locatorException.Locator = locator.Locator;
-					locatorException.Line += locator.Line - 1;
-					locatorException.LinePos += locator.LinePos - 1;
+					// An error with no line stays without one, rather than being given a line of the document that nothing failed on.
+					if (locatorException.Line >= 1)
+					{
+						var position = new Alphora.Dataphor.DAE.Debug.DebugLocator(locator, locatorException.Line, locatorException.LinePos);
+						locatorException.Line = position.Line;
+						locatorException.LinePos = position.LinePos;
+					}
 				}
 				else
 					locatorException.Locator = null;
