@@ -467,10 +467,10 @@ namespace Alphora.Dataphor.Frontend.Client
 				if (_onActiveChange != value)
 				{
 					if (_onActiveChange != null)
-						_onActiveChange.Disposed += new EventHandler(ActiveChangedActionDisposed);
+						_onActiveChange.Disposed -= new EventHandler(ActiveChangedActionDisposed);
 					_onActiveChange = value;
 					if (_onActiveChange != null)
-						_onActiveChange.Disposed -= new EventHandler(ActiveChangedActionDisposed);
+						_onActiveChange.Disposed += new EventHandler(ActiveChangedActionDisposed);
 				}
 			}
 		}
