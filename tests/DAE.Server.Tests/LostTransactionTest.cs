@@ -1,0 +1,214 @@
+﻿/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+using System;
+using System.Collections;
+
+using NUnit.Framework;
+
+using Alphora.Dataphor.DAE.Device.Memory;
+using Alphora.Dataphor.DAE.Runtime;
+using Alphora.Dataphor.DAE.Runtime.Data;
+
+namespace Alphora.Dataphor.DAE.Server.Tests
+{
+	/// <summary>
+	/// What a program is told when a back end throws its transaction away and the program handles the error. The failure that lost
+	/// the transaction must be reported by whatever comes to end that transaction - the program's own commit, or the end of the
+	/// statement - rather than <em>No transaction in progress</em>, or nothing at all with the work gone.
+	/// </summary>
+	/// <remarks>
+	/// LossTable is on an in-memory device that reports a lost transaction when a row with a negative ID is inserted, the way a SQL
+	/// device reports a deadlock or a dropped connection. Each loss is written two ways: directly in the program's own block, where the
+	/// loss is still pending when the handler runs, and through <c>Execute</c>, a call of its own whose end has already rolled every
+	/// level back by then.
+	/// </remarks>
+	[TestFixture]
+	public class LostTransactionTest : InProcessTestFixture
+	{
+		private const int TransactionFailure = (int)DAE.Device.DeviceException.Codes.TransactionFailure;
+		private const int NoTransactionActive = (int)ServerException.Codes.NoTransactionActive;
+
+		private const string LoseDirectly = "insert row { -1 ID } into LossTable;";
+		private const string LoseInACallOfItsOwn = "Execute('insert row { -1 ID } into LossTable;');";
+
+		[OneTimeSetUp]
+		public void SetUpTables()
+		{
+			Schema.LoadedLibrary system = Instance.Server.Catalog.LoadedLibraries[Engine.SystemLibraryName];
+			Schema.RegisteredAssembly assembly = new Schema.RegisteredAssembly(typeof(LosingDevice).Assembly, system);
+			Instance.Server.Catalog.ClassLoader.Classes.Add(new Schema.RegisteredClass(LosingDevice.ClassName, system, assembly, typeof(LosingDevice).AssemblyQualifiedName));
+
+			Instance.ExecuteScript(String.Format(@"
+				create device LossDevice class ""{0}"";
+				create table LossTable in LossDevice {{ ID : Integer, key {{ ID }} }};
+				create table OtherTable {{ ID : Integer, key {{ ID }} }};
+				create table CheckedTable {{ ID : Integer, key {{ ID }} }};
+				create reference CheckedTable_OtherTable CheckedTable {{ ID }} references OtherTable {{ ID }};
+			", LosingDevice.ClassName));
+		}
+
+		[SetUp]
+		public void ClearTables()
+		{
+			ExecuteScript("delete LossTable; delete CheckedTable; delete OtherTable;");
+		}
+
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void ALossHandledInsideTryCommitIsWhatTheStatementReports(string lose)
+		{
+			AssertReportsTheLoss(() => ExecuteScript("try insert row { 1 ID } into LossTable; try " + lose + " except end; commit;"));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// Used to succeed, with row 1 gone.
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void ALossHandledInAPlainStatementFailsTheStatement(string lose)
+		{
+			AssertReportsTheLoss(() => ExecuteScript("begin insert row { 1 ID } into LossTable; try " + lose + " except end; end;"));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// The nested call used to forget a loss still pending, and begins an implicit transaction of its own over one already acted on.
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void ACallAfterTheHandlerDoesNotHideTheLoss(string lose)
+		{
+			AssertReportsTheLoss(() => ExecuteScript("begin insert row { 1 ID } into LossTable; try " + lose + " except end; Execute('insert row { 2 ID } into OtherTable;'); end;"));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// The engine makes nested calls of its own to log and to validate a deferred check, so a loss still pending meets them too.
+		[TestCase("begin insert row { 1 ID } into OtherTable; try insert row { -1 ID } into LossTable; except end; insert row { 1 ID } into CheckedTable; end;")]
+		[TestCase("try insert row { 1 ID } into OtherTable; insert row { 1 ID } into CheckedTable; try insert row { -1 ID } into LossTable; except end; commit;")]
+		public void ADeferredCheckAroundTheLossDoesNotHideIt(string statement)
+		{
+			AssertReportsTheLoss(() => ExecuteScript(statement));
+		}
+
+		[Test]
+		public void TheFirstFailureIsTheOneReported()
+		{
+			Exception exception = AssertReportsTheLoss(() => ExecuteScript("begin try insert row { -1 ID } into LossTable; except end; try insert row { -2 ID } into LossTable; except end; end;"));
+			Assert.That(exception.ToString(), Does.Contain(LosingDeviceSession.FailureMessage(-1)));
+		}
+
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void ALossOfTheClientsTransactionIsReportedByTheStatementAndByTheCommit(string lose)
+		{
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript("insert row { 1 ID } into LossTable;");
+
+			AssertReportsTheLoss(() => ExecuteScript("try " + lose + " except end;"));
+			Assert.That(Process.InTransaction, Is.False);
+			AssertReportsTheLoss(() => Process.CommitTransaction());
+
+			// Begun afresh, the client's next transaction has nothing to do with the one that was lost.
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript("insert row { 2 ID } into LossTable;");
+			Process.CommitTransaction();
+			Assert.That(RowCount("LossTable where ID = 2"), Is.EqualTo(1));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(1));
+		}
+
+		// A program that manages its own transactions lost only the one it began, so beginning another is the end of the matter. The
+		// handler's call before its rollback and the retry's call after it both meet a loss still pending when it was met directly:
+		// neither may roll back what the program is about to end, or has just begun, itself.
+		[TestCase(LoseDirectly, "Execute('insert row { 9 ID } into OtherTable;'); RollbackTransaction();")]
+		[TestCase(LoseInACallOfItsOwn, "")]
+		public void AProgramThatRetriesItsOwnTransactionSucceeds(string lose, string rollback)
+		{
+			ExecuteScript("SetUseImplicitTransactions(false);");
+			ExecuteScript
+			(
+				"begin BeginTransaction(); try insert row { 1 ID } into LossTable; " + lose + " CommitTransaction(); except " + rollback +
+				" BeginTransaction(); Execute('insert row { 2 ID } into LossTable;'); CommitTransaction(); end; end;"
+			);
+			ExecuteScript("SetUseImplicitTransactions(true);");
+
+			Assert.That(RowCount("LossTable where ID = 2"), Is.EqualTo(1));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(1));
+		}
+
+		// The program's own commit is of the outermost level here, so nothing is left at the end of the statement to show the loss.
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void TheCommitOfAProgramsOwnLostTransactionReportsTheLoss(string lose)
+		{
+			ExecuteScript("SetUseImplicitTransactions(false);");
+			AssertReportsTheLoss(() => ExecuteScript("begin BeginTransaction(); insert row { 1 ID } into LossTable; try " + lose + " except end; CommitTransaction(); end;"));
+			ExecuteScript("while TransactionCount() > 0 do RollbackTransaction();");
+			ExecuteScript("SetUseImplicitTransactions(true);");
+
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		[Test]
+		public void ACommitWithNothingBegunStillSaysSo()
+		{
+			// After a loss, which is over with the statement that reported it
+			AssertReportsTheLoss(() => ExecuteScript("begin try insert row { -1 ID } into LossTable; except end; end;"));
+			ExecuteScript("SetUseImplicitTransactions(false);");
+
+			Exception exception = Assert.Catch((Action)(() => ExecuteScript("CommitTransaction();")));
+			Assert.That(FindError(exception, NoTransactionActive), Is.Not.Null, exception.ToString());
+			Assert.That(FindError(exception, TransactionFailure), Is.Null, exception.ToString());
+		}
+
+		private static Exception AssertReportsTheLoss(Action call)
+		{
+			Exception exception = Assert.Catch(call);
+			Assert.That(FindError(exception, TransactionFailure), Is.Not.Null, exception.ToString());
+			Assert.That(FindError(exception, NoTransactionActive), Is.Null, exception.ToString());
+			return exception;
+		}
+
+		private int RowCount(string tableExpression)
+		{
+			return (int)Process.Evaluate(String.Format("Count({0})", tableExpression), null).AsNative;
+		}
+
+		/// <summary>A device that reports the loss of its transaction when a row with a negative ID is inserted. Its siblings, in TransactionBeginTest and PartialCommitTest, fail a begin and a commit instead.</summary>
+		public class LosingDevice : MemoryDevice
+		{
+			public const string ClassName = "Test.LosingDevice";
+
+			public LosingDevice(int iD, string name) : base(iD, name) {}
+
+			protected override Schema.DeviceSession InternalConnect(ServerProcess serverProcess, Schema.DeviceSessionInfo deviceSessionInfo)
+			{
+				return new LosingDeviceSession(this, serverProcess, deviceSessionInfo);
+			}
+		}
+
+		public class LosingDeviceSession : MemoryDeviceSession
+		{
+			public static string FailureMessage(int iD)
+			{
+				return String.Format("The test device threw the transaction away over row {0}.", iD);
+			}
+
+			public LosingDeviceSession(Schema.Device device, ServerProcess serverProcess, Schema.DeviceSessionInfo deviceSessionInfo) : base(device, serverProcess, deviceSessionInfo) {}
+
+			protected override void InternalInsertRow(Program program, Schema.TableVar table, IRow row, BitArray valueFlags)
+			{
+				int iD = (int)row["ID"];
+				if (iD < 0)
+					throw new TransactionLostException(FailureMessage(iD));
+				base.InternalInsertRow(program, table, row, valueFlags);
+			}
+
+			protected override bool IsTransactionFailure(Exception exception)
+			{
+				return exception is TransactionLostException;
+			}
+		}
+
+		private class TransactionLostException(string message) : Exception(message) {}
+	}
+}

@@ -1704,8 +1704,8 @@ namespace Alphora.Dataphor.DAE.Schema
 
 		/// <summary>
 		/// Passes on an exception a device call caught: rethrows it, keeping its stack, or returns the replacement for the
-		/// caller to throw - a <see cref="DeviceException"/> on a connection or transaction failure, which also sets
-		/// <c>ServerProcess.StopError</c>.
+		/// caller to throw - a <see cref="DeviceException"/> on a connection or transaction failure, which is also handed to
+		/// <c>ServerProcess.SetStopError</c>.
 		/// </summary>
 		/// <remarks>
 		/// All exceptions from the device layer must come through this point. A call site reads
@@ -1718,17 +1718,14 @@ namespace Alphora.Dataphor.DAE.Schema
 
 			// IsConnectionFailure
 			if (IsConnectionFailure(exception))
-			{
-				ServerProcess.StopError = true;
 				exception = new DeviceException(DeviceException.Codes.ConnectionFailure, ErrorSeverity.Environment, exception, Device.Name);
-			}
 
 			// IsTransactionFailure
 			if (IsTransactionFailure(exception))
-			{
-				ServerProcess.StopError = true;
 				exception = new DeviceException(DeviceException.Codes.TransactionFailure, ErrorSeverity.Environment, exception, Device.Name);
-			}
+
+			if (!Object.ReferenceEquals(exception, caught))
+				ServerProcess.SetStopError(exception);
 			
 			return ExceptionUtility.RethrowIfUnchanged(caught, InternalWrapException(exception));
         }

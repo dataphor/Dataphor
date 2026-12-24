@@ -135,7 +135,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>
 		/// What a check's own statement raised past the corpus's error handling, one entry per statement that raised. The
 		/// corpus records a failure itself and raises nothing, so an entry here is an error its handler could not catch -
-		/// which, with the whole corpus in one statement, ended the run.
+		/// which, with the whole corpus in one statement, ended the run. A statement that reports a lost transaction is left
+		/// out: that is the engine's report about the statement, made after the corpus handled the failure and recorded it.
 		/// </summary>
 		public IReadOnlyList<string> Escapes => _escapes;
 
@@ -497,13 +498,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						}
 						catch (Exception exception)
 						{
-							escapes.Add(String.Format("Device Case {0} raised: {1}", check.ID, FrontendFixture.FlattenMessages(exception)));
+							// A check whose device lost the transaction is reported by its statement even though the corpus handled
+							// the failure and recorded it. If the record went with the transaction, the check is unrecorded, which
+							// fails the run by itself.
+							if (InProcessTestFixture.FindError(exception, (int)Device.DeviceException.Codes.TransactionFailure) == null)
+								escapes.Add(String.Format("Device Case {0} raised: {1}", check.ID, FrontendFixture.FlattenMessages(exception)));
 
 							// A statement that raised can leave the process holding a transaction the device has already
 							// thrown away, and the next statement's implicit transaction cannot begin over one. Once, not in
 							// a loop: a rollback that raises is itself worth reporting rather than retrying.
-							// NOTE: no statement has raised on either configured device (936 and 962 checks, measured
-							// 2026-12-10), so this recovery is unexercised. Kept because the catch around it is not: without
+							// NOTE: the only statements that raise on either configured device are those that lost their
+							// transaction (measured 2026-12-24), and the engine has rolled every level back by then, so this
+							// recovery is unexercised. Kept because the catch around it is not: without
 							// it one escaping check would end the run and leave every later check unreported, which is the
 							// defect this driver exists to remove. If a device ever does produce an escape, that run is the
 							// first measurement of this path - read it rather than trusting it.

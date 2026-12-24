@@ -38,3 +38,7 @@ Once the transaction a statement runs in has been lost, further device work in t
 A program with implicit transactions off that catches a deadlock, begins a new transaction of its own and tries again must still be able to: nothing outside its own transaction was lost. The prerequisite `bug-a-lost-transaction-is-reported-as-no-transaction` already makes that distinction when deciding what to report.
 
 An error handler that logs to a device table after such a failure will be refused where its write used to be stored, so this needs a migration note, as 106213 did.
+
+## The device corpus depends on this today
+
+Found while implementing `bug-a-lost-transaction-is-reported-as-no-transaction`. The device-coverage corpus's `TestDevice` operator handles a device error and then writes its result row in the same statement. Where the error lost the transaction, that row is stored only because work after a loss is stored by itself. Once such work is refused, those checks will record nothing, and `DeviceCoverageCorpus.RunEachCheck` fails a run that has an unrecorded check. The runner will have to take the verdict from the error the statement raises instead; the corpus itself is not to be edited.

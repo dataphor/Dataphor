@@ -1378,7 +1378,11 @@ namespace Alphora.Dataphor.DAE.Server
 		private void CheckInTransaction()
 		{
 			if (!InTransaction)
+			{
+				if (_transactionLossCause != null)
+					ExceptionDispatchInfo.Throw(_transactionLossCause);
 				throw new ServerException(ServerException.Codes.NoTransactionActive);
+			}
 		}
 
 		/// <summary>Refuses work on a transaction level whose commit has already failed part-way: such a level can only be rolled back.</summary>
@@ -1543,6 +1547,18 @@ namespace Alphora.Dataphor.DAE.Server
 			if (InTransaction && _transactions.CurrentTransaction().CommitBegun)
 				throw new ServerException(ServerException.Codes.TransactionCanOnlyBeRolledBack);
 
+			if (!InTransaction)
+			{
+				// Whatever transactions a stop error still pending was about, the program has ended them itself.
+				StopError = false;
+
+				// A program that lost a transaction of its own and begins another has started again. Not so inside a call that had
+				// a transaction when it began: that one is still lost, whatever is begun after it - an implicit transaction for a
+				// nested call, say - and the call has yet to report it.
+				if ((_transactionalCallDepth == 0) || !_outermostCallHadTransaction)
+					_transactionLossCause = null;
+			}
+
 			ServerTransaction transaction = _transactions.BeginTransaction(this, isolationLevel);
 			int deviceSessionsBegun = 0;
 			try
@@ -1560,8 +1576,9 @@ namespace Alphora.Dataphor.DAE.Server
 			{
 				// The begin is all or nothing: the failing participant has begun nothing, so undo this level on those that began it.
 				// NOTE: a device's WrapException sets StopError on a connection or transaction failure, which during a statement makes
-				// EndTransactionalCall roll back every level. A begin that fails that way unwinds only its own level here, and the next
-				// BeginTransactionalCall clears StopError, so the outer levels are kept; rolling them back too would be a separate decision.
+				// EndTransactionalCall roll back every level. A begin called by the client that fails that way unwinds only its own level
+				// here, and the next BeginTransactionalCall clears StopError, so the outer levels are kept; rolling them back too would be
+				// a separate decision.
 				transaction.InRollback = true;
 				try
 				{
@@ -1670,6 +1687,13 @@ namespace Alphora.Dataphor.DAE.Server
 		protected internal void InternalPrepareTransaction()
 		{
 			CheckInTransaction();
+
+			// A device has lost its part of the transaction and the call that met the failure has not ended yet, so the levels are
+			// still open. Committing one would keep the other participants' part of it, or nothing at all with no error: a back end may
+			// answer the commit of a transaction it has given up by quietly rolling it back, as PostgreSQL does. Only inside a call,
+			// because a failure met outside one leaves the levels open for the client (see the note in InternalBeginTransaction).
+			if ((_transactionalCallDepth > 0) && (_stopErrorCause != null))
+				ExceptionDispatchInfo.Throw(_stopErrorCause);
 
 			ServerTransaction transaction = _transactions.CurrentTransaction();
 
@@ -2263,8 +2287,40 @@ namespace Alphora.Dataphor.DAE.Server
 		public bool StopError 
 		{ 
 			get { return _stopError; } 
-			set { _stopError = value; } 
+			set 
+			{ 
+				if (value)
+					_stopErrorCallDepth = _transactionalCallDepth;
+				_stopError = value; 
+				if (!value)
+					_stopErrorCause = null;
+			} 
 		}
+
+		// The depth of the transactional call that was running when StopError was last set, which is the one that acts on it. A call
+		// an error handler makes before that one ends, and which meets no failure of its own, must not: it would roll every level
+		// back in the middle of the program around it, or of the engine's own work, since logging and validating a deferred check
+		// are nested calls too.
+		private int _stopErrorCallDepth;
+
+		// The device failure that set StopError; null while it is clear, and where it was set through the property
+		private Exception _stopErrorCause;
+
+		/// <summary>Sets <see cref="StopError"/> and keeps the failure behind it, for the process to report once the rollback has happened.</summary>
+		/// <remarks>The first of several is kept: once a transaction is lost, what follows on that device is refused because of the loss.</remarks>
+		internal void SetStopError(Exception cause)
+		{
+			StopError = true;
+			if (_stopErrorCause == null)
+				_stopErrorCause = cause;
+		}
+
+		// The device failure over which EndTransactionalCall rolled back every transaction of the process; null if it has not, or
+		// if that is over with: the next call from the client has begun, or a program has begun again (see InternalBeginTransaction)
+		private Exception _transactionLossCause;
+
+		// Whether the outermost transactional call had a transaction, its own implicit one or the client's, when it began
+		private bool _outermostCallHadTransaction;
 		
 		private bool _isAborted = false;
 		public bool IsAborted
@@ -2376,7 +2432,13 @@ namespace Alphora.Dataphor.DAE.Server
 			BeginCall();
 			try
 			{
-				_stopError = false;
+				// Only for the outermost call: a stop error or a loss met by a nested one is for the calls around it to act on and
+				// report. Clearing it here at every depth let an error handler's next Execute hide both.
+				if (_transactionalCallDepth == 0)
+				{
+					StopError = false;
+					_transactionLossCause = null;
+				}
 				int nestingLevel = _transactions.Count;
 				if ((_transactions.Count == 0) && UseImplicitTransactions)
 				{
@@ -2385,6 +2447,8 @@ namespace Alphora.Dataphor.DAE.Server
 				}
 				if (_transactions.Count > 0)
 					_transactions.CurrentTransaction().Prepared = false;
+				if (_transactionalCallDepth == 0)
+					_outermostCallHadTransaction = _transactions.Count > 0;
 				_transactionalCallDepth++;
 				return nestingLevel;
 			}
@@ -2412,7 +2476,11 @@ namespace Alphora.Dataphor.DAE.Server
 		{
 			try
 			{
-				if (StopError)
+				if (StopError && (_transactionalCallDepth <= _stopErrorCallDepth))
+				{
+					if ((_transactions.Count > 0) && (_transactionLossCause == null))
+						_transactionLossCause = _stopErrorCause;
+
 					while (_transactions.Count > 0)
 						try
 						{
@@ -2422,6 +2490,16 @@ namespace Alphora.Dataphor.DAE.Server
 						{
 							ServerSession.Server.LogError(E);
 						}
+
+					// Acted on. After the rollbacks, because a device whose rollback fails can set it again.
+					StopError = false;
+				}
+
+				// The error this call reports although its own work raised none. A program that handled the failure that lost its
+				// transaction would otherwise be told that its work is stored.
+				Exception callFailure = null;
+				if ((exception == null) && (_transactionalCallDepth == 1) && _outermostCallHadTransaction)
+					callFailure = _transactionLossCause;
 				
 				// The flag is read at the end of the call, so the statement that switches implicit transactions off used to abandon
 				// the transaction it had itself begun: it stayed open with nobody to commit it, and every later write on the
@@ -2434,11 +2512,10 @@ namespace Alphora.Dataphor.DAE.Server
 				// the defect this guard fixes.
 				if (UseImplicitTransactions || EndingOwnImplicitTransaction(nestingLevel))
 				{
-					Exception commitException = null;
 					try
 					{
 						while (_transactions.Count > nestingLevel)
-							if ((exception != null) || (commitException != null))
+							if ((exception != null) || (callFailure != null))
 								InternalRollbackTransaction();
 							else
 							{
@@ -2449,23 +2526,23 @@ namespace Alphora.Dataphor.DAE.Server
 								}
 								catch (Exception localException)
 								{
-									commitException = localException;
+									callFailure = localException;
 									InternalRollbackTransaction();
 								}
 							}
 					}
 					catch (Exception rollbackException)
 					{
-						// A rollback that fails still leaves the loop, as it always has; after a failed commit, though, the commit's
-						// failure is the error this call reports, with the rollback's attached to it rather than in its place.
-						if (commitException == null)
+						// A rollback that fails still leaves the loop, as it always has; after a failed commit or a lost transaction,
+						// though, that failure is the error this call reports, with the rollback's attached to it rather than in its place.
+						if (callFailure == null)
 							throw;
-						ExceptionUtility.AttachCleanupFailure(commitException, rollbackException);
+						ExceptionUtility.AttachCleanupFailure(callFailure, rollbackException);
 					}
-
-					if (commitException != null)
-						ExceptionDispatchInfo.Throw(commitException);
 				}
+
+				if (callFailure != null)
+					ExceptionDispatchInfo.Throw(callFailure);
 			}
 			catch (Exception E)
 			{

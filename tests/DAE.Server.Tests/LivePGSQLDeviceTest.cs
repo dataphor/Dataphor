@@ -287,10 +287,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </para>
 		/// <para>
 		/// The failures are not one per defect, and no family below is a verdict on this device's translation any longer.
-		/// <b>104 of the 163 operator failures record "No transaction in progress for this process."</b> - each is a case
+		/// <b>104 of the 163 operator failures record the loss of the transaction</b> - each is a case
 		/// whose BeforeScript calls the corpus's own NegativeTest helper, meaning "the server must refuse this statement".
 		/// The server does refuse it, the device's transaction-failure handling then rolls every transaction level away,
-		/// and the corpus's own enclosing commit raises. So the case's real outcome is unknown, and the cause is the
+		/// and the corpus's own enclosing commit raises: "No transaction in progress for this process." until
+		/// bug-a-lost-transaction-is-reported-as-no-transaction, the device's transaction failure over the server's own
+		/// error since. So the case's real outcome is unknown, and the cause is the
 		/// engine's transaction handling rather than the device:
 		/// bug-a-nested-transaction-is-not-reflected-at-the-database proposes reflecting a nested D4 transaction at the
 		/// database as a savepoint, which would let these 104 report what they actually found.
@@ -408,9 +410,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
 			),
 			(
-				// 104 operator cases, every one of them a NegativeTest whose refusal the engine then could not report.
+				// 104 operator cases, every one of them a NegativeTest whose refusal the engine then could not report. The
+				// locator is the corpus's own enclosing commit: a check that merely mentions a lost transaction is not one.
 				"bug-a-nested-transaction-is-not-reflected-at-the-database",
-				new Regex(@"No transaction in progress for this process\.", RegexOptions.CultureInvariant)
+				new Regex(@"Transaction failure on device [^\r\n]*\(doc:Coverage\.Devices:Logic@", RegexOptions.CultureInvariant)
 			),
 			(
 				// 19 operator cases - 231, 462, 587 and the sixteen ToByte checks 866-869, 875-878, 888-891 and 895-898 -
@@ -1504,8 +1507,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// without an error - so the application was told its transaction had committed and the server had kept nothing
 		/// (measured on the shipped code 2026-12-08: the commit reported success, the table held no rows). That is what the
 		/// last assertion here is for. This case commits nothing itself - after the fix there is no transaction left to
-		/// commit, and <see cref="IServerProcess.CommitTransaction"/> would raise <em>No transaction in progress for this
-		/// process</em> - so it states the loss as the fact it is: the row is not in the table.
+		/// commit, and <see cref="IServerProcess.CommitTransaction"/> would raise the same transaction failure again - so it
+		/// states the loss as the fact it is: the row is not in the table.
 		/// </para>
 		/// <para>
 		/// This live fixture is the lowest layer that shows it: it takes a real PostgreSQL server to abort a transaction, and
