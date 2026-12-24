@@ -27,9 +27,12 @@ using Alphora.Dataphor.Frontend.Client;
 using Alphora.Dataphor.Frontend.Client.Windows;
 using Alphora.Dataphor.TestFixtures;
 
+using CustomDesignerForm = Alphora.Dataphor.Dataphoria.FormDesigner.CustomFormDesigner;
 using DesignerForm = Alphora.Dataphor.Dataphoria.FormDesigner.FormDesigner;
+using DilxDocument = Alphora.Dataphor.BOP.DilxDocument;
 using DropLinePosition = Alphora.Dataphor.Dataphoria.FormDesigner.DropLinePosition;
 using PaletteItem = Alphora.Dataphor.Dataphoria.FormDesigner.PaletteItem;
+using Inheritance = Alphora.Dataphor.BOP.Inheritance;
 using Persistence = Alphora.Dataphor.BOP.Persistence;
 using WindowsSession = Alphora.Dataphor.Frontend.Client.Windows.Session;
 
@@ -461,6 +464,45 @@ namespace Alphora.Dataphor.UI.Tests
 		}
 
 		/// <summary>
+		/// Customizing a form that is already running, with an element copied: the saved difference, merged back into the
+		/// form it customizes, deletes nothing the load could not read and adds the copy with what it carries.
+		/// </summary>
+		/// <remarks>
+		/// The save that can do more than lose content: for an attribute the ancestor has and the designer does not, the
+		/// difference holds an instruction to remove it from every later load.
+		/// </remarks>
+		[Test]
+		public void CustomizingARunningFormKeepsWhatItsLoadCouldNotRead()
+		{
+			DilxDocument saved = new DilxDocument();
+			DesignRunningForm
+			(
+				dataphoria => new RunningCustomFormDesigner(dataphoria),
+				(designer, host) =>
+				{
+					designer.New(host);
+					designer.Node("Target").CopyFromNode(designer.Node("Group"), DropLinePosition.OnNode);
+					saved.Read(designer.SavedText());
+				}
+			);
+
+			XDocument merged = XDocument.Parse(UnreadDocument);
+			Inheritance.Merge(merged, XDocument.Parse(saved.Content));
+
+			XElement group = Named(merged.Root, "Group");
+			Assert.That((string)group.Attribute("notarealattribute"), Is.EqualTo("surprise"), saved.Content);
+			Assert.That(NamesOf(group.Elements()), Is.EqualTo(new string[] { "Missing", "Text", "Text1" }), saved.Content);
+			XElement copy = Named(merged.Root, "Target").Elements().Single();
+			Assert.That((string)copy.Attribute("notarealattribute"), Is.EqualTo("surprise"), saved.Content);
+			Assert.That
+			(
+				copy.Elements().Select(element => element.Name.LocalName),
+				Is.EqualTo(new string[] { "notarealnode", "statictext", "notarealnode" }),
+				saved.Content
+			);
+		}
+
+		/// <summary>
 		/// Typing a name that an unread element of the form has is refused, as typing one the tree shows is: the save
 		/// would write the name twice.
 		/// </summary>
@@ -514,9 +556,26 @@ namespace Alphora.Dataphor.UI.Tests
 		/// <remarks>
 		/// <c>New(IHost)</c>, which is <em>Edit Copy...</em>, rather than the <c>Open(IHost)</c> of <em>Edit...</em>: the
 		/// second needs a stored document and an environment that registers designers, and both attach the host alike.
-		/// The session is this call's own, because disposing a designer disposes the session it was given.
 		/// </remarks>
 		private XElement SaveRunningForm(Action<RunningFormDesigner> gesture)
+		{
+			XElement saved = null;
+			DesignRunningForm
+			(
+				dataphoria => new RunningFormDesigner(dataphoria),
+				(designer, host) =>
+				{
+					designer.New(host);
+					gesture(designer);
+					saved = XDocument.Parse(designer.SavedText()).Root;
+				}
+			);
+			return saved;
+		}
+
+		/// <summary>Runs an action over a designer and a host the client itself loaded <see cref="UnreadDocument"/> into and opened.</summary>
+		/// <remarks>The session is this call's own, because disposing a designer disposes the session it was given.</remarks>
+		private void DesignRunningForm<T>(Func<IDataphoria, T> createDesigner, Action<T, IHost> action) where T : DesignerForm
 		{
 			WindowsSession session = new WindowsSession(_dataSession, false);
 			StandInDataphoria dataphoria = new StandInDataphoria(session);
@@ -528,15 +587,13 @@ namespace Alphora.Dataphor.UI.Tests
 					// Before the load, because constructing a designer is what loads the session's node types here, and
 					// disposed before the host, whose form it detaches itself from. Not a using statement: the designer
 					// implements IDisposable.Dispose explicitly, as a method that does nothing.
-					RunningFormDesigner designer = new RunningFormDesigner(dataphoria);
+					T designer = createDesigner(dataphoria);
 					try
 					{
 						// A D4 string literal, which the host evaluates without asking the server.
 						host.Load("'" + UnreadDocument + "'", session.CreateForm());
 						host.Open();
-						designer.New(host);
-						gesture(designer);
-						return XDocument.Parse(designer.SavedText()).Root;
+						action(designer, host);
 					}
 					finally
 					{
@@ -604,6 +661,24 @@ namespace Alphora.Dataphor.UI.Tests
 				RequestSave((DesignService)Service, buffer);
 				// The designer writes a byte-order mark into the text itself, which only a reader of bytes skips.
 				return buffer.Text.TrimStart('\uFEFF');
+			}
+		}
+
+		/// <summary>The same of the designer that saves a customization.</summary>
+		private sealed class RunningCustomFormDesigner : CustomDesignerForm
+		{
+			public RunningCustomFormDesigner(IDataphoria dataphoria) : base(dataphoria, "FormDesignerCopyCase") { }
+
+			public DesignerNode Node(string name)
+			{
+				return FindNode((DesignerNode)FNodesTree.Nodes[0], name);
+			}
+
+			public string SavedText()
+			{
+				CapturingBuffer buffer = new CapturingBuffer(Dataphoria);
+				RequestSave((DesignService)Service, buffer);
+				return buffer.Text;
 			}
 		}
 
