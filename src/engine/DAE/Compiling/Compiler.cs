@@ -6948,11 +6948,24 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>Puts back the dependencies a recompile cleared, when it fails.</summary>
+		/// <remarks>
+		/// The catalog store writes an object's dependencies from this list whenever the object is saved, so a list left as far as
+		/// the failed compile got would be stored by the next alter of the operator.
+		/// </remarks>
+		private static void RestoreDependencies(Schema.Operator operatorValue, Schema.ObjectList saveDependencies)
+		{
+			operatorValue.Dependencies.Clear();
+			operatorValue.AddDependencies(saveDependencies);
+		}
+		
 		public static void RecompileOperator(Plan plan, Schema.Operator operatorValue)
 		{
 			//APlan.AcquireCatalogLock(AOperator, LockMode.Exclusive);
 			try
 			{
+				Schema.ObjectList saveDependencies = new Schema.ObjectList();
+				operatorValue.Dependencies.CopyTo(saveDependencies);
 				operatorValue.ShouldRecompile = false;
 				try
 				{
@@ -7065,6 +7078,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 				}
 				catch
 				{
+					RestoreDependencies(operatorValue, saveDependencies);
 					operatorValue.ShouldRecompile = true;
 					throw;
 				}
@@ -7386,6 +7400,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 				PlanNode saveInitializationNode = operatorValue.Initialization.BlockNode;
 				PlanNode saveAggregationNode = operatorValue.Aggregation.BlockNode;
 				PlanNode saveFinalizationNode = operatorValue.Finalization.BlockNode;
+				Schema.ObjectList saveDependencies = new Schema.ObjectList();
+				operatorValue.Dependencies.CopyTo(saveDependencies);
 				bool isATObject = operatorValue.IsATObject;
 				if (!isATObject)
 					plan.PushGlobalContext();
@@ -7571,6 +7587,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 					operatorValue.Initialization.BlockNode = saveInitializationNode;
 					operatorValue.Aggregation.BlockNode = saveAggregationNode;
 					operatorValue.Finalization.BlockNode = saveFinalizationNode;
+					RestoreDependencies(operatorValue, saveDependencies);
 					operatorValue.ShouldRecompile = true;
 					throw;
 				}

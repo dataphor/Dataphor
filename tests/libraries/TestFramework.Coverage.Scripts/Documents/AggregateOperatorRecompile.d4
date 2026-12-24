@@ -81,9 +81,9 @@ begin
 	end;
 end;
 
-create operator TestRecompiledDependencyCount() : Integer
+create operator TestRecompiledDependencyCount(const AOperator : String) : Integer
 begin
-	var LID := ObjectID('TestRecompiledAggregate(Integer, Integer)');
+	var LID := ObjectID(AOperator);
 	result := Count(ObjectDependencies where Object_ID = LID);
 end;
 
@@ -94,7 +94,7 @@ begin
 	var LAnswers := TestRecompiledAnswers('before');
 	var LAggregationError := TestRecompiledError(LAggregationCall);
 	var LFinalizationError := TestRecompiledError(LFinalizationCall);
-	var LDependencyCount := TestRecompiledDependencyCount();
+	var LDependencyCount := TestRecompiledDependencyCount('TestRecompiledAggregate(Integer, Integer)');
 
 	if LAnswers <> '2 rows, 39; 14; 7' then
 		raise Error('Before the change of rights the aggregate operators answered ' + LAnswers);
@@ -116,11 +116,79 @@ begin
 		raise Error('The finalization block, compiled again, reported ' + TestRecompiledError(LFinalizationCall) + ', not ' + LFinalizationError);
 
 	// The sorts that ordering its arguments uses are the operator's own dependencies, not those of whatever calls it first.
-	if TestRecompiledDependencyCount() <> LDependencyCount then
-		raise Error('Compiled again, the aggregate operator has ' + TestRecompiledDependencyCount().ToString() + ' dependencies, not ' + LDependencyCount.ToString());
+	if TestRecompiledDependencyCount('TestRecompiledAggregate(Integer, Integer)') <> LDependencyCount then
+		raise Error('Compiled again, the aggregate operator has ' + TestRecompiledDependencyCount('TestRecompiledAggregate(Integer, Integer)').ToString() + ' dependencies, not ' + LDependencyCount.ToString());
 end;
 
-drop operator TestRecompiledDependencyCount();
+// A recompile that fails leaves the operator marked, so each call reports the error until its cause is gone and the operator
+// then works again. It leaves the operator's dependencies alone too, which altering a tag shows, because that stores them
+// again. The overload is what makes the recompile fail: it takes the call in the body and returns a string. An ordinary
+// operator is here as well because the dependencies are kept the same way for both.
+create operator TestRecompiledStep(const AValue : Long) : Integer
+begin
+	result := 10;
+end;
+
+create aggregate operator TestRecompiledAfterFailure(AValue : Integer) : Integer
+initialization
+begin
+	result := 0;
+end
+aggregation
+begin
+	result := result + TestRecompiledStep(AValue);
+end
+finalization
+begin
+	result := result + 1;
+end;
+
+create operator TestRecompiledOrdinary() : Integer
+begin
+	result := TestRecompiledStep(1) + 1;
+end;
+
+create operator TestRecompiledStep(const AValue : Integer) : String
+begin
+	result := 'a string';
+end;
+
+GrantRightToUser('System.CreateTable', 'Admin');
+
+begin
+	var LCall := "TestRecompiledAfterFailure(V from table { row { 3 V }, row { 4 V } });";
+	var LDependencyCount := TestRecompiledDependencyCount('TestRecompiledAfterFailure(Integer)');
+	var LOrdinaryCount := TestRecompiledDependencyCount('TestRecompiledOrdinary()');
+
+	var LFirstError := TestRecompiledError(LCall);
+	if LFirstError = 'no error' then
+		raise Error('The aggregate operator was compiled again although its aggregation block no longer compiles');
+	if TestRecompiledError(LCall) <> LFirstError then
+		raise Error('The second call reported ' + TestRecompiledError(LCall) + ', not ' + LFirstError);
+	if TestRecompiledError('TestRecompiledOrdinary();') = 'no error' then
+		raise Error('The ordinary operator was compiled again although its body no longer compiles');
+
+	Execute('alter aggregate operator TestRecompiledAfterFailure(Integer) alter tags { create Test.Recompiled = "true" };');
+	Execute('alter operator TestRecompiledOrdinary() alter tags { create Test.Recompiled = "true" };');
+	if TestRecompiledDependencyCount('TestRecompiledAfterFailure(Integer)') <> LDependencyCount then
+		raise Error('After a failed recompile the aggregate operator was stored with ' + TestRecompiledDependencyCount('TestRecompiledAfterFailure(Integer)').ToString() + ' dependencies, not ' + LDependencyCount.ToString());
+	if TestRecompiledDependencyCount('TestRecompiledOrdinary()') <> LOrdinaryCount then
+		raise Error('After a failed recompile the ordinary operator was stored with ' + TestRecompiledDependencyCount('TestRecompiledOrdinary()').ToString() + ' dependencies, not ' + LOrdinaryCount.ToString());
+end;
+
+drop operator TestRecompiledStep(const Integer);
+
+begin
+	var LAnswer := Evaluate("TestRecompiledAfterFailure(V from table { row { 3 V }, row { 4 V } })") as Integer;
+	if LAnswer <> 21 then
+		raise Error('Once it compiled again the aggregate operator answered ' + LAnswer.ToString() + ', not 21');
+end;
+
+drop operator TestRecompiledOrdinary();
+drop aggregate operator TestRecompiledAfterFailure(Integer);
+drop operator TestRecompiledStep(const Long);
+
+drop operator TestRecompiledDependencyCount(const String);
 drop operator TestRecompiledError(const String);
 drop operator TestRecompiledAnswers(const String);
 drop aggregate operator TestRecompiledHostAggregate(Integer);
