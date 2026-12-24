@@ -14,7 +14,7 @@ using Alphora.Dataphor.BOP;
 namespace Alphora.Dataphor.Frontend.Client
 {
 	[ListInDesigner(false)]
-	public class Host : Node, IHost
+	public class Host : Node, IHost, IUnreadContentHost
 	{
 		/// <summary> Create a new host object. </summary>
 		/// <param name="session"> The session which this host is part of. </param>
@@ -145,6 +145,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		{
 			string documentValue = EvaluateDocument(document);
 			Children.Clear();
+			_unreadContent = null;
  
 			Deserializer deserializer;
 
@@ -171,8 +172,18 @@ namespace Alphora.Dataphor.Frontend.Client
 			if (deserializer.Errors.Count > 0)
 				HandleDeserializationErrors(deserializer.Errors);
 			Children.Add(node);
+			_unreadContent = deserializer.UnreadContent;
 			Document = document;
 			return node;
+		}
+
+		// UnreadContent
+
+		private UnreadContent _unreadContent;
+		// Explicit, so that a class BOP reflects over and applications derive from gains no public property.
+		UnreadContent IUnreadContentHost.UnreadContent
+		{
+			get { return _unreadContent; }
 		}
 
 		private string EvaluateDocument(string document)
@@ -214,13 +225,14 @@ namespace Alphora.Dataphor.Frontend.Client
 				node.Name = baseName;
 			else
 			{
-				// Strip any trailing number from the name
+				// Strip any trailing number from the name, unless it is too long to count from
 				int numIndex = baseName.Length - 1;
 				while ((numIndex >= 0) && Char.IsNumber(baseName, numIndex))
 					numIndex--;
-				if (numIndex < (baseName.Length - 1))
+				int number;
+				if (Int32.TryParse(baseName.Substring(numIndex + 1), out number))
 				{
-					count = Int32.Parse(baseName.Substring(numIndex + 1));
+					count = number;
 					baseName = baseName.Substring(0, numIndex + 1);
 				}
 

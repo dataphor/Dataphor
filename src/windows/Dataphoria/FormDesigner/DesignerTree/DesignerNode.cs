@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Forms;
+using System.Xml.Linq;
 using Alphora.Dataphor.Frontend.Client;
 
 namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
@@ -129,6 +131,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             using (MemoryStream stream = new MemoryStream())
             {
                 BOP.Serializer serializer = DesignerTree.FormDesigner.FrontendSession.CreateSerializer();
+                serializer.UnreadContent = DesignerTree.FormDesigner.UnreadContentForDesignHost;
                 serializer.RemoveReferencesToObjectsNotSerialized = false;
                 serializer.Serialize(stream, Node);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, serializer.Errors, true);
@@ -143,11 +146,89 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
             InternalDelete();
         }
 
-        private void RecursiveGetUniqueName(INode node) 
+        /// <summary>
+        /// Gives everything just added to the form under the given node a name of its own: the elements in the tree, and
+        /// those the form carries unread.
+        /// </summary>
+        /// <remarks>
+        /// A save writes both kinds, so a name has to be free among both. A document holding one name twice loses an
+        /// element later: <see cref="BOP.Inheritance"/> takes the second for the first one moved, and removes the first
+        /// from its place; an installation that can read both keeps only one.
+        /// NOTE: an unread element with no name is left without one, nothing here knowing whether its class takes a
+        /// name. Inheritance.Diff passes over such an element, so in a customization a copy of one is not saved.
+        /// </remarks>
+        private void MakeNamesUnique(INode node)
         {
-            Node.HostNode.GetUniqueName(node);
-            foreach (INode child in node.Children) 
-                RecursiveGetUniqueName(child);
+            IHost host = Node.HostNode;
+            HashSet<string> unreadNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (XAttribute name in GetUnreadNames(host, node))
+                unreadNames.Add(name.Value);
+
+            NameNodes(host, node, unreadNames);
+            foreach (XAttribute name in GetUnreadNames(node, null))
+            {
+                name.Value = GetFreeName(name.Value, candidate => unreadNames.Contains(candidate) || (host.GetNode(candidate) != null));
+                unreadNames.Add(name.Value);
+            }
+        }
+
+        private static void NameNodes(IHost host, INode node, HashSet<string> unreadNames)
+        {
+            host.GetUniqueName(node);
+            node.Name = GetFreeName(node.Name, candidate => unreadNames.Contains(candidate) || (host.GetNode(candidate, node) != null));
+            foreach (INode child in node.Children)
+                NameNodes(host, child, unreadNames);
+        }
+
+        /// <summary> The name itself if it is free, otherwise the next free one by the rule Host.GetUniqueName has. </summary>
+        private static string GetFreeName(string name, Predicate<string> isUsed)
+        {
+            if (!isUsed(name))
+                return name;
+
+            int baseLength = name.Length;
+            while ((baseLength > 0) && Char.IsNumber(name, baseLength - 1))
+                baseLength--;
+            int count;
+            if (!Int32.TryParse(name.Substring(baseLength), out count))
+            {
+                baseLength = name.Length;
+                count = 1;
+            }
+
+            string result;
+            do
+            {
+                result = name.Substring(0, baseLength) + count.ToString();
+                count++;
+            } while (isUsed(result));
+            return result;
+        }
+
+        /// <summary> The name of each unread element, at any depth, that the given node and those under it carry. </summary>
+        /// <remarks> Walks the tree because the store can still hold what a deleted node carried. </remarks>
+        private IEnumerable<XAttribute> GetUnreadNames(INode node, INode excluding)
+        {
+            BOP.UnreadContent unreadContent = DesignerTree.FormDesigner.UnreadContentForDesignHost;
+            if ((unreadContent == null) || Object.ReferenceEquals(node, excluding))
+                yield break;
+
+            foreach (BOP.UnreadElement unread in unreadContent.ElementsFor(node))
+                foreach (XAttribute name in unread.Element.DescendantsAndSelf().Attributes(BOP.Persistence.XmlBOPName))
+                    yield return name;
+
+            foreach (INode child in node.Children)
+                foreach (XAttribute name in GetUnreadNames(child, excluding))
+                    yield return name;
+        }
+
+        /// <summary> Whether an element this form carries unread has the given name. </summary>
+        internal bool IsUnreadName(string name)
+        {
+            foreach (XAttribute unreadName in GetUnreadNames(Node.HostNode, null))
+                if (String.Equals(unreadName.Value, name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
         }
 
         public void PasteFromClipboard()
@@ -163,11 +244,12 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
                 deserializer.FindReference += new BOP.FindReferenceHandler(DeserializeFindReference);
                 node = (INode)deserializer.Deserialize(stream, null);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, deserializer.Errors, true);
+                DesignerTree.FormDesigner.AddUnreadContent(deserializer.UnreadContent);
             }
 
             Node.Children.Add(node);
 
-            RecursiveGetUniqueName(node);	// make names unique after adding the node in order to properly account for all nodes
+            MakeNamesUnique(node);	// make names unique after adding the node in order to properly account for all nodes
 
             DesignerNode designerNode = AddNode(node);
             TreeView.SelectedNode = designerNode;
@@ -206,7 +288,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
                     System.Diagnostics.Debug.Fail("Invalid DropLinePosition passed to PlaceNewNode()");
                     return null;
             }
-            RecursiveGetUniqueName(node);
+            MakeNamesUnique(node);
             DesignerNode designerNode = rowParent.InsertNode(index, node);
             TreeView.SelectedNode = designerNode;
             designerNode.ExpandAll();
@@ -224,6 +306,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
                 // NOTE: it resolves as it reads, so a reference to an element inside the copy but written after it binds to
                 // the original. Paste has always done this; deferring to BOP.Deserializer's fixup pass would fix both.
                 serializer.RemoveReferencesToObjectsNotSerialized = false;
+                serializer.UnreadContent = DesignerTree.FormDesigner.UnreadContentForDesignHost;
                 serializer.Serialize(stream, source.Node);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, serializer.Errors, true);
                 stream.Position = 0;
@@ -231,6 +314,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
                 deserializer.FindReference += new BOP.FindReferenceHandler(DeserializeFindReference);
                 node = (INode)deserializer.Deserialize(stream, null);
                 DesignerTree.FormDesigner.Dataphoria.Warnings.AppendErrors(DesignerTree.FormDesigner, deserializer.Errors, true);
+                DesignerTree.FormDesigner.AddUnreadContent(deserializer.UnreadContent);
             }
             PlaceNewNode(node, position);
             DesignerTree.Modified();

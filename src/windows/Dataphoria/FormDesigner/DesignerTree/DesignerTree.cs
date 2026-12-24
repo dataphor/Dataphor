@@ -78,7 +78,7 @@ namespace Alphora.Dataphor.Dataphoria.FormDesigner.DesignerTree
 				if (node.Node.Name != args.Label)
 				{
 					IHost host = node.Node.HostNode;
-					if (host.GetNode(args.Label) != null)
+					if ((host.GetNode(args.Label) != null) || node.IsUnreadName(args.Label))
 						FormDesigner.Dataphoria.Warnings.AppendError(FormDesigner, new DataphoriaException(DataphoriaException.Codes.InvalidRename, args.Label), false);
 					else
 					{

@@ -79,6 +79,21 @@ namespace Alphora.Dataphor.BOP
 			_entries.GetValue(instance, key => new Entry()).Elements.Add(new UnreadElement(index, new XElement(element)));
 		}
 
+		/// <summary>
+		/// Adds everything another store holds to this one, for a caller that adds newly read instances to a tree it
+		/// already has a store for.
+		/// </summary>
+		/// <remarks>
+		/// For stores of different instances, which two deserializations that each created their own instances always
+		/// are. An instance held by both is an <see cref="ArgumentException"/>: there is no telling how its elements'
+		/// positions in one document relate to those in the other.
+		/// </remarks>
+		public void Merge(UnreadContent other)
+		{
+			foreach (KeyValuePair<object, Entry> entry in other._entries)
+				_entries.Add(entry.Key, entry.Value);
+		}
+
 		/// <summary> The attributes of this instance's element that could not be read, in the order the document had them. </summary>
 		public IEnumerable<XAttribute> AttributesFor(object instance)
 		{

@@ -5,9 +5,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
+using System.Xml.Linq;
 
 using NUnit.Framework;
 
@@ -27,6 +30,7 @@ using Alphora.Dataphor.TestFixtures;
 using DesignerForm = Alphora.Dataphor.Dataphoria.FormDesigner.FormDesigner;
 using DropLinePosition = Alphora.Dataphor.Dataphoria.FormDesigner.DropLinePosition;
 using PaletteItem = Alphora.Dataphor.Dataphoria.FormDesigner.PaletteItem;
+using Persistence = Alphora.Dataphor.BOP.Persistence;
 using WindowsSession = Alphora.Dataphor.Frontend.Client.Windows.Session;
 
 namespace Alphora.Dataphor.UI.Tests
@@ -93,6 +97,23 @@ namespace Alphora.Dataphor.UI.Tests
 			"    <column bop:name=\"Group\">\r\n" +
 			"      <statictext bop:name=\"Text\" text=\"first\" />\r\n" +
 			"      <statictext bop:name=\"Text1\" text=\"second\" />\r\n" +
+			"    </column>\r\n" +
+			"    <column bop:name=\"Target\" />\r\n" +
+			"  </column>\r\n" +
+			"</interface>";
+
+		/// <summary>
+		/// A form whose <c>Group</c> carries what this session cannot read: an attribute no node has a member for, and
+		/// elements whose class is not in the node-type table. The second of those has the name a copy of <c>Text</c>
+		/// would be given if only the elements in the tree were asked.
+		/// </summary>
+		private const string UnreadDocument =
+			"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Unread\" text=\"Unread form\">\r\n" +
+			"  <column bop:name=\"Root\">\r\n" +
+			"    <column bop:name=\"Group\" notarealattribute=\"surprise\">\r\n" +
+			"      <notarealnode bop:name=\"Missing\" caption=\"keep me\"><notarealnode bop:name=\"Inner\" /></notarealnode>\r\n" +
+			"      <statictext bop:name=\"Text\" text=\"probe\" />\r\n" +
+			"      <notarealnode bop:name=\"Text1\" />\r\n" +
 			"    </column>\r\n" +
 			"    <column bop:name=\"Target\" />\r\n" +
 			"  </column>\r\n" +
@@ -372,6 +393,177 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 		}
 
+		/// <summary>
+		/// Designing a form that is already running and saving it unchanged keeps what the client's own load of that
+		/// form could not read, where it was.
+		/// </summary>
+		[Test]
+		public void SavingARunningFormKeepsWhatItsLoadCouldNotRead()
+		{
+			XElement saved = SaveRunningForm(designer => { });
+
+			XElement group = Named(saved, "Group");
+			Assert.That((string)group.Attribute("notarealattribute"), Is.EqualTo("surprise"), saved.ToString());
+			Assert.That(NamesOf(group.Elements()), Is.EqualTo(new string[] { "Missing", "Text", "Text1" }), saved.ToString());
+			Assert.That((string)Named(group, "Missing").Attribute("caption"), Is.EqualTo("keep me"), saved.ToString());
+		}
+
+		/// <summary>
+		/// A copied element brings its unread content along, and no name is in the document twice - neither one the copy
+		/// brought nor one an element in the tree was given.
+		/// </summary>
+		[Test]
+		public void CopyingAnElementCopiesWhatTheLoadCouldNotReadOfIt()
+		{
+			XElement saved =
+				SaveRunningForm
+				(
+					designer => designer.Node("Target").CopyFromNode(designer.Node("Group"), DropLinePosition.OnNode)
+				);
+
+			XElement copy = Named(saved, "Target").Elements().Single();
+			Assert.That((string)copy.Attribute("notarealattribute"), Is.EqualTo("surprise"), saved.ToString());
+			Assert.That
+			(
+				copy.Elements().Select(element => element.Name.LocalName),
+				Is.EqualTo(new string[] { "notarealnode", "statictext", "notarealnode" }),
+				saved.ToString()
+			);
+			Assert.That(NamesOf(saved.DescendantsAndSelf()), Is.Unique.IgnoreCase, saved.ToString());
+			Assert.That(NamesOf(Named(saved, "Group").Elements()), Is.EqualTo(new string[] { "Missing", "Text", "Text1" }), "the original was renamed");
+		}
+
+		/// <summary>
+		/// Cutting an element and pasting it elsewhere moves its unread content with it, under the names it had.
+		/// </summary>
+		/// <remarks> Replaces what is on this machine's clipboard, as <see cref="ClipboardActionTest"/> does. </remarks>
+		[Test]
+		public void CuttingAndPastingAnElementMovesWhatTheLoadCouldNotReadOfIt()
+		{
+			XElement saved =
+				SaveRunningForm
+				(
+					designer =>
+					{
+						designer.Node("Group").CutToClipboard();
+						designer.Node("Target").PasteFromClipboard();
+					}
+				);
+
+			XElement moved = Named(saved, "Target").Elements().Single();
+			Assert.That((string)moved.Attribute("notarealattribute"), Is.EqualTo("surprise"), saved.ToString());
+			Assert.That
+			(
+				NamesOf(moved.DescendantsAndSelf()),
+				Is.EqualTo(new string[] { "Group", "Missing", "Inner", "Text", "Text1" }),
+				saved.ToString()
+			);
+		}
+
+		/// <summary>
+		/// Typing a name that an unread element of the form has is refused, as typing one the tree shows is: the save
+		/// would write the name twice.
+		/// </summary>
+		[Test]
+		public void RenamingAnElementToTheNameOfAnUnreadOneIsRefused()
+		{
+			XElement saved =
+				SaveRunningForm
+				(
+					designer =>
+						// What the tree raises when the user finishes typing; editing a label for real needs a shown window.
+						typeof(DesignerTree).GetMethod("OnAfterLabelEdit", BindingFlags.Instance | BindingFlags.NonPublic).Invoke
+						(
+							designer.Tree,
+							new object[] { new NodeLabelEditEventArgs(designer.Node("Text"), "missing") }
+						)
+				);
+
+			Assert.That(NamesOf(saved.DescendantsAndSelf()), Is.Unique.IgnoreCase, saved.ToString());
+		}
+
+		/// <summary>An element whose name ends in more digits than an integer holds can be copied: the copy is numbered after the whole name.</summary>
+		[Test]
+		public void ANameEndingInALongNumberIsMadeUnique()
+		{
+			// No session: naming an element only searches the host's tree.
+			Host host = new Host(null);
+			try
+			{
+				StaticText original = new StaticText();
+				original.Name = "Text20261224123456";
+				host.Children.Add(original);
+				StaticText copy = new StaticText();
+				copy.Name = original.Name;
+				host.Children.Add(copy);
+
+				host.GetUniqueName(copy);
+
+				Assert.That(copy.Name, Is.EqualTo("Text202612241234561"));
+			}
+			finally
+			{
+				host.Dispose();
+			}
+		}
+
+		/// <summary>
+		/// What a save writes for <see cref="UnreadDocument"/> after the given gesture, in a designer attached to a form
+		/// the client itself loaded and is running.
+		/// </summary>
+		/// <remarks>
+		/// <c>New(IHost)</c>, which is <em>Edit Copy...</em>, rather than the <c>Open(IHost)</c> of <em>Edit...</em>: the
+		/// second needs a stored document and an environment that registers designers, and both attach the host alike.
+		/// The session is this call's own, because disposing a designer disposes the session it was given.
+		/// </remarks>
+		private XElement SaveRunningForm(Action<RunningFormDesigner> gesture)
+		{
+			WindowsSession session = new WindowsSession(_dataSession, false);
+			StandInDataphoria dataphoria = new StandInDataphoria(session);
+			try
+			{
+				IHost host = session.CreateHost();
+				try
+				{
+					// Before the load, because constructing a designer is what loads the session's node types here, and
+					// disposed before the host, whose form it detaches itself from. Not a using statement: the designer
+					// implements IDisposable.Dispose explicitly, as a method that does nothing.
+					RunningFormDesigner designer = new RunningFormDesigner(dataphoria);
+					try
+					{
+						// A D4 string literal, which the host evaluates without asking the server.
+						host.Load("'" + UnreadDocument + "'", session.CreateForm());
+						host.Open();
+						designer.New(host);
+						gesture(designer);
+						return XDocument.Parse(designer.SavedText()).Root;
+					}
+					finally
+					{
+						designer.Dispose();
+					}
+				}
+				finally
+				{
+					host.Dispose();
+				}
+			}
+			finally
+			{
+				dataphoria.Dispose();
+			}
+		}
+
+		private static XElement Named(XElement root, string name)
+		{
+			return root.DescendantsAndSelf().Single(element => (string)element.Attribute(Persistence.XmlBOPName) == name);
+		}
+
+		private static string[] NamesOf(IEnumerable<XElement> elements)
+		{
+			return elements.Select(element => (string)element.Attribute(Persistence.XmlBOPName)).ToArray();
+		}
+
 		/// <summary>The names of the element and of everything under it, in tree order.</summary>
 		private static void CollectNames(INode node, List<string> names)
 		{
@@ -392,6 +584,43 @@ namespace Alphora.Dataphor.UI.Tests
 					return found;
 			}
 			return null;
+		}
+
+		/// <summary>The form designer, with the node tree a user works in and the text a save would write open to a case.</summary>
+		private sealed class RunningFormDesigner : DesignerForm
+		{
+			public RunningFormDesigner(IDataphoria dataphoria) : base(dataphoria, "FormDesignerCopyCase") { }
+
+			public DesignerTree Tree { get { return FNodesTree; } }
+
+			public DesignerNode Node(string name)
+			{
+				return FindNode((DesignerNode)FNodesTree.Nodes[0], name);
+			}
+
+			public string SavedText()
+			{
+				CapturingBuffer buffer = new CapturingBuffer(Dataphoria);
+				RequestSave((DesignService)Service, buffer);
+				// The designer writes a byte-order mark into the text itself, which only a reader of bytes skips.
+				return buffer.Text.TrimStart('\uFEFF');
+			}
+		}
+
+		/// <summary>Where a save writes to, keeping the text.</summary>
+		private sealed class CapturingBuffer : DesignBuffer
+		{
+			public CapturingBuffer(IDataphoria dataphoria) : base(dataphoria, null) { }
+
+			public string Text { get; private set; }
+
+			public override void SaveData(string data) { Text = data; }
+
+			public override string GetDescription() { return "captured"; }
+			public override bool LocatorNameMatches(string name) { return false; }
+			public override void SaveBinaryData(Stream data) { throw new NotSupportedException(); }
+			public override string LoadData() { throw new NotSupportedException(); }
+			public override void LoadData(Stream data) { throw new NotSupportedException(); }
 		}
 
 		/// <summary>
@@ -438,6 +667,9 @@ namespace Alphora.Dataphor.UI.Tests
 			public event EventHandler Disposed;
 
 			// The members a form designer reaches
+
+			/// <summary>None: the property grid asks for services of its own when an element is selected, and does without.</summary>
+			public object GetService(Type serviceType) { return null; }
 
 			public ErrorListView Warnings { get { return _warnings; } }
 
@@ -515,7 +747,6 @@ namespace Alphora.Dataphor.UI.Tests
 			public bool LocateToError(Exception exception) { throw NotUsed(); }
 			public void ErrorHighlighted(Exception exception) { throw NotUsed(); }
 			public void ErrorSelected(Exception exception) { throw NotUsed(); }
-			public object GetService(Type serviceType) { throw NotUsed(); }
 		}
 	}
 }

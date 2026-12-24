@@ -406,6 +406,18 @@ namespace Alphora.Dataphor.Frontend.Client
 		INode LoadNext(object AInstance);
 	}
 
+	/// <summary> Implemented by a host that keeps what its last <see cref="IHost.Load"/> could not read. </summary>
+	/// <remarks>
+	///		Optional, and separate from <see cref="IHost"/> so that a host written before it still compiles: test for
+	///		it.  The form designer does, for a form that is already running; without it, saving that form writes only
+	///		what the load understood.
+	///	</remarks>
+	public interface IUnreadContentHost
+	{
+		/// <summary> Null when nothing was loaded through this host. </summary>
+		BOP.UnreadContent UnreadContent { get; }
+	}
+
 	/// <summary> Collection used for <see cref="INode.Children"/>. </summary>
 	public interface IChildCollection : IList
 	{
