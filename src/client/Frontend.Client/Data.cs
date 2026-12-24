@@ -1058,7 +1058,7 @@ namespace Alphora.Dataphor.Frontend.Client
 		{
 			try
 			{
-				if ((_dataView != null) && (_surrogate == null))
+				if (_dataView != null)
 				{
 					//try
 					//{
@@ -1373,7 +1373,7 @@ namespace Alphora.Dataphor.Frontend.Client
 					if (_surrogate != null) 
 					{
 						_surrogate.Disposed -= new EventHandler(SurrogateDisposed);
-						_surrogate.OnUpdateView += new EventHandler(SurrogateUpdateView);
+						_surrogate.OnUpdateView -= new EventHandler(SurrogateUpdateView);
 					}
 					_surrogate = value;
 					if (_surrogate != null)
