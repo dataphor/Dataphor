@@ -723,6 +723,12 @@ namespace Alphora.Dataphor.DAE.Compiling
 			if (!InATCreationContext)
 				_serverProcess.CatalogDeviceSession.CheckUserHasRight(SecurityContext.User.ID, right);
 		}
+
+		/// <summary>Checks the right for the user of the session running the plan, whatever security context is pushed, and in an A/T creation context too.</summary>
+		public void CheckSessionUserRight(string right)
+		{
+			_serverProcess.CatalogDeviceSession.CheckUserHasRight(_serverProcess.ServerSession.User.ID, right);
+		}
 		
 		public bool HasRight(string right)
 		{

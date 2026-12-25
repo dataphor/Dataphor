@@ -1867,9 +1867,27 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
+		/// <summary>Checks the rights CheckDeviceRights does, for the user of the session running the plan.</summary>
+		/// <remarks>
+		/// For a table under a view the two differ. A new plan reaches SetDevice after the view's expression has been compiled,
+		/// so CheckDeviceRights checks the user running the plan. A reused plan is bound inside the view owner's security context
+		/// and an A/T creation context, where Plan.CheckRight checks nothing, so the user has to be named here. SetDevice cannot
+		/// do the same: it also runs while the engine compiles its own row lookups in an A/T creation context, where nothing is
+		/// meant to be checked.
+		/// </remarks>
+		private void CheckSessionUserDeviceRights(Plan plan)
+		{
+			if ((Device != null) && !_tableVar.IsATObject)
+			{
+				plan.CheckSessionUserRight(Device.GetRight(Schema.RightNames.Read));
+				if ((_cursorCapabilities & CursorCapability.Updateable) != 0)
+					plan.CheckSessionUserRight(Device.GetRight(Schema.RightNames.Write));
+			}
+		}
+
 		public override void BindToProcess(Plan plan)
 		{
-			CheckDeviceRights(plan);
+			CheckSessionUserDeviceRights(plan);
 			DetermineRights(plan);
 			plan.EnsureApplicationTransactionTableVar(_tableVar);
 			base.BindToProcess(plan);
@@ -2135,7 +2153,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				plan.PushSecurityContext(new SecurityContext(_tableVar.Owner));
 			try
 			{
-				base.BindToProcess(plan); 
+				// As in DetermineDataType, rights to what the view is written over are not checked: a view keeps working when its owner loses one
+				plan.PushATCreationContext();
+				try
+				{
+					base.BindToProcess(plan);
+				}
+				finally
+				{
+					plan.PopATCreationContext();
+				}
 			}
 			finally
 			{
