@@ -53,7 +53,7 @@ Worth weighing before choosing a route: whether refusing the declaration is righ
 
 ## Where this sits
 
-Same seam as `feat-let-a-sql-device-key-a-binary-column`, which would make a SQL device compare *and sort by* a picture column and so would remove the case entirely - but that ticket rests on an unanswered question of its own (`tickets/blocked/device-pushdown-comparison-and-order-semantics.md`) and is a capability, where this is a check that is missing. Found while reviewing `bug-a-table-copied-from-a-query-cannot-be-created-in-a-device`, which narrows copied *keys* to what the device can hold and deliberately leaves orders alone.
+Same seam as `feat-let-a-sql-device-key-a-binary-column`, which would make a SQL device compare *and sort by* a picture column and so would remove the case entirely - but that ticket is a capability, where this is a check that is missing. Found while reviewing `bug-a-table-copied-from-a-query-cannot-be-created-in-a-device`, which narrows copied *keys* to what the device can hold and deliberately leaves orders alone.
 
 ## If nothing is done
 

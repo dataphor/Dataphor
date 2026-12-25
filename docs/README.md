@@ -134,6 +134,7 @@ Dataphor Reference is the material for looking something up: the D4 language’s
   - [Catalog and the catalog store](architecture/catalog-and-store.md): the schema objects the server keeps, and the SQL database it persists them in.
   - [Libraries and class loading](architecture/libraries-and-class-loading.md): what a library is, and how a D4 class name reaches a .NET type.
   - [Devices](architecture/devices.md): what translates a query into a back end's own language.
+    - [Whose answer a device gives](architecture/devices/whose-answer-a-device-gives.md): which rules decide a comparison, an order or a range evaluated in a database, and what the engine may assume about rows a device has ordered.
     - [The memory device](architecture/devices/the-memory-device.md): how a table in memory is stored, which orders it can be read in, and what a plan may claim about the sequence a scan gives.
       - [Altering a table on the memory device](architecture/devices/the-memory-device/altering-a-table.md): what an `alter table` does to the trees a table keeps, and how a rolled-back one is brought back into step.
       - [Dropping a table on the memory device](architecture/devices/the-memory-device/dropping-a-table.md): what a `drop table` in a transaction keeps, and how a rolled-back one gives the table back with its rows.

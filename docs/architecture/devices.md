@@ -14,8 +14,9 @@ A device translates plan nodes it claims to support into a native command and le
 
 **Where the translation is pinned.** What a SQL device sends is held to checked-in text under `tests/goldens/devices/<Device>/`, compared character for character by `DeviceTranslationGoldenTests` in `tests/DAE.Server.Tests` (one subclass per device). No database server takes part: the device's `ConnectionClass` names the recording connection of the test library `tests/libraries/TestFramework.SQLRecorder`, a `SQLConnection` that records the statements and parameters it is handed and opens nothing, and the device's own three connect-on-start settings (`ShouldDetermineVersion`, `ShouldEnsureDatabase`, `ShouldEnsureOperators`) are turned off. Two consequences are worth knowing. The goldens hold the translation for the device's *default* version assumption, because a device that never asks the server for its version never learns it - so they are not a substitute for running against a real server. And the recorder refuses any read it has not been explicitly armed to answer rather than returning an empty result, which is why only data definition and `insert` translation are covered this way: an `update` or a `delete` of a device table asks the device for the row itself, and answering that would mean being a database rather than recording one.
 
-**Four subjects have a page of their own:**
+**Five subjects have a page of their own:**
 
+- [Whose answer a device gives](devices/whose-answer-a-device-gives.md): its database's comparison and order.
 - [The memory device](devices/the-memory-device.md): how it stores a table, and which orders it can read one in.
 - [Transactions inside transactions on a SQL device](devices/nested-transactions.md): what an inner transaction is in the database, and what a refused statement costs.
 - [The PostgreSQL device](devices/postgresql-device.md): what is proved about it, and how it represents a value.

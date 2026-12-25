@@ -26,7 +26,7 @@ Three things have to be true at once, and today none of them is.
 
 **The database has to accept, or be allowed to skip, the index.** A device creates a unique index for every set of identifying columns, and no SQL Server binary column that can hold an unbounded value can be an index key. So the device needs a notion of "this column can be compared but not indexed" that it does not have today - a per-key `Storage.ShouldReconcile` tag already exists and is the nearest thing to it. Skipping the index is not a correctness problem: the engine checks the identifying columns itself before every insert, with a select it sends to the database. It is a performance and defence-in-depth question.
 
-**And one ruling is needed before any of it.** Whether a comparison the database server evaluates is promised to give the same answer D4 would give is an open question, parked in `tickets/blocked/device-pushdown-comparison-and-order-semantics.md`. Teaching a device to compare picture columns is a new instance of exactly that question. PostgreSQL's `bytea` comparison happens to be bytewise, which is what D4's ordering of `Binary` is, so that half may be sound - but it is the owner's call, not this ticket's.
+**The ruling this waited on has been made** (2026-12-24, `docs/architecture/devices/whose-answer-a-device-gives.md`): a device answers a comparison or an order by its database's rules. So a device may compare a picture column by whatever its database does, and need not match D4 byte for byte. PostgreSQL's `bytea` comparison is bytewise, which is what D4's ordering of `Binary` is.
 
 ## What done would look like
 
