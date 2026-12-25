@@ -1589,7 +1589,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						() =>
 						{
 							if (((ServerScript)script).ShouldCleanupProcess)
-								((IServerProcess)process).Session.StopProcess(process);
+								((IServerProcess)process).Session?.StopProcess(process); // no session: somebody else has stopped it already
 						}
 					);
 				}

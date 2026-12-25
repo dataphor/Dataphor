@@ -23,5 +23,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.DoesNotThrow(() => engine.TerminateProcess(process));
 		}
+
+		/// <summary>The other order: both sides had read the session before either disposal, so the process is disposed
+		/// twice. TerminateProcess relies on the second one doing nothing.</summary>
+		[Test]
+		public void StoppingAProcessASecondTimeDoesNotThrow()
+		{
+			IServerProcess process = Session.StartProcess(new ProcessInfo(Session.SessionInfo));
+			process.BeginTransaction(IsolationLevel.Isolated);
+			process.Execute("var LValue := 1;", null);
+			Session.StopProcess(process);
+
+			Assert.DoesNotThrow(() => Session.StopProcess(process));
+		}
 	}
 }
