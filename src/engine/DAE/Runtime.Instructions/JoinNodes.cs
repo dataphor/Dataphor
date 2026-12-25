@@ -1193,6 +1193,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			// 10,000 outer rows and a 200,000-row table keyed on text, whole process: SQL Server 2016, search 9.3 s and 87 MB, copy
 			// 12.0 s and 153 MB; PostgreSQL 16, copy 11.5 s and 150 MB, search stopped after 150 s (500 outer rows took 41 s),
 			// because the search query there sends every row after the key. If that query gets a row limit, measure this again.
+			// Where several rows can share the key, each outer row asks for the rows equal to its own (Compiler.EnsureRunSearchableNode).
+			// Measured the same day over the same numbers of rows, ten to a key: with an index on the key, SQL Server 4 s where the
+			// copy took 6 to 7 s, and PostgreSQL 5 to 6 s either way. With no index each outer row reads the whole table, 20 to 30 ms
+			// on SQL Server and 85 ms on PostgreSQL, so the copy wins from about 300 outer rows on one and 100 on the other
+			// (a-join-on-a-text-column-with-no-index-reads-the-table-once-per-row).
 			return
 				AreJoinOrdersMergeable(plan) &&
 				!LeftNode.Order.IsDeviceSequence(_leftKey.Columns.Count) &&
@@ -1257,7 +1262,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					if (_leftKey.IsUnique)
 						_joinAlgorithm = typeof(LeftUniqueSearchedJoinTable);
 					else
+					{
 						_joinAlgorithm = typeof(NonUniqueLeftSearchedJoinTable);
+						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count);
+					}
 
 					if (RightNode.Order != null)
 						Order = CopyOrder(plan, RightNode.Order);
@@ -1267,7 +1275,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					if (_rightKey.IsUnique)
 						_joinAlgorithm = typeof(RightUniqueSearchedJoinTable);
 					else
+					{
 						_joinAlgorithm = typeof(NonUniqueRightSearchedJoinTable);
+						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count);
+					}
 						
 					if (LeftNode.Order != null)
 						Order = CopyOrder(plan, LeftNode.Order);
@@ -3413,10 +3424,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!IsJoinOrder(plan, _rightKey, RightNode))
 					Nodes[1] = Compiler.EnsureSearchableNode(plan, RightNode, _rightKey.Columns);
 
-				// a search for a key several rows share compares neighbours too, so it is no way out of a merge the sequence rules out
-				if (!_rightKey.IsUnique && AreJoinOrdersMergeable(plan))
-					Nodes[1] = Compiler.EnsureEngineSequenceNode(plan, RightNode, _rightKey.Columns.Count);
-
 				if (ShouldMerge(plan))
 				{
 					// if both inputs are ordered by join keys and one or both join keys are unique
@@ -3432,7 +3439,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					if (_rightKey.IsUnique)
 						_joinAlgorithm = typeof(RightUniqueSearchedLeftJoinTable);
 					else
+					{
 						_joinAlgorithm = typeof(NonUniqueSearchedLeftJoinTable);
+						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count);
+					}
 						
 					if (LeftNode.Order != null)
 						Order = CopyOrder(plan, LeftNode.Order);
@@ -4243,10 +4253,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!IsJoinOrder(plan, _leftKey, LeftNode))
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, LeftNode, _leftKey.Columns);
 
-				// a search for a key several rows share compares neighbours too, so it is no way out of a merge the sequence rules out
-				if (!_leftKey.IsUnique && AreJoinOrdersMergeable(plan))
-					Nodes[0] = Compiler.EnsureEngineSequenceNode(plan, LeftNode, _leftKey.Columns.Count);
-
 				// if both inputs are ordered by join keys and one or both join keys are unique
 				if (ShouldMerge(plan))
 				{
@@ -4262,7 +4268,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					if (_leftKey.IsUnique)
 						_joinAlgorithm = typeof(LeftUniqueSearchedRightJoinTable);
 					else
+					{
 						_joinAlgorithm = typeof(NonUniqueSearchedRightJoinTable);
+						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count);
+					}
 						
 					if (RightNode.Order != null)
 						Order = CopyOrder(plan, RightNode.Order);

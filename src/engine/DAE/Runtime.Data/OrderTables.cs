@@ -329,9 +329,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			return true;
 		}
 
+		/// <summary>Opens the rows to be copied.</summary>
+		protected virtual ITable ExecuteSource()
+		{
+			return (ITable)Node.Nodes[0].Execute(Program);
+		}
+
 		protected override void PopulateTable()
 		{
-			using (ITable table = (ITable)Node.Nodes[0].Execute(Program))
+			using (ITable table = ExecuteSource())
 			{
 				Row row = new Row(Manager, DataType.RowType);
 				try
@@ -441,6 +447,83 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		}
     }
     
+    /// <summary>A browse that a join searches for a key several rows share (BrowseNode.RunColumnCount). Each search asks the device for the rows equal to the key and holds them in the engine's sequence.</summary>
+    /// <remarks>
+    /// The device decides where the run of equal rows ends, which the engine's comparison cannot (Order.IsDeviceSequence), and
+    /// the join's own comparison then decides which of those rows match. Nothing is read before the first FindNearest, and no
+    /// other kind of search asks the device, so this serves only a join that begins every run with one.
+    /// </remarks>
+    public class BrowseRunTable : BrowseCopyTable
+    {
+		public BrowseRunTable(BrowseNode node, TableNode runNode, Program program) : base(node, program)
+		{
+			_runNode = runNode;
+		}
+
+		private readonly TableNode _runNode;
+
+		/// <summary>The key of the run held, or null where there is none: before the first search, and for a key with a nil in it, which equals nothing.</summary>
+		private Row _origin;
+
+		private void SetOrigin(IRow key)
+		{
+			DisposeOrigin();
+			for (int index = 0; index < key.DataType.Columns.Count; index++)
+				if (!key.HasValue(index))
+					return;
+
+			_origin = new Row(Manager, new Schema.RowType(key.DataType.Columns, Keywords.Origin));
+			for (int index = 0; index < key.DataType.Columns.Count; index++)
+				_origin[index] = key[index];
+		}
+
+		private void DisposeOrigin()
+		{
+			if (_origin != null)
+			{
+				_origin.Dispose();
+				_origin = null;
+			}
+		}
+
+		protected override void InternalClose()
+		{
+			base.InternalClose();
+			DisposeOrigin();
+		}
+
+		protected override ITable ExecuteSource()
+		{
+			return (ITable)_runNode.Execute(Program);
+		}
+
+		protected override void PopulateTable()
+		{
+			if (_origin == null)
+			{
+				_rowCount = 0;
+				return;
+			}
+
+			Program.Stack.Push(_origin);
+			try
+			{
+				base.PopulateTable();
+			}
+			finally
+			{
+				Program.Stack.Pop();
+			}
+		}
+
+		protected override void InternalFindNearest(IRow row)
+		{
+			SetOrigin(row);
+			InternalReset();
+			base.InternalFindNearest(row);
+		}
+    }
+
     public class OrderTable : SortTableBase
     {
 		public OrderTable(OrderNode node, Program program) : base(node, program){}

@@ -1208,14 +1208,15 @@ end;
 		}
 
 		/// <summary>
-		/// An algorithm the engine runs over rows this device sorted answers what it answers over rows the engine sorted: an
-		/// outer join, the removal of duplicates, a quota and a range, each asked of both.
+		/// An algorithm the engine runs over rows this device sorted answers what it answers over rows the engine sorted: a
+		/// join, the removal of duplicates, a quota and a range, each asked of both.
 		/// </summary>
 		/// <remarks>
 		/// The questions are <see cref="DeviceSequenceProbe"/>'s, shared with the sibling case in <see cref="LivePGSQLDeviceTest"/>.
 		/// It lost rows from an outer join on text or on a Guid and from a range over text, and repeated or dropped rows in
 		/// <c>over</c>, <c>group by</c> and <c>return</c>, because this server sorts by its own collation and by its own order
-		/// of a uniqueidentifier (K69).
+		/// of a uniqueidentifier (K69). It also lost rows from every join that searched for text several rows share, because it
+		/// takes 'a' and 'A' for one value (K76).
 		/// </remarks>
 		[Test]
 		public void AnEngineAlgorithmOverADeviceSequenceAnswersWhatTheEngineAnswers()

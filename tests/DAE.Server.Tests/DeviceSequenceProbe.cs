@@ -17,8 +17,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// A database sorts by its own rules. SQL Server's usual collation and PostgreSQL's usual locale both put 'apple'
 	/// before 'Banana' where the engine puts every capital first, a case-insensitive collation calls 'a' and 'A' one
 	/// value, and SQL Server compares a uniqueidentifier from its last six bytes. An engine algorithm that steps through
-	/// such rows deciding with the engine's comparison - a merge join, the removal of duplicates, a quota, a range scan -
-	/// loses rows or repeats them (K69 in docs/modernization-plan/known-defects.md).
+	/// such rows deciding with the engine's comparison - a merge join, a search for a key several rows share, the removal of
+	/// duplicates, a quota, a range scan - loses rows or repeats them (K69 and K76 in docs/modernization-plan/known-defects.md).
 	/// </para>
 	/// <para>
 	/// Each row of <see cref="Questions"/> is one expression asked twice: over a table on the device, and over an
@@ -76,6 +76,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a left join on Integer", "(({0}.OuterInteger left join {0}.SequenceInteger{1}) where IsNotNil(V)) over {{ W }}"),
 			("a left join on text to several rows each", "(({0}.OuterGroup left join {0}.SequenceGroup{1}) where IsNotNil(V)) over {{ W, ID }}"),
 			("a right join on text to several rows each", "(({0}.SequenceGroup{1} right join {0}.OuterGroup) where IsNotNil(V)) over {{ W, ID }}"),
+			("a join on text several rows share", "({0}.OuterMany join {0}.SequenceGroup{1}) over {{ W, V }}"),
+			("a left join on text several rows share", "(({0}.OuterMany left join {0}.SequenceGroup{1}) where IsNotNil(V)) over {{ W, ID }}"),
+			("a right join on text several rows share", "(({0}.SequenceGroup{1} right join {0}.OuterMany) where IsNotNil(V)) over {{ W, ID }}"),
+			("a left join, the rows with no match or no key", "(({0}.OuterMany left join {0}.SequenceGroup{1}) where IsNil(V)) over {{ W }}"),
 			("over", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) over {{ S }}"),
 			("group by", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) group by {{ S }} add {{ Count() C }}"),
 			("return 1", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) return 1 by {{ S }}"),
@@ -110,6 +114,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// The device sorts an Integer as the engine does, so the cheaper algorithm has to survive there.
 				Check(instance, disagreements, String.Format("GetJoinAlgorithm('{0}.OuterInteger left join {0}.SequenceInteger')", libraryName), "MergeLeftJoinTable");
 				Check(instance, disagreements, String.Format("GetRestrictionAlgorithm('{0}.SequenceInteger where I >= {0}.OuterInteger[2].I')", libraryName), "ScanTable");
+				foreach (var join in new[] { (Outer: "OuterMany", AsksForRuns: true), (Outer: "OuterGroup {{ S T, W V }}", AsksForRuns: false) })
+				{
+					string expression = String.Format("{0}." + join.Outer + " join {0}.SequenceGroup", libraryName);
+					Check(instance, disagreements, String.Format("GetJoinAlgorithm('{0}')", expression), "NonUniqueRightSearchedJoinTable");
+					Check(instance, disagreements, String.Format("Pos('RunColumnCount', ShowPlan('select {0}')) >= 0", expression), join.AsksForRuns);
+				}
 				return disagreements;
 			}
 			finally
@@ -118,7 +128,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		private static void Check(TestServerInstance instance, List<string> disagreements, string expression, string expected)
+		private static void Check(TestServerInstance instance, List<string> disagreements, string expression, object expected)
 		{
 			object answer = instance.Evaluate(expression);
 			if (!Equals(answer, expected))
@@ -144,6 +154,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			script.Add("insert SequenceIntegerCopy { I, V W } into OuterInteger;");
 			script.Add("create table OuterGroup in System.Temp { S : String, W : Integer, key { S } };");
 			script.Add("insert table { row { 'a' S, 1 W }, row { 'A' S, 2 W }, row { 'b' S, 3 W } } into OuterGroup;");
+			// Keyed on something else, so the join has to search and cannot merge.
+			script.Add("create table OuterMany in System.Temp { S : String { nil }, W : Integer, key { W } };");
+			script.Add("insert table { row { 'a' S, 1 W }, row { 'A' S, 2 W }, row { 'b' S, 3 W }, row { nil as String S, 4 W }, row { 'Date' S, 5 W } } into OuterMany;");
 			script.Add("create operator SequenceUnmapped(const AValue : Integer) : Boolean begin result := true; end;");
 			return String.Join("\r\n", script);
 		}
@@ -151,7 +164,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		internal static string Removal(string libraryName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName), "drop operator SequenceUnmapped(Integer);" };
-			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterGroup" })
+			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterGroup", "OuterMany" })
 				script.Add(String.Format("drop table {0};", name));
 			foreach (var table in DeviceTables)
 			{

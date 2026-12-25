@@ -409,6 +409,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			foreach (BrowseVariant variant in _browseVariants)
 				variant.Node.BindToProcess(plan);
+			if (_runNode != null)
+				_runNode.BindToProcess(plan);
 			base.BindToProcess(plan);
 		}
 		
@@ -1050,6 +1052,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		protected PlanNode EmitBrowseVariantNode(Plan plan, int originIndex, bool forward, bool inclusive)
 		{
+			return EmitOriginNode(plan, originIndex, (originOrder, origin) => EmitBrowseVariantExpression(originOrder, origin, originIndex, forward, inclusive));
+		}
+
+		/// <summary>Compiles a cursor over the expression given, which may refer to the order's columns up to originIndex in a row named origin.</summary>
+		private PlanNode EmitOriginNode(Plan plan, int originIndex, Func<Schema.Order, Schema.IRowType, Expression> emitExpression)
+		{
 			Schema.Order originOrder = new Schema.Order(plan.GetNextObjectID());
 			for (int index = 0; index <= originIndex; index++)
 				originOrder.Columns.Add(new Schema.OrderColumn(Order.Columns[index].Column, Order.Columns[index].Ascending, Order.Columns[index].IncludeNils));
@@ -1063,7 +1071,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					plan.Symbols.Push(new Symbol(String.Empty, origin));
 					try
 					{
-						var cursorExpression = EmitBrowseVariantExpression(originOrder, origin, originIndex, forward, inclusive);
+						var cursorExpression = emitExpression(originOrder, origin);
 						var cursorDefinition = 
 							new CursorDefinition
 							(
@@ -1122,6 +1130,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		private TableNode CompileBrowseVariantNode(Program program, int originIndex, bool forward, bool inclusive)
 		{
+			return CompileNode(program, plan => EmitBrowseVariantNode(plan, originIndex, forward, inclusive));
+		}
+
+		private TableNode CompileNode(Program program, Func<Plan, PlanNode> emitNode)
+		{
 			Plan plan = new Plan(program.ServerProcess);
 			try
 			{
@@ -1131,7 +1144,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					PushSymbols(plan, _symbols);
 					try
 					{
-						return (TableNode)EmitBrowseVariantNode(plan, originIndex, forward, inclusive);
+						return (TableNode)emitNode(plan);
 					}
 					finally
 					{
@@ -1197,9 +1210,71 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 
+		/// <summary>How many of the order's first columns a join searches this node by, where it then reads every row equal to its key (a run); 0 anywhere else.</summary>
+		/// <remarks>
+		/// Compiler.EnsureRunSearchableNode sets it, over a source the device answers. The node then executes as a table that
+		/// serves only such a search.
+		/// </remarks>
+		public int RunColumnCount { get; internal set; }
+
+		private TableNode _runNode;
+
+		/// <summary>The statement that reads the rows the device calls equal to the row named origin on the stack, in no particular order.</summary>
+		private TableNode GetRunNode(Program program)
+		{
+			lock (this)
+			{
+				if (_runNode == null)
+				{
+					program.ServerProcess.PushGlobalContext();
+					try
+					{
+						_runNode = CompileNode(program, plan => EmitOriginNode(plan, RunColumnCount - 1, (originOrder, origin) => EmitRunExpression(originOrder)));
+					}
+					finally
+					{
+						program.ServerProcess.PopGlobalContext();
+					}
+				}
+				return _runNode;
+			}
+		}
+
+		private Expression EmitRunExpression(Schema.Order originOrder)
+		{
+			// The join looks for no nil, so the nils that EmitBrowseColumnExpression would provide for are left out.
+			Expression condition = null;
+			foreach (Schema.OrderColumn column in originOrder.Columns)
+				condition =
+					AppendExpression
+					(
+						condition,
+						Instructions.And,
+						new BinaryExpression
+						(
+							new IdentifierExpression(column.Column.Name),
+							Instructions.Equal,
+							new IdentifierExpression(Schema.Object.Qualify(column.Column.Name, Keywords.Origin))
+						)
+					);
+			EnsureSourceExpression();
+			return new RestrictExpression(_sourceExpression, condition);
+		}
+
+		private Table CreateTable(Program program)
+		{
+			if (RunColumnCount > 0)
+			{
+				// Where the device cannot make the comparison, each search would read the whole source, so it is read once.
+				TableNode runNode = GetRunNode(program);
+				return runNode.DeviceSupported ? new BrowseRunTable(this, runNode, program) : new BrowseCopyTable(this, program);
+			}
+			return IsCopied(program) ? new BrowseCopyTable(this, program) : new BrowseTable(this, program);
+		}
+
 		public override object InternalExecute(Program program)
 		{
-			Table table = IsCopied(program) ? new BrowseCopyTable(this, program) : new BrowseTable(this, program);
+			Table table = CreateTable(program);
 			try
 			{
 				table.Open();
@@ -1224,6 +1299,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					browseExpression.Columns.Add(RequestedOrder.Columns[index].EmitStatement(mode));
 				return browseExpression;
 			}
+		}
+
+		protected override void WritePlanAttributes(System.Xml.XmlWriter writer)
+		{
+			base.WritePlanAttributes(writer);
+			if (RunColumnCount > 0)
+				writer.WriteAttributeString("RunColumnCount", RunColumnCount.ToString());
 		}
 	}
 

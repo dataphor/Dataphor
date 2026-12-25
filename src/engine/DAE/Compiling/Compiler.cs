@@ -15148,6 +15148,23 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>Ensures that a join can search the source by the first columnCount columns of its order and then step through every row equal to the key by the engine's own comparison. This method should only be called in a binding context.</summary>
+		/// <remarks>
+		/// The engine cannot tell where a run of rows that a device calls equal ends: a case-insensitive database returns
+		/// a, A, a, A for one value. Where the device answers the source, each search asks it for the run (BrowseRunTable);
+		/// any other source in a device's sequence is sorted again. Anywhere else the source is returned as it is.
+		/// </remarks>
+		public static TableNode EnsureRunSearchableNode(Plan plan, TableNode sourceNode, int columnCount)
+		{
+			if ((sourceNode.Order != null) && sourceNode.Order.IsDeviceSequence(columnCount) && (sourceNode is BrowseNode browseNode) && browseNode.SourceNode.DeviceSupported)
+			{
+				browseNode.RunColumnCount = columnCount;
+				return browseNode;
+			}
+
+			return EnsureEngineSequenceNode(plan, sourceNode, columnCount);
+		}
+		
 		// Source BNF -> <table expression> return (<scalar expression>, <order columns>)
 		//
 		// operator Quota(table{}, int, object) : table{}
