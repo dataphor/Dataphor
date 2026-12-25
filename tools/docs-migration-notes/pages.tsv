@@ -420,4 +420,4 @@ docs/migration-notes/d4-language/printed-and-scripted-d4.md	6e033e900dde	An oper
 docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.AlterOperator(Schema.Operator, Schema.Operator)` and `AlterOperatorBlockNode(Schema.OperatorBlock, PlanNode)` are removed, with
 docs/migration-notes/d4-language.md	acd41165c6d7	The names in a stored operator mean the same
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	c0e714e13f96	`FindNearest` lands on the nearest row in
-docs/migration-notes/d4-language/comparing-and-ordering-values.md	fdc965244238	A join over a column whose type was
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	fd44b644cb10	A join over a column whose type was
