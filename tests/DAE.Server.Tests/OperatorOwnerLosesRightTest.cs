@@ -73,7 +73,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			AssertUnauthorized(() => RunCached("ViewCaller", "Count(ViewedV);"));
 		}
 
-		/// <summary>A query on a view needs the caller's right to read the device, whoever compiled the plan it is answered from.</summary>
+		/// <summary>A view needs the caller's right to read the device, and to write to it for a change, whoever compiled the plan.</summary>
 		[Test]
 		public void ACachedPlanOverAViewChecksTheCallersRightToTheDevice()
 		{
@@ -85,13 +85,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"create table DeviceT in RightsDevice { ID : Integer, key { ID } };\r\n" +
 				"create view DeviceV DeviceT;\r\n" +
 				"grant { Read } on RightsDevice to user \"DeviceReader\";\r\n" +
-				"grant { Select } on DeviceV to user \"DeviceReader\";\r\n" +
+				"grant { Select, Delete } on DeviceV to user \"DeviceReader\";\r\n" +
 				"grant { Select } on DeviceV to user \"DeviceStranger\";\r\n"
 			);
 
 			AssertUnauthorized(() => RunCached("DeviceStranger", "Count(DeviceV);"));
 			RunCached("DeviceReader", "Count(DeviceV);");
 			AssertUnauthorized(() => RunCached("DeviceStranger", "Count(DeviceV);"));
+
+			AssertUnauthorized(() => RunCached("DeviceReader", "delete DeviceV;"));
+			RunCached("Admin", "delete DeviceV;");
+			AssertUnauthorized(() => RunCached("DeviceReader", "delete DeviceV;"));
 		}
 
 		/// <summary>Runs the text on a session of the user's own, through the plan cache, which ExecuteAs does not use.</summary>

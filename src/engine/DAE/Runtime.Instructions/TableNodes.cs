@@ -1859,11 +1859,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		protected void CheckDeviceRights(Plan plan)
 		{
+			CheckDeviceRights(plan.CheckRight);
+		}
+
+		private void CheckDeviceRights(Action<string> checkRight)
+		{
 			if ((Device != null) && !_tableVar.IsATObject)
 			{
-				plan.CheckRight(Device.GetRight(Schema.RightNames.Read));
+				checkRight(Device.GetRight(Schema.RightNames.Read));
 				if ((_cursorCapabilities & CursorCapability.Updateable) != 0)
-					plan.CheckRight(Device.GetRight(Schema.RightNames.Write));
+					checkRight(Device.GetRight(Schema.RightNames.Write));
 			}
 		}
 		
@@ -1877,12 +1882,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// </remarks>
 		private void CheckSessionUserDeviceRights(Plan plan)
 		{
-			if ((Device != null) && !_tableVar.IsATObject)
-			{
-				plan.CheckSessionUserRight(Device.GetRight(Schema.RightNames.Read));
-				if ((_cursorCapabilities & CursorCapability.Updateable) != 0)
-					plan.CheckSessionUserRight(Device.GetRight(Schema.RightNames.Write));
-			}
+			CheckDeviceRights(plan.CheckSessionUserRight);
 		}
 
 		public override void BindToProcess(Plan plan)
