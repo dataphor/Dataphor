@@ -427,3 +427,70 @@ TestBackwardsNavigable("TestScanNil where Y < 5", "TestScanNil where X = 2");
 
 drop table TestScanNil;
 
+// Every condition on a column has to hold. Two that were not one lower and one upper bound returned the rows that met the
+// looser of them, and one with no value to compare with failed with an error.
+create table TestScanPair in Temp
+{
+	X : Integer,
+	I : Integer { nil },
+	D : Decimal { nil },
+	key { X },
+	order { I }
+};
+
+insert
+	table
+	{
+		row { 1 X, nil as Integer I, nil as Decimal D },
+		row { 2 X, 1 I, 1.5 D },
+		row { 3 X, 2 I, 2.5 D },
+		row { 4 X, 2 I, 2.5 D },
+		row { 5 X, 3 I, 3.5 D },
+		row { 6 X, 4 I, 4.5 D },
+		row { 7 X, 5 I, 5.5 D }
+	}
+	into TestScanPair;
+
+// An equality and a comparison
+TestRestriction("TestScanPair where I = 2 and I < 4", "TestScanPair where X in { 3, 4 }", "ScanTable");
+TestRestriction("TestScanPair where I <= 4 and I = 2", "TestScanPair where X in { 3, 4 }", "ScanTable");
+TestRestriction("TestScanPair where I = 4 and I > 2", "TestScanPair where X = 6", "ScanTable");
+TestRestriction("TestScanPair where I >= 2 and I = 4", "TestScanPair where X = 6", "ScanTable");
+TestRestriction("TestScanPair where I = 4 and I < 2", "TestScanPair where false", "ScanTable");
+TestRestriction("TestScanPair where I > 4 and I = 2", "TestScanPair where false", "ScanTable");
+TestBackwardsNavigable("TestScanPair where I = 2 and I < 4", "TestScanPair where X >= 3 and X <= 4");
+
+// Two upper bounds
+TestRestriction("TestScanPair where I < 2 and I < 4", "TestScanPair where X = 2", "ScanTable");
+TestRestriction("TestScanPair where I <= 4 and I <= 2", "TestScanPair where X in { 2, 3, 4 }", "ScanTable");
+
+// Two lower bounds
+TestRestriction("TestScanPair where I > 2 and I > 4", "TestScanPair where X = 7", "ScanTable");
+TestRestriction("TestScanPair where I >= 4 and I >= 2", "TestScanPair where X in { 6, 7 }", "ScanTable");
+TestRestriction("TestScanPair where D > 2.5 and D > 4.5", "TestScanPair where X = 7", "ScanTable");
+
+// Equal values, one of them exclusive
+TestRestriction("TestScanPair where I <= 3 and I < 3", "TestScanPair where X in { 2, 3, 4 }", "ScanTable");
+TestRestriction("TestScanPair where I < 3 and I <= 3", "TestScanPair where X in { 2, 3, 4 }", "ScanTable");
+TestRestriction("TestScanPair where I >= 3 and I > 3", "TestScanPair where X in { 6, 7 }", "ScanTable");
+TestRestriction("TestScanPair where I > 3 and I >= 3", "TestScanPair where X in { 6, 7 }", "ScanTable");
+TestRestriction("TestScanPair where I = 3 and I <= 3", "TestScanPair where X = 5", "ScanTable");
+TestRestriction("TestScanPair where I < 3 and I = 3", "TestScanPair where false", "ScanTable");
+
+// A missing value, first and second
+TestRestriction("TestScanPair where I < (nil as Integer) and I < 4", "TestScanPair where false", "ScanTable");
+TestRestriction("TestScanPair where I = 4 and I > (nil as Integer)", "TestScanPair where false", "ScanTable");
+TestRestriction("TestScanPair where I > 2 and I < (nil as Integer)", "TestScanPair where false", "ScanTable");
+
+// A range written before an equality on another column, which failed with an index error
+TestRestriction("TestScanPair where I >= 2 and I < 4 and D = 2.5", "TestScanPair where X in { 3, 4 }", "ScanTable");
+
+// An operator an application calls Succ is no part of what a comparison means
+create operator Succ(const AValue : Integer) : Integer
+begin
+	result := AValue + 10;
+end;
+TestRestriction("TestScanPair where I > 2", "TestScanPair where X in { 5, 6, 7 }", "ScanTable");
+drop operator Succ(const Integer);
+
+drop table TestScanPair;

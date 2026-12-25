@@ -10,7 +10,6 @@ using System.Collections;
 namespace Alphora.Dataphor.DAE.Runtime.Data
 {
 	using Alphora.Dataphor.DAE.Language.D4;
-	using Alphora.Dataphor.DAE.Compiling;
 	using Alphora.Dataphor.DAE.Streams;
 	using Alphora.Dataphor.DAE.Runtime;
 	using Alphora.Dataphor.DAE.Runtime.Data;
@@ -179,199 +178,50 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			{
 				// NOTE: each of the claim's leading ClosedConditions.Count + OpenConditions.Count columns has to carry one of those
 				// conditions, which RestrictNode.DetermineRestrictionAlgorithm establishes by making the source searchable by an order
-				// the claim begins with. Where a claim ever leads with something else, the lookups below ask Conditions for a column it
-				// does not hold, whose indexer answers by creating an empty entry - and then condition[0] throws (K61).
-				for (int index = 0; index < Node.Order.Columns.Count; index++)
+				// the claim begins with. Where a claim ever leads with something else, the lookup below asks Conditions for a column it
+				// does not hold, whose indexer answers by creating an empty entry - and then CreateKeys throws, finding no bound (K61).
+				for (int index = 0; index < Node.ClosedConditions.Count + Node.OpenConditions.Count; index++)
 				{
-					ColumnConditions condition;
-					if (index < Node.ClosedConditions.Count)
+					Schema.OrderColumn orderColumn = Node.Order.Columns[index];
+					ColumnConditions conditions = (index < Node.ClosedConditions.Count ? Node.ClosedConditions : Node.OpenConditions)[orderColumn.Column];
+
+					// Every condition has to hold, so each one narrows the range, an equality at both ends.
+					ScanKey lower = null;
+					ScanKey upper = null;
+					for (int conditionIndex = 0; conditionIndex < conditions.Count; conditionIndex++)
 					{
-						condition = Node.ClosedConditions[Node.Order.Columns[index].Column];
-						
-						// A condition in which there is only one condition that is equal, or either both conditions are equal, or both conditions are not equal, and comparison operators are opposite
-						if (condition.Count == 1)
+						string instruction = conditions[conditionIndex].Instruction;
+						ScanKey bound = new ScanKey(conditions[conditionIndex].Argument.Execute(Program), Instructions.IsExclusiveInstruction(instruction));
+
+						// No row satisfies a comparison with a missing value
+						if (bound.Argument == null)
 						{
-							_firstKeys[index] = new ScanKey(condition[0].Argument.Execute(Program), false);
-							_lastKeys[index] = new ScanKey(_firstKeys[index].Argument, false);
-						}
-						else
-						{
-							// If both conditions are equal, and the arguments are not equal, this is a contradiction
-							if (condition[0].Instruction == Instructions.Equal)
-							{
-								_firstKeys[index] = new ScanKey(condition[0].Argument.Execute(Program), false);
-								_lastKeys[index] = new ScanKey(condition[1].Argument.Execute(Program), false);
-								if (!(bool)Compiler.EmitEqualNode(Program.Plan, new ValueNode(condition[0].Argument.DataType, _firstKeys[index].Argument), new ValueNode(condition[1].Argument.DataType, _lastKeys[index].Argument)).Execute(Program))
-								{
-									_isContradiction = true;
-									return;
-								}
-							}
-							else
-							{
-								// Instructions are opposite (one is a less, the other is a greater)
-								// If both conditions are not equal, and the arguments are not consistent, this is a contradiction
-								ColumnCondition lessCondition;
-								ColumnCondition greaterCondition;
-								bool isFirstLess;
-								if (Instructions.IsLessInstruction(condition[0].Instruction))
-								{
-									isFirstLess = true;
-									lessCondition = condition[0];
-									greaterCondition = condition[1];
-								}
-								else
-								{
-									isFirstLess = false;
-									lessCondition = condition[1];
-									greaterCondition = condition[0];
-								}
-								
-								_firstKeys[index] = new ScanKey(greaterCondition.Argument.Execute(Program), Instructions.IsExclusiveInstruction(Node.ClosedConditions[index][isFirstLess ? 1 : 0].Instruction));
-								_lastKeys[index] = new ScanKey(lessCondition.Argument.Execute(Program), Instructions.IsExclusiveInstruction(Node.ClosedConditions[index][isFirstLess ? 0 : 1].Instruction));
-								
-								int compareValue = (int)Compiler.EmitBinaryNode(Program.Plan, new ValueNode(lessCondition.Argument.DataType, _lastKeys[index].Argument), Instructions.Compare, new ValueNode(greaterCondition.Argument.DataType, _firstKeys[index].Argument)).Execute(Program);
-								if ((lessCondition.Instruction == Instructions.Less) && (greaterCondition.Instruction == Instructions.Greater))
-								{
-									if (compareValue <= 0)
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-								else
-								{
-									if (compareValue < 0)
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-							}
+							_isContradiction = true;
+							return;
 						}
 
-						if ((_firstKeys[index].Argument == null) || (_lastKeys[index].Argument == null))
+						if (!Instructions.IsLessInstruction(instruction) && ((lower == null) || IsNarrower(CompareKeyValues(bound.Argument, lower.Argument, orderColumn.Sort.CompareNode), bound)))
+							lower = bound;
+
+						if (!Instructions.IsGreaterInstruction(instruction) && ((upper == null) || IsNarrower(CompareKeyValues(upper.Argument, bound.Argument, orderColumn.Sort.CompareNode), bound)))
+							upper = bound;
+					}
+
+					if ((lower != null) && (upper != null))
+					{
+						int compareValue = CompareKeyValues(lower.Argument, upper.Argument, orderColumn.Sort.CompareNode);
+						if ((compareValue > 0) || ((compareValue == 0) && (lower.IsExclusive || upper.IsExclusive)))
 						{
 							_isContradiction = true;
 							return;
 						}
 					}
-					else if (index < (Node.ClosedConditions.Count + Node.OpenConditions.Count))
-					{
-						condition = Node.OpenConditions[Node.Order.Columns[index].Column];
 
-						// A condition in which there is at least one non-equal comparison
-						if (condition.Count == 1)
-							if (Instructions.IsLessInstruction(condition[0].Instruction))
-							{
-								_lastKeys[index] = new ScanKey(condition[0].Argument.Execute(Program), Instructions.IsExclusiveInstruction(condition[0].Instruction));
-								if ((_lastKeys[index].Argument == null))
-								{
-									_isContradiction = true;
-									return;
-								}
-							}
-							else
-							{
-								_firstKeys[index] = new ScanKey(condition[0].Argument.Execute(Program), Instructions.IsExclusiveInstruction(condition[0].Instruction));
-								if ((_firstKeys[index].Argument == null))
-								{
-									_isContradiction = true;
-									return;
-								}
-							}
-						else
-						{
-							if ((condition[0].Instruction == Instructions.Equal) || (condition[1].Instruction == Instructions.Equal))
-							{
-								// one is equal, one is a relative operator
-								ColumnCondition equalCondition;
-								ColumnCondition compareCondition;
-								if (condition[0].Instruction == Instructions.Equal)
-								{
-									equalCondition = condition[0];
-									compareCondition = condition[1];
-								}
-								else
-								{
-									equalCondition = condition[1];
-									compareCondition = condition[0];
-								}
-								
-								object equalVar = equalCondition.Argument.Execute(Program);
-								object compareVar = compareCondition.Argument.Execute(Program);
-								
-								if (Instructions.IsLessInstruction(compareCondition.Instruction))
-								{
-									_lastKeys[index] = new ScanKey(compareVar, Instructions.IsExclusiveInstruction(compareCondition.Instruction));
-									if ((_lastKeys[index].Argument == null))
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-								else
-								{
-									_firstKeys[index] = new ScanKey(compareVar, Instructions.IsExclusiveInstruction(compareCondition.Instruction));
-									if ((_firstKeys[index].Argument == null))
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-									
-								if (!(bool)Compiler.EmitBinaryNode(Program.Plan, new ValueNode(equalCondition.Argument.DataType, equalVar), compareCondition.Instruction, new ValueNode(compareCondition.Argument.DataType, compareVar)).Execute(Program))
-								{
-									_isContradiction = true;
-									return;
-								}
-							}
-							else 
-							{
-								object zeroVar = condition[0].Argument.Execute(Program);
-								object oneVar = condition[1].Argument.Execute(Program);
-								int compareValue = (int)Compiler.EmitBinaryNode(Program.Plan, new ValueNode(condition[0].Argument.DataType, zeroVar), Instructions.Compare, new ValueNode(condition[1].Argument.DataType, oneVar)).Execute(Program);
-								if (Instructions.IsLessInstruction(condition[0].Instruction))
-								{
-									// both are less instructions
-									if (compareValue == 0)
-										if (condition[0].Instruction == Instructions.Less)
-											_lastKeys[index] = new ScanKey(zeroVar, Instructions.IsExclusiveInstruction(condition[0].Instruction));
-										else
-											_lastKeys[index] = new ScanKey(oneVar, Instructions.IsExclusiveInstruction(condition[1].Instruction));
-									else if (compareValue > 0)
-										_lastKeys[index] = new ScanKey(zeroVar, Instructions.IsExclusiveInstruction(condition[0].Instruction));
-									else
-										_lastKeys[index] = new ScanKey(oneVar, Instructions.IsExclusiveInstruction(condition[1].Instruction));
+					if (lower != null)
+						_firstKeys[index] = lower;
 
-									if ((_lastKeys[index].Argument == null))
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-								else
-								{
-									// both are greater instructions
-									if (compareValue == 0)
-										if (condition[0].Instruction == Instructions.Greater)
-											_firstKeys[index] = new ScanKey(zeroVar, Instructions.IsExclusiveInstruction(condition[0].Instruction));
-										else
-											_firstKeys[index] = new ScanKey(oneVar, Instructions.IsExclusiveInstruction(condition[1].Instruction));
-									else if (compareValue < 0)
-										_firstKeys[index] = new ScanKey(zeroVar, Instructions.IsExclusiveInstruction(condition[0].Instruction));
-									else
-										_firstKeys[index] = new ScanKey(oneVar, Instructions.IsExclusiveInstruction(condition[1].Instruction));
-
-									if ((_firstKeys[index].Argument == null))
-									{
-										_isContradiction = true;
-										return;
-									}
-								}
-							}
-						}
-					}
+					if (upper != null)
+						_lastKeys[index] = upper;
 				}
 			}
 			finally
@@ -380,6 +230,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 		
+		/// <summary>Whether a bound replaces the one at the same end of the range, given how far inside that one it is.</summary>
+		private static bool IsNarrower(int compareValue, ScanKey bound)
+		{
+			return (compareValue > 0) || ((compareValue == 0) && bound.IsExclusive);
+		}
+
 		protected void CreateKeys()
 		{
 			Schema.RowType rowType;

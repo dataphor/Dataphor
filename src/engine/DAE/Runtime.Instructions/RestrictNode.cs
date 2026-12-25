@@ -361,43 +361,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
 		
 		/*
-			if instruction is >, and successor is defined, promote to >=
-			if instruction is <, and predecessor is defined, promote to <= 
-		
-			=		first key and last key are set to the same argument
-			>		first key is set to the successor of the argument
-			>=		first key is set to the argument
-			<		last key is set to the predecessor of the argument
-			<=		last key is set to the argument
-			
-			=, =	scanable if equal, degrades to single = condition
-			=, >	scanable if = argument is greater than > argument, degrades to single > condition
-			=, >=	scanable if = argument is greater or equal to >= argument, degrades to single >= condition
-			=, <	scanable if = argument is less than < argument, degrades to single < condition
-			=, <=	scanable if = argument is less or equal to <= argument, degrades to single <= condition
-			
-			>, >	scanable, degrades to single condition with argument and instruction of the lesser condition
-			>, >=	scanable, degrades to single condition with argument and instruction of the lesser condition
-			>=, >	scanable, degrades to single condition with argument and instruction of the lesser condition
-			>=, >=	scanable, degrades to single condition with argument and instruction of the lesser condition
-			
-			<, <	scanable, degrades to single condition with argument and instruction of the greater condition
-			<, <=	scanable, degrades to single condition with argument and instruction of the greater condition, exclusive condition if arguments ==
-			<=, <	scanable, degrades to single condition with argument and instruction of the greater condition, exclusive condition if arguments ==
-			<=, <=	scanable, degrades to single condition with argument and instruction of the greater condition
-			
-			>, <	scanable if > argument is less than < argument, first key succ(> argument), last key pred(< argument)
-			>, <=	scanable if > argument is less or equal to <= argument, first key succ(> argument), last key <= argument
-			>=, <	scanable if >= argument is less or equal to < argument, first key >= argument, last key pred(< argument)
-			>=, <=	scanable if >= argument is less or equal to <= argument, first key >= argument, last key <= argument
-			
-			<, >	scanable if < argument is greater than > argument, last key pred(< argument), first key succ(> argument)
-			<, >=	scanable if < argument is greater or equal to >= argument, last key pred(< argument), first key >= argument
-			<=, >	scanable if <= argument is greater or equal to > argument, last key <= argument, first key succ(> argument)
-			<=, >=	scanable if <= argument is greater or equal to >= argument, last key <= argument, first key >= argument
+			A restriction can be answered by reading one range of an order if no column has more than two conditions, every argument
+			gives one value for the whole restriction, and at most one column has a condition other than an equality.
+
+			Every condition has to hold, so the range on a column is what all its conditions together leave:
+
+			=		sets both ends of the range to the argument
+			>, >=	set the start, the greater argument if there are two
+			<, <=	set the end, the lesser argument if there are two
+
+			Of two equal arguments the exclusive one (> or <) holds. A range that ends before it starts has no rows, and neither has
+			one with a missing argument. ScanTable.ResolveKeys applies this, because the arguments are not known until then.
 		*/
 		
-		protected bool DetermineIsScanable(Plan plan)
+		protected bool DetermineIsScanable()
 		{
 			for (int index = 0; index < _conditions.Count; index++)
 			{
@@ -456,30 +433,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								hasScanCondition = true;
 					break;
 				}
-
-				for (int conditionIndex = 0; conditionIndex < _conditions[index].Count; conditionIndex++)
-				{
-					switch (_conditions[index][conditionIndex].Instruction)
-					{
-						case Instructions.Less : 
-							PlanNode predNode = Compiler.EmitCallNode(plan, "Pred", new PlanNode[]{_conditions[index][conditionIndex].Argument}, false);
-							if (predNode != null)
-							{
-								_conditions[index][conditionIndex].Argument = predNode;
-								_conditions[index][conditionIndex].Instruction = Instructions.InclusiveLess;
-							}
-						break;
-						
-						case Instructions.Greater : 
-							PlanNode succNode = Compiler.EmitCallNode(plan, "Succ", new PlanNode[]{_conditions[index][conditionIndex].Argument}, false);
-							if (succNode != null)
-							{
-								_conditions[index][conditionIndex].Argument = succNode;
-								_conditions[index][conditionIndex].Instruction = Instructions.InclusiveGreater;
-							}
-						break;
-					}
-				}				
 			}
 			
 			return true;
@@ -651,45 +604,37 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
-		// open condition - a condition for which only one side of the range is specified (e.g. x > 5)
-		// closed condition - a condition for which both sides of the range are specified (e.g. x > 5 and x < 10) An = condition is considered closed (because it sets both the high and low range)
-		// scan condition - a condition which uses a relative comparison operator, can be open or closed (e.g. x > 5)
+		// open condition - the conditions on a column set only one end of its range (e.g. x > 5, or x > 5 and x > 7)
+		// closed condition - the conditions on a column set both ends (e.g. x > 5 and x < 10). An = condition sets both, whatever is beside it (e.g. x = 5 and x < 10)
+		// scan condition - the conditions on a column with no = among them, so that its range can hold more than one value. Can be open or closed (e.g. x > 5)
 		private void DetermineScanConditions(Plan plan)
 		{
 			_closedConditions = new Conditions();
 			_openConditions = new Conditions();
 			_scanCondition = null;
 			
-			for (int index = 0; index < _conditions.Count; index++)
+			foreach (ColumnConditions conditions in _conditions)
 			{
-				if 
-				(
-					((_conditions[index].Count == 1) && (_conditions[index][0].Instruction != Instructions.Equal)) || // There is only one condition, and its instruction is not equal, or
-					(
-						(_conditions[index].Count == 2) && // There are two conditions and
-						(
-							((_conditions[index][0].Instruction == Instructions.Equal) ^ (_conditions[index][1].Instruction == Instructions.Equal)) || // one or the other is equal, but not both, or
-							(
-								(Instructions.IsGreaterInstruction(_conditions[index][0].Instruction) && Instructions.IsGreaterInstruction(_conditions[index][1].Instruction)) || // both are greater instructions, or
-								(Instructions.IsLessInstruction(_conditions[index][0].Instruction) && Instructions.IsLessInstruction(_conditions[index][1].Instruction)) // both are less instructions
-							)
-						)
-					)
-				)
+				bool hasEqual = false;
+				bool hasLower = false;
+				bool hasUpper = false;
+				foreach (ColumnCondition condition in conditions)
 				{
-					_scanCondition = _conditions[index];
-					_openConditions.Add(_conditions[index]);
-					if (Instructions.IsGreaterInstruction(_conditions[index][0].Instruction) || ((_conditions[index].Count > 1) && Instructions.IsGreaterInstruction(_conditions[index][1].Instruction)))
-						_openConditionsUseFirstKey = true;
-					else
-						_openConditionsUseFirstKey = false;
+					hasEqual |= condition.Instruction == Instructions.Equal;
+					hasLower |= !Instructions.IsLessInstruction(condition.Instruction);
+					hasUpper |= !Instructions.IsGreaterInstruction(condition.Instruction);
 				}
+
+				if (hasLower && hasUpper)
+					_closedConditions.Add(conditions);
 				else
 				{
-					_closedConditions.Add(_conditions[index]);
-					if (_conditions[index][0].Instruction != Instructions.Equal)
-						_scanCondition = _conditions[index];
+					_openConditions.Add(conditions);
+					_openConditionsUseFirstKey = hasLower;
 				}
+
+				if (!hasEqual)
+					_scanCondition = conditions;
 			}
 		}
 		
@@ -740,7 +685,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				_isSeekable = DetermineIsSeekable();
 				if (!_isSeekable)
 				{
-					_isScanable = DetermineIsScanable(plan);
+					_isScanable = DetermineIsScanable();
 					if (_isScanable)
 						DetermineScanConditions(plan);
 				}
@@ -800,12 +745,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						// inserted therefore stays in Nodes[0] - it is a bound node with a device plan behind it, unwinding one is not
 						// something this method can do safely, and the scan wants it anyway.
 						//
-						// DetermineIsScanable has to run first: it is what rewrites a < or a > into its inclusive form, a no-op for the
-						// equalities here, and DetermineSargability skipped both calls for a seekable restriction, so _closedConditions
-						// would otherwise be null. Where it refuses - an argument that is not functional, deterministic and repeatable,
-						// which a scan would execute once per cursor open - the algorithm stays the FilterTable it was initialized to:
-						// the general algorithm, always correct, at one pass over the source instead of one lookup.
-						_isScanable = DetermineIsScanable(plan);
+						// DetermineSargability skipped both calls below for a seekable restriction, so _closedConditions would otherwise be
+						// null. Where DetermineIsScanable refuses - an argument that is not functional, deterministic and repeatable, which a
+						// scan would execute once per cursor open - the algorithm stays the FilterTable it was initialized to: the general
+						// algorithm, always correct, at one pass over the source instead of one lookup.
+						_isScanable = DetermineIsScanable();
 						if (_isScanable)
 						{
 							DetermineScanConditions(plan);
