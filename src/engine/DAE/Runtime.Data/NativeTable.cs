@@ -958,8 +958,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		// NOTE: a rolled-back alteration is brought back into step by MemoryDeviceSession.AfterCatalogRollback, which calls this
 		// once the catalog has restored the definition. What is left is the reverse case: an alteration this refuses, whose error
 		// is caught and whose transaction is then committed, leaves the trees as they were while the catalog keeps the altered
-		// definition. Nothing is rolled back there, so no hook runs; whether a refused alter table should undo its own catalog
-		// changes is the blocked question refused-alteration-keeps-the-new-definition.
+		// definition. Nothing is rolled back there, so no hook runs. That is an accepted tradeoff, recorded with its revisit
+		// condition at the last device call in AlterTableNode.InternalExecute.
 		public void Reconcile(IValueManager manager)
 		{
 			_lock.EnterWriteLock();

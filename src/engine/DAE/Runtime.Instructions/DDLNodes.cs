@@ -2195,6 +2195,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// After ReDeriveKeys, so that the device brings its own storage into step with the flags it left behind: the
 				// in-memory device derives the trees a table keeps from Schema.Key.Enforced and Schema.Key.IsSparse, and this is
 				// the last of the three calls this statement makes into the device.
+				// NOTE: accepted tradeoff - a refusal from here on leaves the definition changed. The catalog already holds the dropped
+				// and created keys and orders, a failed statement is not undone in D4, as in 3.1, and so a program that catches the
+				// error and commits keeps a definition its storage does not match; rolling the transaction back restores both. Undoing
+				// the statement was weighed (owner, December 2026) and not taken, because it changes what a caught error leaves behind
+				// on every device. Revisit if an application is seen to hit it; the change is described in the backlog ticket
+				// feat-a-failed-alter-table-undoes-its-own-changes.
 				statement = new AlterTableStatement();
 				statement.TableVarName = AlterTableStatement.TableVarName;
 				statement.CreateKeys.AddRange(AlterTableStatement.CreateKeys);

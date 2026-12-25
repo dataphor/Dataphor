@@ -263,6 +263,7 @@ artifacts/             build output (ignored)
 - **Configuration.** `ConfigurationManager.GetSection` (K12) and `app.config` trace switches: keep working through the `System.Configuration.ConfigurationManager` package where a setting is real, delete where it is not.
 - **Windows-only API** in the server (`EventLog`, `WindowsIdentity`, `Base.Windows.PathUtility`): keep, behind the existing platform check, with the `CA1416` analyzer enabled so that new unguarded uses are flagged.
 - **Obsolete but working** API (`AesManaged`, `RNGCryptoServiceProvider`, `HttpWebRequest`, `FtpWebRequest`, serialization constructors on exceptions): leave alone here; WS11 and WS7 own the ones worth changing.
+- **A failed `alter table` is not undone** (settled December 2026 by `refused-alteration-keeps-the-new-definition`). This keeps 3.1's rule. If an `alter table` fails after it has changed the table's definition, and the program catches the error and commits, the changes made before the failure stay, and the definition can disagree with the stored data. Rolling the transaction back restores both. Making the statement undo itself would change D4 behaviour on every device; `feat-a-failed-alter-table-undoes-its-own-changes` in the backlog holds that proposal.
 
 | Work item | Scope | Prereq | Difficulty |
 |---|---|---|---|
