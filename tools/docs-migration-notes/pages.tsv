@@ -412,3 +412,4 @@ docs/migration-notes/d4-language/tables-in-memory.md	89b49fdd2abd	Rolling back a
 docs/migration-notes/extensions-engine/value-ownership.md	f871fb877d33	`Alphora.Dataphor.DAE.Runtime.Data.Table.Open` now calls the cursor's `InternalClose` when its
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	6e033e900dde	An operator whose body is replaced with `alter
 docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.AlterOperator(Schema.Operator, Schema.Operator)` and `AlterOperatorBlockNode(Schema.OperatorBlock, PlanNode)` are removed, with
+docs/migration-notes/d4-language.md	acd41165c6d7	The names in a stored operator mean the same

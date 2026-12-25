@@ -2761,6 +2761,14 @@ namespace Alphora.Dataphor.DAE.Server
 			if (_loadingContexts == null)
 				_loadingContexts = new LoadingContexts();
 				
+			// Checked before anything is changed, because a context that is refused is never popped
+			if (!context.IsLoadingContext)
+			{
+				LoadingContext currentLoadingContext = CurrentLoadingContext();
+				if ((currentLoadingContext != null) && currentLoadingContext.IsLoadingContext && !currentLoadingContext.IsInternalContext)
+					throw new Schema.SchemaException(Schema.SchemaException.Codes.InvalidLoadingContext, ErrorSeverity.System);
+			}
+
 			if (context.LibraryName != String.Empty)
 			{
 				context._currentLibrary = ServerSession.CurrentLibrary;
@@ -2769,13 +2777,6 @@ namespace Alphora.Dataphor.DAE.Server
 			
 			context._suppressWarnings = SuppressWarnings;
 			SuppressWarnings = true;
-
-			if (!context.IsLoadingContext)
-			{
-				LoadingContext currentLoadingContext = CurrentLoadingContext();
-				if ((currentLoadingContext != null) && currentLoadingContext.IsLoadingContext && !currentLoadingContext.IsInternalContext)
-					throw new Schema.SchemaException(Schema.SchemaException.Codes.InvalidLoadingContext, ErrorSeverity.System);
-			}
 
 			_loadingContexts.Add(context);
 		}

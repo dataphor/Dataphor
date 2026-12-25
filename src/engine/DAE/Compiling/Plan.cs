@@ -547,10 +547,45 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
-		// SessionObjects
-		public Schema.Objects SessionObjects { get { return _serverProcess.ServerSession.SessionObjects; } }
+		// StoredObjectContext
+		// One entry for each stored object whose definition is being compiled: the library its names belong to, or null for the session's.
+		private System.Collections.Generic.Stack<Schema.LoadedLibrary> _storedObjectLibraries;
 		
-		public Schema.Objects SessionOperators { get { return _serverProcess.ServerSession.SessionOperators; } }
+		// What the session's own objects are while a stored object is being compiled. Never added to.
+		private Schema.Objects _noSessionObjects;
+		
+		/// <summary>Says that what is being compiled is the definition of a stored object, so that its names mean the same whoever has it compiled.</summary>
+		/// <param name="library">The library the object belongs to, or null to go on using the session's current library.</param>
+		/// <remarks>
+		/// The text of a stored object is compiled again long after it was written, in whatever session first needs it. Its
+		/// unqualified names belong to its own library, and it may not refer to a session object (AttachDependency refuses one), so
+		/// neither the current library nor the session objects of that session may answer for it. This is kept on the plan, rather
+		/// than by changing the session's current library, because every process of a session shares that library. A plan created
+		/// while this one is compiling does not inherit the context. It is also right for a statement the engine writes for itself
+		/// and in which every object has its catalog name, which a session object could otherwise answer to.
+		/// </remarks>
+		public void PushStoredObjectContext(Schema.LoadedLibrary library)
+		{
+			if (_storedObjectLibraries == null)
+			{
+				_storedObjectLibraries = new System.Collections.Generic.Stack<Schema.LoadedLibrary>();
+				_noSessionObjects = new Schema.Objects();
+			}
+			_storedObjectLibraries.Push(library);
+		}
+		
+		public void PopStoredObjectContext()
+		{
+			Error.AssertFail(InStoredObjectContext, "Stored object context stack underflow");
+			_storedObjectLibraries.Pop();
+		}
+		
+		private bool InStoredObjectContext { get { return (_storedObjectLibraries != null) && (_storedObjectLibraries.Count > 0); } }
+		
+		// SessionObjects
+		public Schema.Objects SessionObjects { get { return InStoredObjectContext ? _noSessionObjects : _serverProcess.ServerSession.SessionObjects; } }
+		
+		public Schema.Objects SessionOperators { get { return InStoredObjectContext ? _noSessionObjects : _serverProcess.ServerSession.SessionOperators; } }
 		
 		public int SessionID { get { return _serverProcess.ServerSession.SessionID; } }
 		
@@ -590,9 +625,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 		
 		public Schema.User User { get { return SecurityContext.User; } }
 		
-		public Schema.LoadedLibrary CurrentLibrary { get { return _serverProcess.ServerSession.CurrentLibrary; } }
+		public Schema.LoadedLibrary CurrentLibrary { get { return (InStoredObjectContext ? _storedObjectLibraries.Peek() : null) ?? _serverProcess.ServerSession.CurrentLibrary; } }
 		
-		public Schema.NameResolutionPath NameResolutionPath { get { return _serverProcess.ServerSession.NameResolutionPath; } }
+		public Schema.NameResolutionPath NameResolutionPath { get { return CurrentLibrary.GetNameResolutionPath(_serverProcess.ServerSession.Server.SystemLibrary); } }
 		
 		public IStreamManager StreamManager { get { return _serverProcess.StreamManager; } }
 		
@@ -604,7 +639,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 
 		public string DefaultTagNameSpace { get { return String.Empty; } }
 		
-		public string DefaultDeviceName { get { return GetDefaultDeviceName(_serverProcess.ServerSession.CurrentLibrary.Name, false); } }
+		public string DefaultDeviceName { get { return GetDefaultDeviceName(CurrentLibrary.Name, false); } }
 		
 		public string GetDefaultDeviceName(string libraryName, bool shouldThrow)
 		{

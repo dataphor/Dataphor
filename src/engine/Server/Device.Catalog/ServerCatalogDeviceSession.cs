@@ -1487,6 +1487,8 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 							{
 								//LPlan.PlanCatalog.AddRange(LCurrentPlan.PlanCatalog); // add the set of objects currently being compiled
 								plan.Messages.AddRange(parserMessages);
+								// Null, because the loading context has made the object's library the session's current library
+								plan.PushStoredObjectContext(null);
 								plan.PushSecurityContext(new SecurityContext(user));
 								try
 								{
@@ -1512,6 +1514,7 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 								finally
 								{
 									plan.PopSecurityContext();
+									plan.PopStoredObjectContext();
 								}
 							}
 							finally

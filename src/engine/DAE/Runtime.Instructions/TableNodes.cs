@@ -2006,6 +2006,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						transaction.PushGlobalContext();
 						try
 						{
+							// The statement names both tables by their names in the catalog, so a session table must not answer to either
+							plan.PushStoredObjectContext(null);
 							plan.PushSecurityContext(new SecurityContext(_tableVar.Owner));
 							try
 							{
@@ -2015,6 +2017,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							finally
 							{
 								plan.PopSecurityContext();
+								plan.PopStoredObjectContext();
 							}
 						}
 						finally

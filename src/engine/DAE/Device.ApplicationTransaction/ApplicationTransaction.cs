@@ -1255,6 +1255,9 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 			Plan plan = new Plan(process);
 			try
 			{
+				// The copy outlives this session, so what it uses must not depend on which session was first to need it
+				if (!sourceTableVar.IsSessionObject)
+					plan.PushStoredObjectContext(sourceTableVar.Library);
 				plan.PushSecurityContext(new SecurityContext(sourceTableVar.Owner));
 				try
 				{
@@ -1274,6 +1277,8 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 				finally
 				{
 					plan.PopSecurityContext();
+					if (!sourceTableVar.IsSessionObject)
+						plan.PopStoredObjectContext();
 				}
 			}
 			finally
@@ -1340,6 +1345,8 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					plan = new Plan(process);
 					try
 					{
+						if (!sourceTableVar.IsSessionObject)
+							plan.PushStoredObjectContext(sourceTableVar.Library);
 						plan.PushSecurityContext(new SecurityContext(sourceTableVar.Owner));
 						try
 						{
@@ -1347,6 +1354,9 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 							try
 							{
 								Program program = new Program(process);
+								// An alter table statement compiles the new default when it is executed, in the program's own plan
+								if (!sourceTableVar.IsSessionObject)
+									program.Plan.PushStoredObjectContext(sourceTableVar.Library);
 								program.Code = Compiler.Compile(plan, block);
 								plan.CheckCompiled();
 								program.Execute(null);
@@ -1359,6 +1369,8 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 						finally
 						{
 							plan.PopSecurityContext();
+							if (!sourceTableVar.IsSessionObject)
+								plan.PopStoredObjectContext();
 						}
 					}
 					finally
@@ -1707,12 +1719,14 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 
 		private void CompileTableMapRetrieveNodes(ServerProcess process, Schema.TableVar sourceTableVar, TableMap tableMap)
 		{
+			// Every table is named here by its name in the catalog, a session table included, so no session name is wanted in any of these
 			ApplicationTransactions[process.ApplicationTransactionID].PushGlobalContext();
 			try
 			{
 				// RetrieveNode
 				using (var plan = new Plan(process))
 				{
+					plan.PushStoredObjectContext(sourceTableVar.Library);
 					plan.PushSecurityContext(new SecurityContext(sourceTableVar.Owner));
 					try
 					{
@@ -1723,12 +1737,14 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					finally
 					{
 						plan.PopSecurityContext();
+						plan.PopStoredObjectContext();
 					}
 				}
 
 				// DeletedRetrieveNode
 				using (var plan = new Plan(process))
 				{
+					plan.PushStoredObjectContext(sourceTableVar.Library);
 					plan.PushSecurityContext(new SecurityContext(sourceTableVar.Owner));
 					try
 					{
@@ -1739,12 +1755,14 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					finally
 					{
 						plan.PopSecurityContext();
+						plan.PopStoredObjectContext();
 					}
 				}
 
 				// HasRowNode/HasDeletedRowNode
 				using (var plan = new Plan(process))
 				{
+					plan.PushStoredObjectContext(sourceTableVar.Library);
 					plan.PushSecurityContext(new SecurityContext(sourceTableVar.Owner));
 					try
 					{
@@ -1824,6 +1842,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					finally
 					{
 						plan.PopSecurityContext();
+						plan.PopStoredObjectContext();
 					}
 				}
 			}
@@ -1897,13 +1916,16 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 						try
 						{
 							// A loading context is required because the operator text is using the original text
-							// so it must be bound with the original resolution path (the owning library).
-							plan.PushLoadingContext(new LoadingContext(operatorValue.Owner, operatorValue.Library.Name, false));
+							// so it must be bound with the original resolution path (the owning library). A session
+							// operator has no owning library.
+							plan.PushLoadingContext(new LoadingContext(operatorValue.Owner, operatorValue.Library == null ? String.Empty : operatorValue.Library.Name, false));
 							try
 							{
 								plan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 								try
 								{
+									if (!operatorValue.IsSessionObject)
+										plan.PushStoredObjectContext(operatorValue.Library);
 									plan.PushATCreationContext();
 									try
 									{
@@ -1918,6 +1940,8 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 									finally
 									{
 										plan.PopATCreationContext();
+										if (!operatorValue.IsSessionObject)
+											plan.PopStoredObjectContext();
 									}
 								}
 								finally
@@ -1957,6 +1981,8 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 		{
 			using (Plan plan = new Plan(process))
 			{
+				// The name is the operator's name in the catalog, so a session operator must not answer to it
+				plan.PushStoredObjectContext(operatorValue.Library);
 				OperatorBindingContext context = new OperatorBindingContext(null, operatorValue.OperatorName, plan.NameResolutionPath, operatorValue.Signature, false);
 				Compiler.ResolveOperator(plan, context);
 				Error.AssertFail(context.Operator != null, @"Operator ""{0}"" was not translated into the application transaction as expected");

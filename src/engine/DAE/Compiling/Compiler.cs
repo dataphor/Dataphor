@@ -6958,6 +6958,31 @@ namespace Alphora.Dataphor.DAE.Compiling
 			operatorValue.AddDependencies(saveDependencies);
 		}
 		
+		/// <summary>Compiles an existing operator from the text it keeps, with the names that text has in the operator's own library.</summary>
+		/// <remarks>
+		/// A session operator is compiled with the session's names, which it may use. So is an application transaction's copy of an
+		/// operator, which has no library; it is given its names where it is created (ApplicationTransactionDevice.AddOperator).
+		/// </remarks>
+		private static void CompileOperatorDefinition(Plan plan, Schema.Operator operatorValue)
+		{
+			bool isStoredObject = !operatorValue.IsSessionObject && !operatorValue.IsATObject;
+			if (isStoredObject)
+				plan.PushStoredObjectContext(operatorValue.Library);
+			try
+			{
+				Schema.AggregateOperator aggregateOperator = operatorValue as Schema.AggregateOperator;
+				if (aggregateOperator == null)
+					CompileOperatorBody(plan, operatorValue);
+				else
+					CompileAggregateOperatorBlocks(plan, aggregateOperator);
+			}
+			finally
+			{
+				if (isStoredObject)
+					plan.PopStoredObjectContext();
+			}
+		}
+		
 		/// <summary>Compiles an operator's body from the text the operator keeps, and assigns the body and what the compiler worked out from it.</summary>
 		/// <remarks>
 		/// Compiled in a plan that has the operator as its creation object. The caller clears the operator's dependencies first, which
@@ -7058,7 +7083,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 											localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 											try
 											{
-												CompileOperatorBody(localPlan, operatorValue);
+												CompileOperatorDefinition(localPlan, operatorValue);
 												plan.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
 											}
 											finally
@@ -7512,7 +7537,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 									localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 									try
 									{
-										CompileAggregateOperatorBlocks(localPlan, operatorValue);
+										CompileOperatorDefinition(localPlan, operatorValue);
 										plan.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
 									}
 									finally
@@ -10558,16 +10583,14 @@ namespace Alphora.Dataphor.DAE.Compiling
 					try
 					{
 						Schema.AggregateOperator aggregateOperator = operatorValue as Schema.AggregateOperator;
-						if (aggregateOperator == null)
-							CompileOperatorBody(localPlan, operatorValue);
-						else
+						if (aggregateOperator != null)
 						{
 							CreateAggregateOperatorStatement aggregateStatement = (CreateAggregateOperatorStatement)statement;
 							aggregateOperator.Initialization.SetLineInfo(localPlan, aggregateStatement.Initialization.LineInfo);
 							aggregateOperator.Aggregation.SetLineInfo(localPlan, aggregateStatement.Aggregation.LineInfo);
 							aggregateOperator.Finalization.SetLineInfo(localPlan, aggregateStatement.Finalization.LineInfo);
-							CompileAggregateOperatorBlocks(localPlan, aggregateOperator);
 						}
+						CompileOperatorDefinition(localPlan, operatorValue);
 					}
 					catch
 					{
