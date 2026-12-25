@@ -8,7 +8,7 @@ What key a SQL Server or PostgreSQL device gives a table variable it builds from
 |---|---|
 | holds every row of the table, and either no column is nullable or two nulls count as equal | a key |
 | over a nullable column, two nulls counting as different: PostgreSQL, unless the index is declared `nulls not distinct` | a sparse key (`DAE.IsSparse`) |
-| does not hold every row of the table: it has a `where` clause, or is disabled (SQL Server) or invalid (PostgreSQL) | nothing; logged, and listed in `Storage.ExcludedKeys` |
+| does not hold every row of the table: it has a `where` clause, is disabled (SQL Server) or invalid (PostgreSQL), or belongs to a PostgreSQL table with child tables (`inherits`), whose rows a read of the parent returns | nothing; logged, and listed in `Storage.ExcludedKeys` |
 | names a column the table variable does not have, because the device does not map its type | the same |
 
 **A sparse key has the rule the PostgreSQL index has:** it is enforced only among rows with a value in every column of it. The engine still refuses a real duplicate before the database does, and a D4 reference may name those columns, but the engine never finds a row by a sparse key.
@@ -26,7 +26,7 @@ Such a table is treated as one with no unique index: the reconciliation *imposes
 - A column whose type the device does not map is left out of the table variable (`ShouldIncludeColumn`, `Storage.ExcludedColumns`). The `distinct` would then compare only the columns that are left, and hide rows that differ.
 - A `Storage.Deferred` column is read as a stream and cannot be compared, so it is inside the `distinct` and outside the key. A write by that key can act on more than one row.
 
-`CreateDeviceTableInServer` refuses such a table with error 126126, naming each index and column that cost it a key. `Device.Reconcile` catches that for each object, so the result is one error row and the rest of the device adopts. Adopting it without a key is not the alternative: a base table variable with no keys crashes the engine (`debt-a-keyless-table-variable-crashes-the-engine`). Losing an index does not refuse a table by itself. PostgreSQL reports an index over an expression as naming a column no table has; that costs the table variable no column, so the imposed key covers the table and it adopts.
+`CreateDeviceTableInServer` refuses such a table with error 126126, naming each index and column that cost it a key. `Device.Reconcile` catches that for each object, so the result is one error row and the rest of the device adopts. Adopting it without a key is not the alternative: a base table variable with no keys crashes the engine (`debt-a-keyless-table-variable-crashes-the-engine`). Losing an index does not refuse a table by itself. The PostgreSQL query gives the text of an indexed expression where a column's name would be, which no column has; that costs the table variable no column, so the imposed key covers the table and it adopts.
 
 ## Reconciling again
 
@@ -37,3 +37,5 @@ A reconciliation never drops a key from a table variable, so one adopted with a 
 ## What the index query says
 
 The query is a device setting, `DeviceIndexesExpression`, and a deployment may have written its own. Two of its columns are therefore optional and count as 0 where they are missing: `IsPartial`, which is 1 where the index does not hold every row, and `NullsAreDistinct`, which is 1 where the rows with a null in the index are exempt from it. A query without them behaves as it did before they existed: every unique index becomes a dense key. The comment at the top of `SQLDevice.cs` describes the whole result.
+
+The PostgreSQL query takes a column's name from the table, not from `pg_attribute`'s entry for the index. That entry keeps the old name when the column is renamed, and has a made-up name for an expression (`lower` for `lower(name)`); either can be the name of another column, and the key would then be over the wrong one.

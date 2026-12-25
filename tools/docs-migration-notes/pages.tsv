@@ -437,5 +437,5 @@ docs/migration-notes/d4-language/comparing-and-ordering-values.md	f69a376dcf05	A
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	cb9cde955c6d	**A condition, grouping or further join over a
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	5f1df4a6e651	**An update or a delete now reaches a
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	6af25779cec8	**A form or an application transaction now has
-docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	788d77f29630	**A SQL Server or PostgreSQL device no longer
+docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	903d265a2a15	**A SQL Server or PostgreSQL device no longer
 docs/migration-notes/devices-and-connections/the-postgresql-device.md	710fda3359cd	**Finding a row by key in a large PostgreSQL

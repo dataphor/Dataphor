@@ -607,6 +607,9 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
         /// indnullsnotdistinct arrived with PostgreSQL 15 and indnkeyatts with 11, and naming a column the server does not have is
         /// an error. They are read out of the row as JSON, which answers null where there is none, because the device does not know
         /// the server's version unless ShouldDetermineVersion is set. indoption counts from 0, and its lowest bit is descending.
+        /// The name of a column is read from the table, because the index keeps a copy that a rename does not change. An expression
+        /// is given as its text, not the name PostgreSQL makes up for it, which can be that of another column. The index of a table
+        /// with children (inherits) does not hold their rows, which a read of the table returns; one of a partitioned table does.
         /// </remarks>
         protected override string GetDeviceIndexesExpression(TableVar tableVar)
         {
@@ -620,11 +623,15 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 										tn.nspname as TableSchema,
 										tc.relname as TableName,
 										ic.relname as IndexName,
-										ca.attname as ColumnName,
+										coalesce(cast(ta.attname as text), pg_get_indexdef(i.indexrelid, ca.attnum, true)) as ColumnName,
 										ca.attnum as OrdinalPosition,
 										i.indisunique as IsUnique,
 										(i.indoption[ca.attnum - 1] & 1) = 1 as IsDescending,
-										case when i.indpred is not null or not i.indisvalid then 1 else 0 end as IsPartial,
+										case
+											when i.indpred is not null or not i.indisvalid then 1
+											when tc.relkind <> 'p' and exists (select 1 from pg_inherits h where h.inhparent = tc.oid) then 1
+											else 0
+										end as IsPartial,
 										case when coalesce(to_jsonb(i) ->> 'indnullsnotdistinct', 'false') = 'true' then 0 else 1 end as NullsAreDistinct
 									from pg_index i 
 										join pg_class tc on tc.oid = i.indrelid
@@ -632,6 +639,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 										join pg_attribute ca on ca.attrelid = ic.oid
 											-- not a column the index only includes
 											and ca.attnum <= coalesce(cast(to_jsonb(i) ->> 'indnkeyatts' as integer), i.indnatts)
+										left join pg_attribute ta on ta.attrelid = tc.oid and ta.attnum = i.indkey[ca.attnum - 1] and ta.attnum <> 0
 										join pg_namespace tn on tn.oid = tc.relnamespace
 									where tn.nspname not in ('information_schema','pg_catalog','pg_toast')
 									{0}

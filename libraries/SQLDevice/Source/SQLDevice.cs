@@ -163,7 +163,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				IsUnique integer, // 0 = false, 1 = true
 				IsDescending integer, // 0 = false, 1 = true
 				// The last two may be left out, and are then 0. They say what a unique index does not promise, and are read from its first row.
-				IsPartial integer, // 1 where some rows of the table are exempt from the index: it has a where clause, or is not in force. It is not adopted as a key
+				IsPartial integer, // 1 where some rows of the table are exempt from the index: it has a where clause, is not in force, or leaves out the rows of child tables. It is not adopted as a key
 				NullsAreDistinct integer, // 1 where the rows with a null in the index are exempt from it. Over a nullable column it is adopted as a sparse key
 
 			Catalog description expects that the GetDeviceForeignKeysExpression return result sets in the following form:
@@ -3055,7 +3055,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 									tableName,
 									indexName,
 									true,
-									"it does not cover every row of the table: it has a where clause, or is disabled or invalid",
+									"it does not cover every row of the table: it has a where clause, is disabled or invalid, or the table has child tables",
 									"does not cover every row"
 								);
 								shouldIncludeIndex = false;

@@ -33,8 +33,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	{
 		private const string TableName = "adoptedkey";
 
-		/// <summary>A table to adopt: its statements, with {0} where its name goes, and its keys, orders and excluded indexes once adopted.</summary>
-		public sealed record Shape(string What, string[] Statements, string Adopted);
+		/// <summary>A table to adopt: its statements, with {0} where its name goes, its keys, orders and excluded indexes once adopted, and a statement that has to run before it can be dropped.</summary>
+		public sealed record Shape(string What, string[] Statements, string Adopted, string CleanUp = null);
 
 		private const string PairTable = "create table {0} (a integer not null, b integer null, v integer null)";
 		private const string UniquePair = "create unique index {0}_x on {0} (a, b)";
@@ -101,6 +101,30 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					"an invalid unique index",
 					[SingleTable, "create unique index {0}_x on {0} (a)", "update pg_index set indisvalid = false where indexrelid = '{0}_x'::regclass"],
 					Excluded + "; imposed key { a, v }"
+				),
+				new
+				(
+					"a unique index over a column whose old name another column has now",
+					[
+						"create table {0} (a integer not null, b integer not null)",
+						"create unique index {0}_x on {0} (a)",
+						"alter table {0} rename a to z",
+						"alter table {0} rename b to a"
+					],
+					"key { z }"
+				),
+				new
+				(
+					"a unique index over an expression that PostgreSQL gives the name of a column",
+					["create table {0} (name varchar(10) not null, lower varchar(10) not null)", "create unique index {0}_x on {0} (lower(name))"],
+					"excluded " + TableName + "_x (lower(name::text)); imposed key { name, lower }"
+				),
+				new
+				(
+					"a unique index of a table with a child table, whose rows it does not hold",
+					[SingleTable, "create unique index {0}_x on {0} (a)", "create table {0}_child () inherits ({0})"],
+					Excluded + "; imposed key { a, v }",
+					"drop table {0}_child"
 				)
 			];
 			Shape[] shapesOfVersion15 =
@@ -129,10 +153,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					shape.Statements,
 					() =>
 					{
-						List<string> errors = Reconcile(instance, libraryName, deviceName, TableName);
-						string adopted = errors.Count > 0 ? "refused: " + String.Join(" | ", errors) : Describe(FindTableVar(instance, TableName));
-						if (adopted != shape.Adopted)
-							disagreements.Add(String.Format("{0}: adopted with [{1}] and not [{2}].", shape.What, adopted, shape.Adopted));
+						try
+						{
+							List<string> errors = Reconcile(instance, libraryName, deviceName, TableName);
+							string adopted = errors.Count > 0 ? "refused: " + String.Join(" | ", errors) : Describe(FindTableVar(instance, TableName));
+							if (adopted != shape.Adopted)
+								disagreements.Add(String.Format("{0}: adopted with [{1}] and not [{2}].", shape.What, adopted, shape.Adopted));
+						}
+						finally
+						{
+							if (shape.CleanUp != null)
+								ExecuteOnServer(instance, libraryName, deviceName, shape.CleanUp);
+						}
 					}
 				);
 			return disagreements;
@@ -229,21 +261,26 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return String.Join("; ", parts);
 		}
 
+		private static void ExecuteOnServer(TestServerInstance instance, string libraryName, string deviceName, string statement)
+		{
+			instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SQLDevice.SQLExecute('{0}.{1}', '{2}');",
+					libraryName,
+					deviceName,
+					TestEnvironment.D4StringLiteral(String.Format(statement, TableName))
+				)
+			);
+		}
+
 		private static void WithTable(TestServerInstance instance, string libraryName, string deviceName, string[] statements, Action body)
 		{
 			try
 			{
 				foreach (string statement in statements)
-					instance.ExecuteScript
-					(
-						String.Format
-						(
-							"SQLDevice.SQLExecute('{0}.{1}', '{2}');",
-							libraryName,
-							deviceName,
-							TestEnvironment.D4StringLiteral(String.Format(statement, TableName))
-						)
-					);
+					ExecuteOnServer(instance, libraryName, deviceName, statement);
 				body();
 			}
 			finally
