@@ -607,7 +607,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		// open condition - the conditions on a column set only one end of its range (e.g. x > 5, or x > 5 and x > 7)
 		// closed condition - the conditions on a column set both ends (e.g. x > 5 and x < 10). An = condition sets both, whatever is beside it (e.g. x = 5 and x < 10)
 		// scan condition - the conditions on a column with no = among them, so that its range can hold more than one value. Can be open or closed (e.g. x > 5)
-		private void DetermineScanConditions(Plan plan)
+		private void DetermineScanConditions()
 		{
 			_closedConditions = new Conditions();
 			_openConditions = new Conditions();
@@ -687,7 +687,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				{
 					_isScanable = DetermineIsScanable();
 					if (_isScanable)
-						DetermineScanConditions(plan);
+						DetermineScanConditions();
 				}
 			}
 		}
@@ -752,7 +752,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						_isScanable = DetermineIsScanable();
 						if (_isScanable)
 						{
-							DetermineScanConditions(plan);
+							DetermineScanConditions();
 							_restrictionAlgorithm = DetermineScanAlgorithm();
 						}
 					}
@@ -817,7 +817,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// <summary>Conditions where only one side of the range is specified.</summary>
 		public Conditions OpenConditions { get { return _openConditions; } }
 
-		// TODO: This does not seem to work in general, because it cannot capture the information for the case of multiple open conditions.
+		// One flag is enough: a column with an open condition has no equality, and a scan has at most one such column (DetermineIsScanable).
 		private bool _openConditionsUseFirstKey;
 		/// <summary>Indicates whether the open conditions should use the first key.</summary>
 		public bool OpenConditionsUseFirstKey { get { return _openConditionsUseFirstKey; } }
