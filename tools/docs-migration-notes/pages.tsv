@@ -428,3 +428,4 @@ docs/migration-notes/d4-language/comparing-and-ordering-values.md	5ec553d60aff	A
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	1529e20d84df	Three drops of an operator that `create type`
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	f69a376dcf05	A type can be dropped after `Distinct` has
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	cb9cde955c6d	**A condition, grouping or further join over a
+docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	5f1df4a6e651	**An update or a delete now reaches a

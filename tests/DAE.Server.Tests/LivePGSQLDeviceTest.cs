@@ -1302,6 +1302,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// A row this device holds can be changed, deleted and read in full when it has no value in a column of its key.
+		/// </summary>
+		/// <remarks>
+		/// The changes are <see cref="DeviceNilKeyProbe"/>'s, shared with the sibling case in <see cref="LiveDeviceTest"/>. Every one of
+		/// them left a row with a nil in its key as it was, or failed (K81).
+		/// </remarks>
+		[Test]
+		public void ARowWhoseKeyHasANilIsFoundAgain()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("change rows whose key has a nil in it, through a PostgreSQL device"));
+
+			Assert.That
+			(
+				DeviceNilKeyProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"a change to a row whose key has a nil in it did not leave the device with the rows the engine has"
+			);
+		}
+
+		/// <summary>
 		/// A cursor that moves both ways over rows this device sorted and the engine then worked on keeps one sequence, whichever
 		/// way it is read and whichever row it starts from.
 		/// </summary>

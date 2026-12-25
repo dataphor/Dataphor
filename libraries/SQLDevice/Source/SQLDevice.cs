@@ -906,6 +906,51 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		{
 			return null;
 		}
+
+		/// <summary>
+		/// Adds to a condition that a key column holds what the given row holds there, with the parameter that takes. The
+		/// condition may be null, for the first column.
+		/// </summary>
+		/// <remarks>
+		/// In SQL nothing equals null, so a column the row has no value in is asked for with "is null". It gets no parameter,
+		/// because the statement would not name it.
+		/// </remarks>
+		internal Expression AddKeyColumnCondition
+		(
+			Expression condition,
+			Expression columnExpression,
+			TableVarColumn column,
+			SQLScalarType scalarType,
+			IValueManager manager,
+			IRow row,
+			string parameterName,
+			bool useLiteral,
+			SQLParameters parameters
+		)
+		{
+			Expression columnCondition;
+			int rowIndex = row.DataType.Columns.IndexOfName(column.Name);
+			if (row.HasValue(rowIndex))
+			{
+				parameters.Add
+				(
+					new SQLParameter
+					(
+						parameterName,
+						scalarType.GetSQLParameterType(column),
+						scalarType.ParameterFromScalar(manager, row[rowIndex]),
+						SQLDirection.In,
+						GetParameterMarker(scalarType, column),
+						useLiteral ? scalarType.ToLiteral(manager, row[rowIndex]) : null
+					)
+				);
+				columnCondition = new BinaryExpression(columnExpression, "iEqual", new QueryParameterExpression(parameterName));
+			}
+			else
+				columnCondition = new UnaryExpression("iIsNull", columnExpression);
+
+			return condition == null ? columnCondition : new BinaryExpression(condition, "iAnd", columnCondition);
+		}
 		
 		protected virtual Statement TranslateStackReference(SQLDevicePlan devicePlan, StackReferenceNode node)
 		{
@@ -4807,38 +4852,23 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						Schema.Key clusteringKey = program.FindClusteringKey(table);
 						if (clusteringKey.Columns.Count > 0)
 						{
-							int rowIndex;
 							statement.WhereClause = new WhereClause();
 							for (int index = 0; index < clusteringKey.Columns.Count; index++)
 							{
 								column = clusteringKey.Columns[index];
-								rowIndex = oldRow.DataType.Columns.IndexOfName(column.Name);
-								columnName = Device.ToSQLIdentifier(column);
-								parameterName = String.Format("P{0}", (index + newRow.DataType.Columns.Count).ToString());
-								scalarType = (SQLScalarType)Device.ResolveDeviceScalarType(program.Plan, (Schema.ScalarType)column.DataType);
-								command.Parameters.Add
-								(
-									new SQLParameter
+								statement.WhereClause.Expression =
+									Device.AddKeyColumnCondition
 									(
-										parameterName, 
-										scalarType.GetSQLParameterType(column), 
-										oldRow.HasValue(rowIndex) ? scalarType.ParameterFromScalar(program.ValueManager, oldRow[rowIndex]) : null, 
-										SQLDirection.In, 
-										Device.GetParameterMarker(scalarType, column)
-									)
-								);
-								Expression expression = 
-									new BinaryExpression
-									(
-										new QualifiedFieldExpression(columnName),
-										"iEqual",
-										new QueryParameterExpression(parameterName)
+										statement.WhereClause.Expression,
+										new QualifiedFieldExpression(Device.ToSQLIdentifier(column)),
+										column,
+										(SQLScalarType)Device.ResolveDeviceScalarType(program.Plan, (Schema.ScalarType)column.DataType),
+										program.ValueManager,
+										oldRow,
+										String.Format("P{0}", (index + newRow.DataType.Columns.Count).ToString()),
+										false,
+										command.Parameters
 									);
-									
-								if (statement.WhereClause.Expression == null)
-									statement.WhereClause.Expression = expression;
-								else
-									statement.WhereClause.Expression = new BinaryExpression(statement.WhereClause.Expression, "iAnd", expression);
 							}
 						}
 						
@@ -4873,45 +4903,26 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				using (SQLCommand command = header.Connection.CreateCommand(false))
 				{
 					Schema.TableVarColumn column;
-					string columnName;
-					string parameterName;
-					SQLScalarType scalarType;
-					
 					Schema.Key clusteringKey = program.FindClusteringKey(table);
 					if (clusteringKey.Columns.Count > 0)
 					{
-						int rowIndex;
 						statement.WhereClause = new WhereClause();
 						for (int index = 0; index < clusteringKey.Columns.Count; index++)
 						{
-							column = clusteringKey.Columns[index];					
-							rowIndex = row.DataType.Columns.IndexOfName(column.Name);
-							columnName = Device.ToSQLIdentifier(column);
-							parameterName = String.Format("P{0}", index.ToString());
-							scalarType = (SQLScalarType)Device.ResolveDeviceScalarType(program.Plan, (Schema.ScalarType)column.DataType);
-							command.Parameters.Add
-							(
-								new SQLParameter
+							column = clusteringKey.Columns[index];
+							statement.WhereClause.Expression =
+								Device.AddKeyColumnCondition
 								(
-									parameterName, 
-									scalarType.GetSQLParameterType(column), 
-									row.HasValue(rowIndex) ? scalarType.ParameterFromScalar(program.ValueManager, row[rowIndex]) : null, 
-									SQLDirection.In, 
-									Device.GetParameterMarker(scalarType, column)
-								)
-							);
-							Expression expression = 
-								new BinaryExpression
-								(
-									new QualifiedFieldExpression(columnName),
-									"iEqual",
-									new QueryParameterExpression(parameterName)
+									statement.WhereClause.Expression,
+									new QualifiedFieldExpression(Device.ToSQLIdentifier(column)),
+									column,
+									(SQLScalarType)Device.ResolveDeviceScalarType(program.Plan, (Schema.ScalarType)column.DataType),
+									program.ValueManager,
+									row,
+									String.Format("P{0}", index.ToString()),
+									false,
+									command.Parameters
 								);
-								
-							if (statement.WhereClause.Expression == null)
-								statement.WhereClause.Expression = expression;
-							else
-								statement.WhereClause.Expression = new BinaryExpression(statement.WhereClause.Expression, "iAnd", expression);
 						}
 					}
 
@@ -5440,34 +5451,20 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			for (int index = 0; index < key.DataType.Columns.Count; index++)
 			{
 				ColumnMap columnMap = _mainColumns.ColumnMapByIndex(DataType.Columns.IndexOfName(key.DataType.Columns[index].Name));
-				SQLScalarType scalarType = (SQLScalarType)_sQLColumns[columnMap.Index].ScalarType;
-				TableVarColumn tableVarColumn = Node.TableVar.Columns[key.DataType.Columns[index].Name];
 				localStatement.QueryExpression.SelectExpression.SelectClause.Columns.Add(columnMap.ColumnExpression);
-				SQLParameter parameter = 
-					new SQLParameter
+				keyCondition =
+					DeviceSession.Device.AddKeyColumnCondition
 					(
-						columnMap.ColumnExpression.ColumnAlias, 
-						scalarType.GetSQLParameterType(tableVarColumn), 
-						key.HasValue(index) ? 
-							scalarType.ParameterFromScalar(Manager, key[index]) : 
-							null,
-						SQLDirection.In,
-						DeviceSession.Device.GetParameterMarker(scalarType, tableVarColumn),
-						DeviceSession.Device.UseParametersForCursors ? null : scalarType.ToLiteral(Manager, key[index])
-					);
-				parameters.Add(parameter);
-				Expression condition =	
-					new BinaryExpression
-					(
+						keyCondition,
 						columnMap.ColumnExpression.Expression,
-						"iEqual",
-						new QueryParameterExpression(parameter.Name)
+						Node.TableVar.Columns[key.DataType.Columns[index].Name],
+						(SQLScalarType)_sQLColumns[columnMap.Index].ScalarType,
+						Manager,
+						key,
+						columnMap.ColumnExpression.ColumnAlias,
+						!DeviceSession.Device.UseParametersForCursors,
+						parameters
 					);
-					
-				if (keyCondition != null)
-					keyCondition = new BinaryExpression(keyCondition, "iAnd", condition);
-				else
-					keyCondition = condition;
 			}
 			
 			localStatement.QueryExpression.SelectExpression.SelectClause.Columns.Add(_deferredColumns.ColumnMapByIndex(columnIndex).ColumnExpression);
