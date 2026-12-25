@@ -1006,8 +1006,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// really came through is not decided here but by looking at the compiled variant (KeepsDeviceSequence).
 		/// </para>
 		/// <para>
-		/// A source with any other operator above the device's part is read whole when it is opened
-		/// (a-list-over-a-view-reads-its-whole-source-on-opening).
+		/// A source with any other operator above the device's part, such as an inner join or a range, is read whole when it
+		/// is opened. So is a projection that removes duplicates: it compares neighbouring rows, so it has a sort of the
+		/// engine's own beneath it (ProjectNodeBase.DetermineAccessPath).
 		/// </para>
 		/// </remarks>
 		private static Expression InsertBeneathEngine(TableNode node, Expression expression, string[] columnNames, Func<Expression, string[], Expression> insertion)
@@ -1035,6 +1036,18 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						string[] sourceNames = (from n in columnNames select renameNode.SourceTableVar.Columns[renameNode.TableVar.Columns.IndexOfName(n)].Name).ToArray();
 						renameExpression.Expression = InsertBeneathEngine(renameNode.SourceNode, renameExpression.Expression, sourceNames, insertion);
 						return expression;
+
+					case ProjectExpression projectExpression when (node is ProjectNode projectNode) && !projectNode.DistinctRequired :
+						projectExpression.Expression = InsertBeneathEngine(projectNode.SourceNode, projectExpression.Expression, columnNames, insertion);
+						return expression;
+
+					case RemoveExpression removeExpression when (node is RemoveNode removeNode) && !removeNode.DistinctRequired :
+						removeExpression.Expression = InsertBeneathEngine(removeNode.SourceNode, removeExpression.Expression, columnNames, insertion);
+						return expression;
+
+					case TableIdentifierExpression viewExpression when node is DerivedTableVarNode viewNode :
+						Expression viewSource = (Expression)viewNode.SourceNode.EmitStatement(EmitMode.ForCopy);
+						return new ViewIdentifierExpression(viewExpression, InsertBeneathEngine(viewNode.SourceNode, viewSource, columnNames, insertion));
 				}
 
 			return insertion(expression, columnNames);

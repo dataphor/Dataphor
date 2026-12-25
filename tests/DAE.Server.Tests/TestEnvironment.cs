@@ -273,7 +273,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					deviceName,
 					reconciliationMode,
 					MSSQLDeviceAttributes(databaseName),
-					MSSQLDeviceUser(deviceName)
+					MSSQLDeviceUser(deviceName, Engine.AdminUserID)
 				);
 		}
 
@@ -317,7 +317,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <para>
 		/// A device user rather than credentials on the device itself: a device user's password is stored encrypted, where an
 		/// attribute of a device definition is stored as the literal text of the definition. The Dataphor user is Admin
-		/// because that is the user every server in this suite is reached as.
+		/// for every device in this suite, and a case that reaches a device as another user as well asks for that one.
 		/// </para>
 		/// <para>
 		/// It is a separate statement because a SQL login cannot be a device attribute at all: Schema.Device's own credential
@@ -327,7 +327,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// credentials (Device.GetDeviceSessionInfo), so a device user is the spelling that works whichever it is given.
 		/// </para>
 		/// </remarks>
-		private static string MSSQLDeviceUser(string deviceName)
+		internal static string MSSQLDeviceUser(string deviceName, string userID)
 		{
 			SqlConnectionStringBuilder server = new SqlConnectionStringBuilder(MSSQLConnectionString);
 			if (server.IntegratedSecurity)
@@ -337,7 +337,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				String.Format
 				(
 					"CreateDeviceUser('{0}', '{1}', '{2}', '{3}');",
-					Engine.AdminUserID,
+					userID,
 					deviceName,
 					D4StringLiteral(server.UserID),
 					D4StringLiteral(server.Password)
@@ -657,7 +657,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					deviceName,
 					reconciliationMode,
 					PGSQLDeviceAttributes(databaseName),
-					PGSQLDeviceUser(deviceName)
+					PGSQLDeviceUser(deviceName, Engine.AdminUserID)
 				);
 		}
 
@@ -684,13 +684,13 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// gives: a device user's password is stored encrypted, and Schema.Device has no property the "User Id" tag name this
 		/// device's connection-string builder maps would bind to anyway.
 		/// </remarks>
-		private static string PGSQLDeviceUser(string deviceName)
+		internal static string PGSQLDeviceUser(string deviceName, string userID)
 		{
 			return
 				String.Format
 				(
 					"CreateDeviceUser('{0}', '{1}', '{2}', '{3}');",
-					Engine.AdminUserID,
+					userID,
 					deviceName,
 					D4StringLiteral(PGSQLUserID),
 					D4StringLiteral(PGSQLPassword)

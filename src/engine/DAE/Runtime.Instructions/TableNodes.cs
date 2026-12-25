@@ -2061,6 +2061,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		}
     }
     
+	/// <summary>A reference to a view that carries the expression to compile in place of the view's own.</summary>
+	/// <remarks>
+	/// A browse puts a filter and a sort beneath a view with it (BrowseNode.InsertBeneathEngine). The view's node has to stay
+	/// in the plan, because it checks the user's right to the view and gives what is beneath it the rights of the view's owner.
+	/// This is not D4: the parser never produces it, and D4TextEmitter writes only the name, so a plan that is turned into
+	/// text loses the expression.
+	/// </remarks>
+	internal class ViewIdentifierExpression : TableIdentifierExpression
+	{
+		public ViewIdentifierExpression(IdentifierExpression viewExpression, Expression substituteExpression) : base(viewExpression.Identifier)
+		{
+			Modifiers = viewExpression.Modifiers;
+			SubstituteExpression = substituteExpression;
+		}
+
+		public Expression SubstituteExpression { get; }
+	}
+
     // DerivedTableVarNode ->
     //  Represents retrieval of a virtual table var.
     //  There is no corresponding operator for this Node, it is used
@@ -2071,6 +2089,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		public DerivedTableVarNode() : base(){}
 		public DerivedTableVarNode(Schema.TableVar tableVar) : base(tableVar){}
 
+		/// <summary>The expression to compile in place of the view's own, or null. It has to return the view's columns, and rows of the view.</summary>
+		internal Expression SubstituteExpression { get; set; }
+
+		protected override void InternalClone(PlanNode newNode)
+		{
+			base.InternalClone(newNode);
+			((DerivedTableVarNode)newNode).SubstituteExpression = SubstituteExpression;
+		}
+
 		public override void DetermineDataType(Plan plan)
 		{
 			DetermineModifiers(plan);
@@ -2078,14 +2105,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			DetermineRights(plan);
 			DetermineVariableProperties(plan);
 
-			// Compile the invocation expression for the view
+			// Compile the invocation expression for the view, or what takes its place
 			plan.PushSecurityContext(new SecurityContext(_tableVar.Owner));
 			try
 			{
 				plan.PushATCreationContext();
 				try
 				{
-					Nodes.Add(Compiler.CompileExpression(plan, ((Schema.DerivedTableVar)_tableVar).InvocationExpression));
+					Nodes.Add(Compiler.CompileExpression(plan, SubstituteExpression ?? DerivedTableVar.InvocationExpression));
 				}
 				finally
 				{
@@ -2162,6 +2189,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		// SourceTableType
 		public Schema.TableType SourceTableType { get { return (Schema.TableType)SourceNode.DataType; } }
+
+		// Statement
+		public override Statement EmitStatement(EmitMode mode)
+		{
+			Statement statement = base.EmitStatement(mode);
+			// Without the substitute, whatever compiled this statement would read the whole view.
+			if ((SubstituteExpression != null) && (mode != EmitMode.ForRemote))
+				return new ViewIdentifierExpression((IdentifierExpression)statement, (Expression)SourceNode.EmitStatement(mode));
+			return statement;
+		}
 		
 		// Default
 		protected override bool InternalDefault(Program program, IRow oldRow, IRow newRow, BitArray valueFlags, string columnName, bool isDescending)

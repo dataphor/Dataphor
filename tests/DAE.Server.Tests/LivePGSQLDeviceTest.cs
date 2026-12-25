@@ -1398,9 +1398,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.That
 			(
-				DeviceBrowseProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				DeviceBrowseProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName, userID => TestEnvironment.PGSQLDeviceUser(DeviceUnderTestName, userID)),
 				Is.Empty,
-				"a cursor over rows the device sorted changed its sequence with the direction or the row it was read from"
+				"a cursor over rows the device sorted changed its sequence, took another than the same rows written in place, or missed a right"
 			);
 		}
 

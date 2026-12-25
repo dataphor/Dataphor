@@ -11773,6 +11773,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 						case "ValueExpression": result = CompileValueExpression(plan, (ValueExpression)expression); break;
 						case "ParameterExpression": result = CompileParameterExpression(plan, (ParameterExpression)expression); break;
 						case "TableIdentifierExpression":
+						case nameof(ViewIdentifierExpression):
 						case "ColumnIdentifierExpression":
 						case "ServerIdentifierExpression":
 						case "VariableIdentifierExpression":
@@ -14063,6 +14064,8 @@ namespace Alphora.Dataphor.DAE.Compiling
 			DerivedTableVarNode node = new DerivedTableVarNode(derivedTableVar);
 			node.Operator = ResolveOperator(plan, Instructions.Retrieve, new Schema.Signature(new Schema.SignatureElement[]{}), false);
 			node.Modifiers = statement.Modifiers;
+			if (statement is ViewIdentifierExpression viewExpression)
+				node.SubstituteExpression = viewExpression.SubstituteExpression;
 			node.DetermineDataType(plan);
 			node.DetermineCharacteristics(plan);
 			return node;

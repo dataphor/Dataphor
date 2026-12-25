@@ -16,7 +16,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 {
 	/// <summary>
 	/// The live device fixtures' check that a cursor over rows a database sorted, and the engine then worked on, keeps one
-	/// sequence whichever way it is read and wherever the reading starts.
+	/// sequence whichever way it is read and wherever the reading starts, and that a list over a view or a projection shows
+	/// the sequence the same rows have without one.
 	/// </summary>
 	/// <remarks>
 	/// <para>
@@ -55,9 +56,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a left join", "{0}.SequenceText left join {0}.OuterText", "S"),
 			("a left join, filtered and renamed", "(({0}.SequenceText where {0}.SequenceUnmapped(V)) left join {0}.OuterText) rename Main", "Main.S"),
 			("over", "({0}.SequenceGroup where {0}.SequenceUnmapped(V)) over {{ S, ID }}", "S, ID"),
+			("remove", "({0}.SequenceGroup where {0}.SequenceUnmapped(V)) remove {{ V }}", "S, ID"),
 			("a join", "{0}.SequenceText join {0}.OuterText", "S"),
 			("a range", "{0}.SequenceText where S >= {0}.OuterText['Banana'].S", "S"),
-			("a view", "{0}.SequenceView", "S")
+			("a view", "{0}.SequenceView", "S"),
+			("a view of a view", "{0}.SequenceOuterView", "S")
+		];
+
+		/// <summary>Rows the engine filters out of a table the device sorted, with the filter written in the list's own expression.</summary>
+		private const string WrittenInPlace = "{0}.SequenceText where {0}.SequenceUnmapped(V)";
+
+		/// <summary>The same rows read another way. A list over any of these has to show the sequence <see cref="WrittenInPlace"/> has.</summary>
+		/// <remarks>
+		/// This tells a list the device filters and sorts, which opens at once, from one that is read whole into a copy when it
+		/// is opened. The walks cannot, because each of the two keeps one sequence: the database's, and D4's.
+		/// </remarks>
+		private static readonly string[] SameRows =
+		[
+			"{0}.SequenceView",
+			"{0}.SequenceOuterView",
+			"(" + WrittenInPlace + ") over {{ S }}",
+			"(" + WrittenInPlace + ") remove {{ V }}"
 		];
 
 		/// <summary>
@@ -82,15 +101,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// Creates the tables, walks a cursor over every question in every direction, and answers a line for each question with
-		/// a walk that did not keep to its sequence. Everything created is dropped on every path.
+		/// a walk that did not keep to its sequence, for each list whose sequence is not that of the same rows written in place,
+		/// and for each right that was not checked as it should be. Everything created is dropped on every path.
 		/// </summary>
-		public static List<string> Disagreements(TestServerInstance instance, string libraryName, string deviceName)
+		/// <param name="deviceUser">Answers the D4 that gives a user, by its ID, the login the device connects with.</param>
+		public static List<string> Disagreements(TestServerInstance instance, string libraryName, string deviceName, Func<string, string> deviceUser)
 		{
 			var disagreements = new List<string>();
 			instance.ExecuteScript(DeviceSequenceProbe.Creation(libraryName, deviceName));
 			try
 			{
-				instance.ExecuteScript(String.Format("SetLibrary('{0}'); create view SequenceView SequenceText where SequenceUnmapped(V); " + NilCreation, libraryName, deviceName));
+				instance.ExecuteScript(String.Format("SetLibrary('{0}'); create view SequenceView SequenceText where SequenceUnmapped(V); create view SequenceOuterView SequenceView add {{ V * 2 W }}; " + NilCreation, libraryName, deviceName));
 				try
 				{
 					foreach (var question in Questions.Select(q => (q.What, q.Expression, Clause: q.BrowseBy == null ? "" : "browse by {{ " + q.BrowseBy + " }}", Omitted: "false")).Concat(NilQuestions))
@@ -104,10 +125,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 							TestContext.Out.WriteLine(disagreements[disagreements.Count - 1]);
 						}
 					}
+					CompareSequences(instance, libraryName, disagreements);
+					CheckRights(instance, libraryName, deviceName, deviceUser, disagreements);
 				}
 				finally
 				{
-					instance.ExecuteScript(String.Format("SetLibrary('{0}'); drop view SequenceView; drop table SequenceNil;", libraryName));
+					instance.ExecuteScript(String.Format("SetLibrary('{0}'); drop view SequenceOuterView; drop view SequenceView; drop table SequenceNil;", libraryName));
 				}
 				return disagreements;
 			}
@@ -117,9 +140,119 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
+		private static void CompareSequences(TestServerInstance instance, string libraryName, List<string> disagreements)
+		{
+			string expected = Sequence(instance, Engine.AdminUserID, String.Format(WrittenInPlace, libraryName));
+			foreach (string sameRows in SameRows)
+			{
+				string expression = String.Format(sameRows, libraryName);
+				string actual = Sequence(instance, Engine.AdminUserID, expression);
+				if (actual != expected)
+					disagreements.Add(String.Format("A list over {0} shows [{1}] where the same rows written in place show [{2}].", expression, actual, expected));
+			}
+		}
+
+		/// <summary>
+		/// Opens the list over the view, which others have compiled by then, as a user who may read the view and not the table, and
+		/// as one who may not read the view.
+		/// </summary>
+		/// <remarks>The second run by the first user is the one that can take the plan that user's own first run left behind.</remarks>
+		private static void CheckRights(TestServerInstance instance, string libraryName, string deviceName, Func<string, string> deviceUser, List<string> disagreements)
+		{
+			const string reader = "SequenceReader";
+			const string stranger = "SequenceStranger";
+			string view = String.Format("{0}.SequenceView", libraryName);
+
+			void ExpectRefused(string userID, string expression, string right)
+			{
+				string answer = Sequence(instance, userID, expression);
+				if (!answer.Contains(right))
+					disagreements.Add(String.Format("{0} opened a list over {1} and got [{2}] where a refusal naming {3} is expected.", userID, expression, answer, right));
+			}
+
+			foreach (string userID in new[] { reader, stranger })
+				instance.ExecuteScript
+				(
+					String.Format
+					(
+						"SetLibrary('{0}'); CreateUser('{1}', '{1}', ''); grant {{ Read }} on {2} to user \"{1}\"; {3}",
+						libraryName,
+						userID,
+						deviceName,
+						deviceUser(userID)
+					)
+				);
+			try
+			{
+				instance.ExecuteScript(String.Format("grant {{ Select }} on {0} to user \"{1}\";", view, reader));
+
+				string expected = Sequence(instance, Engine.AdminUserID, view);
+				for (int run = 1; run <= 2; run++)
+				{
+					string actual = Sequence(instance, reader, view);
+					if (actual != expected)
+						disagreements.Add(String.Format("{0} opened a list over {1} and got [{2}] in run {3}, where [{4}] is expected.", reader, view, actual, run, expected));
+				}
+				ExpectRefused(stranger, view, "SequenceViewSelect");
+				ExpectRefused(reader, String.Format(WrittenInPlace, libraryName), "SequenceTextSelect");
+			}
+			finally
+			{
+				foreach (string userID in new[] { reader, stranger })
+					instance.ExecuteScript(String.Format("DropUser('{0}');", userID));
+			}
+		}
+
+		/// <summary>The text column of every row of a list ordered by it, in the order the user sees them, or the error that opening the list raised.</summary>
+		private static string Sequence(TestServerInstance instance, string userID, string expression)
+		{
+			var rows = new List<string>();
+			try
+			{
+				UseCursor
+				(
+					instance,
+					userID,
+					expression,
+					"browse by { S }",
+					cursor =>
+					{
+						while (cursor.Next())
+							using (IRow row = cursor.Select())
+								rows.Add((string)row["S"]);
+					}
+				);
+			}
+			catch (Exception exception)
+			{
+				return FrontendFixture.FlattenMessages(exception);
+			}
+			return String.Join(" | ", rows);
+		}
+
 		private static void Ask(TestServerInstance instance, List<string> broken, string expression, string clause, string omitted)
 		{
-			IServerSession session = instance.Connect();
+			try
+			{
+				UseCursor
+				(
+					instance,
+					Engine.AdminUserID,
+					expression,
+					clause,
+					cursor => Walk(cursor, Convert.ToInt32(instance.Evaluate(String.Format("Count(({0}) where not ({1}))", expression, omitted))), broken)
+				);
+			}
+			catch (Exception exception)
+			{
+				broken.Add(String.Format("Raised \"{0}\".", FrontendFixture.FlattenMessages(exception)));
+			}
+		}
+
+		/// <summary>Opens a cursor that moves both ways and searches, on a session of the user's own.</summary>
+		private static void UseCursor(TestServerInstance instance, string userID, string expression, string clause, Action<IServerCursor> use)
+		{
+			IServerSession session = instance.Server.Connect(new SessionInfo(userID, ""));
 			try
 			{
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
@@ -128,7 +261,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					IServerCursor cursor = process.OpenCursor(String.Format("select ({0}) {1} {2}", expression, clause, Capabilities), null);
 					try
 					{
-						Walk(cursor, Convert.ToInt32(instance.Evaluate(String.Format("Count(({0}) where not ({1}))", expression, omitted))), broken);
+						use(cursor);
 					}
 					finally
 					{
@@ -139,10 +272,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					session.StopProcess(process);
 				}
-			}
-			catch (Exception exception)
-			{
-				broken.Add(String.Format("Raised \"{0}\".", FrontendFixture.FlattenMessages(exception)));
 			}
 			finally
 			{
