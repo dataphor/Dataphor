@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 
 using NUnit.Framework;
@@ -77,17 +78,19 @@ namespace Alphora.Dataphor.UI.Tests
 			}
 		}
 
-		/// <remarks>
-		/// The second half disables the shared source while it is linked, which is the one way a linked source comes to
-		/// open a view of its own.
-		/// </remarks>
-		[Test]
-		public void ASharingSourceClosesItsOwnView()
+		/// <summary>
+		/// A running form over a hosted server, holding the source <c>Sharing</c> and then the source <c>Shared</c>, so
+		/// that <c>Shared</c> is the later of the two to open.
+		/// </summary>
+		/// <param name="sharedAttributes">What <c>Shared</c> says besides its name.</param>
+		/// <param name="beforeOpening">Runs on the loaded form before it is opened. May be null.</param>
+		/// <param name="whileOpen">Runs on the open form.</param>
+		private static void OnAForm(string sharedAttributes, Action<ISource, ISource> beforeOpening, Action<ISource, ISource> whileOpen)
 		{
-			const string Document =
+			string document =
 				"<interface xmlns:bop=\"www.alphora.com/schemas/bop\" bop:name=\"Probe\" text=\"Probe form\">\r\n" +
-				"  <source bop:name=\"Shared\" expression=\"TableDee\" />\r\n" +
 				"  <source bop:name=\"Sharing\" expression=\"TableDum\" />\r\n" +
+				"  <source bop:name=\"Shared\" " + sharedAttributes + " />\r\n" +
 				"  <column bop:name=\"Root\"><statictext bop:name=\"Text\" text=\"Probe\" /></column>\r\n" +
 				"</interface>";
 
@@ -102,29 +105,14 @@ namespace Alphora.Dataphor.UI.Tests
 					try
 					{
 						NodeTypeTable nodeTypes = NodeTypes.Load();
-						INode root = (INode)new Deserializer(nodeTypes).Deserialize(Document, nodeTypes.CreateInstance("FormInterface"));
+						INode root = (INode)new Deserializer(nodeTypes).Deserialize(document, nodeTypes.CreateInstance("FormInterface"));
 						root.Owner = host;
-						host.Open();
-
 						ISource shared = (ISource)root.FindNode("Shared");
 						ISource sharing = (ISource)root.FindNode("Sharing");
 
-						DataView viewBeforeLinking = sharing.DataView;
-						Assert.That(viewBeforeLinking?.Active, Is.True, "the source did not open, so this case proves nothing");
-
-						sharing.Surrogate = shared;
-						Assert.That(sharing.DataView, Is.Not.Null.And.SameAs(shared.DataView));
-
-						shared.Enabled = false;
-						DataView viewWhileSharedIsDisabled = sharing.DataView;
-						Assert.That(viewWhileSharedIsDisabled?.Active, Is.True, "the source did not open a view of its own, so the second half proves nothing");
-						sharing.UseBrowse = !sharing.UseBrowse;
-
-						Assert.Multiple(() =>
-						{
-							Assert.That(viewBeforeLinking.Active, Is.False, "the view the source had before it was linked was left open");
-							Assert.That(viewWhileSharedIsDisabled.Active, Is.False, "the view the source had while the shared one was disabled was left open");
-						});
+						beforeOpening?.Invoke(shared, sharing);
+						host.Open();
+						whileOpen(shared, sharing);
 					}
 					finally
 					{
@@ -132,6 +120,93 @@ namespace Alphora.Dataphor.UI.Tests
 					}
 				}
 			}
+		}
+
+		/// <remarks>
+		/// The second half disables the shared source while it is linked, which makes the linked source open a view of its
+		/// own.
+		/// </remarks>
+		[Test]
+		public void ASharingSourceClosesItsOwnView()
+		{
+			OnAForm
+			(
+				"expression=\"TableDee\"",
+				null,
+				(shared, sharing) =>
+				{
+					DataView viewBeforeLinking = sharing.DataView;
+					Assert.That(viewBeforeLinking?.Active, Is.True, "the source did not open, so this case proves nothing");
+
+					sharing.Surrogate = shared;
+					Assert.That(sharing.DataView, Is.Not.Null.And.SameAs(shared.DataView));
+
+					shared.Enabled = false;
+					DataView viewWhileSharedIsDisabled = sharing.DataView;
+					Assert.That(viewWhileSharedIsDisabled?.Active, Is.True, "the source did not open a view of its own, so the second half proves nothing");
+					sharing.UseBrowse = !sharing.UseBrowse;
+
+					Assert.Multiple(() =>
+					{
+						Assert.That(viewBeforeLinking.Active, Is.False, "the view the source had before it was linked was left open");
+						Assert.That(viewWhileSharedIsDisabled.Active, Is.False, "the view the source had while the shared one was disabled was left open");
+					});
+				}
+			);
+		}
+
+		/// <summary>
+		/// A shared source that is enabled but has nothing to show, because its query failed or it has none, leaves the
+		/// sharing source to its own query, whichever of opening and linking comes first; and it is shared once it does
+		/// have a view.
+		/// </summary>
+		[TestCase("expression=\"NoSuchTableInThisCatalog\"")]
+		[TestCase("")]
+		public void ASharingSourceOpensItsOwnViewWhileTheSharedOneHasNone(string sharedAttributes)
+		{
+			OnAForm
+			(
+				sharedAttributes,
+				(shared, sharing) => sharing.Surrogate = shared,
+				(shared, sharing) =>
+				{
+					Assert.That(shared.DataView, Is.Null, "the shared source opened a view, so this case proves nothing");
+					Assert.That(sharing.DataView?.Active, Is.True, "linked before the form opened");
+
+					sharing.Surrogate = null;
+					sharing.Surrogate = shared;
+					Assert.That(sharing.DataView?.Active, Is.True, "linked while the form was open");
+
+					shared.Expression = "TableDee";
+					Assert.That(sharing.DataView, Is.Not.Null.And.SameAs(shared.DataView), "after the shared source was given a query that works");
+					Assert.That(new[] { shared.Enabled, sharing.Enabled }, Is.All.True, "the author's Enabled setting was written");
+				}
+			);
+		}
+
+		/// <summary>
+		/// A shared source that has not opened yet is waited for: opening a query in the meantime would run it, and any
+		/// <c>BeginScript</c>, for nothing.
+		/// </summary>
+		[Test]
+		public void ASharingSourceWaitsForASharedOneThatHasNotOpenedYet()
+		{
+			List<DataView> views = new List<DataView>();
+			OnAForm
+			(
+				"expression=\"TableDee\"",
+				(shared, sharing) =>
+				{
+					sharing.Surrogate = shared;
+					sharing.OnUpdateView += (sender, args) => views.Add(sharing.DataView);
+				},
+				(shared, sharing) =>
+				{
+					Assert.That(shared.DataView?.Active, Is.True, "the shared source did not open, so this case proves nothing");
+					List<string> shown = views.ConvertAll(view => view == null ? "nothing" : ReferenceEquals(view, shared.DataView) ? "shared" : "its own");
+					Assert.That(shown, Is.EqualTo(new[] { "nothing", "shared" }));
+				}
+			);
 		}
 	}
 }

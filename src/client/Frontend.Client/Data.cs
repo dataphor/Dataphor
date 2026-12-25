@@ -1131,8 +1131,29 @@ namespace Alphora.Dataphor.Frontend.Client
 		
 		public event EventHandler OnUpdateView;
 
+		/// <summary>
+		/// True when the last attempt to build a view ended with none: the open failed, or there was no expression. False
+		/// while the source has not tried yet, which is what a source sharing this one has to tell apart from it.
+		/// Closing the form does not clear it: a source that failed still has nothing to share afterwards.
+		/// </summary>
+		private bool _hasNothingToShow;
+
+		/// <summary>
+		/// Whether to show the surrogate's data rather than open a view of our own. A surrogate that has no view because
+		/// it has not opened yet is still shared: it raises OnUpdateView when it does open, and a query opened here in the
+		/// meantime would run, with any BeginScript, for nothing.
+		/// </summary>
+		private bool ShouldShareSurrogate()
+		{
+			if ((_surrogate == null) || !_surrogate.Enabled)
+				return false;
+			Source surrogate = _surrogate as Source;
+			return (surrogate == null) || !surrogate._hasNothingToShow;
+		}
+
 		protected virtual void InternalUpdateView()
 		{
+			_hasNothingToShow = false;
 			ClearDataView();
 
 			// A disabled source and a source with nothing to open are different things.  Enabled is the author's
@@ -1142,14 +1163,7 @@ namespace Alphora.Dataphor.Frontend.Client
 			// rest of the session and dead in the document the designer saved.
 			if (Enabled)
 			{
-				// NOTE: the one remaining reader of a source's Enabled flag, and it now means only what the author
-				// wrote: a surrogate whose own open failed stays enabled with a null view, so this source shares that
-				// null view where it used to fall through and open its own.  Nothing in the repository can reach it -
-				// re-measured 2026-12-13, all 29 sourcelinktype attributes in the 52 form documents and their 24
-				// customizations say Detail.  If a surrogate link is ever used, decide here whether sharing a source
-				// that has no view should mean sharing nothing (this) or opening one of our own (test the view, not
-				// the flag), and write the choice down.
-				if ((_surrogate != null) && _surrogate.Enabled)
+				if (ShouldShareSurrogate())
 					DataSource.DataSet = _surrogate.DataView;
 				else if (_expression != String.Empty)
 				{
@@ -1185,6 +1199,7 @@ namespace Alphora.Dataphor.Frontend.Client
 							// form the designer may save: the view is gone - which is the state every consumer of a source
 							// actually reads - and the form is told the view changed.  A later property set on this source
 							// therefore retries the open rather than silently doing nothing.
+							_hasNothingToShow = true;
 							ClearDataView();
 							if (OnUpdateView != null)
 								OnUpdateView(this, null);
@@ -1197,6 +1212,8 @@ namespace Alphora.Dataphor.Frontend.Client
 						throw;
 					}
 				}
+				else
+					_hasNothingToShow = true;
 			}
 
 			// call onupdateview
