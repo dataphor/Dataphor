@@ -1725,7 +1725,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// A browse cursor reads on a connection of its own, so losing that connection does not cost the program its transaction. The
 		/// device used to report the loss as the session's, and the engine rolled back everything the program had done.
 		/// </summary>
-		/// <remarks>The rows are wide and many, so that the server is still sending them when its side of the connection is ended.</remarks>
+		/// <remarks>
+		/// The connection to end is found by its being between two batches of a server-side cursor, which is when PostgreSQL calls it "idle in
+		/// transaction". One still sending the rows of a plain statement is "active", and would not be found.
+		/// </remarks>
 		[Test]
 		public void ALostBrowseConnectionDoesNotCostTheProgramItsTransaction()
 		{
@@ -1733,7 +1736,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("lose the connection of a browse cursor on a PostgreSQL device"));
 
 			const string EndTheBrowseConnection =
-				"select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = current_database() and state = ''active'' and pid <> pg_backend_pid()";
+				"select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = current_database() and state = ''idle in transaction'' and pid <> pg_backend_pid()";
 
 			_instance.ExecuteScript
 			(

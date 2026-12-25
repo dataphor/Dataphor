@@ -1175,8 +1175,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			// NOTE: where the sequence rules a merge out, a side whose key is unique is searched, one query per outer row, rather
 			// than read into a sorted copy and merged, because the copy holds the whole table in memory. Measured 2026-12-25 over
 			// 10,000 outer rows and a 200,000-row table keyed on text, whole process: SQL Server 2016, search 9.3 s and 87 MB, copy
-			// 12.0 s and 153 MB; PostgreSQL 16, copy 11.5 s and 150 MB, search stopped after 150 s (500 outer rows took 41 s),
-			// because the search query there sends every row after the key. If that query gets a row limit, measure this again.
+			// 12.0 s and 153 MB; PostgreSQL 16, search 8.0 s and 89 MB, copy 11.5 s and 150 MB. The search is only that fast on a
+			// device that can stop reading a query early, which both do with a cursor on the server.
 			// Where several rows can share the key, each outer row asks for the rows equal to its own (Compiler.EnsureRunSearchableNode).
 			// Measured the same day over the same numbers of rows, ten to a key: with an index on the key, SQL Server 4 s where the
 			// copy took 6 to 7 s, and PostgreSQL 5 to 6 s either way. With no index each outer row reads the whole table, 20 to 30 ms

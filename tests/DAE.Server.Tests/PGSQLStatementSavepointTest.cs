@@ -56,21 +56,40 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			/// <summary>Nothing goes wrong, but the server only describes what it is sent, a savepoint in the text included.</summary>
 			SchemaOnly,
 			/// <summary>The server fails on a row the caller closed the cursor without reading.</summary>
-			FailedAfterTheLastRowRead
+			FailedAfterTheLastRowRead,
+			/// <summary>The server declares a server-side cursor and fails on a row of its first batch, which is fetched in the same text.</summary>
+			FailedInTheFirstBatch,
+			/// <summary>The server fails on a row of a server-side cursor's second batch, which is fetched by a statement of its own.</summary>
+			FailedInALaterBatch
 		}
 
+		public enum Before
+		{
+			Nothing,
+			AnotherStatement,
+			/// <summary>A server-side cursor closed before its end, which the server still has open.</summary>
+			APartReadCursor
+		}
+
+		/// <remarks>
+		/// The cursor opened between the last two statements fails if the mishap left an earlier one open and forgot it, and the statement
+		/// before it fails if the mishap left none and did not notice.
+		/// </remarks>
 		[Test, Combinatorial]
-		public void AMishapUndoesOnlyItsOwnStatement([Values] Mishap mishap, [Values] bool afterAnotherStatement)
+		public void AMishapUndoesOnlyItsOwnStatement([Values] Mishap mishap, [Values] Before before)
 		{
 			_connection.BeginTransaction(SQLIsolationLevel.ReadCommitted);
-			if (afterAnotherStatement)
+			if (before == Before.AnotherStatement)
 				Insert(1);
+			else if (before == Before.APartReadCursor)
+				PGSQLServerCursorTest.ReadPartOfACursor(_connection);
 			Cause(mishap);
 			Insert(2);
+			PGSQLServerCursorTest.ReadPartOfACursor(_connection);
 			Insert(3);
 			_connection.CommitTransaction();
 
-			Assert.That(Rows(), Is.EqualTo(afterAnotherStatement ? 3 : 2));
+			Assert.That(Rows(), Is.EqualTo(before == Before.AnotherStatement ? 3 : 2));
 		}
 
 		/// <summary>The savepoint a caller sets is not disturbed by the ones set for statements inside it, whichever way it ends.</summary>
@@ -182,6 +201,23 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					SQLCursor cursor = _connection.Open("select 1 / (100000 - n) from generate_series(1, 100000) as n");
 					Assert.That(cursor.Next(), Is.True);
 					Assert.Catch(() => _connection.Close(cursor));
+				break;
+
+				case Mishap.FailedInTheFirstBatch :
+					using (SQLCommand command = PGSQLServerCursorTest.CreateCommand(_connection, "select 1 / (10 - n) from generate_series(1, 100) as n"))
+						Assert.Catch(() => command.Open(SQLCursorType.Dynamic, SQLIsolationLevel.ReadCommitted));
+				break;
+
+				case Mishap.FailedInALaterBatch :
+					using (SQLCommand command = PGSQLServerCursorTest.CreateCommand(_connection, "select 1 / (30 - n) from generate_series(1, 100) as n"))
+					{
+						SQLCursor laterCursor = command.Open(SQLCursorType.Dynamic, SQLIsolationLevel.ReadCommitted);
+						// The server computes a batch whole before it sends any of it, so row 30 fails row 21
+						for (int row = 1; row <= 20; row++)
+							Assert.That(laterCursor.Next(), Is.True);
+						Assert.Catch(() => laterCursor.Next());
+						command.Close(laterCursor);
+					}
 				break;
 			}
 			Assert.That(_connection.TransactionFailure, Is.EqualTo(!_connection.UseStatementSavepoints), mishap.ToString());

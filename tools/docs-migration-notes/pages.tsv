@@ -357,7 +357,7 @@ docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	d
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	ae226baded3c	**Subtracting one `DateTime` from another on a SQL
 docs/migration-notes/devices-and-connections/positions-inside-a-value.md	a78f3bcaa7f5	**`SubString` and `Remove` over a `String` or unbounded-text
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	b86a1ec84e1b	**A truth value a SQL device computed is
-docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	b4896cee5e13	**A join, `over`, `group by`, `return` or
+docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	42c0f904823c	**A join, `over`, `group by`, `return` or
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	dedb3f3b5b1b	**A list over a SQL Server or PostgreSQL
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	2ed318e42b47	A D4 `Date`, `Time` or `DateTime` read as
 docs/migration-notes/devices-and-connections/values-rendered-as-text.md	f8662ac1a4eb	**Text a SQL Server device reads back for
@@ -437,3 +437,4 @@ docs/migration-notes/d4-language/comparing-and-ordering-values.md	f69a376dcf05	A
 docs/migration-notes/devices-and-connections/operators-pushed-into-a-device.md	cb9cde955c6d	**A condition, grouping or further join over a
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	5f1df4a6e651	**An update or a delete now reaches a
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	6af25779cec8	**A form or an application transaction now has
+docs/migration-notes/devices-and-connections/the-postgresql-device.md	710fda3359cd	**Finding a row by key in a large PostgreSQL

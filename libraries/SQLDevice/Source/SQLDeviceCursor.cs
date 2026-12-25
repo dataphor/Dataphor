@@ -231,6 +231,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					_command.Statement = _deviceSession.Device.Emitter.Emit(_statement);
 					_command.Parameters.AddRange(_parameters);
 					_command.LockType = _lockType;
+					_command.CursorLocation = SQLCursorLocation.Server;	// The statement is always a single select, often closed after a few rows
 
 					try
 					{

@@ -32,6 +32,7 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 		{
 			try
 			{
+				PreparesAutomatically = new NpgsqlConnectionStringBuilder(connectionString).MaxAutoPrepare > 0;
                 return new NpgsqlConnection(connectionString);
 			}
 			catch (Exception exception)
@@ -40,6 +41,9 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 				throw;
 			}
 		}
+		
+		/// <summary>Whether the driver prepares a statement by itself once it has seen its text often enough. Off unless the connection string sets Max Auto Prepare.</summary>
+		internal bool PreparesAutomatically { get; private set; }
 		
 		protected override SQLCommand InternalCreateCommand()
 		{
@@ -58,6 +62,7 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 			}
 			_transaction = _connection.BeginTransaction(_isolationLevel);
 			_statementSavepointState = StatementSavepointState.None;
+			_isServerCursorOpen = false;
 		}
 
 		// The savepoint in front of the statement being run, which is what lets a refused statement undo only itself. PostgreSQL aborts
@@ -77,12 +82,36 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 
 		private StatementSavepointState _statementSavepointState;
 
+		// One name is enough: SetActiveCursor refuses a second active cursor, and nothing else runs while one is being read
+		private const string ServerCursor = "DAECursor";
+
+		// Set while the server still has a cursor whose reader may be closed. The close goes in front of the next statement, because sending
+		// it as the reader closes would cost every small query a second trip. Once a statement has failed, rolling back to the statement
+		// savepoint is what closes the cursor, which was always declared after it.
+		private bool _isServerCursorOpen;
+
+		/// <summary>Declares a server-side cursor for the select in the command's text, and opens a reader over its first rows.</summary>
+		/// <param name="command">The driver's command, holding a single select and its parameters.</param>
+		internal IDataReader OpenServerCursor(IDbCommand command, int fetchCount, CommandBehavior behavior)
+		{
+			command.CommandText = String.Format("declare {0} no scroll cursor for ", ServerCursor) + command.CommandText + ";" + FetchStatement(fetchCount);
+			IDataReader reader = RunStatement(command, true, () => command.ExecuteReader(behavior));
+			_isServerCursorOpen = true;
+			return reader;
+		}
+
+		/// <summary>The statement that reads the next rows of the server-side cursor.</summary>
+		internal static string FetchStatement(int fetchCount)
+		{
+			return String.Format("fetch forward {0} from {1}", fetchCount, ServerCursor);
+		}
+
 		/// <summary>Runs a statement so that, where <see cref="SQLConnection.UseStatementSavepoints"/> asks for it, the server refusing it undoes only it.</summary>
 		/// <remarks>
 		/// <para>
-		/// The savepoint is moved by text put in front of the statement, so it costs no trip to the server of its own. After a failure it
-		/// is the next statement that rolls back to it: a fetch fails with its reader still open, and nothing can be sent until that is
-		/// closed.
+		/// The savepoint is moved by text put in front of the statement, so it costs no trip to the server of its own. A server-side cursor
+		/// left open is closed the same way, savepoints or not. After a failure it is the next statement that rolls back to the savepoint: a
+		/// fetch fails with its reader still open, and nothing can be sent until that is closed.
 		/// </para>
 		/// <para>
 		/// The state changes only once the server has answered. A driver that fails before it sends anything - a value it cannot convert
@@ -98,41 +127,58 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 		/// <param name="executes">False for a command the server only describes, along with everything in its text.</param>
 		internal T RunStatement<T>(IDbCommand command, bool executes, Func<T> run)
 		{
-			if (!UseStatementSavepoints || !InTransaction || TransactionFailure)
+			if (!InTransaction || TransactionFailure)
 				return run();
 
-			string prefix = StatementSavepointPrefix();
+			string prefix = StatementPrefix();
 			if (executes && (command.CommandType == CommandType.Text))
 				command.CommandText = prefix + command.CommandText;
-			else
+			else if (prefix != String.Empty)
 			{
 				ExecuteDirect(prefix);
-				_statementSavepointState = StatementSavepointState.Set;
+				StatementPrefixHasRun();
 			}
 
 			try
 			{
 				T result = run();
-				_statementSavepointState = StatementSavepointState.Set;
+				StatementPrefixHasRun();
 				return result;
 			}
 			catch (Exception exception)
 			{
 				if (IsServerError(exception))
-					_statementSavepointState = StatementSavepointState.Set;
+					StatementPrefixHasRun();
 				throw;
 			}
 		}
 
-		private string StatementSavepointPrefix()
+		private string StatementPrefix()
 		{
-			switch (_statementSavepointState)
+			if (_statementSavepointState == StatementSavepointState.Aborted)
+				return String.Format("rollback to savepoint {0};", StatementSavepoint);
+
+			string prefix = CloseServerCursorStatement();
+			if (UseStatementSavepoints)
 			{
-				case StatementSavepointState.None : return String.Format("savepoint {0};", StatementSavepoint);
 				// Released first because setting a savepoint again under the same name keeps the earlier one too
-				case StatementSavepointState.Set : return String.Format("release savepoint {0};savepoint {0};", StatementSavepoint);
-				default : return String.Format("rollback to savepoint {0};", StatementSavepoint);
+				if (_statementSavepointState == StatementSavepointState.Set)
+					prefix += String.Format("release savepoint {0};", StatementSavepoint);
+				prefix += String.Format("savepoint {0};", StatementSavepoint);
 			}
+			return prefix;
+		}
+
+		private string CloseServerCursorStatement()
+		{
+			return _isServerCursorOpen ? String.Format("close {0};", ServerCursor) : String.Empty;
+		}
+
+		private void StatementPrefixHasRun()
+		{
+			_isServerCursorOpen = false;
+			if (UseStatementSavepoints)
+				_statementSavepointState = StatementSavepointState.Set;
 		}
 
 		private void ExecuteDirect(string statement)
@@ -146,20 +192,32 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 
 		/// <summary>Leaves the transaction usable and without a statement savepoint, undoing a failed statement if there was one.</summary>
 		/// <remarks>The state is cleared first, so that a failure in here is one with nothing to recover to.</remarks>
+		/// <param name="release">Whether to leave nothing of this class's own on the server, neither the savepoint nor an open cursor.</param>
 		private void EndStatementSavepoint(bool release)
 		{
 			StatementSavepointState state = _statementSavepointState;
 			_statementSavepointState = StatementSavepointState.None;
-			string statement = state == StatementSavepointState.Aborted ? String.Format("rollback to savepoint {0};", StatementSavepoint) : String.Empty;
-			if (release && (state != StatementSavepointState.None))
-				statement += String.Format("release savepoint {0};", StatementSavepoint);
+			string statement = String.Empty;
+			if (state == StatementSavepointState.Aborted)
+			{
+				statement = String.Format("rollback to savepoint {0};", StatementSavepoint);
+				_isServerCursorOpen = false;
+			}
+			if (release)
+			{
+				statement += CloseServerCursorStatement();
+				_isServerCursorOpen = false;
+				if (state != StatementSavepointState.None)
+					statement += String.Format("release savepoint {0};", StatementSavepoint);
+			}
 			if (statement != String.Empty)
 				ExecuteDirect(statement);
 		}
 
 		/// <remarks>
 		/// The statement savepoint is released because the new one would be nested in it and nothing would release it after that, so a loop of
-		/// inner transactions would leave the server one savepoint deeper each time round.
+		/// inner transactions would leave the server one savepoint deeper each time round. A cursor left open is closed for the same reason a
+		/// rollback can forget one: every cursor is then later than every savepoint a caller has set, and goes with whichever is rolled back to.
 		/// </remarks>
 		protected override void InternalSetSavepoint(string name)
 		{
@@ -177,18 +235,21 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
 		protected override void InternalRollbackToSavepoint(string name)
 		{
 			_statementSavepointState = StatementSavepointState.None;
+			_isServerCursorOpen = false;
 			base.InternalRollbackToSavepoint(name);
 		}
 
 		protected override void InternalCommitTransaction()
 		{
 			EndStatementSavepoint(false);
+			_isServerCursorOpen = false;
 			base.InternalCommitTransaction();
 		}
 
 		protected override void InternalRollbackTransaction()
 		{
 			_statementSavepointState = StatementSavepointState.None;
+			_isServerCursorOpen = false;
 			base.InternalRollbackTransaction();
 		}
 

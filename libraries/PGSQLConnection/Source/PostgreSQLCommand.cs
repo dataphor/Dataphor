@@ -23,6 +23,54 @@ namespace Alphora.Dataphor.DAE.Connection.PGSQL
             return ((PostgreSQLConnection)Connection).RunStatement(_command, executes, () => _command.ExecuteReader(behavior));
         }
 
+        /// <summary>Whether the statement is read through a cursor on the server, in batches, rather than sent whole.</summary>
+        /// <remarks>
+        /// The driver cannot ask for part of a result, so closing a plain statement early waits for every row that is left. A caller has
+        /// to ask for the cursor: SQLCursorLocation.Automatic stays plain, because a declare takes only a single select and an application's
+        /// own text (SQLQuery) may be anything. Outside a transaction the server keeps no cursor. And a driver that prepares statements by
+        /// itself does not ask again for the columns of a text it has prepared, while the text of a fetch is the same whatever the cursor
+        /// selects, so it reads one query's rows as another's (measured on Npgsql 10.0.4).
+        /// </remarks>
+        private bool UsesServerCursor
+        {
+            get
+            {
+                // NOTE: accepted tradeoff - PostgreSQL does not run a cursor's query in parallel, so a grouping over a large table that is
+                // read to its end can take longer (over 3,000,000 rows, 332 ms plain and 662 ms through a cursor, measured 2026-12-25 on
+                // 16.2). Nothing in the text says which query will be read to its end, and a search over a grouping gains as much as any
+                // other. Revisit if a deployment's large grouped reports got slower.
+                return
+                    (CursorLocation == SQLCursorLocation.Server)
+                        && (CommandType == SQLCommandType.Statement)
+                        && (CommandBehavior == SQLCommandBehavior.Default)
+                        && Connection.InTransaction
+                        && !((PostgreSQLConnection)Connection).PreparesAutomatically;
+            }
+        }
+
+        protected override SQLCursor InternalOpen(SQLCursorType cursorType, SQLIsolationLevel isolationLevel)
+        {
+            if (!UsesServerCursor)
+                return base.InternalOpen(cursorType, isolationLevel);
+
+            PrepareCommand(false, isolationLevel);
+            SetParameters();
+            IDataReader reader = ((PostgreSQLConnection)Connection).OpenServerCursor(_command, PostgreSQLServerCursor.FirstFetchCount, SQLCommandBehaviorToCommandBehavior(CommandBehavior));
+            return new PostgreSQLServerCursor(this, reader);
+        }
+
+        /// <summary>Opens a reader over the next rows of the server-side cursor this command declared.</summary>
+        /// <remarks>
+        /// Not run as a statement of its own: the statement savepoint stays in front of the declare, so a batch the server refuses undoes
+        /// the whole query.
+        /// </remarks>
+        internal IDataReader FetchFromServerCursor(int fetchCount)
+        {
+            ClearParameters();
+            _command.CommandText = PostgreSQLConnection.FetchStatement(fetchCount);
+            return _command.ExecuteReader(SQLCommandBehaviorToCommandBehavior(CommandBehavior));
+        }
+
         /// <remarks>
         /// Three things the current driver does that the Npgsql 2.0.4 this was written against did not, each read off the
         /// pinned version (10.0.4):
