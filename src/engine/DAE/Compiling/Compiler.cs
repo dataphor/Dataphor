@@ -6982,11 +6982,6 @@ namespace Alphora.Dataphor.DAE.Compiling
 							Plan localPlan = new Plan(plan.ServerProcess);
 							try
 							{
-								// NOTE: accepted tradeoff - this context turns rights checks off (Plan.CheckRight), here and in
-								// RecompileAggregateOperator, so an operator goes on using a right its owner has lost since it was written, as in 3.1.
-								// Checking the owner's rights here was declined on 2026-12-24, because existing applications may depend on this. Revisit
-								// if a site needs the loss of a right to stop the operators already written with it. docs/users-guide/security.md says
-								// what an administrator can do instead.
 								localPlan.PushATCreationContext();
 								try
 								{

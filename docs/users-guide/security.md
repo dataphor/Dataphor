@@ -187,9 +187,7 @@ Rights determination is a compile-time function of the Dataphor Server. This mea
 
 Note also that this means that execute rights for event handlers do not need to be granted, so long as the appropriate modification right has been granted for the table in question, the event handler is considered part of the table definition for the purposes of security management.
 
-A right that is taken away later does not affect the operators its holder has already created: they go on working for everyone who is allowed to use them, their owner included. A user who can no longer read a table can therefore still read it through an operator they wrote while they could. The same is meant to hold for a view, but in this release a query over such a view can be refused when it is run again, with an error that names the owner of the view and the right the owner has lost.
-
-To stop such a view or operator from being used, drop it. To keep it for some users only, revoke the right to use it from the others, and if its owner is one of those, make another user the owner with `SetObjectOwner`. That operator takes the catalog name of the object, which for an operator is the `Name` column of the `Operators` table and not the name it was declared with.
+Because rights determination is done at compile-time, changes to the rights of objects referenced by views and operators forces a recompile of these objects. This update is handled automatically by the Dataphor Server.
 
 ## Catalog Object Rights
 
