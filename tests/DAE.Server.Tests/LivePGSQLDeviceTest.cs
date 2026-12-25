@@ -1344,6 +1344,44 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// The engine reads the text of a column this device reads only when asked, wherever an expression needs it, and reading
+		/// rows leaves no stream behind.
+		/// </summary>
+		/// <remarks>
+		/// The questions are <see cref="DeviceDeferredReadProbe"/>'s, shared with the sibling case in <see cref="LiveDeviceTest"/>. Every one
+		/// failed with an invalid cast over an adopted table's text, or gave the number of the handle in its place (K84), and
+		/// each row left its streams registered until the process that read it ended (K85).
+		/// </remarks>
+		[Test]
+		public void AnExpressionReadsADeferredText()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("read a deferred text and a large Binary through a PostgreSQL device"));
+
+			Assert.Multiple
+			(
+				() =>
+				{
+					Assert.That
+					(
+						DeviceDeferredReadProbe.Disagreements
+						(
+							_instance,
+							DeviceLibraryName,
+							DeviceUnderTestName,
+							statement => TestEnvironment.ExecuteOnPGSQL(TestEnvironment.PGSQLConnectionStringFor(DatabaseName), statement),
+							"text",
+							"repeat('{0}', {1})"
+						),
+						Is.Empty,
+						"an expression over a deferred text went wrong"
+					);
+					Assert.That(DeviceDeferredReadProbe.LargeBinaryDisagreements(_instance, DeviceLibraryName, DeviceUnderTestName), Is.Empty, "reading a large Binary went wrong");
+				}
+			);
+		}
+
+		/// <summary>
 		/// A cursor that moves both ways over rows this device sorted and the engine then worked on keeps one sequence, whichever
 		/// way it is read and whichever row it starts from.
 		/// </summary>

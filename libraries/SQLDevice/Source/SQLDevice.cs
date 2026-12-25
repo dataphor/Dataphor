@@ -4680,7 +4680,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 										var rowDeviceNode = planNode.DeviceNode as RowSQLDevicePlanNode;
 										for (int index = 0; index < row.DataType.Columns.Count; index++)
 											if (!cursor.IsNull(index))
-												row[index] = rowDeviceNode.MappedTypes[index].ToScalar(ServerProcess.ValueManager, cursor[index]);
+												SQLDeviceUtility.SetRowValue(ServerProcess.ValueManager, row, index, rowDeviceNode.MappedTypes[index].ToScalar(ServerProcess.ValueManager, cursor[index]));
 												
 										if (cursor.Next())
 											throw new RuntimeException(RuntimeException.Codes.InvalidRowExtractorExpression);
@@ -5527,10 +5527,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						else
 						{
 							// set up a deferred read stream using the device session as the provider
-							StreamID streamID = Program.ServerProcess.Register(_deviceSession);
 							string statement;
 							SQLParameters parameters;
 							GetDeferredStatement(InternalGetKey(), columnIndex, out statement, out parameters);
+							StreamID streamID = Program.ServerProcess.Register(_deviceSession);
 							_deviceSession.Create
 							(
 								streamID, 
@@ -5541,7 +5541,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 								CursorTypeToSQLCursorType(Node.RequestedCursorType), 
 								CursorIsolationToSQLIsolationLevel(Isolation, DeviceSession.ServerProcess.CurrentIsolationLevel())
 							);
-							row[index] = streamID;
+							SQLDeviceUtility.SetRowValue(Manager, row, index, streamID);
 						}
 					}
 					else
@@ -5549,7 +5549,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						if (_cursor.IsNull(columnIndex))
 							row.ClearValue(index);
 						else
-							row[index] = _sQLColumns[columnIndex].ScalarType.ToScalar(Manager, _cursor[columnIndex]);
+							SQLDeviceUtility.SetRowValue(Manager, row, index, _sQLColumns[columnIndex].ScalarType.ToScalar(Manager, _cursor[columnIndex]));
 					}
 				}
 			}
@@ -5594,6 +5594,24 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 
     public static class SQLDeviceUtility
     {
+		/// <summary>Gives a row the value the device made for one of its columns, and releases that value where it is a handle to a stream.</summary>
+		/// <remarks>
+		/// A row takes a reference of its own to a handle, so the one the device made has to be given back here: nothing else
+		/// knows of it. Releasing it fetches nothing, because the stream passes to the row's reference as it is.
+		/// </remarks>
+		internal static void SetRowValue(IValueManager manager, IRow row, int index, object value)
+		{
+			try
+			{
+				row[index] = value;
+			}
+			finally
+			{
+				if (value is StreamID)
+					manager.StreamManager.Deallocate((StreamID)value);
+			}
+		}
+
 		public static SQLDevice ResolveSQLDevice(Plan plan, string deviceName)
 		{
 			Device device = Compiler.ResolveCatalogIdentifier(plan, deviceName, true) as Schema.Device;
@@ -6235,7 +6253,6 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					Row row = new Row(program.ValueManager, result.DataType.RowType);
 					try
 					{
-						row.ValuesOwned = false;
 						using 
 						(
 							SQLCursor cursor = 
@@ -6258,7 +6275,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 									if (cursor.IsNull(index))
 										row.ClearValue(index);
 									else
-										row[index] = _sQLColumns[index].ScalarType.ToScalar(program.ValueManager, cursor[index]);
+										SQLDeviceUtility.SetRowValue(program.ValueManager, row, index, _sQLColumns[index].ScalarType.ToScalar(program.ValueManager, cursor[index]));
 								}
 								
 								result.Insert(row);

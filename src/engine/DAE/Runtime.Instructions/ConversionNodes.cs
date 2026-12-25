@@ -55,6 +55,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	{
 		public override object InternalExecute(Program program, object argument1)
 		{
+			// The operand is generic, so it can arrive as a handle, and the text of a handle is its number
+			argument1 = DataValue.ReadDeferred(program.ValueManager, Nodes[0].DataType, Nodes[0].DataType, argument1);
+
 			#if NILPROPOGATION
 			if (argument1 == null)
 				return null;

@@ -204,7 +204,7 @@ This section lists the tags recognized by the Storage Integration Architecture (
 
 ### Deferred
 
-Specifies whether or not reads should be deferred for the domain or column on which it appears. This tag is used by the SQL devices to indicate that the data type used in the target system supports deferred read access. When this tag is used, columns that are deferred are not retrieved with the initial query. Instead, the device creates a deferred read stream that accesses the data of the column only when it is actually requested through the CLI.
+Specifies whether or not reads should be deferred for the domain or column on which it appears. This tag is used by the SQL devices to indicate that the data type used in the target system supports deferred read access. When this tag is used, columns that are deferred are not retrieved with the initial query. Instead, the device creates a deferred read stream that accesses the data of the column only when the value is needed: when a client requests it through the CLI, or when an expression that the Dataphor Server evaluates itself uses it. Each value is then read by a query of its own. An expression that does not need the value, such as `IsNil`, does not read it.
 
 A column carrying this tag is left out of the key a reconciliation imposes on a table that declares no unique index of its own, because the device cannot compare it - so no key is imposed on such a table at all and it is not adopted. See ExcludedColumns for the whole rule.
 

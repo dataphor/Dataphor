@@ -1349,6 +1349,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return (reference != null) && reference.ByReference && reference.ReferencesBorrowedSlot;
 		}
 
+		/// <summary>None: the body is given the handle, and whatever in the body needs the value reads it.</summary>
+		protected override bool ReadsOperand(int index)
+		{
+			return false;
+		}
+
 		public override object InternalExecute(Program program, object[] arguments)
 		{
 			// The copies pushed for operands whose caller slot holds a value it does not own, by operand index, so that

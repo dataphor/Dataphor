@@ -226,6 +226,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							//LValues[LIndex] = new DataVar(FValueNames[LIndex], LType, null);
 							program.Stack.Push(null);
 						}
+						// A C# aggregation casts what it finds on the stack; a D4 one reads a deferred value where it uses it.
+						bool readsDeferred = Operator.Aggregation.ClassDefinition != null;
 						try
 						{
 							while (true)
@@ -258,7 +260,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								
 								for (int index = 0; index < _aggregateColumnIndexes.Length; index++)
 									if (row.HasValue(_aggregateColumnIndexes[index]))
-										program.Stack.Poke(_aggregateColumnIndexes.Length - 1 - index, row[_aggregateColumnIndexes[index]]);
+									{
+										object value = row[_aggregateColumnIndexes[index]];
+										if (readsDeferred)
+											value = DataValue.ReadDeferred(program.ValueManager, Operator.Operands[index].DataType, SourceNode.TableVar.Columns[_aggregateColumnIndexes[index]].DataType, value);
+										program.Stack.Poke(_aggregateColumnIndexes.Length - 1 - index, value);
+									}
 									else
 										program.Stack.Poke(_aggregateColumnIndexes.Length - 1 - index, null);
 								

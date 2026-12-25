@@ -324,6 +324,7 @@ docs/migration-notes/extensions-user-interface.md	74654697f690	**The development
 docs/migration-notes/extensions-user-interface.md	1c10cef11a70	**A designer class derived from `D4Editor`, and a
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	16848db5204e	A text column adopted from a database the
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	de6cc19570ec	An expression over a large text column of an adopted
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	b2f1187ebaea	A SQL Server or PostgreSQL device no longer
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	2628c547042d	Writing to a table a PostgreSQL device adopted
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	928714e4b5c6	A SQL Server or PostgreSQL device no longer
@@ -416,6 +417,7 @@ docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` th
 docs/migration-notes/d4-language/tables-in-memory.md	39ab6c2379b1	An `alter table` that a table on
 docs/migration-notes/d4-language/tables-in-memory.md	89b49fdd2abd	Rolling back an `alter table` on a table
 docs/migration-notes/extensions-engine/value-ownership.md	f871fb877d33	`Alphora.Dataphor.DAE.Runtime.Data.Table.Open` now calls the cursor's `InternalClose` when its
+docs/migration-notes/extensions-engine/value-ownership.md	f705ecde6380	A C# operator is now given the value of an
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	6e033e900dde	An operator whose body is replaced with `alter
 docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.AlterOperator(Schema.Operator, Schema.Operator)` and `AlterOperatorBlockNode(Schema.OperatorBlock, PlanNode)` are removed, with
 docs/migration-notes/d4-language.md	acd41165c6d7	The names in a stored operator mean the same

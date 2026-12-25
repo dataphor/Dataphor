@@ -687,6 +687,54 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			return value;
 		}
 		
+		/// <summary>
+		/// Returns the native value behind a handle (StreamID) given for an operand whose operator takes its argument as a native
+		/// value, and any other value as it is.
+		/// </summary>
+		/// <param name="operandType">The type the operator declares for the operand, which decides whether the handle is read.</param>
+		/// <param name="argumentType">The type of the argument, whose conveyor reads the handle.</param>
+		/// <remarks>
+		/// <para>
+		/// A device puts a handle in a row in place of a value it reads only when asked (Storage.Deferred). An operand declared
+		/// generic, or of a type whose native form is a byte array, is left its handle: the operators over those accept one, and
+		/// some of them, IsNil for one, need nothing fetched.
+		/// </para>
+		/// <para>
+		/// The handle is still the caller's to release. The value returned needs no release.
+		/// </para>
+		/// <para>
+		/// NOTE: two places still meet a handle they cannot use. A condition that is nothing but a deferred column (if R.F, over
+		/// a Boolean) involves no operator, and "if R.F and true" works. And the operators that evaluate their own arguments,
+		/// most of which return a table, cast the result of Nodes[n].Execute directly; those arguments are names, paths,
+		/// passwords and D4 or SQL text. Adopting a table never tags a Boolean, and a value of the type it does tag has to be
+		/// converted to String to reach such an operator, which reads it. So both take a column tagged by hand. If an application
+		/// turns up with one, call this from the place that casts.
+		/// </para>
+		/// </remarks>
+		public static object ReadDeferred(IValueManager manager, Schema.IDataType operandType, Schema.IDataType argumentType, object value)
+		{
+			if (!(value is StreamID))
+				return value;
+
+			Schema.IScalarType operandScalarType = operandType as Schema.IScalarType;
+			if ((operandScalarType == null) || (operandScalarType.NativeType == null) || (operandScalarType.NativeType == typeof(byte[])))
+				return value;
+
+			StreamID streamID = (StreamID)value;
+			if (streamID == StreamID.Null)
+				return null;
+
+			// An argument whose own type has no native form is one the compiler knew only as something more general.
+			Schema.IScalarType argumentScalarType = argumentType as Schema.IScalarType;
+			if ((argumentScalarType == null) || (argumentScalarType.NativeType == null))
+				argumentScalarType = operandScalarType;
+
+			using (Scalar scalar = new Scalar(manager, argumentScalarType, streamID))
+			{
+				return scalar.AsNative;
+			}
+		}
+		
 		public static void DisposeValue(IValueManager manager, object tempValue)
 		{
 			IDataValue localTempValue = tempValue as IDataValue;

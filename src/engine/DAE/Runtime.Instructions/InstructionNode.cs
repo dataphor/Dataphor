@@ -299,6 +299,42 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			CleanupOperand(program, signatureElement, argumentNode, argumentValue);
 		}
 		
+		/// <summary>Whether this node uses the value of the operand at the given index, rather than passing it on or ignoring it.</summary>
+		/// <remarks>
+		/// Asked only where the argument is a handle to a value a device has not fetched yet (see DataValue.ReadDeferred). A node
+		/// that answers false is given the handle, and nothing is fetched for it.
+		/// </remarks>
+		protected virtual bool ReadsOperand(int index)
+		{
+			return true;
+		}
+
+		/// <summary>The argument as the operator is to be given it: the value behind it where it is a handle the operator could not use.</summary>
+		/// <remarks>
+		/// CleanupOperand must still be given the argument itself, because the handle is what the call may own. So this is called
+		/// inside the try whose finally cleans up: a read that fails has a handle to release too.
+		/// </remarks>
+		protected object ReadOperand(Program program, int index, object argument)
+		{
+			return argument is StreamID ? ReadDeferredOperand(program, index, argument) : argument;
+		}
+
+		private object ReadDeferredOperand(Program program, int index, object argument)
+		{
+			// A var operand keeps its handle: the cleanup writes the argument back to the caller's variable, so a value read here
+			// would replace the caller's handle there and leave nothing to release it. No shipped C# operator takes a scalar by var.
+			if 
+			(
+				(_operator == null) 
+					|| (index >= _operator.Operands.Count) 
+					|| (_operator.Operands[index].Modifier == Modifier.Var) 
+					|| !ReadsOperand(index)
+			)
+				return argument;
+
+			return DataValue.ReadDeferred(program.ValueManager, _operator.Operands[index].DataType, Nodes[index].DataType, argument);
+		}
+		
 		public override string Category
 		{
 			get { return "Instruction"; }
@@ -356,12 +392,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			object argument = Nodes[0].Execute(program);
 			try
 			{
+				object value = ReadOperand(program, 0, argument);
 				if (IsBreakable)
 				{
 				    program.Stack.PushWindow(0, this, Operator.Locator);
 				    try
 				    {
-				        return InternalExecute(program, argument);
+				        return InternalExecute(program, value);
 				    }
 				    finally
 				    {
@@ -370,7 +407,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				}
 				else
 				{
-					return InternalExecute(program, argument);
+					return InternalExecute(program, value);
 				}
 			}
 			finally
@@ -407,12 +444,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 			try
 			{
+				object value1 = ReadOperand(program, 0, argument1);
+				object value2 = ReadOperand(program, 1, argument2);
 				if (IsBreakable)
 				{
 				    program.Stack.PushWindow(0, this, Operator.Locator);
 				    try
 				    {
-				        return InternalExecute(program, argument1, argument2);
+				        return InternalExecute(program, value1, value2);
 				    }
 				    finally
 				    {
@@ -421,7 +460,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				}
 				else
 				{
-					return InternalExecute(program, argument1, argument2);
+					return InternalExecute(program, value1, value2);
 				}
 			}
 			finally
@@ -467,12 +506,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 			try
 			{
+				object value1 = ReadOperand(program, 0, argument1);
+				object value2 = ReadOperand(program, 1, argument2);
+				object value3 = ReadOperand(program, 2, argument3);
 				if (IsBreakable)
 				{
 				    program.Stack.PushWindow(0, this, Operator.Locator);
 				    try
 				    {
-				        return InternalExecute(program, argument1, argument2, argument3);
+				        return InternalExecute(program, value1, value2, value3);
 				    }
 				    finally
 				    {
@@ -481,7 +523,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				}
 				else
 				{
-					return InternalExecute(program, argument1, argument2, argument3);
+					return InternalExecute(program, value1, value2, value3);
 				}
 			}
 			finally
@@ -506,6 +548,27 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	{
 		public abstract object InternalExecute(Program program, object[] arguments);
 
+		/// <summary>Puts the value behind each handle the operator could not use into the arguments, and the handle into handles, by operand index.</summary>
+		/// <remarks>
+		/// In place, because an operator writes the new value of a var operand into the array it is given and the cleanup reads it
+		/// from there. The handles come back by reference so that those displaced before a read that fails are still released.
+		/// </remarks>
+		private void ReadOperands(Program program, object[] arguments, ref object[] handles)
+		{
+			for (int index = 0; index < arguments.Length; index++)
+			{
+				object argument = arguments[index];
+				object value = ReadOperand(program, index, argument);
+				if (!Object.ReferenceEquals(value, argument))
+				{
+					if (handles == null)
+						handles = new object[arguments.Length];
+					handles[index] = argument;
+					arguments[index] = value;
+				}
+			}
+		}
+
 		public override object InternalExecute(Program program)
 		{
 			object[] arguments = new object[NodeCount];
@@ -524,8 +587,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						ReleaseUncalledOperand(program, Operator.Signature[index], Nodes[index], arguments[index]);
 				throw;
 			}
+			object[] handles = null;
 			try
 			{
+				ReadOperands(program, arguments, ref handles);
 				if (IsBreakable)
 				{
 				    program.Stack.PushWindow(0, this, Operator.Locator);
@@ -548,7 +613,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// TODO: Compile the dispose calls and var argument assignment calls
 				if (Operator != null)
 					for (int index = 0; index < Operator.Operands.Count; index++)
-						CleanupOperand(program, Operator.Signature[index], Nodes[index], arguments[index]);
+						CleanupOperand(program, Operator.Signature[index], Nodes[index], (handles != null) && (handles[index] != null) ? handles[index] : arguments[index]);
 
 				#if USECLEANUPNODES
 				if (FCleanupNodes != null)

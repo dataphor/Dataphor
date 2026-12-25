@@ -676,6 +676,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
     // ScalarWriteAccessorNode
     public class ScalarWriteAccessorNode : BinaryInstructionNode
     {
+		/// <summary>Not the first, which is the value being replaced.</summary>
+		protected override bool ReadsOperand(int index)
+		{
+			return index != 0;
+		}
+
 		public override object InternalExecute(Program program, object argument1, object argument2)
 		{
 			#if NILPROPOGATION
@@ -690,6 +696,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	// ValidatingScalarWriteAccessorNode
 	public class ValidatingScalarWriteAccessorNode : BinaryInstructionNode
 	{
+		/// <summary>Not the first, which is the value being replaced.</summary>
+		protected override bool ReadsOperand(int index)
+		{
+			return index != 0;
+		}
+
 		public override object InternalExecute(Program program, object argument1, object argument2)
 		{
 			#if NILPROPOGATION

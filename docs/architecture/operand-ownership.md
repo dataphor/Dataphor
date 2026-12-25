@@ -20,9 +20,16 @@ An argument that raises leaves the call unmade, and `ReleaseUncalledOperand` is 
 
 **The invariant worth stating plainly: a node lends only when it was asked, and only the `const` branch asks.** Everything else that receives a value - a variable, a row selector, a list, a by-value operand - therefore owns what it is given, which is why `CleanupOperand` can release an `in` operand's value unconditionally and why an assignment can release what it displaces.
 
+## A value a device has not fetched yet
+
+A device can put a handle (`StreamID`) in a row in place of a value it reads only when asked, for a column tagged `Storage.Deferred`. An operator written in C# casts its argument to the native type, so the four instruction-node shapes read the value first (`InstructionNodeBase.ReadOperand`, over `DataValue.ReadDeferred`), and an aggregate whose aggregation is a C# class does the same for its columns. The operand's declared type decides: one declared `generic`, or of a type whose native form is a byte array, is given the handle, because those operators accept one and `IsNil` needs nothing fetched. A node that ignores an operand or passes it on says so through `ReadsOperand`, as `CallNode` does for every operand of a D4 operator.
+
+The handle remains the argument. `CleanupOperand` is given it and not the value, because the handle is what the call may own; the value read from it needs no release. A `var` operand keeps its handle, since the write-back would otherwise replace the caller's.
+
 ## Where to look
 
 | Concern | Code |
 |---|---|
 | Operand cleanup, by modifier | `src/engine/DAE/Runtime.Instructions/InstructionNode.cs` (`CleanupOperand`) |
+| Reading a value a device has not fetched yet | `src/engine/DAE/Runtime.Data/DataValue.cs` (`ReadDeferred`) |
 | Operand slots and the result slot of a call | `src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs` (`CallNode`) |
