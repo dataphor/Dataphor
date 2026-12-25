@@ -1231,6 +1231,29 @@ end;
 			);
 		}
 
+		/// <summary>
+		/// A cursor that moves both ways over rows this device sorted and the engine then worked on keeps one sequence, whichever
+		/// way it is read and whichever row it starts from.
+		/// </summary>
+		/// <remarks>
+		/// The questions are <see cref="DeviceBrowseProbe"/>'s, shared with the sibling case in <see cref="LivePGSQLDeviceTest"/>.
+		/// Paging backward from a row lost rows, and paging back from the end reordered and repeated them, because this server sorts
+		/// by its own collation and by its own order of a uniqueidentifier (K72).
+		/// </remarks>
+		[Test]
+		public void ABrowseOverADeviceSequenceKeepsOneSequence()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("page both ways through rows a SQL Server device sorted"));
+
+			Assert.That
+			(
+				DeviceBrowseProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"a cursor over rows the device sorted changed its sequence with the direction or the row it was read from"
+			);
+		}
+
 		/// <summary>The table the text-search case below writes, on the device under test.</summary>
 		private const string TextSearchTableName = "TextSearchTest";
 

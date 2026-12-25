@@ -125,7 +125,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				disagreements.Add(String.Format("{0} answered \"{1}\" where \"{2}\" is expected.", expression, answer, expected));
 		}
 
-		private static string Creation(string libraryName, string deviceName)
+		internal static string Creation(string libraryName, string deviceName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName) };
 			foreach (var table in DeviceTables)
@@ -148,7 +148,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return String.Join("\r\n", script);
 		}
 
-		private static string Removal(string libraryName)
+		internal static string Removal(string libraryName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName), "drop operator SequenceUnmapped(Integer);" };
 			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterGroup" })

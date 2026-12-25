@@ -1301,6 +1301,29 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 		}
 
+		/// <summary>
+		/// A cursor that moves both ways over rows this device sorted and the engine then worked on keeps one sequence, whichever
+		/// way it is read and whichever row it starts from.
+		/// </summary>
+		/// <remarks>
+		/// The questions are <see cref="DeviceBrowseProbe"/>'s, shared with the sibling case in <see cref="LiveDeviceTest"/>.
+		/// Paging backward from a row lost rows, and paging back from the end reordered and repeated them, because this server sorts
+		/// text by its locale (K72). The Guid already agreed here, because this server sorts a uuid as the engine does.
+		/// </remarks>
+		[Test]
+		public void ABrowseOverADeviceSequenceKeepsOneSequence()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("page both ways through rows a PostgreSQL device sorted"));
+
+			Assert.That
+			(
+				DeviceBrowseProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"a cursor over rows the device sorted changed its sequence with the direction or the row it was read from"
+			);
+		}
+
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
 		private const string CompareTextTableName = "CompareTextTest";
 

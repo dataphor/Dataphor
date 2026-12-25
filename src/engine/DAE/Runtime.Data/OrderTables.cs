@@ -321,9 +321,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
     
     public class CopyTable : SortTableBase
     {
-		public CopyTable(CopyNode node, Program program) : base(node, program){}
-		
-		public new CopyNode Node { get { return (CopyNode)_node; } }
+		public CopyTable(BaseOrderNode node, Program program) : base(node, program){}
+
+		/// <summary>Whether the given row of the source belongs in the copy.</summary>
+		protected virtual bool IsIncluded(IRow row)
+		{
+			return true;
+		}
 
 		protected override void PopulateTable()
 		{
@@ -336,8 +340,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 					while (table.Next())
 					{
 						table.Select(row);
-						_rowCount++;
-						_table.Insert(Manager, row); // no validation is required because FTable will never be changed
+						if (IsIncluded(row))
+						{
+							_rowCount++;
+							_table.Insert(Manager, row); // no validation is required because FTable will never be changed
+						}
 						row.ClearValues();
 						Program.CheckAborted(); // Yield
 					}
@@ -347,6 +354,90 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 					row.Dispose();
 				}
 			}
+		}
+    }
+    
+    /// <summary>A browse served from a copy of its source, because its variants cannot all keep one sequence.</summary>
+    /// <remarks>It holds the rows the variants return, and a search lands where it does in them (BrowseTable).</remarks>
+    public class BrowseCopyTable : CopyTable
+    {
+		public BrowseCopyTable(BrowseNode node, Program program) : base(node, program)
+		{
+			foreach (Schema.OrderColumn column in node.Order.Columns)
+				if (column.Column.IsNilable && !column.IncludeNils)
+					_requiredColumns.Add(DataType.Columns.IndexOfName(column.Column.Name));
+		}
+
+		private readonly List<int> _requiredColumns = new List<int>();
+
+		// A variant's condition leaves out the rows with no value in a column of the order that does not include nils.
+		protected override bool IsIncluded(IRow row)
+		{
+			return _requiredColumns.TrueForAll(row.HasValue);
+		}
+
+		protected override bool InternalFindKey(IRow row, bool forward)
+		{
+			IRow key = EnsureKeyRow(row);
+			try
+			{
+				return base.InternalFindKey(key, forward);
+			}
+			finally
+			{
+				if (!Object.ReferenceEquals(row, key))
+					key.Dispose();
+			}
+		}
+
+		// The tree answers any one of the rows that a partial key equals, and the last row for a key past them all.
+		protected override void InternalFindNearest(IRow row)
+		{
+			IRow key = EnsurePartialKeyRow(row);
+			if (key == null)
+			{
+				_scan.First();
+				return;
+			}
+
+			try
+			{
+				_scan.FindNearest(key);
+				if (_rowCount == 0)
+					return;
+
+				if (CompareCurrentRow(key) < 0)
+					_scan.Next();
+				else if (key.DataType.Columns.Count < Node.Order.Columns.Count)
+				{
+					// NOTE: steps back over every row the partial key equals; if searches in lists with many equal values turn out
+					// slow, search the tree for the first of them instead.
+					while (_scan.Prior() && (CompareCurrentRow(key) == 0)) { }
+					_scan.Next();
+				}
+			}
+			finally
+			{
+				if (!Object.ReferenceEquals(row, key))
+					key.Dispose();
+			}
+		}
+
+		private int CompareCurrentRow(IRow key)
+		{
+			using (IRow currentKey = _scan.GetKey())
+				return _scan.CompareKeys(currentKey, key);
+		}
+
+		protected override bool InternalRefresh(IRow row)
+		{
+			if (row == null)
+				row = Select();
+			InternalReset();
+			bool result = InternalFindKey(row, true);
+			if (!result)
+				InternalFindNearest(row);
+			return result;
 		}
     }
     

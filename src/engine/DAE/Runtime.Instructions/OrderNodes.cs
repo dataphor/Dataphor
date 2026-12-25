@@ -378,7 +378,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			// Each browse variant is a statement that ends in this order, so a source the device answers makes it the device's.
 			if (SourceNode.DeviceSupported)
 				DetermineDeviceSequence(plan, SourceNode.Device);
-			else
+			else if ((SourceNode.Order != null) && Order.Equivalent(SourceNode.Order))
 				CopyDeviceSequence(SourceNode);
 
 			_cursorType = SourceNode.CursorType;
@@ -440,12 +440,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						[and] current order column is not null
 		*/
 
-		protected Expression EmitBrowseColumnExpression(Schema.OrderColumn column, string instruction)
+		// The columnName and columnNames below are what the order's columns are called where the condition is put, which is not
+		// what this node calls them once the condition is beneath a rename. The origin keeps this node's names.
+		protected Expression EmitBrowseColumnExpression(Schema.OrderColumn column, string columnName, string instruction)
 		{
 			Expression expression = 
 				new BinaryExpression
 				(
-					new IdentifierExpression(column.Column.Name),
+					new IdentifierExpression(columnName),
 					instruction, 
 					new IdentifierExpression(Schema.Object.Qualify(column.Column.Name, Keywords.Origin))
 				);
@@ -460,7 +462,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							(
 								new BinaryExpression
 								(
-									EmitBrowseNilExpression(column.Column, true),
+									EmitBrowseNilExpression(columnName, true),
 									Instructions.And,
 									EmitOriginNilExpression(column.Column, true)
 								),
@@ -487,7 +489,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								(
 									EmitOriginNilExpression(column.Column, true),
 									Instructions.And,
-									EmitBrowseNilExpression(column.Column, false)
+									EmitBrowseNilExpression(columnName, false)
 								),
 								Instructions.Or,
 								expression
@@ -498,7 +500,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						expression =
 							new BinaryExpression
 							(
-								EmitBrowseNilExpression(column.Column, true),
+								EmitBrowseNilExpression(columnName, true),
 								Instructions.Or,
 								expression
 							);
@@ -510,7 +512,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							(
 								new BinaryExpression
 								(
-									EmitBrowseNilExpression(column.Column, true),
+									EmitBrowseNilExpression(columnName, true),
 									Instructions.And,
 									EmitOriginNilExpression(column.Column, false)
 								),
@@ -617,15 +619,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return node;
 		}
 
-		protected Expression EmitBrowseNilExpression(Schema.TableVarColumn column, bool isNil)
+		protected Expression EmitBrowseNilExpression(string columnName, bool isNil)
 		{
 			if (isNil)
 			{
-				return new CallExpression("IsNil", new Expression[] { new IdentifierExpression(column.Name) });
+				return new CallExpression("IsNil", new Expression[] { new IdentifierExpression(columnName) });
 			}
 			else
 			{
-				return new UnaryExpression(Instructions.Not, EmitBrowseNilExpression(column, true));
+				return new UnaryExpression(Instructions.Not, EmitBrowseNilExpression(columnName, true));
 			}
 		}
 
@@ -684,6 +686,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		protected Expression EmitBrowseComparisonExpression
 		(
 			Schema.Order order,
+			string[] columnNames,
 			bool forward,
 			bool inclusive,
 			int originIndex
@@ -694,16 +697,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (originColumn.Ascending != forward)
 			{
 				if (inclusive && (originIndex == order.Columns.Count - 1))
-					expression = EmitBrowseColumnExpression(originColumn, Instructions.InclusiveLess);
+					expression = EmitBrowseColumnExpression(originColumn, columnNames[originIndex], Instructions.InclusiveLess);
 				else
-					expression = EmitBrowseColumnExpression(originColumn, Instructions.Less);
+					expression = EmitBrowseColumnExpression(originColumn, columnNames[originIndex], Instructions.Less);
 			}
 			else
 			{
 				if (inclusive && (originIndex == order.Columns.Count - 1))
-					expression = EmitBrowseColumnExpression(originColumn, Instructions.InclusiveGreater);
+					expression = EmitBrowseColumnExpression(originColumn, columnNames[originIndex], Instructions.InclusiveGreater);
 				else
-					expression = EmitBrowseColumnExpression(originColumn, Instructions.Greater);
+					expression = EmitBrowseColumnExpression(originColumn, columnNames[originIndex], Instructions.Greater);
 			}
 
 			return expression;
@@ -740,6 +743,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		protected Expression EmitBrowseOriginExpression
 		(
 			Schema.Order order,
+			string[] columnNames,
 			bool forward,
 			bool inclusive,
 			int originIndex
@@ -748,7 +752,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			Expression expression = null;
 			for (int index = 0; index < originIndex; index++)
 			{
-				Expression equalExpression = EmitBrowseColumnExpression(order.Columns[index], Instructions.Equal);
+				Expression equalExpression = EmitBrowseColumnExpression(order.Columns[index], columnNames[index], Instructions.Equal);
 						
 				expression = AppendExpression(expression, Instructions.And, equalExpression);
 			}
@@ -758,7 +762,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				(
 					expression, 
 					Instructions.And, 
-					EmitBrowseComparisonExpression(order, forward, inclusive, originIndex)
+					EmitBrowseComparisonExpression(order, columnNames, forward, inclusive, originIndex)
 				);
 			
 			for (int index = originIndex + 1; index < order.Columns.Count; index++)
@@ -768,7 +772,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						(
 							expression, 
 							Instructions.And, 
-							EmitBrowseNilExpression(order.Columns[index].Column, false)
+							EmitBrowseNilExpression(columnNames[index], false)
 						);
 
 			return expression;
@@ -816,6 +820,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		protected Expression EmitBrowseConditionExpression
 		(
 			Schema.Order order,
+			string[] columnNames,
 			Schema.IRowType origin,
 			bool forward,
 			bool inclusive
@@ -830,7 +835,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						(
 							expression, 
 							Instructions.Or, 
-							EmitBrowseOriginExpression(order, forward, inclusive, orderIndex)
+							EmitBrowseOriginExpression(order, columnNames, forward, inclusive, orderIndex)
 						);
 				else
 					#if USEINCLUDENILSWITHBROWSE
@@ -842,7 +847,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							(
 								expression, 
 								Instructions.And, 
-								EmitBrowseNilExpression(order.Columns[orderIndex].Column, false)
+								EmitBrowseNilExpression(columnNames[orderIndex], false)
 							);
 					}
 			}
@@ -910,16 +915,135 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 
 		protected Expression EmitBrowseVariantExpression(Schema.Order originOrder, Schema.IRowType origin, int originIndex, bool forward, bool inclusive)
 		{
-			return 
-				new OrderExpression
-				(
-					new RestrictExpression
-					(
-						_sourceExpression, 
-						EmitBrowseConditionExpression(originIndex < 0 ? Order : originOrder, originIndex < 0 ? null : origin, forward, inclusive)
-					), 
-					(from c in (new Schema.Order(Schema.Object.UnassignedID, Order, !forward)).Columns select (OrderColumnDefinition)c.EmitStatement(EmitMode.ForCopy)).ToArray()
-				);
+			Expression EmitFilteredAndSorted(Expression expression, string[] names)
+			{
+				Expression condition = EmitBrowseConditionExpression(originIndex < 0 ? Order : originOrder, names, originIndex < 0 ? null : origin, forward, inclusive);
+
+				// An origin of fewer columns than the order says nothing about the others, and their nils are left out all the same.
+				if (originIndex >= 0)
+					for (int index = originIndex + 1; index < Order.Columns.Count; index++)
+						if (Order.Columns[index].Column.IsNilable && !Order.Columns[index].IncludeNils)
+							condition = AppendExpression(condition, Instructions.And, EmitBrowseNilExpression(names[index], false));
+
+				return new OrderExpression(new RestrictExpression(expression, condition), EmitVariantOrder(forward, names));
+			}
+
+			string[] columnNames = (from c in Order.Columns select c.Column.Name).ToArray();
+			if (!IsDeviceSequenceShared)
+			{
+				EnsureSourceExpression();
+				return EmitFilteredAndSorted(_sourceExpression, columnNames);
+			}
+
+			// Emitted again for each variant, because the insertion is made in the text itself.
+			Expression sourceExpression = (Expression)SourceNode.EmitStatement(EmitMode.ForCopy);
+			return new OrderExpression(InsertBeneathEngine(SourceNode, sourceExpression, columnNames, EmitFilteredAndSorted), EmitVariantOrder(forward, columnNames));
+		}
+
+		private OrderColumnDefinition[] EmitVariantOrder(bool forward, string[] columnNames)
+		{
+			Schema.Order order = new Schema.Order(Schema.Object.UnassignedID, Order, !forward);
+			OrderColumnDefinition[] definitions = new OrderColumnDefinition[order.Columns.Count];
+			for (int index = 0; index < definitions.Length; index++)
+			{
+				definitions[index] = (OrderColumnDefinition)order.Columns[index].EmitStatement(EmitMode.ForCopy);
+				definitions[index].ColumnName = Schema.Object.EnsureRooted(columnNames[index]);
+			}
+			return definitions;
+		}
+
+		/// <summary>Whether the engine works on rows in this node's order that a device sorted by a comparison of its own.</summary>
+		/// <remarks>
+		/// <para>
+		/// The variants then have to leave both the filter and the sort to the device. Left on the outside, where they are for
+		/// any other source, the filter is the engine's comparison, a forward variant passes the device's sequence through, and
+		/// a backward one is sorted by the engine, so the rows a cursor returns depend on its direction and on where it starts.
+		/// </para>
+		/// <para>
+		/// NOTE: an order that is exactly the reverse of the device's (ReversesDeviceSequence) is not put to the device,
+		/// although that would work and would save reading the whole source. A list browsed descending over a source the engine
+		/// evaluates shows the engine's order today, and would change to the device's.
+		/// </para>
+		/// </remarks>
+		private bool IsDeviceSequenceShared
+		{
+			get { return !SourceNode.DeviceSupported && Order.IsDeviceSequence(Order.Columns.Count); }
+		}
+
+		/// <summary>Whether the reverse of this node's order, which is what a backward variant asks for, is a sequence a device sorted by a comparison of its own.</summary>
+		private bool ReversesDeviceSequence
+		{
+			get
+			{
+				return
+					!SourceNode.DeviceSupported &&
+					(SourceNode.Order != null) &&
+					SourceNode.Order.IsDeviceSequence(Order.Columns.Count) &&
+					new Schema.Order(Order, true).Equivalent(SourceNode.Order);
+			}
+		}
+
+		/// <summary>Makes the insertion in the text of the given node, beneath as many of the operators the engine evaluates as it can pass.</summary>
+		/// <remarks>
+		/// <para>
+		/// Each operator passed returns its source's rows in their sequence, with the order's columns unchanged except in name,
+		/// so filtering and sorting what it reads is the same as filtering and sorting what it returns. Whether the sequence
+		/// really came through is not decided here but by looking at the compiled variant (KeepsDeviceSequence).
+		/// </para>
+		/// <para>
+		/// NOTE: a source with any other operator above the device's part is read whole when it is opened. If lists over a
+		/// projection or a view turn out slow to open, those two can be passed as well: a projection where it keeps a key, and
+		/// a view by emitting the expression it is written over in place of its name.
+		/// </para>
+		/// </remarks>
+		private static Expression InsertBeneathEngine(TableNode node, Expression expression, string[] columnNames, Func<Expression, string[], Expression> insertion)
+		{
+			if (!node.DeviceSupported)
+				switch (expression)
+				{
+					case RestrictExpression restrictExpression when node is RestrictNode restrictNode :
+						restrictExpression.Expression = InsertBeneathEngine(restrictNode.SourceNode, restrictExpression.Expression, columnNames, insertion);
+						return expression;
+
+					case AdornExpression adornExpression when node is AdornNode adornNode :
+						adornExpression.Expression = InsertBeneathEngine(adornNode.SourceNode, adornExpression.Expression, columnNames, insertion);
+						return expression;
+
+					case ExtendExpression extendExpression when (node is ExtendNode extendNode) && HasColumns(extendNode.SourceNode, columnNames) :
+						extendExpression.Expression = InsertBeneathEngine(extendNode.SourceNode, extendExpression.Expression, columnNames, insertion);
+						return expression;
+
+					case LeftOuterJoinExpression joinExpression when (node is LeftOuterJoinNode joinNode) && HasColumns(joinNode.LeftNode, columnNames) :
+						joinExpression.LeftExpression = InsertBeneathEngine(joinNode.LeftNode, joinExpression.LeftExpression, columnNames, insertion);
+						return expression;
+
+					case RenameExpression renameExpression when node is RenameNode renameNode :
+						string[] sourceNames = (from n in columnNames select renameNode.SourceTableVar.Columns[renameNode.TableVar.Columns.IndexOfName(n)].Name).ToArray();
+						renameExpression.Expression = InsertBeneathEngine(renameNode.SourceNode, renameExpression.Expression, sourceNames, insertion);
+						return expression;
+				}
+
+			return insertion(expression, columnNames);
+		}
+
+		private static bool HasColumns(TableNode node, string[] columnNames)
+		{
+			return columnNames.All(n => node.TableVar.Columns.ContainsName(n));
+		}
+
+		/// <summary>Whether a variant compiled for a shared device sequence returns the device's rows in the sequence the device sorted them in.</summary>
+		private static bool KeepsDeviceSequence(TableNode variantNode)
+		{
+			// A node that sorts for itself does not mark its order as a device's, so a sort anywhere above the insertion shows here.
+			if (!variantNode.Order.IsDeviceSequence(variantNode.Order.Columns.Count))
+				return false;
+
+			// The inserted sort is the first one below the variant's own that is not an accelerator the compiler added.
+			TableNode node = variantNode;
+			do
+				node = node.NodeCount > 0 ? node.Nodes[0] as TableNode : null;
+			while ((node != null) && !((node is OrderNode orderNode) && !orderNode.IsAccelerator));
+			return (node != null) && node.DeviceSupported;
 		}
 		
 		protected BrowseVariants _browseVariants = new BrowseVariants();
@@ -991,6 +1115,14 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		public void CompileBrowseVariant(Program program, int originIndex, bool forward, bool inclusive)
 		{
+			TableNode node = CompileBrowseVariantNode(program, originIndex, forward, inclusive);
+			if (IsDeviceSequenceShared && !KeepsDeviceSequence(node))
+				throw new RuntimeException(RuntimeException.Codes.InternalError, "A browse variant does not return its rows in the sequence of the variants compiled before it.");
+			_browseVariants.Add(new BrowseVariant(node, originIndex, forward, inclusive));
+		}
+
+		private TableNode CompileBrowseVariantNode(Program program, int originIndex, bool forward, bool inclusive)
+		{
 			Plan plan = new Plan(program.ServerProcess);
 			try
 			{
@@ -1000,23 +1132,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					PushSymbols(plan, _symbols);
 					try
 					{
-						EnsureSourceExpression();
-						_browseVariants.Add
-						(
-							new BrowseVariant
-							(
-								EmitBrowseVariantNode
-								(
-									plan, 
-									originIndex, 
-									forward, 
-									inclusive
-								), 
-								originIndex, 
-								forward, 
-								inclusive
-							)
-						);
+						return (TableNode)EmitBrowseVariantNode(plan, originIndex, forward, inclusive);
 					}
 					finally
 					{
@@ -1039,9 +1155,52 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return _browseVariants[originIndex, forward, inclusive].Node;
 		}
 		
+		private bool? _isCopied;
+
+		/// <summary>Whether this node's rows are read into a copy, in the engine's sequence, because its variants cannot all keep one.</summary>
+		private bool IsCopied(Program program)
+		{
+			lock (this)
+			{
+				if (_isCopied == null)
+					_isCopied = ReversesDeviceSequence || (IsDeviceSequenceShared && !DoVariantsKeepDeviceSequence(program));
+				return _isCopied.Value;
+			}
+		}
+
+		/// <summary>Compiles one variant of each kind and answers whether all of them keep the device's sequence; those that do are kept for use.</summary>
+		/// <remarks>
+		/// Both directions are tried because an operator can keep a sequence in one and not in the other: a range the engine
+		/// evaluates asks for its source ascending. The variant with no origin is the one the first read uses.
+		/// </remarks>
+		private bool DoVariantsKeepDeviceSequence(Program program)
+		{
+			int lastIndex = Order.Columns.Count - 1;
+			program.ServerProcess.PushGlobalContext();
+			try
+			{
+				foreach (var (originIndex, forward) in new[] { (lastIndex, false), (lastIndex, true), (-1, true) })
+				{
+					bool inclusive = forward;
+					if (!HasBrowseVariant(originIndex, forward, inclusive))
+					{
+						TableNode node = CompileBrowseVariantNode(program, originIndex, forward, inclusive);
+						if (!KeepsDeviceSequence(node))
+							return false;
+						_browseVariants.Add(new BrowseVariant(node, originIndex, forward, inclusive));
+					}
+				}
+				return true;
+			}
+			finally
+			{
+				program.ServerProcess.PopGlobalContext();
+			}
+		}
+
 		public override object InternalExecute(Program program)
 		{
-			BrowseTable table = new BrowseTable(this, program);
+			Table table = IsCopied(program) ? new BrowseCopyTable(this, program) : new BrowseTable(this, program);
 			try
 			{
 				table.Open();

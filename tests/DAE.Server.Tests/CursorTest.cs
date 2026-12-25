@@ -112,5 +112,40 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"
 			);
 		}
+
+		/// <summary>
+		/// A browse leaves out the rows with no value in a column of its order that is not told to include nils, and goes on
+		/// leaving them out after a search by the first of the order's columns, which is how a grid's incremental search finds a row.
+		/// </summary>
+		[Test]
+		public void ASearchByPartOfABrowsesOrderLeavesOutTheSameNils()
+		{
+			ExecuteScript
+			(
+				@"
+					create table TestPartialSearch { G : Integer, S : String { nil }, V : Integer, key { G, S } };
+					insert table
+					{
+						row { 1 G, 'a' S, 1 V }, row { 1 G, nil as String S, 2 V },
+						row { 2 G, nil as String S, 3 V }, row { 2 G, 'b' S, 4 V },
+						row { 3 G, nil as String S, 5 V }, row { 3 G, 'c' S, 6 V }
+					} into TestPartialSearch;
+					begin
+						var LC : cursor(typeof(TestPartialSearch)) :=
+							cursor(TestPartialSearch browse by { G, S } capabilities { navigable, backwardsnavigable, bookmarkable, searchable });
+						var LFound : String := '';
+						LC.FindNearest(row { 2 G });
+						while not LC.EOF() do
+						begin
+							LFound := LFound + LC.Select().V.ToString();
+							LC.Next();
+						end;
+						LC.Close();
+						if LFound <> '46' then
+							raise Error('The search found ' + LFound);
+					end;
+				"
+			);
+		}
 	}
 }
