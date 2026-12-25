@@ -62,6 +62,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <summary>A document that never finishes, and one after it that does.</summary>
 		private const string SlowLibrary = "Probe.Slow";
 
+		/// <summary><see cref="SlowLibrary"/> again, for a second attempt that meets nothing the first one left behind.</summary>
+		private const string SlowAgainLibrary = "Probe.SlowAgain";
+
 		/// <summary>A library with a documents folder and no documents in it.</summary>
 		private const string EmptyLibrary = "Probe.Empty";
 
@@ -118,13 +121,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// collided with that folder would start on the catalog the first document left behind.
 				new Document("Discovery", "create table ProbeOne { ID : Integer, key { ID } };")
 			);
-			WriteLibrary
-			(
-				_librariesDirectory,
-				SlowLibrary,
-				new Document("Forever", "var LCounter : Integer := 0;\r\nwhile true do\r\n\tLCounter := LCounter + 1;"),
-				new Document("ZSucceeds", "create table ProbeAfterTheSlowOne { ID : Integer, key { ID } };")
-			);
+			WriteSlowLibrary(_librariesDirectory, SlowLibrary, "ProbeAfterTheSlowOne");
+			WriteSlowLibrary(_librariesDirectory, SlowAgainLibrary, "ProbeAfterTheSlowOneAgain");
 
 			// Registered once for every test case that needs the document system. A failure here is a failure of the
 			// fixture rather than of a case, so it is raised with what the program said.
@@ -640,9 +638,20 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		{
 			// Two seconds rather than the default two minutes, so that the case is cheap; what it is about is that the
 			// document is stopped, reported as a timeout, and followed by the next one.
-			Invocation tested = Invoke(InProcess("library", "test", SlowLibrary, "--timeout", "2", "--output", "json"));
+			int timeout = 2;
+			Invocation tested = TestSlowLibrary(SlowLibrary, timeout);
 
-			Assert.That(tested.ExitCode, Is.EqualTo(ExitCode.Failure), tested.Diagnosis);
+			// A busy machine can need more than two seconds for the document that should pass, so that one outcome is
+			// tried again with a longer limit. A longer limit from the start would cost every run the whole of it, because
+			// Forever always uses all it is given - which is also why the second attempt cannot hide a command that
+			// charges one document's time to the next.
+			if (TimedOut(tested, "ZSucceeds"))
+			{
+				timeout = 30;
+				TestContext.Progress.WriteLine("ZSucceeds did not finish within 2 s; trying again with {0} s.\r\n{1}", timeout, tested.Diagnosis);
+				tested = TestSlowLibrary(SlowAgainLibrary, timeout);
+			}
+
 			using (JsonDocument document = JsonDocument.Parse(tested.Output))
 			{
 				JsonElement run = document.RootElement;
@@ -653,11 +662,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 					{
 						Assert.That(forever.GetProperty("succeeded").GetBoolean(), Is.False, tested.Diagnosis);
 						Assert.That(forever.GetProperty("timedOut").GetBoolean(), Is.True, tested.Diagnosis);
-						Assert.That(forever.GetProperty("message").GetString(), Does.Contain("2 s"), tested.Diagnosis);
+						Assert.That(forever.GetProperty("message").GetString(), Does.Contain(String.Format("within {0} s", timeout)), tested.Diagnosis);
 						Assert.That(DocumentEntry(run, "ZSucceeds", tested).GetProperty("succeeded").GetBoolean(), Is.True, tested.Diagnosis);
 					}
 				);
 			}
+		}
+
+		/// <summary>Runs one of the slow libraries, which must fail because its first document never finishes.</summary>
+		private Invocation TestSlowLibrary(string libraryName, int timeout)
+		{
+			Invocation result = Invoke(InProcess("library", "test", libraryName, "--timeout", timeout.ToString(), "--output", "json"));
+			Assert.That(result.ExitCode, Is.EqualTo(ExitCode.Failure), result.Diagnosis);
+			return result;
+		}
+
+		private static bool TimedOut(Invocation tested, string documentName)
+		{
+			using (JsonDocument document = JsonDocument.Parse(tested.Output))
+				return DocumentEntry(document.RootElement, documentName, tested).GetProperty("timedOut").GetBoolean();
 		}
 
 		[Test]
@@ -701,6 +724,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			public readonly string Name;
 			public readonly string Text;
+		}
+
+		/// <summary>A library of a document that never finishes and one after it that creates <paramref name="tableName"/>.</summary>
+		private static void WriteSlowLibrary(string libraryDirectory, string name, string tableName)
+		{
+			WriteLibrary
+			(
+				libraryDirectory,
+				name,
+				new Document("Forever", "var LCounter : Integer := 0;\r\nwhile true do\r\n\tLCounter := LCounter + 1;"),
+				new Document("ZSucceeds", "create table " + tableName + " { ID : Integer, key { ID } };")
+			);
 		}
 
 		/// <summary>A library of this fixture's own, with a documents folder holding <paramref name="documents"/>.</summary>

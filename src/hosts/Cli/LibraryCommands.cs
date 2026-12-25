@@ -1370,11 +1370,18 @@ namespace Alphora.Dataphor.Cli
 			else
 			{
 				StopTheDocument(session, worker, documentName, error);
-				thread.Join(AbortWait);
+				bool stopped = thread.Join(AbortWait);
 				result.Elapsed = timer.Elapsed;
 				result.TimedOut = true;
 				result.Succeeded = false;
-				result.Message = String.Format("The document did not finish within {0} s and was stopped.", seconds);
+				result.Message =
+					String.Format
+					(
+						stopped
+							? "The document did not finish within {0} s and was stopped."
+							: "The document did not finish within {0} s and could not be stopped, so it may still be running.",
+						seconds
+					);
 			}
 
 			if (progress != null)

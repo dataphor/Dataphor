@@ -458,7 +458,7 @@ Three more things decide what a run does.
 
 - **Which server, and which files.** The connection options apply, so `test` can run against a server that is already running. It then runs the documents **that server** holds in its own library directory, not files on the machine the command was typed on. With `--in-process` the two are the same thing, because the engine is started on the directories the command line names.
 - **`--isolate`** gives each document a freshly started engine of its own, in a temporary instance directory it deletes afterwards, with the Frontend library and the library under test registered in it. It needs `--in-process`. The default shares one server and one session and gives each document a process of its own, which is cheaper and is what a quick run wants — but a document can then leave the catalog in a state that breaks the document after it, and the report would blame the wrong one. The report says which mode it ran in for exactly that reason.
-- **`--timeout <seconds>`**, 120 by default, is what one document gets before the run gives up on it. A document that does not finish is a failure saying so, and the run goes on to the next one. The library under test must be available to the server (`dataphor library list` says whether it is), and the **Frontend library must be registered**, because a library's documents are read through its document system.
+- **`--timeout <seconds>`**, 120 by default, is what one document gets before the run gives up on it. A document that does not finish is stopped and is a failure saying so, and the run goes on to the next one. If it could not be stopped, the failure says that it may still be running, in which case the documents after it ran beside it. The library under test must be available to the server (`dataphor library list` says whether it is), and the **Frontend library must be registered**, because a library's documents are read through its document system.
 
 `test` is deliberately not this repository's own test harness. It carries no list of known failures, no expected error text and no record of what passed last time: it runs the documents and says which of them raised. Keeping a baseline of what is expected to fail is a job for whatever runs `test`.
 
@@ -538,7 +538,7 @@ The other two catalog verbs write no JSON: `rebuild`'s result is a step-by-step 
 }
 ```
 
-`mode` is `shared` or `isolated`, which matters when reading a failure: in `shared` mode an earlier document may be what broke a later one. `documents` is in the order the documents ran. `timedOut` tells a document that was stopped from one that raised, and `message` carries the error and the causes under it, separated by line breaks.
+`mode` is `shared` or `isolated`, which matters when reading a failure: in `shared` mode an earlier document may be what broke a later one. `documents` is in the order the documents ran. `timedOut` tells a document that ran out of time from one that raised, and `message` carries the error and the causes under it, separated by line breaks.
 
 ### A script result
 
