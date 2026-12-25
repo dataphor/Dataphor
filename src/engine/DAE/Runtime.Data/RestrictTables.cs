@@ -878,6 +878,17 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			return _sourceTable.GetKey();
         }
 
+		/// <summary>Whether the key has no value in the column of the open condition, which puts it before every row of a range that has no lower bound.</summary>
+		/// <remarks>
+		/// The source cannot be asked for such a key: a browse that leaves out the rows with no value in the column finds nothing
+		/// at or after it. A range over this one asks for it, to start after those rows (ResolveKeys).
+		/// </remarks>
+		private bool IsBeforeEveryValue(IRow key)
+		{
+			int index = Node.ClosedConditions.Count;
+			return (Node.OpenConditions.Count > 0) && !Node.OpenConditionsUseFirstKey && (index < key.DataType.Columns.Count) && !key.HasValue(index);
+		}
+
 		protected override bool InternalFindKey(IRow key, bool forward)
         {
 			if (!_isContradiction)
@@ -931,6 +942,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 							{
 								InternalLast();
 								InternalPrior();
+							}
+							else if (IsBeforeEveryValue(localKey))
+							{
+								InternalFirst();
+								InternalNext();
 							}
 							else
 							{

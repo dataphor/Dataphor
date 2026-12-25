@@ -107,7 +107,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("one value of several rows", "{0}.SequenceGroup{1} where S = {0}.OuterGroup['a'].S"),
 			("a join on the first column of a key that is nil in its second", "(({0}.OuterInteger {{ W, W div 2 + 1 I }}) join {0}.SequenceNilKey{1}) over {{ W, V }}"),
 			("a range above a value, in an order that is nil in its second column", "({0}.SequenceNilOrder{1} where I > {0}.OuterInteger[1].I) over {{ V }}"),
-			("a range below a value, over a column that is nil in some rows", "({0}.SequenceNilOrder{1} where I < {0}.OuterInteger[4].I) over {{ V }}")
+			("a range below a value, over a column that is nil in some rows", "({0}.SequenceNilOrder{1} where I < {0}.OuterInteger[4].I) over {{ V }}"),
+			("a range below a value, of another such range", "(({0}.SequenceNilOrder{1} where I <= {0}.OuterInteger[4].I) where I < {0}.OuterInteger[4].I) over {{ V }}")
 		];
 
 		/// <summary>

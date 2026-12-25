@@ -116,7 +116,8 @@ namespace Alphora.Dataphor.DAE.Device.Memory
 								node.TableVar.Columns[orderColumn.Column], 
 								node.ScanDirection == ScanDirection.Forward ? 
 									orderColumn.Ascending : 
-									!orderColumn.Ascending
+									!orderColumn.Ascending,
+								true // The scan reads every row, whatever the declared order says about nils (BaseOrderNode.DetermineOrder).
 							);
 						newOrderColumn.Sort = orderColumn.Sort;
 						newOrderColumn.IsDefaultSort = orderColumn.IsDefaultSort;

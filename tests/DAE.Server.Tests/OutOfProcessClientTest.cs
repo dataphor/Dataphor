@@ -313,9 +313,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		[Test]
 		public void AViewOpenedAgainShowsTheSameRows()
 		{
-			_session.Execute("create table ReopenedMaster { ID : Integer, Name : String { nil }, key { ID } };");
+			_session.Execute("create table ReopenedMaster { ID : Integer, Name : String { nil }, Rank : Integer { nil }, key { ID }, order { Rank } };");
 			_session.Execute("create table ReopenedDetail { ID : Integer, Line : Integer, key { ID, Line } };");
-			_session.Execute("insert table { row { 1 ID, 'Joe' Name }, row { 2 ID, nil as String Name }, row { 3 ID, 'John' Name } } into ReopenedMaster;");
+			_session.Execute("insert table { row { 1 ID, 'Joe' Name, 1 Rank }, row { 2 ID, nil as String Name, nil as Integer Rank }, row { 3 ID, 'John' Name, 2 Rank } } into ReopenedMaster;");
 			_session.Execute("insert row { 1 ID, 1 Line } into ReopenedDetail;");
 
 			Assert.Multiple(() =>
@@ -324,6 +324,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					("ReopenedMaster left join ReopenedDetail", CursorType.Dynamic, "1 2 3"),
 					("ReopenedMaster left join ReopenedDetail order by { Name }", CursorType.Dynamic, "2 1 3"),
+					("ReopenedMaster order by { Rank }", CursorType.Dynamic, "2 1 3"),
 					("ReopenedMaster browse by { Name }", CursorType.Static, "1 3")
 				})
 					using (DataView view = new DataView())
