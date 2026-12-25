@@ -237,7 +237,7 @@ namespace Alphora.Dataphor.UI.Tests
 		// case fails rather than skipping - with an empty painted set, which reads as the grid not updating. If that ever
 		// happens, the fix is to report a skip with the reason, not to assert on the grid's rows instead: the rows are
 		// maintained synchronously and would pass without a message loop at all, which is the one thing this case is for.
-		// test-ui-smoke carries the same question for the cases that drive whole applications.
+		// The windows-latest runner does have one; WindowsClientSmokeTest records the run that showed it.
 		private static Form NewOnScreenForm(Control control)
 		{
 			Form form = new Form();

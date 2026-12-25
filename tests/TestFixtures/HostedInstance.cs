@@ -163,9 +163,9 @@ namespace Alphora.Dataphor.TestFixtures
 		/// where it outlived the connection. That is fixed, and this stays, an alias being a client's own configuration.
 		/// </para>
 		/// <para>
-		/// The one place in this suite that does start a client from a named alias - the shipped Windows client, which takes
-		/// an alias name on its command line - writes a private alias file instead and points the client at it through
-		/// <see cref="AliasManager"/>'s alias-directory override; see WindowsClientProcess.WriteAliasList in tests/UI.Tests.
+		/// The two shipped desktop programs this suite starts can only be given a name - the Windows client on its command
+		/// line, Dataphoria on its connect form - so each reads a private alias file, which it is pointed at through
+		/// <see cref="AliasManager"/>'s alias-directory override; see DesktopProgramProcess.WriteAliasList in tests/UI.Tests.
 		/// </para>
 		/// <para>
 		/// Static beside the instance overload, as <see cref="Configuration"/> and <see cref="NewHost()"/> are, so that an

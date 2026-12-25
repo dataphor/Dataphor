@@ -2,7 +2,7 @@
 
 How to put a Dataphor form on screen: build the tree, start a server out of process, register the sample libraries, and run the Windows client against them. Written for someone who has just cloned the repository and has never started this system.
 
-Everything here is by hand, and this page is what a person follows; the companion record of what each pass saw is the [node type checklist](node-type-checklist.md). The only automated test that opens a window of the shipped client is the two-case smoke test `WindowsClientSmokeTest` in `tests/UI.Tests`, which is an alarm rather than a substitute for this page: it starts the client on one application, opens a derived browse form and saves a row through a derived edit form, and it asserts nothing about how anything looks. The rest of `tests/UI.Tests` covers the pieces that can be asserted without a server and a screen.
+Everything here is by hand, and this page is what a person follows; the companion record of what each pass saw is the [node type checklist](node-type-checklist.md). The only automated tests that open a window of a shipped program are the two smoke tests in `tests/UI.Tests`, which are an alarm rather than a substitute for this page: `WindowsClientSmokeTest` starts the client on one application, opens a derived browse form and saves a row through a derived edit form, `DataphoriaSmokeTest` starts the development environment, connects it to a server and runs one script, and neither asserts anything about how anything looks. The rest of `tests/UI.Tests` covers the pieces that can be asserted without a server and a screen.
 
 ## Before you start
 
@@ -228,7 +228,7 @@ Look for a caption cut off, controls overlapping, a dialog taller than the scree
 
 ## Running the development environment
 
-Dataphoria is the IDE: the catalog browser, the D4 script editor and its result pane, the form designer and the debugger views, in one docked shell. It reuses the whole set-up above — the same build, the same copy of the layout, the same redirected instance list — and differs in two ways that matter. It needs no server started by hand, because its own first-run alias is an **in-process** one and the IDE *is* the server. And it keeps settings of its own in a folder no environment variable redirects.
+Dataphoria is the IDE: the catalog browser, the D4 script editor and its result pane, the form designer and the debugger views, in one docked shell. It reuses the whole set-up above — the same build, the same copy of the layout, the same redirected instance list — and differs in two ways that matter. It needs no server started by hand, because its own first-run alias is an **in-process** one and the IDE *is* the server. And it keeps settings of its own in the user's application-data folder, which neither of the `DATAPHOR_` variables below redirects.
 
 **All five steps below run today.** What the last pass saw at each of them, down to the counts and the timings, is recorded at the end of this section; read it before you start, so that you are comparing rather than discovering.
 
@@ -244,7 +244,7 @@ C:\DataphorRun\bin\Dataphoria.exe
 
 **Never against `artifacts/layout/`.** A running server writes into its library directory and creates folders there, and an in-process alias means this program is a server.
 
-`DATAPHOR_ALIAS_DIRECTORY` is what makes the run start from a machine with no alias configuration, which is the state the first step below is about; without it the IDE reads and writes the machine's own alias files. Two things no variable redirects, so expect a real run to write them:
+`DATAPHOR_ALIAS_DIRECTORY` is what makes the run start from a machine with no alias configuration, which is the state the first step below is about; without it the IDE reads and writes the machine's own alias files. Two things neither variable redirects, so expect a real run to write them (setting `USERPROFILE` for the program does move both, but only if `AppData\Roaming` already exists under the folder it names; that is how `DataphoriaSmokeTest` keeps off them):
 
 | Path | What the IDE puts there |
 |---|---|
@@ -432,5 +432,5 @@ Nothing of this run is inside the repository, and `git status` should be clean w
 - Delete the scratch folder (`C:\DataphorRun`), which takes the instance list, every instance's catalog and logs, the written-to library folders, the downloaded help file and the `bin\LocalBin` download cache with it.
 - Delete `%TEMP%\Dataphor\WindowsClientCache`, which holds one folder of cached documents per application.
 - Delete `%APPDATA%\Alphora\Dataphor\4\Aliases.config` and `%ProgramData%\Alphora\Dataphor\4\Aliases.config` if you do not want the alias to persist — or run with `DATAPHOR_ALIAS_DIRECTORY` set, in which case the scratch folder took them with it.
-- Delete `%APPDATA%\Alphora\Dataphor\4.0\Dataphoria.config` and `%APPDATA%\Alphora\Dataphor\4.0\ScratchPad.d4` if the development environment was run; no variable redirects those two, so a run writes them whatever else is redirected.
+- Delete `%APPDATA%\Alphora\Dataphor\4.0\Dataphoria.config` and `%APPDATA%\Alphora\Dataphor\4.0\ScratchPad.d4` if the development environment was run; neither `DATAPHOR_` variable redirects those two, so a run writes them unless `USERPROFILE` was moved as well.
 - If you allowed `DAEServer.exe` through the firewall, remove the rule.

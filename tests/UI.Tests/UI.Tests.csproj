@@ -9,20 +9,18 @@
     anything outside that namespace into its first part, and a fixture that landed inside it with a class name in A-N
     would run in no part at all.
 
-    Three of its fixtures reach a server, and all three host it in this process through Dataphor.TestFixtures'
-    HostedInstance, which is why this project references the engine, the host and the SQLite catalog store:
-    AttachedDataViewTest, the DBGrid over a live DataView that test-ui-attached-data-view recovered;
-    WindowsClientSmokeTest, which starts the shipped client against it as a child process (test-ui-smoke); and
-    DebuggerPauseWaitTest, which drives the development environment's debugger against a real one. The rest reach no
-    server: they ask the two Frontend client assemblies and the control library what they ship, construct it, and read
+    Some of its fixtures reach a server, and every one of those hosts it in this process through Dataphor.TestFixtures'
+    HostedInstance, which is why this project references the engine, the host and the SQLite catalog store; AGENTS.md
+    lists them. Two of them, WindowsClientSmokeTest and DataphoriaSmokeTest, start a shipped program against it as a
+    child process. The rest reach no server: they ask the two Frontend client assemblies and the control library what they ship, construct it, and read
     the repository's own form documents and node-type table.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <!--
-      Not for WPF: System.Windows.Automation - the in-box UI Automation client WindowsClientSmokeTest drives the shipped
-      client with - is in the Windows Desktop framework's WPF profile (its FrameworkList.xml marks UIAutomationClient
+      Not for WPF: System.Windows.Automation - the in-box UI Automation client the two smoke tests drive the shipped
+      programs with - is in the Windows Desktop framework's WPF profile (its FrameworkList.xml marks UIAutomationClient
       Profile="WPF"), so this is how a project reaches it without a package. The WPF runtime is loaded here either way:
       Frontend.Client.Windows, which this project references, hosts the WPF scheduling controls.
     -->

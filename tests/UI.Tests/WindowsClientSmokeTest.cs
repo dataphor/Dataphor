@@ -22,10 +22,10 @@ namespace Alphora.Dataphor.UI.Tests
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// Layer L6 of the test plan, and the only pass in the suite that sees a user interface the way a user does - every
-	/// other layer tests the product with its interface absent. Deliberately small: two cases that fail loudly and for
-	/// an obvious reason are worth more than a suite of brittle ones, because the value is the alarm rather than the
-	/// coverage. The breadth is covered by the by-hand checklist (docs/contributing/node-type-checklist.md), and nothing
+	/// Layer L6 of the test plan, with <see cref="DataphoriaSmokeTest"/> - the only pass in the suite that sees a user
+	/// interface the way a user does; every other layer tests the product with its interface absent. Deliberately small:
+	/// a few cases that fail loudly and for an obvious reason are worth more than a suite of brittle ones, because the
+	/// value is the alarm rather than the coverage. The breadth is covered by the by-hand checklist (docs/contributing/node-type-checklist.md), and nothing
 	/// here pins the layout or the appearance of a form, which is what a user-interface suite rots into.
 	/// </para>
 	/// <para>
@@ -36,9 +36,7 @@ namespace Alphora.Dataphor.UI.Tests
 	/// <c>Derive</c> and the document pipe are all its.
 	/// </para>
 	/// <para>
-	/// The third case the plan asks for - Dataphoria starts and executes a script - is not here and cannot be:
-	/// <c>src/windows/Dataphoria</c> is still a legacy project, is not in <c>Dataphor.slnx</c> and does not compile on
-	/// .NET 10. <c>debt-test-ui-smoke-dataphoria</c> holds it, after <c>ui-dataphoria-port</c>.
+	/// The third case the plan asks for - Dataphoria starts and executes a script - is that other fixture's.
 	/// </para>
 	/// </remarks>
 	[TestFixture]
@@ -46,12 +44,11 @@ namespace Alphora.Dataphor.UI.Tests
 	// Not [Parallelizable]: the server runs in this process and the client is a child process of it, and the cases share
 	// both. AttachedDataViewTest records the engine-statics half of the same reason at greater length.
 	// NOTE: these cases need a session that can show a window, and on one that cannot they fail rather than skip - the
-	// client's form never appears and the wait times out. The plan says this layer runs on continuous integration's
-	// interactive session, and whether the windows-latest runner's test host can create a window has not been
-	// established: the first continuous-integration run of this fixture is what answers it. If it cannot, report a skip
-	// with the reason from the fixture's own setup; do not weaken the assertions, and do not skip the fixture silently,
-	// because a smoke test nobody runs is worse than none. AttachedDataViewTest carries the same question for its one
-	// case, which also needs a visible window.
+	// client's form never appears and the wait times out. Continuous integration's windows-latest runner can: both cases
+	// passed there in Debug and in Release (read off a run's test results on 2026-12-24), and so did
+	// AttachedDataViewTest's, which needs a visible window too. If a runner ever cannot, report a skip with the reason
+	// from the fixture's own setup; do not weaken the assertions, and do not skip the fixture silently, because a smoke
+	// test nobody runs is worse than none.
 	public class WindowsClientSmokeTest
 	{
 		private const string InstanceName = "UISmoke";
