@@ -3,7 +3,7 @@ files: src/engine/DAE/Runtime.Instructions/DDLNodes.cs, src/engine/DAE/Device.Ca
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
 difficulty: easy
 repro: verified
-severity: crash
+severity: wrong-result
 likelihood: normal-use
 ----
 # A type with a constraint and a special value cannot be dropped
