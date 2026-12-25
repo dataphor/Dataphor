@@ -3030,6 +3030,11 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		private void AttachKey(TableVar tableVar, Key key)
 		{
 			tableVar.Keys.Add(key);
+
+			// No constraint is compiled for a key tagged DAE.Enforced = "false", so there is none to attach.
+			if (key.Constraint == null)
+				return;
+
 			if (!tableVar.Constraints.Contains(key.Constraint))
 				tableVar.Constraints.Add(key.Constraint);
 			if (!tableVar.InsertConstraints.Contains(key.Constraint))

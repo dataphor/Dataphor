@@ -389,6 +389,7 @@ docs/migration-notes/d4-language/keys.md	2e4b02a45625	A restriction by the colum
 docs/migration-notes/d4-language/keys.md	a49b68ee054f	`KeyColumns` identifies its result by `{ Key_ID,
 docs/migration-notes/d4-language/keys.md	771aae1f3971	A row the in-memory device refuses because another row
 docs/migration-notes/d4-language/keys.md	097219e55fea	A sort or a browse by the columns
+docs/migration-notes/d4-language/keys.md	5ce4761ea104	`alter table` and `alter view` can now add
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	50ad09fa7120	The embedded catalog store is SQLite; SQL Server
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	6a1ceede7060	The SQL Server catalog store (`Alphora.Dataphor.DAE.MSSQL`, store class
 docs/migration-notes/catalog-and-libraries/the-catalog-store.md	3b66410934f7	The PostgreSQL catalog store (`Alphora.Dataphor.DAE.PGSQL`, store class `Alphora.Dataphor.DAE.Store.PGSQL.PostgreSQLStore`)

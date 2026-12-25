@@ -550,6 +550,22 @@ TestSearchable('TestAlterCreateKey order by { B }', 'TestAlterCreateKey browse b
 
 drop table TestAlterCreateKey;
 
+// The same for a key the server is told not to check, which is the reproduction of bug-adding-an-unchecked-key-to-a-table-fails.
+// No constraint is compiled for such a key, and attaching it to a table that already exists looked for one all the same, so
+// every such statement stopped with an internal error and left the key behind in the table variable.
+create table TestAlterCreateUncheckedKey in System.Temp { A : Byte, B : Byte, key { A } };
+
+TestAlterCreateUncheckedKey := table { row { 1 A, 30 B }, row { 2, 10 }, row { 3, 20 } };
+
+alter table TestAlterCreateUncheckedKey { create key { B } tags { DAE.Enforced = "false" } };
+
+CheckCount('TestAlterCreateUncheckedKey', 3);
+CheckCount('TestAlterCreateUncheckedKey where B = 10', 1);
+CheckSupported('System.Temp', 'select TestAlterCreateUncheckedKey order by { B }');
+TestSearchable('TestAlterCreateUncheckedKey order by { B }', 'TestAlterCreateUncheckedKey browse by { B }');
+
+drop table TestAlterCreateUncheckedKey;
+
 // An order added as the one the table's rows are physically kept in, with DAE.IsClustered. The clustered tree holds the
 // rows and its two row types are derived from its key, so this is not a tree added beside the others but every tree of the
 // table rebuilt from the rows it holds.
@@ -735,3 +751,39 @@ CheckSupported('System.Temp', 'select TestAlterRefusedRolledBack order by { A }'
 TestSearchable('TestAlterRefusedRolledBack order by { A }', 'TestAlterRefusedRolledBack browse by { A }');
 
 drop table TestAlterRefusedRolledBack;
+
+// A key the server is told not to check, created and the creation rolled back. The two rows share a B value, so creating the
+// same key checked is refused for breaking it (104150) once the first is gone; were it still there, the statement would be
+// refused for naming a key the table already has.
+create table TestAlterCreateUncheckedKeyRolledBack in System.Temp { A : Byte, B : Byte, key { A } };
+
+insert table { row { 1 A, 5 B }, row { 2 A, 5 B } } into TestAlterCreateUncheckedKeyRolledBack;
+
+begin
+	BeginTransaction();
+	alter table TestAlterCreateUncheckedKeyRolledBack { create key { B } tags { DAE.Enforced = "false" } };
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterCreateUncheckedKeyRolledBack where B = 5', 2);
+CheckErrorCode('alter table TestAlterCreateUncheckedKeyRolledBack { create key { B } };', 104150);
+
+drop table TestAlterCreateUncheckedKeyRolledBack;
+
+// The same key created as the one the rows are kept by, which the tie refuses. The key was left in the table variable with no
+// record of how to take it out, so the rollback derived the trees again with that key among them, was refused by the same two
+// rows, and ended the script.
+create table TestAlterCreateUncheckedClusteredKey in System.Temp { A : Byte, B : Byte, key { A } };
+
+insert table { row { 1 A, 5 B }, row { 2 A, 5 B } } into TestAlterCreateUncheckedClusteredKey;
+
+begin
+	BeginTransaction();
+	CheckErrorCode('alter table TestAlterCreateUncheckedClusteredKey { create key { B } tags { DAE.Enforced = "false", DAE.IsClustered = "true" } };', 104241);
+	RollbackTransaction();
+end;
+
+CheckCount('TestAlterCreateUncheckedClusteredKey', 2);
+CheckCount('TestAlterCreateUncheckedClusteredKey where A = 2', 1);
+
+drop table TestAlterCreateUncheckedClusteredKey;
