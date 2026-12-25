@@ -47,20 +47,50 @@ New fixture `PGSQLServerCursorTest`, 15 cases, through the connection class:
 
 Each rule was checked by breaking it in a copy of the library outside the tree, eight faults in all: the plain path, automatic preparation, a statement never sent, a rollback to a caller's savepoint, setting one, the prefix after a failure, no savepoints, and one fetch too many. Each fails at least one case. The first version of the savepoint case missed one of them and was corrected.
 
-## Run in this stage (Debug, on the final code, PostgreSQL 16.2 and SQL Server 2016 LocalDB)
+## Review findings
 
-- `PGSQLServerCursorTest|PGSQLStatementSavepointTest`: 44 passed.
-- `LivePGSQLDeviceTest`: 38 passed, and the corpus case matched its recorded failures (reported as Skipped, as always).
-- `PGSQLStore`: 16 passed.
-- `DeviceTranslationGoldenTests`, both devices: 20 passed, no golden changed.
-- `LiveDeviceTest`: 29 passed, and the corpus case matched its recorded failures.
-- `dotnet build Dataphor.slnx`: no errors. `check_notes.py`, `check_size.py`, `check_links.py` and `check_paths.py`: no findings, except that `check_paths.py` reads tracked files only and so has not seen the two new source files.
+The implementation was read first from the diff of `ticket(implement): a-postgresql-key-search-reads-the-rest-of-the-table`, then run. **No defect was found and no code, test or document was changed.** No ticket was filed.
 
-They are independent and ran side by side, about 1 m 30 s in all. `pg_ctl start` does not return to an agent's shell, so start it detached.
+### Checked by reading
 
-## Where to look
+- **When the connection believes a cursor is open.** `_isServerCursorOpen` was followed through begin, commit, rollback, setting, releasing and rolling back a caller's savepoint, a failed statement with and without statement savepoints, and a described-only command. `InternalSetSavepoint` closes the cursor first, so a cursor is always later than every caller's savepoint, which is what makes clearing the flag on a rollback right. Keeping it on a release is also right.
+- **Every statement starts with no cursor of ours open**, because the close is first in the text. So nothing a statement does on the server can meet the cursor or remove it unnoticed.
+- **The other connection classes.** Only the SQL Server and PostgreSQL ones read `CursorLocation`. The SQL Server one already chose `Server` for any text beginning with `select`, and `SQLDeviceCursor` only sends what `EmitSelectStatement` writes, which always does. Nothing changes there.
+- **How long an open cursor stays.** A browse connection is committed and disposed when its cursor is released, and a catalog query's connection is disposed, so neither keeps a cursor or its snapshot open while idle. The program's own connection keeps one until its next statement or the end of its transaction.
+- **Tests.** Each case covers a contract of its own; none was cut. None was added: that the close comes before the next statement's own work is already shown by `TheNextStatementClosesTheCursor`, whose count is itself that next statement.
+- **Source and documents.** Line endings and byte-order marks match the neighbouring files. The architecture page, both migration notes, their index lines, the `NOTE:` in `JoinNodes.cs` and the case counts in `AGENTS.md` (15 and 29) agree with the code. `nested-transactions.md` is still right as it stands. The pages on the PostgreSQL device and connection libraries say nothing about how rows are read.
 
-- By inspection only: `drop table` straight after a part-read cursor over that table (the close is first in the text), and no transaction (plain statement).
-- The rules for `_isServerCursorOpen` in `EndStatementSavepoint`. `InternalReleaseSavepoint` leaves the flag set on purpose: releasing a savepoint does not close a cursor, and the next statement does.
-- The join entry in `operators-pushed-into-a-device.md` said *more than 150 s* on PostgreSQL and advised copying rows into a session table there. Both were made wrong by this change and are corrected.
-- No Release build was made here; CI makes one.
+### Checked by running
+
+What the handoff had by inspection only, or not at all, was run by a throwaway program over the connection class on PostgreSQL 16.2, with and without statement savepoints. All of it worked:
+
+- `drop table`, `alter table` and `truncate` straight after a part-read cursor over that table.
+- A `for update` select with an order and with `;` and quotes inside a literal.
+- One command opened twice, with a parameter, read past its first batch.
+- The columns described from a later batch, the same as from a plain statement.
+- Rows deleted by another connection while the cursor is open: all 500 are still read.
+- A timeout in a later batch: undoes only the query with savepoints, costs the transaction without.
+- A transaction begun again after a commit or a rollback that left a cursor open.
+
+A server keeping its catalog in PostgreSQL was also run, because no test does that: it read all 1,718 objects through the cursor in growing batches, in order, with no error in the server's log.
+
+### Noticed and left alone
+
+- Asking a `PostgreSQLServerCursor` for another row after a batch has failed reports a null reference inside a `ConnectionException`, not the server's error again. Nothing here does that: `SQLDeviceCursor` refuses with its own error first, and the server's error has already been reported. No `NOTE:` was added, because the outcome is still an error and never a wrong answer.
+- The loss of parallel plans is an accepted tradeoff with a `NOTE:` in `PostgreSQLCommand`. Its condition for looking again has not been met.
+
+### Tests run (Debug, PostgreSQL 16.2 and SQL Server 2016 LocalDB)
+
+One ring wider than the implement stage, once, as five parts side by side, 3 m 23 s for the longest:
+
+| Filter | Result |
+|---|---|
+| `PGSQLServerCursorTest`, `PGSQLStatementSavepointTest`, `PGSQLStore` | 60 passed |
+| `LivePGSQLDeviceTest` | 38 passed; the corpus case matched its recorded failures and shows as Skipped |
+| `.LiveDeviceTest` | 29 passed; the corpus case likewise |
+| `DeviceTranslationGoldenTests`, `LostTransactionTest` and the SQL Server store, parameter, spatial, discarded-transaction and version fixtures | 96 passed |
+| `Name~Transaction` (the transaction scripts and fixtures) | 131 passed, 4 skipped as recorded in the manifest |
+
+`dotnet build Dataphor.slnx`: no errors. `check_notes.py`, `check_size.py`, `check_links.py` and `check_paths.py`: no findings, and the last now covers the two new source files.
+
+Not covered: a Release build, which CI makes; anything over a network; and the timings in the handoff, which were not measured again.
