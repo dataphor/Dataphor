@@ -451,6 +451,15 @@ insert table { row { 1 ID, ""first"" Note, $1.50 Amount } } into Ledger;"
 SQLRecorderArmCursor('case when not(exists(', 'dummy1', 1);
 insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			),
+			// A type whose default sort is not the one the engine gave it, for Query.Order.ReplacedSort to read.
+			new TranslationCase
+			(
+				"Table.ReplacedSort",
+				TranslationCaseKind.Statement,
+				@"create type ReversedInteger like Integer;
+create sort ReversedInteger using right.value ?= left.value;
+create table ReplacedSort in " + DeviceName + @" { K : ReversedInteger, V : Integer, key { K } };"
+			),
 			new TranslationCase
 			(
 				"Table.Scratch.Create",
@@ -555,7 +564,12 @@ insert table { row { 1 ID, ""first"" Note } } into ImposedKey;"
 			new TranslationCase("Query.Join.Right", TranslationCaseKind.Query, "Employee right join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Aggregate", TranslationCaseKind.Query, "Employee group by { Department_ID } add { Sum(Salary) TotalSalary, Count() Headcount }"),
 			new TranslationCase("Query.Union", TranslationCaseKind.Query, "(Employee over { ID }) union (Department over { ID })"),
-			new TranslationCase("Query.Order", TranslationCaseKind.Query, "Employee order by { Name }"),
+			// An order by belongs to a select statement: D4ToSQL parses one statement, and without the select that statement ends
+			// before the order by, which is then dropped without a word and the golden pins the key order instead.
+			new TranslationCase("Query.Order", TranslationCaseKind.Query, "select Employee order by { Name }"),
+			// The order holds K twice, by the sort the type was given and by its unique sort, and the SQL may name it once: SQL
+			// Server refuses a column named twice in an order by, which failed every such order, browse and key search (K71).
+			new TranslationCase("Query.Order.ReplacedSort", TranslationCaseKind.Query, "select ReplacedSort order by { K }"),
 			new TranslationCase("Query.Exists", TranslationCaseKind.Query, "(Department rename D) where exists (Employee where Department_ID = D.ID)"),
 			// The Time operator maps, in the two shapes that reach the parts of them a column read does not. A
 			// restriction on a selector is where the defect this pair was added for showed: the device declares a D4

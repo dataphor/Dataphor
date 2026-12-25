@@ -366,6 +366,7 @@ docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	2c
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	71d5279fbbf1	**Work after a lost transaction is refused.** A program that
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	0ba56229e955	**A statement PostgreSQL refuses undoes only itself.** PostgreSQL
 docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	3fdbf3ff2b88	**Rolling back a transaction inside another one undoes
+docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md	6335dc642190	**A SQL Server table can be read in
 docs/migration-notes/devices-and-connections.md	6d5bd4792086	**A value longer than the column it is going
 docs/migration-notes/devices-and-connections.md	e75a0132fcb5	A device user's and a server link user's password are
 docs/migration-notes/extensions-engine.md	5fe9df92160f	Seven of the eight constructors of `Alphora.Dataphor.DAE.Connection.ConnectionException` keyed

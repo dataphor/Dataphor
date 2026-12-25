@@ -34,3 +34,7 @@ create table MU in System.Temp { S : String, W : Integer, key { W } };          
 ## What is wanted
 
 The join answers what the same join over a copy answers. `Order.IsDeviceSequence`, over the join's columns, says when the question arises. The copy is the simple remedy and its cost is known: about 70 MB for 200,000 narrow rows. Asking the device for the run, one restriction per outer row, is the other one to weigh. A key that is unique, or whose type the device orders as the engine does, must keep the plan it has.
+
+## `having` and `without` have the same fault, hidden for now
+
+By reading, 2026-12-25, not run. `SearchedHavingTable` and `SearchedWithoutTable` ask `FindKey` once per outer row and look at the first row the device returns. Where several rows of the right side share the value under the database's rules, that first row can be `a` when the outer row holds `A`, so the row is reported missing although `A` is there. Nothing shows it today, because on a key with more columns than the join `FindKey` over a device finds nothing at all (`debt-a-search-row-narrower-than-the-order-it-is-looked-up-in`). Whoever fixes that one second should ask this question of both operators.

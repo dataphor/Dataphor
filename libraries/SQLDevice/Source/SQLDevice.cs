@@ -1732,6 +1732,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						break;
 					}
 
+					// An order holds a column twice where the type's default sort was replaced: once by that sort, and once by the unique sort
+					// that makes the order total (Compiler.EnsureOrderUnique). The database has one comparison for both, so the second decides
+					// nothing, and SQL Server refuses a statement that names a column twice in its order by.
+					if (!Object.ReferenceEquals(node.Order.Columns[column.Column.Name], column))
+						continue;
+
 					OrderFieldExpression fieldExpression = new OrderFieldExpression();
 					rangeVarColumn = localDevicePlan.GetRangeVarColumn(column.Column.Name, true);
 					if (IsOrderByInContext || inContextOrderBy)
