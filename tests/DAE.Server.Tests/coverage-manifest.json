@@ -68,6 +68,7 @@
 { "script": "LockAllocation", "status": "pass", "note": "no assertions: the file holds only comments" },
 { "script": "LongAggregates", "status": "pass" },
 { "script": "LongLibrary", "status": "pass" },
+{ "script": "LookupSourceNames", "status": "pass" },
 { "script": "MathLibrary", "status": "pass" },
 { "script": "MaximumRowCount", "status": "known-failure", "ticket": "test-pre-3-1-scripts-policy", "error": "select from table selector leaks a row" },
 { "script": "MinMaxOperators", "status": "pass" },

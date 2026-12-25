@@ -1939,10 +1939,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 								plan.Plan.PushStatementContext(localDevicePlan.Plan.StatementContext);
 								plan.Plan.PushSecurityContext(localDevicePlan.Plan.SecurityContext);
 								plan.Plan.PushCursorContext(localDevicePlan.Plan.CursorContext);
-								if (localDevicePlan.Plan.InRowContext)
-									plan.Plan.EnterRowContext();
-								for (int index = localDevicePlan.Plan.Symbols.Count - 1; index >= 0; index--)
-									plan.Plan.Symbols.Push(localDevicePlan.Plan.Symbols.Peek(index));
+								localDevicePlan.Plan.Symbols.CopyTo(plan.Plan.Symbols);
 								try
 								{
 									PlanNode node = Compiler.CompileExpression(plan.Plan, new D4.Parser(true).ParseExpression(instructionNode.EmitStatementAsString()));

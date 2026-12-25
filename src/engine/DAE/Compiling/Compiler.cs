@@ -16410,9 +16410,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 		public static Symbols SnapshotSymbols(Plan plan)
 		{
 			Symbols symbols = new Symbols(plan.Symbols.MaxStackDepth, plan.Symbols.MaxCallDepth);
-			for (int index = plan.Symbols.Count - 1; index >= 0; index--)
-				symbols.Push(plan.Symbols.Peek(index));
-
+			plan.Symbols.CopyTo(symbols);
 			return symbols;
 		}
 	}

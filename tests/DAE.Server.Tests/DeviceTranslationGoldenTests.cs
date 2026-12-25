@@ -1249,6 +1249,49 @@ create table ReplacedSort in " + DeviceName + @" { K : ReversedInteger, V : Inte
 		}
 
 		/// <summary>
+		/// An operator the device has no map for is evaluated by the engine and sent as a parameter where its operands come from
+		/// outside the query. The device compiles it again from its text to do that, and a name in it has to mean what it meant
+		/// in the statement: a variable, although a row variable declared after it has a column of that name, and a column of the
+		/// row an enclosing foreach is on. The first was read as the column, a wrong answer with no error, and the second
+		/// failed with <i>Unknown identifier</i>.
+		/// </summary>
+		/// <remarks>
+		/// The operator raises its operand as an error, because the recorder records what type a parameter has and not its value.
+		/// </remarks>
+		[TestCase("LID", TestName = "AVariableInAnUnmappedOperatorKeepsItsMeaning")]
+		[TestCase("LoopID", TestName = "AForeachColumnInAnUnmappedOperatorKeepsItsMeaning")]
+		public void ANameInAnUnmappedOperatorKeepsItsMeaning(string name)
+		{
+			Execute("create session operator RaiseOperand(const AValue : Integer) : Integer begin raise Error('The operand is ' + AValue.ToString()); end;");
+			try
+			{
+				Exception failure = Assert.Catch
+				(
+					() => Execute
+					(
+						String.Format
+						(
+							@"begin
+	var LID := 2;
+	var LRow : row {{ LID : Integer }} := row {{ 99 LID }};
+	var LCount : Integer;
+	foreach row in table {{ row {{ 2 LoopID }} }} do
+		LCount := Count(Employee where ID >= RaiseOperand({0}));
+end;",
+							name
+						)
+					)
+				);
+
+				Assert.That(FrontendFixture.FlattenMessages(failure), Does.Contain("The operand is 2"));
+			}
+			finally
+			{
+				Execute("drop operator RaiseOperand(const Integer);");
+			}
+		}
+
+		/// <summary>
 		/// The device opened its connections through the recorder, at the unreachable server the create device statement
 		/// names - which is the evidence that these goldens were produced without a database server anywhere.
 		/// </summary>

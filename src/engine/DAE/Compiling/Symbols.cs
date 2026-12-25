@@ -21,6 +21,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			FIsConstant = AIsConstant;
 			FIsModified = AIsModified;
 			FIsBorrowed = false;
+			FHidesColumns = false;
 		}
 		
 		public Symbol(string AName, Schema.IDataType ADataType, bool AIsConstant)
@@ -30,6 +31,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			FIsConstant = AIsConstant;
 			FIsModified = false;
 			FIsBorrowed = false;
+			FHidesColumns = false;
 		}
 		
 		public Symbol(string AName, Schema.IDataType ADataType)
@@ -39,6 +41,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			FIsConstant = false;
 			FIsModified = false;
 			FIsBorrowed = false;
+			FHidesColumns = false;
 		}
 		
 		public Symbol(Symbol ASymbol)
@@ -48,6 +51,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			FIsConstant = ASymbol.IsConstant;
 			FIsModified = ASymbol.IsModified;
 			FIsBorrowed = ASymbol.IsBorrowed;
+			FHidesColumns = ASymbol.HidesColumns;
 		}
 		
 		private string FName;
@@ -74,6 +78,25 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// </remarks>
 		internal bool FIsBorrowed;
 		public bool IsBorrowed { get { return FIsBorrowed; } }
+
+		/// <summary>Whether the columns of this symbol, a row, can be reached only through its name, even in a row context.</summary>
+		/// <remarks>
+		/// In a row context the columns of a row-typed symbol are names of their own. That is wrong for the row an expression
+		/// written out and compiled again at run time is given to look up (Alphora.Dataphor.DAE.Runtime.Instructions.TableNode.PushLookupRow):
+		/// the statement the expression came from had no such row, so a variable in it would be read as a column of that row.
+		/// Pushing the row outside a row context is not enough, because one the statement was already in covers everything
+		/// pushed after it. The binding traversal resolves every name again, so the mark has to be on the symbol for that too.
+		/// </remarks>
+		public bool HidesColumns { get { return FHidesColumns; } }
+		private bool FHidesColumns;
+
+		/// <summary>Returns a row-typed symbol that hides its columns; see <see cref="HidesColumns"/>.</summary>
+		internal static Symbol WithHiddenColumns(string name, Schema.IRowType rowType)
+		{
+			Symbol symbol = new Symbol(name, rowType);
+			symbol.FHidesColumns = true;
+			return symbol;
+		}
 
 		public override string ToString()
 		{
@@ -181,7 +204,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			for (int index = _count - 1; index >= (AllowExtraWindowAccess ? 0 : Base); index--)
 			{
 				// if it's a row type check each of the columns
-				if ((index >= rowBase) && (_stack[index].DataType is Schema.RowType))
+				if ((index >= rowBase) && !_stack[index].HidesColumns && (_stack[index].DataType is Schema.RowType))
 				{
 					columnIndex = ((Schema.RowType)_stack[index].DataType).Columns.IndexOf(identifier, names);
 					if (columnIndex >= 0)
@@ -236,6 +259,24 @@ namespace Alphora.Dataphor.DAE.Compiling
 			Array.Copy(hidden, 0, _stack, Base, hidden.Length);
 		}
 		
+		/// <summary>Pushes the symbols a name can resolve to here onto the given stack, with the row context they are in.</summary>
+		/// <remarks>
+		/// For compiling an expression again somewhere else with the names it had here. The row context has to begin at the
+		/// symbol it begins at here: one around every symbol makes the columns of any row variable hide the variables declared
+		/// before it, and none at all loses the columns of a foreach row. The range and the row base are those of
+		/// <see cref="ResolveVariableIdentifier"/>. The frame this pushes is the caller's to discard, with the window it is in.
+		/// </remarks>
+		public void CopyTo(Symbols target)
+		{
+			int rowBase = AllowExtraWindowAccess ? _windows.FrameRowBase : _windows.CurrentStackWindow.FrameRowBase;
+			for (int index = (AllowExtraWindowAccess ? 0 : Base); index < _count; index++)
+			{
+				if (index == rowBase)
+					target.PushFrame(true);
+				target.Push(_stack[index]);
+			}
+		}
+
 		public bool HasCursorTypeVariables()
 		{
 			for (int index = _count - 1; index >= (AllowExtraWindowAccess ? 0 : Base); index--)

@@ -332,55 +332,47 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								PushSymbols(plan, _symbols);
 								try
 								{
-									plan.EnterRowContext();
+									#if USENAMEDROWVARIABLES
+									string lookupRowName = PushLookupRow(plan);
+									#else
+									APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
+									#endif
 									try
 									{
-										#if USENAMEDROWVARIABLES
-										plan.Symbols.Push(new Symbol(Keywords.New, DataType.RowType));
-										#else
-										APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
-										#endif
-										try
-										{
-											_leftExistsNode =
-												Compiler.Compile
+										_leftExistsNode =
+											Compiler.Compile
+											(
+												plan,
+												new UnaryExpression
 												(
-													plan,
-													new UnaryExpression
+													Instructions.Exists,
+													new RestrictExpression
 													(
-														Instructions.Exists,
-														new RestrictExpression
+														(Expression)LeftNode.EmitStatement(EmitMode.ForCopy),
+														#if USENAMEDROWVARIABLES
+														Compiler.BuildKeyEqualExpression
 														(
-															(Expression)LeftNode.EmitStatement(EmitMode.ForCopy),
-															#if USENAMEDROWVARIABLES
-															Compiler.BuildKeyEqualExpression
-															(
-																plan,
-																String.Empty,
-																Keywords.New,
-																_leftKey.Columns,
-																_leftKey.Columns
-															)
-															#else
-															Compiler.BuildKeyEqualExpression
-															(
-																APlan,
-																new Schema.RowType(FLeftKey.Columns).Columns,
-																new Schema.RowType(FLeftKey.Columns, Keywords.New).Columns
-															)
-															#endif
+															plan,
+															String.Empty,
+															lookupRowName,
+															_leftKey.Columns,
+															_leftKey.Columns
 														)
+														#else
+														Compiler.BuildKeyEqualExpression
+														(
+															APlan,
+															new Schema.RowType(FLeftKey.Columns).Columns,
+															new Schema.RowType(FLeftKey.Columns, Keywords.New).Columns
+														)
+														#endif
 													)
-												);
-										}
-										finally
-										{
-											plan.Symbols.Pop();
-										}
+												)
+											);
 									}
 									finally
 									{
-										plan.ExitRowContext();
+										plan.Symbols.Pop();
 									}
 								}
 								finally
@@ -434,55 +426,47 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								PushSymbols(plan, _symbols);
 								try
 								{
-									plan.EnterRowContext();
+									#if USENAMEDROWVARIABLES
+									string lookupRowName = PushLookupRow(plan);
+									#else
+									APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
+									#endif
 									try
 									{
-										#if USENAMEDROWVARIABLES
-										plan.Symbols.Push(new Symbol(Keywords.New, DataType.RowType));
-										#else
-										APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
-										#endif
-										try
-										{
-											_rightExistsNode =
-												Compiler.Compile
+										_rightExistsNode =
+											Compiler.Compile
+											(
+												plan,
+												new UnaryExpression
 												(
-													plan,
-													new UnaryExpression
+													Instructions.Exists,
+													new RestrictExpression
 													(
-														Instructions.Exists,
-														new RestrictExpression
+														(Expression)RightNode.EmitStatement(EmitMode.ForCopy),
+														#if USENAMEDROWVARIABLES
+														Compiler.BuildKeyEqualExpression
 														(
-															(Expression)RightNode.EmitStatement(EmitMode.ForCopy),
-															#if USENAMEDROWVARIABLES
-															Compiler.BuildKeyEqualExpression
-															(
-																plan,
-																String.Empty,
-																Keywords.New,
-																_rightKey.Columns,
-																_rightKey.Columns
-															)
-															#else
-															Compiler.BuildKeyEqualExpression
-															(
-																APlan,
-																new Schema.RowType(FRightKey.Columns).Columns,
-																new Schema.RowType(FRightKey.Columns, Keywords.New).Columns
-															)
-															#endif
+															plan,
+															String.Empty,
+															lookupRowName,
+															_rightKey.Columns,
+															_rightKey.Columns
 														)
+														#else
+														Compiler.BuildKeyEqualExpression
+														(
+															APlan,
+															new Schema.RowType(FRightKey.Columns).Columns,
+															new Schema.RowType(FRightKey.Columns, Keywords.New).Columns
+														)
+														#endif
 													)
-												);
-										}
-										finally
-										{
-											plan.Symbols.Pop();
-										}
+												)
+											);
 									}
 									finally
 									{
-										plan.ExitRowContext();
+										plan.Symbols.Pop();
 									}
 								}
 								finally
@@ -2213,51 +2197,43 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								PushSymbols(plan, _symbols);
 								try
 								{
-									plan.EnterRowContext();
+									#if USENAMEDROWVARIABLES
+									string lookupRowName = PushLookupRow(plan);
+									#else
+									APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
+									#endif
 									try
 									{
-										#if USENAMEDROWVARIABLES
-										plan.Symbols.Push(new Symbol(Keywords.New, DataType.RowType));
-										#else
-										APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
-										#endif
-										try
-										{
-											_leftSelectNode =
-												Compiler.Compile
+										_leftSelectNode =
+											Compiler.Compile
+											(
+												plan,
+												new RestrictExpression
 												(
-													plan,
-													new RestrictExpression
+													(Expression)LeftNode.EmitStatement(EmitMode.ForCopy),
+													#if USENAMEDROWVARIABLES
+													Compiler.BuildKeyEqualExpression
 													(
-														(Expression)LeftNode.EmitStatement(EmitMode.ForCopy),
-														#if USENAMEDROWVARIABLES
-														Compiler.BuildKeyEqualExpression
-														(
-															plan,
-															String.Empty,
-															Keywords.New,
-															_leftKey.Columns,
-															_rightKey.Columns
-														)
-														#else
-														Compiler.BuildKeyEqualExpression
-														(
-															APlan,
-															new Schema.RowType(FLeftKey.Columns).Columns,
-															new Schema.RowType(FRightKey.Columns, Keywords.New).Columns
-														)
-														#endif
+														plan,
+														String.Empty,
+														lookupRowName,
+														_leftKey.Columns,
+														_rightKey.Columns
 													)
-												);
-										}
-										finally
-										{
-											plan.Symbols.Pop();
-										}
+													#else
+													Compiler.BuildKeyEqualExpression
+													(
+														APlan,
+														new Schema.RowType(FLeftKey.Columns).Columns,
+														new Schema.RowType(FRightKey.Columns, Keywords.New).Columns
+													)
+													#endif
+												)
+											);
 									}
 									finally
 									{
-										plan.ExitRowContext();
+										plan.Symbols.Pop();
 									}
 								}
 								finally
@@ -2311,51 +2287,43 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 								PushSymbols(plan, _symbols);
 								try
 								{
-									plan.EnterRowContext();
+									#if USENAMEDROWVARIABLES
+									string lookupRowName = PushLookupRow(plan);
+									#else
+									APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
+									#endif
 									try
 									{
-										#if USENAMEDROWVARIABLES
-										plan.Symbols.Push(new Symbol(Keywords.New, DataType.RowType));
-										#else
-										APlan.Symbols.Push(new Symbol(String.Empty, DataType.NewRowType));
-										#endif
-										try
-										{
-											_rightSelectNode =
-												Compiler.Compile
+										_rightSelectNode =
+											Compiler.Compile
+											(
+												plan,
+												new RestrictExpression
 												(
-													plan,
-													new RestrictExpression
+													(Expression)RightNode.EmitStatement(EmitMode.ForCopy),
+													#if USENAMEDROWVARIABLES
+													Compiler.BuildKeyEqualExpression
 													(
-														(Expression)RightNode.EmitStatement(EmitMode.ForCopy),
-														#if USENAMEDROWVARIABLES
-														Compiler.BuildKeyEqualExpression
-														(
-															plan,
-															String.Empty,
-															Keywords.New,
-															_rightKey.Columns,
-															_leftKey.Columns
-														)
-														#else
-														Compiler.BuildKeyEqualExpression
-														(
-															APlan,
-															new Schema.RowType(FRightKey.Columns).Columns,
-															new Schema.RowType(FLeftKey.Columns, Keywords.New).Columns
-														)
-														#endif
+														plan,
+														String.Empty,
+														lookupRowName,
+														_rightKey.Columns,
+														_leftKey.Columns
 													)
-												);
-										}
-										finally
-										{
-											plan.Symbols.Pop();
-										}
+													#else
+													Compiler.BuildKeyEqualExpression
+													(
+														APlan,
+														new Schema.RowType(FRightKey.Columns).Columns,
+														new Schema.RowType(FLeftKey.Columns, Keywords.New).Columns
+													)
+													#endif
+												)
+											);
 									}
 									finally
 									{
-										plan.ExitRowContext();
+										plan.Symbols.Pop();
 									}
 								}
 								finally

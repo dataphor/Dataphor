@@ -1,0 +1,200 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	The names a statement finished at run time is compiled with
+
+	To update a row through a union or a projection, to check a predicate or look a row up across a join, and to read a
+	browse, the engine writes the table expression out as D4 while the statement runs, adds a condition or a sort, and
+	compiles the result. A variable in that expression has to mean what it meant where the statement was written. It used
+	to be read as a column of the row being looked up, or as a column of any row variable in scope, if one had its name.
+
+	Most cases here are wrong without an error if that comes back, so each one checks the rows it leaves behind.
+*/
+
+create table TestLookup { I : Integer, K : Integer, key { I } };
+create table TestLookupAllKey { I : Integer, K : Integer, key { I, K } };
+create table TestLookupOther { I : Integer, X : Integer, key { I } };
+insert table { row { 1 I, 5 X }, row { 2 I, 50 X }, row { 4 I, 5 X } } into TestLookupOther;
+
+create operator TestLookupReset()
+begin
+	delete TestLookup;
+	delete TestLookupAllKey;
+	insert table { row { 1 I, 10 K }, row { 2 I, 10 K }, row { 3 I, 20 K } } into TestLookup;
+	insert TestLookup into TestLookupAllKey;
+end;
+
+create operator TestLookupCheck(const ACase : String, const AActual : String, const AExpected : String)
+begin
+	if AActual <> AExpected then
+		raise Error(ACase + ' gave ' + AActual + ', not ' + AExpected);
+end;
+
+create operator TestLookupCheckRows(const ACase : String, const ARows : table { I : Integer, K : Integer }, const AExpected : String)
+begin
+	var LActual := '';
+	foreach var LRow in ARows order by { I, K } do
+		LActual := LActual + '(' + LRow.I.ToString() + ' ' + LRow.K.ToString() + ')';
+	TestLookupCheck(ACase, LActual, AExpected);
+end;
+
+// The control: an update through a union, with no name that matches anything.
+begin
+	TestLookupReset();
+	var LValue := 2;
+	update (((TestLookupAllKey where I >= LValue) rename { K V }) union ((TestLookupAllKey where I >= LValue) rename { K V }))
+		where I = 2 set { V := 77 };
+	TestLookupCheckRows('The control', TestLookupAllKey, '(1 10)(2 77)(3 20)');
+end;
+
+// A variable named like a column of the result. The old row stayed and the new one was added beside it.
+begin
+	TestLookupReset();
+	var V := 2;
+	update (((TestLookupAllKey where I >= V) rename { K V }) union ((TestLookupAllKey where I >= V) rename { K V }))
+		where I = 2 set { V := 77 };
+	TestLookupCheckRows('An update through a union with a renamed column', TestLookupAllKey, '(1 10)(2 77)(3 20)');
+end;
+
+// A variable named like a column of a row variable that the statement does not mention.
+begin
+	TestLookupReset();
+	var L := 2;
+	var LRow : row { L : Integer } := row { 99 L };
+	update ((TestLookupAllKey where I >= L) union (TestLookupAllKey where I >= L)) where I = 2 set { K := 77 };
+	TestLookupCheckRows('An update through a union beside a row variable', TestLookupAllKey, '(1 10)(2 77)(3 20)');
+end;
+
+begin
+	TestLookupReset();
+	var V := 2;
+	update (((TestLookup where I >= V) rename { K V }) remove { V }) where I = 2 set { I := 7 };
+	TestLookupCheckRows('An update through a projection', TestLookup, '(1 10)(3 20)(7 10)');
+end;
+
+// ASelectRow is what the engine used to call the row it was looking up.
+begin
+	TestLookupReset();
+	var ASelectRow := 2;
+	update ((TestLookupAllKey where I >= ASelectRow) union (TestLookupAllKey where I >= ASelectRow)) where I = 2 set { K := 77 };
+	TestLookupCheckRows('A variable named ASelectRow', TestLookupAllKey, '(1 10)(2 77)(3 20)');
+end;
+
+create table TestLookupNamed { I : Integer, ASelectRow : Integer, key { I } };
+insert table { row { 1 I, 10 ASelectRow }, row { 2 I, 10 ASelectRow } } into TestLookupNamed;
+update (TestLookupNamed rename { I J }) where J = 2 set { J := 7 };
+update ((TestLookupNamed rename { I J }) union (TestLookupNamed rename { I J })) where J = 7 set { J := 8 };
+TestLookupCheckRows('A column named ASelectRow', TestLookupNamed rename { ASelectRow K }, '(1 10)(8 10)');
+
+// The predicate of a having and of a without, checked for a row being inserted. Row 4 has a match and row 2 has one with
+// an X of 50.
+begin
+	TestLookupReset();
+	var K := 2;
+	insert row { 4 I, 10 K } into (TestLookup having (TestLookupOther where X >= K) with { EnforcePredicate = 'true' });
+	TestLookupCheckRows('An insert through a having', TestLookup, '(1 10)(2 10)(3 20)(4 10)');
+end;
+
+begin
+	TestLookupReset();
+	var L := 2;
+	var LRow : row { L : Integer } := row { 99 L };
+	insert row { 4 I, 10 K } into (TestLookup having (TestLookupOther where X >= L) with { EnforcePredicate = 'true' });
+	TestLookupCheckRows('An insert through a having beside a row variable', TestLookup, '(1 10)(2 10)(3 20)(4 10)');
+end;
+
+begin
+	TestLookupReset();
+	delete TestLookup where I = 2;
+	var LError := 'no error';
+	var K := 20;
+	try
+		insert row { 2 I, 99 K } into (TestLookup without (TestLookupOther where X >= K) with { EnforcePredicate = 'true' });
+	except
+		on E : Error do
+			LError := E.GetErrorDescription();
+	end;
+	if IndexOf(LError, 'without predicate') < 0 then
+		raise Error('An insert through a without that has to be refused gave ' + LError);
+	TestLookupCheckRows('An insert through a without', TestLookup, '(1 10)(3 20)');
+end;
+
+// The other side of a lookup, fetched for a row whose key column changed: from the right, and then from the left.
+create operator TestLookupChange(const AMinimum : Integer) : String
+begin
+	var K := AMinimum;
+	var LCursor := cursor(TestLookup left lookup (TestLookupOther where X >= K) capabilities { navigable, updateable });
+	var LOld : row { I : Integer, K : Integer, X : Integer } := row { 1 I, 10 K, nil X };
+	var LNew : row { I : Integer, K : Integer, X : Integer } := row { 2 I, 10 K, nil X };
+	LCursor.Change(LOld, LNew, 'I');
+	result := IfNil(LNew.X.ToString(), 'nil');
+end;
+
+create operator TestLookupChangeBesideARow(const AMinimum : Integer) : String
+begin
+	var L := AMinimum;
+	var LRow : row { L : Integer } := row { 99 L };
+	var LCursor := cursor((TestLookupOther where X >= L) right lookup TestLookup capabilities { navigable, updateable });
+	var LOld : row { I : Integer, X : Integer, K : Integer } := row { 1 I, nil X, 10 K };
+	var LNew : row { I : Integer, X : Integer, K : Integer } := row { 2 I, nil X, 10 K };
+	LCursor.Change(LOld, LNew, 'I');
+	result := IfNil(LNew.X.ToString(), 'nil');
+end;
+
+TestLookupCheck('A left lookup of a row outside the restriction', TestLookupChange(60), 'nil');
+TestLookupCheck('A left lookup of a row inside the restriction', TestLookupChange(20), '50');
+TestLookupCheck('A right lookup beside a row variable, outside the restriction', TestLookupChangeBesideARow(60), 'nil');
+TestLookupCheck('A right lookup beside a row variable, inside the restriction', TestLookupChangeBesideARow(20), '50');
+
+// An ordinary read. The browse showed no rows.
+begin
+	TestLookupReset();
+	var L := 2;
+	var LRow : row { L : Integer } := row { 99 L };
+	var LRead := '';
+	var LCursor := cursor((TestLookup where I >= L) browse by { K, I } capabilities { navigable, backwardsnavigable, bookmarkable, searchable });
+	while LCursor.Next() do
+		LRead := LRead + LCursor.Select().I.ToString() + ' ';
+	while LCursor.Prior() do
+		LRead := LRead + LCursor.Select().I.ToString() + ' ';
+	TestLookupCheck('A browse beside a row variable', LRead, '2 3 3 2 ');
+end;
+
+// In the body of a foreach row the loop row's columns are names, and they have to stay names when the statement is
+// finished: on their own, beside a row variable of the body, and where the result has a column of the same name.
+begin
+	TestLookupReset();
+	foreach row in (TestLookupOther where X = 50) rename { I UI } do
+		update ((TestLookup where I >= UI) union (TestLookup where I >= UI)) where I = 2 set { K := 77 };
+	TestLookupCheckRows('An update inside a foreach row', TestLookup, '(1 10)(2 77)(3 20)');
+end;
+
+begin
+	TestLookupReset();
+	foreach row in (TestLookupOther where X = 50) rename { I UI } do
+	begin
+		var LRow : row { L : Integer } := row { 2 L };
+		update ((TestLookup where I >= L) union (TestLookup where I >= UI)) where I = 2 set { K := 77 };
+	end;
+	TestLookupCheckRows('An update inside a foreach row, by a row variable of its body', TestLookup, '(1 10)(2 77)(3 20)');
+end;
+
+begin
+	TestLookupReset();
+	foreach row in (TestLookupOther where X = 50) rename { I V } do
+		update (((TestLookup where I >= V) rename { K V }) union ((TestLookup where I >= V) rename { K V })) where I = 2 set { V := 77 };
+	TestLookupCheckRows('An update inside a foreach row, by a column the result has too', TestLookup, '(1 10)(2 77)(3 20)');
+end;
+
+drop operator TestLookupChangeBesideARow(const Integer);
+drop operator TestLookupChange(const Integer);
+drop table TestLookupNamed;
+drop operator TestLookupCheckRows(const String, const table { I : Integer, K : Integer }, const String);
+drop operator TestLookupCheck(const String, const String, const String);
+drop operator TestLookupReset();
+drop table TestLookupOther;
+drop table TestLookupAllKey;
+drop table TestLookup;

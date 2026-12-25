@@ -77,6 +77,7 @@ docs/migration-notes/d4-values.md	52f460784b79	A `foreach` loop whose body is a 
 docs/migration-notes/d4-values.md	c4b049e76fe2	A `case` statement whose branch body is a single
 docs/migration-notes/d4-values.md	cca1a17716a7	An aggregate operator written in D4 (`create aggregate
 docs/migration-notes/d4-values.md	5683f9e2953f	An aggregate over rows chosen or computed with
+docs/migration-notes/d4-values.md	d4f54f22a2f2	A variable that chooses rows is no longer
 docs/migration-notes/catalog-and-libraries.md	6543ac104c22	The `PGSQLConnection` library is built and shipped again,
 docs/migration-notes/catalog-and-libraries.md	23495360e85f	The `TestFramework` test library no longer requires `MSSQLDevice`
 docs/migration-notes/catalog-and-libraries.md	56d432b6ae6b	No test library creates a SQL Server device
@@ -404,6 +405,7 @@ docs/migration-notes/extensions-engine.md	1129cf9da6e6	`Alphora.Dataphor.DAE.Sch
 docs/migration-notes/extensions-engine.md	f7ac95676db2	Alphora.Dataphor.DAE.Schema.SecurityUtility's EncryptPassword and DecryptPassword are the session
 docs/migration-notes/extensions-engine.md	02d663758c64	`Compiler.IsOrderUnique(Plan, Schema.TableVar, Schema.Order)` answers true for an order
 docs/migration-notes/extensions-engine.md	c7a033b3b382	`Engine.WrapException`, `Schema.DeviceSession.WrapException` and `RemoteServer.WrapException` now throw the exception
+docs/migration-notes/extensions-engine.md	f1fb82890cee	`Compiler.SnapshotSymbols` and `TableNode.PushSymbols` keep the row context where
 docs/migration-notes/catalog-and-libraries.md	59b0bc69ce5e	What a catalog rebuild script carries for each of
 docs/migration-notes/extensions-client-and-protocol/client-and-provider.md	3cfa89c72d33	The client's binding is kept one per kind
 docs/migration-notes/devices-and-connections/column-types-a-device-adopts.md	70c8b31839f5	A SQL Server device now says which `hierarchyid`

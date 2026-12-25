@@ -843,17 +843,25 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		protected void PushSymbols(Plan plan, Symbols symbols)
 		{
 			plan.Symbols.PushWindow(0);
-			plan.EnterRowContext();
-			for (int index = symbols.Count - 1; index >= 0; index--)
-				plan.Symbols.Push(symbols.Peek(index));
+			plan.Symbols.PushFrame(); // a window has no frame of its own, and Stack.FrameCount needs one
+			symbols.CopyTo(plan.Symbols);
 		}
 		
 		protected void PopSymbols(Plan plan, Symbols symbols)
 		{
-			for (int index = symbols.Count - 1; index >= 0; index--)
-				plan.Symbols.Pop();
-			plan.ExitRowContext();
 			plan.Symbols.PopWindow();
+		}
+
+		/// <summary>Pushes the row a lookup compiled at run time compares with, and returns the name it can be reached by.</summary>
+		/// <remarks>
+		/// Only the comparison added to the emitted expression knows the row is there. The expression must not see it, so the row
+		/// has a name nothing else can have, and its columns are not names (see <see cref="Symbol.HidesColumns"/>).
+		/// </remarks>
+		protected string PushLookupRow(Plan plan)
+		{
+			string name = Schema.Object.GetUniqueName();
+			plan.Symbols.Push(Symbol.WithHiddenColumns(name, DataType.RowType));
+			return name;
 		}
 
 		#if !USENATIVECONCURRENCYCOMPARE		
@@ -927,65 +935,57 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						try
 						{
 							// Generate a select statement for use in optimistic concurrency checks
-							plan.EnterRowContext();
+							string lookupRowName = PushLookupRow(plan);
 							try
 							{
-								plan.Symbols.Push(new Symbol("ASelectRow", DataType.RowType));
+								plan.PushCursorContext(new CursorContext(CursorType.Dynamic, CursorCapability.Navigable | (CursorCapabilities & CursorCapability.Updateable), ((CursorCapabilities & CursorCapability.Updateable) != 0) ? CursorIsolation.Isolated : CursorIsolation.None));
 								try
 								{
-									plan.PushCursorContext(new CursorContext(CursorType.Dynamic, CursorCapability.Navigable | (CursorCapabilities & CursorCapability.Updateable), ((CursorCapabilities & CursorCapability.Updateable) != 0) ? CursorIsolation.Isolated : CursorIsolation.None));
+									if (TableVar.Owner != null)
+										plan.PushSecurityContext(new SecurityContext(TableVar.Owner));
 									try
 									{
-										if (TableVar.Owner != null)
-											plan.PushSecurityContext(new SecurityContext(TableVar.Owner));
-										try
+										Schema.Columns columns;
+										if (fullSelect)
+											columns = DataType.RowType.Columns;
+										else
 										{
-											Schema.Columns columns;
-											if (fullSelect)
-												columns = DataType.RowType.Columns;
-											else
-											{
-												columns = new Schema.Columns();
-												Schema.Key key = Compiler.FindClusteringKey(plan, TableVar);
-												foreach (Schema.TableVarColumn column in key.Columns)
-													columns.Add(column.Column);
-											}
-											return
-												Compiler.Compile
+											columns = new Schema.Columns();
+											Schema.Key key = Compiler.FindClusteringKey(plan, TableVar);
+											foreach (Schema.TableVarColumn column in key.Columns)
+												columns.Add(column.Column);
+										}
+										return
+											Compiler.Compile
+											(
+												plan,
+												new RestrictExpression
 												(
-													plan,
-													new RestrictExpression
+													GetExpression(outsideAT),
+													Compiler.BuildOptimisticRowEqualExpression
 													(
-														GetExpression(outsideAT),
-														Compiler.BuildOptimisticRowEqualExpression
-														(
-															plan, 
-															"",
-															"ASelectRow",
-															columns
-														)
+														plan, 
+														"",
+														lookupRowName,
+														columns
 													)
-												);
-										}
-										finally
-										{
-											if (TableVar.Owner != null)
-												plan.PopSecurityContext();
-										}
+												)
+											);
 									}
 									finally
 									{
-										plan.PopCursorContext();
+										if (TableVar.Owner != null)
+											plan.PopSecurityContext();
 									}
 								}
 								finally
 								{
-									plan.Symbols.Pop();
+									plan.PopCursorContext();
 								}
 							}
 							finally
 							{
-								plan.ExitRowContext();
+								plan.Symbols.Pop();
 							}
 						}
 						finally
