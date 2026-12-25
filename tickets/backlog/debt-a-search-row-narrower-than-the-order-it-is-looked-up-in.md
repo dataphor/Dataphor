@@ -45,3 +45,9 @@ The engine already has an instance of the same disagreement resolved the other w
 - **"A partial key is not legal"** - `FindKey` says so where it is given one, loudly, instead of answering "not found"; the join builds its search row over the claim and fills the rest, or positions with `FindNearest` and verifies, the way `ScanTable` does.
 
 The first is the smaller change and matches what the documentation of `FindNearest` implies about `FindKey`; the second is safer against a caller that was relying on a full-width match. Whoever takes this should pick one, say which, and then correct both sites rather than fixing a reported symptom at one of them.
+
+## A second fault behind this one: `having` and `without` look at one row of several
+
+By reading, 2026-12-25, not run. `SearchedHavingTable` and `SearchedWithoutTable` ask `FindKey` once per outer row and look at the first row the device returns. On a case-insensitive SQL Server several rows of the right side can share the value under the database's rules, and that first row can be `a` when the outer row holds `A`, so the row is reported missing although `A` is there. Nothing shows it today, because the narrow call above finds nothing at all. Correcting this ticket exposes it.
+
+`bug-a-search-for-a-shared-key-misses-rows-that-differ-only-in-case` corrects the same fault in the joins, by asking the device for every row it calls equal to the key and letting the engine compare those. The same table serves here where `Order.IsDeviceSequence` is true over the join's columns and the right key is not unique. Test both operators over a text key on SQL Server, not only over an `Integer`.
