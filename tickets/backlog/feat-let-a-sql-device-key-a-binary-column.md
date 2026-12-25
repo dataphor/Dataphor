@@ -38,3 +38,9 @@ Three things have to be true at once, and today none of them is.
 ## If nothing is done
 
 One device case stays a recorded known failure on both live device fixtures, with this ticket's slug on it, and the user's guide keeps the limitation in its list. An application that wants a table identified by a picture column writes an explicit `key` clause naming an ordinary column instead, which is what every shipped and sample library already does.
+
+## Two more checks wait on this (added 24 December 2026 by the plan stage of `device-corpus-expectations-the-engine-contradicts`)
+
+Two operator checks of the same corpus turn out to need the same capability, once the typing mistakes that stopped them running are repaired (`device-corpus-expectations-the-engine-contradicts` repairs them): `System.Binary(String)` sequence 1 (check 71) and `System.IsSpecial(Binary)` sequence 1 (check 568). Each stores rows that differ only in a `Binary` column, in a keyless table with one other column, so the table is identified by that other column alone and the second row is refused: *The table ListBinaryStringBinaryTestTable already has a row with String2 "07f9b0d7ea0843708a9e24245b19e12e"* and *The table ListBinaryBooleanTestTable already has a row with Boolean2 (False)*. Measured with the repaired text on SQL Server 2016 LocalDB and PostgreSQL 16.2, the same on both.
+
+Check 71 has a second thing to say after that, and it has not been measured because the row never gets in. The engine's `Binary(String)` reads its argument as base64 (`SystemBinarySelectorNode` in `src/engine/DAE/Runtime.Instructions/SystemNodes.cs`), while both devices translate it to a cast of the text to bytes (`Convert(varbinary, ...)` and `(...)::bytea` in the two `SystemCatalog.d4` files), so read from the code the two will disagree once the rows are stored.
