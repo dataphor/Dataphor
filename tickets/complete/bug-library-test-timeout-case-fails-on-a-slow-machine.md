@@ -38,3 +38,19 @@ Stopping "ASleeps" after its timeout: Runtime error: Process did not respond to 
 
 - The new message has no automated test, as the ticket decided: the only reproduction costs at least 27 s a run.
 - A machine that needs more than 30 s for `ZSucceeds` still fails the case. The slowest measured time was about 1 s, on one core shared with six busy processes.
+
+## Review findings
+
+Reviewed the diff of `ticket(implement): bug-library-test-timeout-case-fails-on-a-slow-machine` and the code around it: `Run`, `Worker` and `StopTheDocument` in `LibraryCommands.cs`, and the changed test and its helpers.
+
+- **Correctness of the message: no defect.** `Join` returns false exactly when the document's thread is still alive, including when the time ran out before the document's process had started and there was nothing to stop. The later documents still run, and the exit code is unchanged.
+- **The test: no defect.** The repeat happens only when `ZSucceeds` is reported as timed out; any other failure of either document fails on the first run. A command that charged one document's time to the next would fail the repeat too, because `Forever` uses the whole limit. The repeat has its own library and table, so it cannot collide with what the first run left. No test was cut or added: a test of the new message would cost at least 27 s a run, for one choice between two strings.
+- **Documentation: one minor finding, fixed.** The guide said the documents after one that could not be stopped "ran beside it". That is not certain (it may have ended meanwhile, and `--isolate` gives each document an engine of its own), so it now says they "may have run beside it". No other page describes this message, and no migration note is owed because the tool is new in 4.0.
+- **Major findings, tickets filed, tripwires: none.** The one remaining limit, a machine needing more than 30 s for `ZSucceeds`, is under *Known gaps* and is far from anything measured.
+- **Source hygiene:** byte-order marks and CRLF line endings are intact in both C# files.
+
+What was run:
+
+- `dotnet build Dataphor.slnx`: 0 errors.
+- Every `Cli*` fixture of `tests/DAE.Server.Tests`, because they all drive the program the change is in: 51 of 51 passed for `CliLibraryCommandTest`, `CliCatalogCommandTest`, `CliD4CommandTest`, `CliServerCommandTest` and `CliOutputEncodingTest`, and 12 of 12 for `CliCommandLineTest`, `CliReplTest` and `CliSetAdminPasswordTest`, both with exit code 0. No coverage scripts: the engine is not touched.
+- `check_links.py` with the workflow's options, and `check_paths.py`: no errors.
