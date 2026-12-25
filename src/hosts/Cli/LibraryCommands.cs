@@ -1444,10 +1444,10 @@ namespace Alphora.Dataphor.Cli
 		/// <para>
 		/// What it does on the server is <c>Engine.TerminateProcess</c>: abort the process's executing thread - the
 		/// mechanism the repository's coverage harness settled on, the engine checking <c>IsAborted</c> at every plan node
-		/// so that a looping script ends cooperatively - and then stop the process. The harness learned that the second
-		/// half races with the worker's own disposal, and reported it as a null dereference; that race was measured there
-		/// rather than here, it was fixed in <c>ServerProcess.Dispose</c>, which now takes the process latch, and this side
-		/// of it is why the worker above swallows what its own <c>StopProcess</c> raises.
+		/// so that a looping script ends cooperatively - and then stop the process. The second half races with the worker
+		/// above, which stops the same process as soon as its script is aborted. Either may get there first:
+		/// <c>TerminateProcess</c> does nothing more for a process that has already been stopped, and
+		/// <c>ServerProcess.Dispose</c> takes the process latch, so the two never dispose it at once.
 		/// </para>
 		/// </remarks>
 		private static void StopTheDocument(IServerSession session, Worker worker, string documentName, TextWriter error)

@@ -577,7 +577,13 @@ namespace Alphora.Dataphor.DAE.Server
 		public void TerminateProcess(ServerProcess process)
 		{
 			TerminateProcessThread(process);
-			((IServerSession)process.ServerSession).StopProcess(process);
+			
+			// The client that owns the process is told its script was aborted and normally stops the process itself, on its own
+			// thread, and that can be over by now; disposing a process clears its session. It is stopped, which is what was
+			// asked for. Read once, because the owner can also get there after this line; a second disposal is harmless.
+			ServerSession session = process.ServerSession;
+			if (session != null)
+				((IServerSession)session).StopProcess(process);
 		}
 		
 		#endregion

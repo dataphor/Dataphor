@@ -6,6 +6,7 @@ docs/migration-notes/d4-language.md	64d15d36b2f4	Reading JSON through the `Syste
 docs/migration-notes/d4-language.md	c7f44eb08714	A `System.Internet` `Dynamic` (JSON) value can now be
 docs/migration-notes/d4-language.md	5034a857d4ec	Changing the expression of a constraint on a
 docs/migration-notes/d4-language.md	9ab241ff4f22	Stopping a process straight after running something on
+docs/migration-notes/d4-language.md	ff353380eac7	Stopping a running script no longer fails intermittently with
 docs/migration-notes/d4-language.md	032b355ed7f8	The D4 operators `iRedefine(row)` and `iRedefine(table)` no longer
 docs/migration-notes/d4-language/what-an-error-carries.md	00a332943f60	The detailed text of an error - what
 docs/migration-notes/d4-language/what-an-error-carries.md	6dea795b410c	A client program can read a `System.Error` value
