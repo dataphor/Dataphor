@@ -2144,6 +2144,8 @@ namespace Alphora.Dataphor.DAE.Language.D4
 				EmitKeyDefinition((KeyDefinition)statement); // ditto
 			else if (statement is OrderDefinition)
 				EmitOrderDefinition((OrderDefinition)statement); // ditto
+			else if (statement is ClassDefinition)
+				EmitClassDefinition((ClassDefinition)statement); // ditto
 			else
 				throw new LanguageException(LanguageException.Codes.UnknownStatementClass, statement.GetType().Name);
 		}

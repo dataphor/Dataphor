@@ -19,7 +19,7 @@ Measured 2026-12-24 with `dataphor d4 run --in-process`. The user `Author` had `
 
 ## Where
 
-No alter node in `DDLNodes.cs` checks the right; the create nodes and the compiler's create methods do. The callers of `CatalogDeviceSession.AlterClassDefinition` are the alter statements of scalar types, operators, aggregate operators, devices, and a device's type and operator maps. Only the operator was run. The others were read in the code; running the same two statements against a device and a scalar type would confirm them.
+No alter node in `DDLNodes.cs` checks the right; the create nodes and the compiler's create methods do. The class is changed in two places: `CatalogDeviceSession.AlterClassDefinition`, called by the alter statements of scalar types, devices, and a device's type and operator maps, and `Compiler.AlterBlockClass`, for operators and aggregate operators. Only the operator was run. The others were read in the code; running the same two statements against a device and a scalar type would confirm them.
 
 The create path also checks that the class comes from a library the operator's own library requires (`Plan.CheckClassDependency`). The alter path does not.
 

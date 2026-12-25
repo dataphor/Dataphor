@@ -2824,6 +2824,43 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			return Compiler.ResolveOperatorSpecifier(plan, operatorSpecifier);
 		}
+		
+		/// <summary>Alters an operator's tags and, where <paramref name="alterBlocks"/> is not null, what it runs.</summary>
+		protected void AlterOperator(Program program, Schema.Operator operatorValue, AlterOperatorStatementBase statement, bool shouldAffectDerivationTimeStamp, Action alterBlocks)
+		{
+			program.ServerProcess.ServerSession.Server.ATDevice.ReportOperatorChange(program.ServerProcess, operatorValue);
+			
+			if (alterBlocks == null)
+			{
+				if (shouldAffectDerivationTimeStamp)
+					program.CatalogDeviceSession.AlterMetaData(operatorValue, statement.AlterMetaData);
+			}
+			else
+			{
+				CheckNoDependents(program, operatorValue);
+				
+				program.CatalogDeviceSession.ChangeOperator
+				(
+					operatorValue,
+					() =>
+					{
+						// Before the blocks, because a tag such as DAE.IsLiteral is read when they are compiled.
+						if (shouldAffectDerivationTimeStamp)
+							AlterMetaData(operatorValue, statement.AlterMetaData);
+						alterBlocks();
+					}
+				);
+			}
+			
+			if (shouldAffectDerivationTimeStamp)
+			{
+				program.Catalog.UpdateCacheTimeStamp();
+				program.ServerProcess.ServerSession.Server.LogMessage(String.Format("Catalog CacheTimeStamp updated to {0}: alter {1}operator {2}", program.Catalog.CacheTimeStamp.ToString(), operatorValue is Schema.AggregateOperator ? "aggregate " : "", statement.OperatorSpecifier));
+				program.Catalog.UpdatePlanCacheTimeStamp();
+			}
+
+			program.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
+		}
     }
     
     public class AlterOperatorNode : AlterOperatorNodeBase
@@ -2835,6 +2872,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			get { return _alterOperatorStatement; }
 			set { _alterOperatorStatement = value; }
 		}
+
+		/// <summary>The text of the new body as it was written, or null where the statement gives none.</summary>
+		public string BlockText { get; set; }
 
 		private bool _shouldAffectDerivationTimeStamp = true;
 		public bool ShouldAffectDerivationTimeStamp
@@ -2853,44 +2893,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		public override object InternalExecute(Program program)
 		{
 			Schema.Operator operatorValue = FindOperator(program.Plan, _alterOperatorStatement.OperatorSpecifier);
-			program.ServerProcess.ServerSession.Server.ATDevice.ReportOperatorChange(program.ServerProcess, operatorValue);
-				
-			if (_alterOperatorStatement.Block.AlterClassDefinition != null)
-			{
-				CheckNoDependents(program, operatorValue);
-				
-				program.CatalogDeviceSession.AlterClassDefinition(operatorValue.Block.ClassDefinition, _alterOperatorStatement.Block.AlterClassDefinition);
-			}
-
-			if (_alterOperatorStatement.Block.Block != null)
-			{
-				CheckNoDependents(program, operatorValue);
-					
-				// Holds the recompiled block until AlterOperator moves it onto the real operator; never catalogued.
-				Schema.Operator tempOperator = new Schema.Operator(Schema.Object.UnassignedID, operatorValue.Name);
-				program.Plan.PushCreationObject(tempOperator);
-				try
-				{
-					tempOperator.Block.BlockNode = Compiler.CompileOperatorBlock(program.Plan, operatorValue, _alterOperatorStatement.Block.Block);
-					
-					program.CatalogDeviceSession.AlterOperator(operatorValue, tempOperator);
-				}
-				finally
-				{
-					program.Plan.PopCreationObject();
-				}
-			}
-
-			if (ShouldAffectDerivationTimeStamp)
-			{
-				program.CatalogDeviceSession.AlterMetaData(operatorValue, _alterOperatorStatement.AlterMetaData);
-				program.Catalog.UpdateCacheTimeStamp();
-				program.ServerProcess.ServerSession.Server.LogMessage(String.Format("Catalog CacheTimeStamp updated to {0}: alter operator {1}", program.Catalog.CacheTimeStamp.ToString(), _alterOperatorStatement.OperatorSpecifier));
-				program.Catalog.UpdatePlanCacheTimeStamp();
-			}
-
-			program.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
-			
+			bool altersBlock = (_alterOperatorStatement.Block.AlterClassDefinition != null) || (_alterOperatorStatement.Block.Block != null);
+			AlterOperator
+			(
+				program, 
+				operatorValue, 
+				_alterOperatorStatement, 
+				ShouldAffectDerivationTimeStamp, 
+				altersBlock ? () => Compiler.AlterOperator(program.Plan, operatorValue, _alterOperatorStatement, BlockText) : null
+			);
 			return null;
 		}
     }
@@ -2904,6 +2915,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			get { return _alterAggregateOperatorStatement; }
 			set { _alterAggregateOperatorStatement = value; }
 		}
+
+		/// <summary>The text of each new block as it was written, or null where the statement gives none.</summary>
+		public string InitializationText { get; set; }
+		public string AggregationText { get; set; }
+		public string FinalizationText { get; set; }
 
 		private bool _shouldAffectDerivationTimeStamp = true;
 		public bool ShouldAffectDerivationTimeStamp
@@ -2925,82 +2941,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			if (!(operatorValue is Schema.AggregateOperator))
 				throw new RuntimeException(RuntimeException.Codes.ObjectNotAggregateOperator, _alterAggregateOperatorStatement.OperatorSpecifier.OperatorName);
 				
-			program.ServerProcess.ServerSession.Server.ATDevice.ReportOperatorChange(program.ServerProcess, operatorValue);
-
 			Schema.AggregateOperator aggregateOperator = (Schema.AggregateOperator)operatorValue;
-
-			if 
-			(
+			bool altersBlocks =
 				(_alterAggregateOperatorStatement.Initialization.Block != null) || 
 				(_alterAggregateOperatorStatement.Aggregation.Block != null) || 
 				(_alterAggregateOperatorStatement.Finalization.Block != null) || 
 				(_alterAggregateOperatorStatement.Initialization.AlterClassDefinition != null) || 
 				(_alterAggregateOperatorStatement.Aggregation.AlterClassDefinition != null) || 
-				(_alterAggregateOperatorStatement.Finalization.AlterClassDefinition != null)
-			)
-			{
-				CheckNoDependents(program, aggregateOperator);
-				
-				program.Plan.PushCreationObject(aggregateOperator);
-				try
-				{
-					program.Plan.Symbols.PushWindow(0);
-					try
-					{
-						program.Plan.Symbols.Push(new Symbol(Keywords.Result, aggregateOperator.ReturnDataType));
-						
-						if (_alterAggregateOperatorStatement.Initialization.AlterClassDefinition != null)
-							program.CatalogDeviceSession.AlterClassDefinition(aggregateOperator.Initialization.ClassDefinition, _alterAggregateOperatorStatement.Initialization.AlterClassDefinition);
-							
-						if (_alterAggregateOperatorStatement.Initialization.Block != null)
-							program.CatalogDeviceSession.AlterOperatorBlockNode(aggregateOperator.Initialization, Compiler.CompileStatement(program.Plan, _alterAggregateOperatorStatement.Initialization.Block));
-						
-						program.Plan.Symbols.PushFrame();
-						try
-						{
-							foreach (Schema.Operand operand in aggregateOperator.Operands)
-								program.Plan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
-								
-							if (_alterAggregateOperatorStatement.Aggregation.AlterClassDefinition != null)
-								program.CatalogDeviceSession.AlterClassDefinition(aggregateOperator.Aggregation.ClassDefinition, _alterAggregateOperatorStatement.Aggregation.AlterClassDefinition);
-								
-							if (_alterAggregateOperatorStatement.Aggregation.Block != null)
-								program.CatalogDeviceSession.AlterOperatorBlockNode(aggregateOperator.Aggregation, Compiler.CompileStatement(program.Plan, _alterAggregateOperatorStatement.Aggregation.Block));
-						}
-						finally
-						{
-							program.Plan.Symbols.PopFrame();
-						}
-						
-						if (_alterAggregateOperatorStatement.Finalization.AlterClassDefinition != null)
-							program.CatalogDeviceSession.AlterClassDefinition(aggregateOperator.Finalization.ClassDefinition, _alterAggregateOperatorStatement.Finalization.AlterClassDefinition);
-							
-						if (_alterAggregateOperatorStatement.Finalization.Block != null)
-							program.CatalogDeviceSession.AlterOperatorBlockNode(aggregateOperator.Finalization, Compiler.CompileStatement(program.Plan, _alterAggregateOperatorStatement.Finalization.Block));
-					}
-					finally
-					{
-						program.Plan.Symbols.PopWindow();
-					}
-				}
-				finally
-				{
-					program.Plan.PopCreationObject();
-				}
-
-				aggregateOperator.DetermineRemotable(program.CatalogDeviceSession);
-			}
-
-			if (ShouldAffectDerivationTimeStamp)
-			{
-				program.CatalogDeviceSession.AlterMetaData(aggregateOperator, _alterAggregateOperatorStatement.AlterMetaData);
-				program.Catalog.UpdateCacheTimeStamp();
-				program.ServerProcess.ServerSession.Server.LogMessage(String.Format("Catalog CacheTimeStamp updated to {0}: alter aggregate operator {1}", program.Catalog.CacheTimeStamp.ToString(), _alterAggregateOperatorStatement.OperatorSpecifier));
-				program.Catalog.UpdatePlanCacheTimeStamp();
-			}
-
-			program.CatalogDeviceSession.UpdateCatalogObject(aggregateOperator);
-
+				(_alterAggregateOperatorStatement.Finalization.AlterClassDefinition != null);
+			AlterOperator
+			(
+				program, 
+				aggregateOperator, 
+				_alterAggregateOperatorStatement, 
+				ShouldAffectDerivationTimeStamp, 
+				altersBlocks 
+					? () => Compiler.AlterAggregateOperator(program.Plan, aggregateOperator, _alterAggregateOperatorStatement, InitializationText, AggregationText, FinalizationText) 
+					: null
+			);
 			return null;
 		}
     }

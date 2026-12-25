@@ -6729,6 +6729,22 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>Gives an operator the text it is created from, in the pieces it keeps that text in: the declaration and the body, without the metadata.</summary>
+		private static void KeepSourceText(Schema.Operator operatorValue, CreateOperatorStatement statement, string script)
+		{
+			operatorValue.DeclarationText = SourceUtility.CopySection(script, new LineInfo(statement.Line, statement.LinePos, statement.Block.Line, statement.Block.LinePos));
+			operatorValue.BodyText = SourceUtility.CopySection(script, statement.Block.LineInfo);
+		}
+		
+		/// <summary>The same for an aggregate operator, which keeps a piece for each block. A piece runs from the keyword that names its block to the next one.</summary>
+		private static void KeepSourceText(Schema.AggregateOperator operatorValue, CreateAggregateOperatorStatement statement, string script)
+		{
+			operatorValue.DeclarationText = SourceUtility.CopySection(script, new LineInfo(statement.Line, statement.LinePos, statement.Initialization.Line, statement.Initialization.LinePos));
+			operatorValue.InitializationText = SourceUtility.CopySection(script, new LineInfo(statement.Initialization.Line, statement.Initialization.LinePos, statement.Aggregation.Line, statement.Aggregation.LinePos));
+			operatorValue.AggregationText = SourceUtility.CopySection(script, new LineInfo(statement.Aggregation.Line, statement.Aggregation.LinePos, statement.Finalization.Line, statement.Finalization.LinePos));
+			operatorValue.FinalizationText = SourceUtility.CopySection(script, statement.Finalization.LineInfo);
+		}
+		
 		public static void ProcessSourceContext(Plan plan, CreateOperatorStatement statement, CreateOperatorNode LNode)
 		{
 			// SourceContext is the script that is currently being compiled
@@ -6742,16 +6758,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 				LineInfo lineInfo = new LineInfo();
 				lineInfo.Line = statement.Line;
 				lineInfo.LinePos = statement.LinePos;
-				lineInfo.EndLine = statement.Block.Line;
-				lineInfo.EndLinePos = statement.Block.LinePos;
 
-				// Copy the text of the operator from the source context
-				// Note that the text does not include the metadata for the operator, just the operator header and body.
 				if (statement.Block.ClassDefinition == null)
-				{
-					LNode.CreateOperator.DeclarationText = SourceUtility.CopySection(plan.SourceContext.Script, lineInfo);
-					LNode.CreateOperator.BodyText = SourceUtility.CopySection(plan.SourceContext.Script, statement.Block.LineInfo);
-				}
+					KeepSourceText(LNode.CreateOperator, statement, plan.SourceContext.Script);
 				
 				// Set the compiling offset to the starting location of the operator in the script
 				plan.CompilingOffset.Line = lineInfo.Line - 1;
@@ -6959,6 +6968,66 @@ namespace Alphora.Dataphor.DAE.Compiling
 			operatorValue.AddDependencies(saveDependencies);
 		}
 		
+		/// <summary>Compiles an operator's body from the text the operator keeps, and assigns the body and what the compiler worked out from it.</summary>
+		/// <remarks>
+		/// Compiled in a plan that has the operator as its creation object. The caller clears the operator's dependencies first, which
+		/// the compile attaches again, and puts the operator back if this throws.
+		/// </remarks>
+		private static void CompileOperatorBody(Plan plan, Schema.Operator operatorValue)
+		{
+			// The operator's text is parsed whole rather than as a body on its own, so that line 1 is the create operator
+			// line, as it was when the operator was first compiled: the locator the operator keeps starts there, and a
+			// position counted from the body's begin is short by the lines of the declaration above it.
+			Statement block;
+
+			// Report dependencies for the signature and return types
+			if (operatorValue.SourceText != null)
+			{
+				CreateOperatorStatement statement = (CreateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
+				block = statement.Block.Block;
+
+				foreach (FormalParameter formalParameter in statement.FormalParameters)
+					CompileTypeSpecifier(plan, formalParameter.TypeSpecifier, true);
+
+				if (statement.ReturnType != null)
+					CompileTypeSpecifier(plan, statement.ReturnType, true);
+			}
+			else
+			{
+				Schema.Catalog dependencies = new Schema.Catalog();
+				foreach (Schema.Operand operand in operatorValue.Operands)
+					operand.DataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
+				if (operatorValue.ReturnDataType != null)
+					operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
+				foreach (Schema.Object objectValue in dependencies)
+					plan.AttachDependency(objectValue);
+
+				block = operatorValue.Block.BlockNode.EmitStatement(EmitMode.ForCopy);
+			}
+
+			PlanNode blockNode = BindOperatorBlock(plan, operatorValue, CompileOperatorBlock(plan, operatorValue, block));
+			plan.CheckCompiled();
+			operatorValue.Block.BlockNode = blockNode;
+			operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
+			ApplyCharacteristicTags(operatorValue);
+		}
+		
+		/// <summary>Sets the characteristics a DAE tag gives an operator, over what compiling its body worked out.</summary>
+		private static void ApplyCharacteristicTags(Schema.Operator operatorValue)
+		{
+			operatorValue.IsRemotable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRemotable", operatorValue.IsRemotable.ToString()));
+			operatorValue.IsLiteral = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsLiteral", operatorValue.IsLiteral.ToString()));
+			operatorValue.IsFunctional = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsFunctional", operatorValue.IsFunctional.ToString()));
+			operatorValue.IsDeterministic = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsDeterministic", operatorValue.IsDeterministic.ToString()));
+			operatorValue.IsRepeatable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRepeatable", operatorValue.IsRepeatable.ToString()));
+			operatorValue.IsNilable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsNilable", operatorValue.IsNilable.ToString()));
+				
+			if (!operatorValue.IsRepeatable && operatorValue.IsDeterministic)
+				operatorValue.IsDeterministic = false;
+			if (!operatorValue.IsDeterministic && operatorValue.IsLiteral)
+				operatorValue.IsLiteral = false;
+		}
+		
 		public static void RecompileOperator(Plan plan, Schema.Operator operatorValue)
 		{
 			//APlan.AcquireCatalogLock(AOperator, LockMode.Exclusive);
@@ -6999,53 +7068,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 											localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 											try
 											{
-												// The operator's text is parsed whole rather than as a body on its own, so that line 1 is the create operator
-												// line, as it was when the operator was first compiled: the locator the operator keeps starts there, and a
-												// position counted from the body's begin is short by the lines of the declaration above it.
-												Statement block;
-
-												// Report dependencies for the signature and return types
-												if (operatorValue.SourceText != null)
-												{
-													CreateOperatorStatement statement = (CreateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
-													block = statement.Block.Block;
-
-													foreach (FormalParameter formalParameter in statement.FormalParameters)
-														CompileTypeSpecifier(localPlan, formalParameter.TypeSpecifier, true);
-
-													if (statement.ReturnType != null)
-														CompileTypeSpecifier(localPlan, statement.ReturnType, true);
-												}
-												else
-												{
-													Schema.Catalog dependencies = new Schema.Catalog();
-													foreach (Schema.Operand operand in operatorValue.Operands)
-														operand.DataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
-													if (operatorValue.ReturnDataType != null)
-														operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
-													foreach (Schema.Object objectValue in dependencies)
-														localPlan.AttachDependency(objectValue);
-
-													block = operatorValue.Block.BlockNode.EmitStatement(EmitMode.ForCopy);
-												}
-
-												PlanNode blockNode = BindOperatorBlock(localPlan, operatorValue, CompileOperatorBlock(localPlan, operatorValue, block));
-												localPlan.CheckCompiled();
-												operatorValue.Block.BlockNode = blockNode;
-												operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
-
-												operatorValue.IsRemotable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRemotable", operatorValue.IsRemotable.ToString()));
-												operatorValue.IsLiteral = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsLiteral", operatorValue.IsLiteral.ToString()));
-												operatorValue.IsFunctional = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsFunctional", operatorValue.IsFunctional.ToString()));
-												operatorValue.IsDeterministic = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsDeterministic", operatorValue.IsDeterministic.ToString()));
-												operatorValue.IsRepeatable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRepeatable", operatorValue.IsRepeatable.ToString()));
-												operatorValue.IsNilable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsNilable", operatorValue.IsNilable.ToString()));
-													
-												if (!operatorValue.IsRepeatable && operatorValue.IsDeterministic)
-													operatorValue.IsDeterministic = false;
-												if (!operatorValue.IsDeterministic && operatorValue.IsLiteral)
-													operatorValue.IsLiteral = false;
-
+												CompileOperatorBody(localPlan, operatorValue);
 												plan.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
 											}
 											finally
@@ -7110,19 +7133,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 				LineInfo lineInfo = new LineInfo();
 				lineInfo.Line = statement.Line;
 				lineInfo.LinePos = statement.LinePos;
-				lineInfo.EndLine = statement.Initialization.Line;
-				lineInfo.EndLinePos = statement.Initialization.LinePos;
 
-				// Copy the text of the operator from the source context
-				// Note that the text does not include the metadata for the operator, just the operator header and body.
 				if ((statement.Initialization.ClassDefinition == null) || (statement.Aggregation.ClassDefinition == null) || (statement.Finalization.ClassDefinition == null))
-				{
-					Schema.AggregateOperator aggregateOperator = (Schema.AggregateOperator)LNode.CreateOperator;
-					aggregateOperator.DeclarationText = SourceUtility.CopySection(plan.SourceContext.Script, lineInfo);
-					aggregateOperator.InitializationText = SourceUtility.CopySection(plan.SourceContext.Script, new LineInfo(statement.Initialization.Line, statement.Initialization.LinePos, statement.Aggregation.Line, statement.Aggregation.LinePos));
-					aggregateOperator.AggregationText = SourceUtility.CopySection(plan.SourceContext.Script, new LineInfo(statement.Aggregation.Line, statement.Aggregation.LinePos, statement.Finalization.Line, statement.Finalization.LinePos));
-					aggregateOperator.FinalizationText = SourceUtility.CopySection(plan.SourceContext.Script, statement.Finalization.LineInfo);
-				}
+					KeepSourceText((Schema.AggregateOperator)LNode.CreateOperator, statement, plan.SourceContext.Script);
 				
 				// Set the compiling offset to the starting location of the operator in the script
 				plan.CompilingOffset.Line = lineInfo.Line - 1;
@@ -7397,6 +7410,93 @@ namespace Alphora.Dataphor.DAE.Compiling
 			}
 		}
 		
+		/// <summary>CompileOperatorBody for an aggregate operator: compiles each block that is not a host class.</summary>
+		/// <remarks>
+		/// ShouldRecompile must be false as well, because BindAggregateOperatorBlock builds a call to this operator, and building a call
+		/// to an operator that still has it set recompiles that operator.
+		/// </remarks>
+		private static void CompileAggregateOperatorBlocks(Plan plan, Schema.AggregateOperator operatorValue)
+		{
+			// The text is parsed whole, as in CompileOperatorBody and for the same reason: each block then has the position it had
+			// when the operator was first compiled. A block's own text is not a statement either, as it begins with the keyword
+			// that names the block.
+			CreateAggregateOperatorStatement statement;
+
+			// Report dependencies for the signature and return types
+			if (operatorValue.SourceText != null)
+			{
+				statement = (CreateAggregateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
+
+				foreach (FormalParameter formalParameter in statement.FormalParameters)
+					CompileTypeSpecifier(plan, formalParameter.TypeSpecifier, true);
+
+				if (statement.ReturnType != null)
+					CompileTypeSpecifier(plan, statement.ReturnType, true);
+			}
+			else
+			{
+				Schema.Catalog dependencies = new Schema.Catalog();
+				foreach (Schema.Operand operand in operatorValue.Operands)
+					operand.DataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
+				if (operatorValue.ReturnDataType != null)
+					operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
+				foreach (Schema.Object objectValue in dependencies)
+					plan.AttachDependency(objectValue);
+
+				statement = (CreateAggregateOperatorStatement)operatorValue.EmitStatement(EmitMode.ForCopy);
+			}
+
+			int initializationDisplacement = 0;
+
+			plan.Symbols.PushWindow(0);
+			try
+			{
+				plan.Symbols.Push(new Symbol(Keywords.Result, operatorValue.ReturnDataType));
+					
+				if (operatorValue.Initialization.ClassDefinition == null)
+				{
+					int symbolCount = plan.Symbols.Count;
+					operatorValue.Initialization.BlockNode = CompileStatement(plan, statement.Initialization.Block);
+					initializationDisplacement = plan.Symbols.Count - symbolCount;
+				}
+
+				if (operatorValue.Aggregation.ClassDefinition == null)
+				{
+					plan.Symbols.PushFrame();
+					try
+					{
+						foreach (Schema.Operand operand in operatorValue.Operands)
+							plan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
+
+						operatorValue.Aggregation.BlockNode = CompileStatement(plan, statement.Aggregation.Block);
+					}
+					finally
+					{
+						plan.Symbols.PopFrame();
+					}
+				}
+
+				if (operatorValue.Finalization.ClassDefinition == null)
+					operatorValue.Finalization.BlockNode = CompileStatement(plan, statement.Finalization.Block);
+			}
+			finally
+			{
+				plan.Symbols.PopWindow();
+			}
+
+			// In the same plan as the blocks: an error in the binding then stops the compile below, and the types and sorts the
+			// binding uses become dependencies of this operator rather than of whatever is calling it.
+			BindAggregateOperatorBlock(plan, operatorValue);
+
+			plan.CheckCompiled();
+
+			if (operatorValue.Initialization.ClassDefinition == null)
+				operatorValue.Initialization.StackDisplacement = initializationDisplacement;
+				
+			operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
+			ApplyCharacteristicTags(operatorValue);
+		}
+		
 		public static void RecompileAggregateOperator(Plan plan, Schema.AggregateOperator operatorValue)
 		{
 			//APlan.AcquireCatalogLock(AOperator, LockMode.Exclusive);
@@ -7432,129 +7532,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 									localPlan.PushSecurityContext(new SecurityContext(operatorValue.Owner));
 									try
 									{
-										// The text is parsed whole, as RecompileOperator does and for the same reason: each block then has the position it
-										// had when the operator was first compiled. A block's own text is not a statement either, as it begins with the
-										// keyword that names the block.
-										CreateAggregateOperatorStatement statement;
-
-										// Report dependencies for the signature and return types
-										if (operatorValue.SourceText != null)
-										{
-											statement = (CreateAggregateOperatorStatement)new Parser().ParseStatement(operatorValue.SourceText, null);
-
-											foreach (FormalParameter formalParameter in statement.FormalParameters)
-												CompileTypeSpecifier(localPlan, formalParameter.TypeSpecifier, true);
-
-											if (statement.ReturnType != null)
-												CompileTypeSpecifier(localPlan, statement.ReturnType, true);
-										}
-										else
-										{
-											Schema.Catalog dependencies = new Schema.Catalog();
-											foreach (Schema.Operand operand in operatorValue.Operands)
-												operand.DataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
-											if (operatorValue.ReturnDataType != null)
-												operatorValue.ReturnDataType.IncludeDependencies(plan.CatalogDeviceSession, plan.Catalog, dependencies, EmitMode.ForCopy);
-											foreach (Schema.Object objectValue in dependencies)
-												localPlan.AttachDependency(objectValue);
-
-											statement = (CreateAggregateOperatorStatement)operatorValue.EmitStatement(EmitMode.ForCopy);
-										}
-
-										int initializationDisplacement = 0;
-
-										localPlan.Symbols.PushWindow(0);
-										try
-										{
-											localPlan.Symbols.Push(new Symbol(Keywords.Result, operatorValue.ReturnDataType));
-												
-											if (operatorValue.Initialization.ClassDefinition == null)
-											{
-												int symbolCount = localPlan.Symbols.Count;
-												operatorValue.Initialization.BlockNode = CompileStatement(localPlan, statement.Initialization.Block);
-												initializationDisplacement = localPlan.Symbols.Count - symbolCount;
-											}
-				
-											if (operatorValue.Aggregation.ClassDefinition == null)
-											{
-												localPlan.Symbols.PushFrame();
-												try
-												{
-													foreach (Schema.Operand operand in operatorValue.Operands)
-														localPlan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
-
-													operatorValue.Aggregation.BlockNode = CompileStatement(localPlan, statement.Aggregation.Block);
-												}
-												finally
-												{
-													localPlan.Symbols.PopFrame();
-												}
-											}
-
-											if (operatorValue.Finalization.ClassDefinition == null)
-												operatorValue.Finalization.BlockNode = CompileStatement(localPlan, statement.Finalization.Block);
-										}
-										finally
-										{
-											localPlan.Symbols.PopWindow();
-										}
-
-										// In the local plan, as the blocks were: an error in the binding then stops the recompile below, and the types and
-										// sorts the binding uses become dependencies of this operator rather than of whatever is calling it.
-										BindAggregateOperatorBlock(localPlan, operatorValue);
-
-										/*
-										localPlan.Symbols.PushWindow(0);
-										try
-										{
-											localPlan.Symbols.Push(new Symbol(Keywords.Result, operatorValue.ReturnDataType));
-
-											if (operatorValue.Initialization.ClassDefinition == null)
-												initializationNode = OptimizeNode(localPlan, initializationNode, false);
-												
-											if (operatorValue.Aggregation.ClassDefinition == null)
-											{
-												localPlan.Symbols.PushFrame();
-												try
-												{
-													foreach (Schema.Operand operand in operatorValue.Operands)
-														localPlan.Symbols.Push(new Symbol(operand.Name, operand.DataType, operand.Modifier == Modifier.Const));
-
-													aggregationNode = OptimizeNode(localPlan, aggregationNode, false);
-												}
-												finally
-												{
-													localPlan.Symbols.PopFrame();
-												}
-											}
-
-											if (operatorValue.Finalization.ClassDefinition == null)
-												finalizationNode = OptimizeNode(localPlan, finalizationNode, false);
-										}
-										finally
-										{
-											localPlan.Symbols.PopWindow();
-										}
-										*/
-
-										localPlan.CheckCompiled();
-
-										if (operatorValue.Initialization.ClassDefinition == null)
-											operatorValue.Initialization.StackDisplacement = initializationDisplacement;
-											
-										operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
-										operatorValue.IsRemotable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRemotable", operatorValue.IsRemotable.ToString()));
-										operatorValue.IsLiteral = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsLiteral", operatorValue.IsLiteral.ToString()));
-										operatorValue.IsFunctional = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsFunctional", operatorValue.IsFunctional.ToString()));
-										operatorValue.IsDeterministic = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsDeterministic", operatorValue.IsDeterministic.ToString()));
-										operatorValue.IsRepeatable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRepeatable", operatorValue.IsRepeatable.ToString()));
-										operatorValue.IsNilable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsNilable", operatorValue.IsNilable.ToString()));
-											
-										if (!operatorValue.IsRepeatable && operatorValue.IsDeterministic)
-											operatorValue.IsDeterministic = false;
-										if (!operatorValue.IsDeterministic && operatorValue.IsLiteral)
-											operatorValue.IsLiteral = false;
-
+										CompileAggregateOperatorBlocks(localPlan, operatorValue);
 										plan.CatalogDeviceSession.UpdateCatalogObject(operatorValue);
 									}
 									finally
@@ -10449,6 +10427,177 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return node;
 		}
 		
+		/// <summary>The text of the block an alter statement gives an operator, from its begin to its end, or null where it gives none.</summary>
+		/// <remarks>Taken when the statement is compiled, because the script it is in is not available when it is executed.</remarks>
+		private static string CopyAlteredBlock(Plan plan, AlterOperatorBlock alterBlock)
+		{
+			if (alterBlock.Block == null)
+				return null;
+
+			if ((plan.SourceContext != null) && (alterBlock.Line >= 1))
+				return SourceUtility.CopySection(plan.SourceContext.Script, alterBlock.LineInfo);
+
+			DelimitedBlock delimitedBlock = new DelimitedBlock();
+			delimitedBlock.Statements.Add(alterBlock.Block);
+			return new D4TextEmitter(EmitMode.ForCopy).Emit(delimitedBlock);
+		}
+		
+		/// <summary>Gives an operator that keeps no text the one its definition is written out as, so that an altered block has a text to go into.</summary>
+		private static void EnsureSourceText(Schema.Operator operatorValue)
+		{
+			if (operatorValue.SourceText != null)
+				return;
+
+			CreateOperatorStatementBase statement = (CreateOperatorStatementBase)operatorValue.EmitStatement(EmitMode.ForCopy);
+			statement.MetaData = null;
+
+			// A parameter is also const because the old body does not assign to it, and the new one may. Nothing says which of the two
+			// it was, and passing by value is right for both.
+			foreach (FormalParameter formalParameter in statement.FormalParameters)
+				if (formalParameter.Modifier == Modifier.Const)
+					formalParameter.Modifier = Modifier.In;
+
+			string script = new D4TextEmitter(EmitMode.ForCopy).Emit(statement);
+			Statement parsedStatement = new Parser().ParseStatement(script, null);
+			if (operatorValue is Schema.AggregateOperator)
+				KeepSourceText((Schema.AggregateOperator)operatorValue, (CreateAggregateOperatorStatement)parsedStatement, script);
+			else
+				KeepSourceText(operatorValue, (CreateOperatorStatement)parsedStatement, script);
+		}
+		
+		/// <summary>Alters the host class of a block. The block is given a new class definition, so that the one it had can be put back.</summary>
+		private static void AlterBlockClass(Schema.OperatorBlock block, AlterClassDefinition alterClassDefinition)
+		{
+			ClassDefinition classDefinition = (ClassDefinition)block.ClassDefinition.Clone();
+			AlterNode.AlterClassDefinition(classDefinition, alterClassDefinition);
+			block.ClassDefinition = classDefinition;
+		}
+		
+		/// <summary>Replaces the body of an operator, or alters its host class, as an alter statement says.</summary>
+		/// <param name="blockText">The text of the new body, or null where the statement alters the host class.</param>
+		/// <remarks>Call it through CatalogDeviceSession.ChangeOperator, which puts the operator back where the new body does not compile.</remarks>
+		public static void AlterOperator(Plan plan, Schema.Operator operatorValue, AlterOperatorStatement statement, string blockText)
+		{
+			if (blockText == null)
+			{
+				AlterBlockClass(operatorValue.Block, statement.Block.AlterClassDefinition);
+				return;
+			}
+
+			EnsureSourceText(operatorValue);
+			operatorValue.BodyText = blockText;
+			operatorValue.Block.ClassDefinition = null;
+			CompileAlteredOperator(plan, operatorValue);
+		}
+		
+		/// <summary>AlterOperator for an aggregate operator: replaces the blocks the statement gives, or alters their host classes, and leaves the others.</summary>
+		public static void AlterAggregateOperator(Plan plan, Schema.AggregateOperator operatorValue, AlterAggregateOperatorStatement statement, string initializationText, string aggregationText, string finalizationText)
+		{
+			EnsureSourceText(operatorValue);
+			operatorValue.InitializationText = AlterAggregateBlock(operatorValue.Initialization, statement.Initialization, initializationText, Keywords.Initialization) ?? operatorValue.InitializationText;
+			operatorValue.AggregationText = AlterAggregateBlock(operatorValue.Aggregation, statement.Aggregation, aggregationText, Keywords.Aggregation) ?? operatorValue.AggregationText;
+			operatorValue.FinalizationText = (AlterAggregateBlock(operatorValue.Finalization, statement.Finalization, finalizationText, Keywords.Finalization) ?? operatorValue.FinalizationText).TrimEnd();
+
+			// The two tags of an aggregate operator that count only when it is created, and so would not until the next restart
+			operatorValue.IsOrderDependent = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsOrderDependent", "false"));
+			if (operatorValue.Initialization.ClassDefinition != null)
+				operatorValue.Initialization.StackDisplacement = Convert.ToInt32(MetaData.GetTag(operatorValue.MetaData, "DAE.Initialization.StackDisplacement", "0"));
+
+			if ((operatorValue.Initialization.ClassDefinition != null) && (operatorValue.Aggregation.ClassDefinition != null) && (operatorValue.Finalization.ClassDefinition != null))
+			{
+				// Nothing to compile, and an operator that is all host classes keeps no text
+				operatorValue.DeclarationText = null;
+				operatorValue.InitializationText = null;
+				operatorValue.AggregationText = null;
+				operatorValue.FinalizationText = null;
+				return;
+			}
+
+			CompileAlteredOperator(plan, operatorValue);
+		}
+		
+		/// <summary>Makes the change to one block of an aggregate operator, and returns the text for its piece, or null where the statement leaves the block alone.</summary>
+		private static string AlterAggregateBlock(Schema.OperatorBlock block, AlterOperatorBlock alterBlock, string blockText, string keyword)
+		{
+			if (alterBlock.AlterClassDefinition != null)
+			{
+				AlterBlockClass(block, alterBlock.AlterClassDefinition);
+				return keyword + new D4TextEmitter(EmitMode.ForCopy).Emit(block.ClassDefinition) + "\r\n";
+			}
+
+			if (blockText != null)
+			{
+				block.ClassDefinition = null;
+				return keyword + "\r\n" + blockText + "\r\n";
+			}
+
+			return null;
+		}
+		
+		/// <summary>Compiles an operator from the text an alter has just given it, as the user running the alter.</summary>
+		/// <remarks>
+		/// From the operator's own text, as a recompile and a restart do, so that the body that runs is the one a restart will produce
+		/// and a position in it is a position in that text. Unlike a recompile it checks rights.
+		/// </remarks>
+		private static void CompileAlteredOperator(Plan plan, Schema.Operator operatorValue)
+		{
+			// Compiling a body can make a parameter const and take a characteristic away, and never the reverse, so what the old body
+			// did is taken off first.
+			CreateOperatorStatementBase statement = (CreateOperatorStatementBase)new Parser().ParseStatement(operatorValue.SourceText, null);
+			for (int index = 0; index < operatorValue.Operands.Count; index++)
+				operatorValue.Operands[index].Modifier = statement.FormalParameters[index].Modifier;
+			operatorValue.OperandsChanged();
+			operatorValue.ResetCharacteristics();
+
+			// The text is now part create statement and part alter statement, so it is in no document and only the operator can name it.
+			operatorValue.Locator = new DebugLocator(DebugLocator.OperatorLocator(operatorValue.DisplayName), 0, 0);
+
+			operatorValue.ShouldRecompile = false;
+			operatorValue.Dependencies.Clear();
+
+			bool isATObject = operatorValue.IsATObject;
+			if (!isATObject)
+				plan.PushGlobalContext();
+			try
+			{
+				// A plan of its own, because an error in the messages of the plan being executed would be raised again by its next execution.
+				using (Plan localPlan = new Plan(plan.ServerProcess))
+				{
+					localPlan.PushSecurityContext(new SecurityContext(plan.User));
+					localPlan.PushSourceContext(new SourceContext(operatorValue.SourceText, operatorValue.Locator));
+					localPlan.PushCreationObject(operatorValue);
+					try
+					{
+						Schema.AggregateOperator aggregateOperator = operatorValue as Schema.AggregateOperator;
+						if (aggregateOperator == null)
+							CompileOperatorBody(localPlan, operatorValue);
+						else
+						{
+							CreateAggregateOperatorStatement aggregateStatement = (CreateAggregateOperatorStatement)statement;
+							aggregateOperator.Initialization.SetLineInfo(localPlan, aggregateStatement.Initialization.LineInfo);
+							aggregateOperator.Aggregation.SetLineInfo(localPlan, aggregateStatement.Aggregation.LineInfo);
+							aggregateOperator.Finalization.SetLineInfo(localPlan, aggregateStatement.Finalization.LineInfo);
+							CompileAggregateOperatorBlocks(localPlan, aggregateOperator);
+						}
+					}
+					catch
+					{
+						// A compile that gives up raises a general error and leaves the one that says what is wrong in the messages.
+						localPlan.CheckCompiled();
+						throw;
+					}
+				}
+			}
+			finally
+			{
+				if (!isATObject)
+					plan.PopGlobalContext();
+			}
+
+			// If this is an A/T operator and we are not in an A/T, then it must be recompiled when it is first used within an A/T
+			operatorValue.ShouldRecompile = isATObject && (plan.ApplicationTransactionID == Guid.Empty);
+		}
+		
 		public static PlanNode CompileAlterOperatorStatement(Plan plan, Statement statement)
 		{
 			if (plan.IsOperatorCreationContext)
@@ -10458,6 +10607,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			AlterOperatorNode node = new AlterOperatorNode();
 			node.ShouldAffectDerivationTimeStamp = plan.ShouldAffectTimeStamp;
 			node.AlterOperatorStatement = localStatement;
+			node.BlockText = CopyAlteredBlock(plan, localStatement.Block);
 			Schema.Operator operatorValue = ResolveOperatorSpecifier(plan, localStatement.OperatorSpecifier);
 			plan.CheckRight(operatorValue.GetRight(Schema.RightNames.Alter));
 			//AcquireDependentLocks(APlan, LOperator, LockMode.Exclusive);
@@ -10473,6 +10623,9 @@ namespace Alphora.Dataphor.DAE.Compiling
 			AlterAggregateOperatorNode node = new AlterAggregateOperatorNode();
 			node.ShouldAffectDerivationTimeStamp = plan.ShouldAffectTimeStamp;
 			node.AlterAggregateOperatorStatement = localStatement;
+			node.InitializationText = CopyAlteredBlock(plan, localStatement.Initialization);
+			node.AggregationText = CopyAlteredBlock(plan, localStatement.Aggregation);
+			node.FinalizationText = CopyAlteredBlock(plan, localStatement.Finalization);
 			Schema.Operator operatorValue = ResolveOperatorSpecifier(plan, localStatement.OperatorSpecifier);
 			plan.CheckRight(operatorValue.GetRight(Schema.RightNames.Alter));
 			//AcquireDependentLocks(APlan, LOperator, LockMode.Exclusive);
@@ -12749,7 +12902,10 @@ namespace Alphora.Dataphor.DAE.Compiling
 			for (int index = 0; index < columnNames.Length; index++)
 				columnIndexes[index] = targetType.Columns.IndexOf(columnNames[index]);
 			
-			plan.CheckRight(operatorValue.GetRight(Schema.RightNames.Execute));
+			// Compiling an aggregate operator builds a call to it (BindAggregateOperatorBlock), which is not a use of it: a user altering
+			// one need not be able to execute it.
+			if (plan.CurrentCreationObject() != operatorValue)
+				plan.CheckRight(operatorValue.GetRight(Schema.RightNames.Execute));
 			
 			if (operatorValue.ShouldRecompile)
 				RecompileAggregateOperator(plan, operatorValue);

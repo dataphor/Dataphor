@@ -2440,6 +2440,28 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 				}
 			}
 
+			// Update the DAEOperators row. The locator is the one column an alter changes: it cannot change the name, and the
+			// signature text does not show the const an altered body may add to a parameter or take from it.
+			Schema.Operator operatorValue = objectValue as Schema.Operator;
+			if ((operatorValue != null) && (operatorValue.Locator != null))
+			{
+				SQLStoreCursor operators = OpenMatchedCursor("PK_DAEOperators", true, operatorValue.ID);
+				try
+				{
+					if (operators.Next())
+					{
+						operators[3] = operatorValue.Locator.Locator;
+						operators[4] = operatorValue.Locator.Line;
+						operators[5] = operatorValue.Locator.LinePos;
+						operators.Update();
+					}
+				}
+				finally
+				{
+					CloseCursor(operators);
+				}
+			}
+
 			// Delete the DAEObjectDependencies rows
 			DeleteObjectDependencies(objectValue);
 		

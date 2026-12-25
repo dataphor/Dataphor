@@ -112,6 +112,25 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _blockNode = value; }
         }
         
+		/// <summary>A block holding what this one does, for RestoreFrom. The class definition is the same object and not a clone of it.</summary>
+		internal OperatorBlock Copy()
+		{
+			return (OperatorBlock)MemberwiseClone();
+		}
+		
+		/// <summary>Puts back what the block held when the given copy was made of it.</summary>
+		/// <remarks>
+		/// The class definition by reference: an undo recorded before the copy was made may hold that object and be about to put its
+		/// contents back (CatalogDeviceSession.AlterClassDefinition), which would do nothing for a clone.
+		/// </remarks>
+		internal void RestoreFrom(OperatorBlock copy)
+		{
+			_lineInfo = copy._lineInfo;
+			_stackDisplacement = copy._stackDisplacement;
+			_classDefinition = copy._classDefinition;
+			_blockNode = copy._blockNode;
+		}
+        
         public void EmitStatement(EmitMode mode, D4.OperatorBlock block)
         {
 			if (ClassDefinition != null)
@@ -177,12 +196,19 @@ namespace Alphora.Dataphor.DAE.Schema
 
 		private void InternalInitialize()
 		{
+			ResetCharacteristics();
+			_operands.Changed += OperandsChanged;
+		}
+		
+		/// <summary>Sets what compiling the body works out about the operator to what it is before any compile, because a compile only ever lowers it.</summary>
+		internal void ResetCharacteristics()
+		{
 			_isLiteral = true;
 			_isFunctional = true;
 			_isDeterministic = true;
 			_isRepeatable = true;
 			_isNilable = false;
-			_operands.Changed += OperandsChanged;
+			IsRemotable = true;
 		}
 		
 		public override string DisplayName { get { return String.Format("{0}{1}", _operatorName, _signature.ToString()); } }

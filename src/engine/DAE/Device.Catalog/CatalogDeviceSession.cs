@@ -1205,20 +1205,18 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			}
 		}
 		
-		protected class SetOperatorBlockNodeInstruction : DDLInstruction
+		private class ChangeOperatorInstruction : DDLInstruction
 		{
-			public SetOperatorBlockNodeInstruction(Schema.OperatorBlock operatorBlock, PlanNode originalNode)
+			public ChangeOperatorInstruction(Schema.OperatorSnapshot original)
 			{
-				_operatorBlock = operatorBlock;
-				_originalNode = originalNode;
+				_original = original;
 			}
 
-			private Schema.OperatorBlock _operatorBlock;
-			private PlanNode _originalNode;
+			private Schema.OperatorSnapshot _original;
 
 			public override void Undo(CatalogDeviceSession session)
 			{
-				_operatorBlock.BlockNode = _originalNode;
+				_original.Restore();
 			}
 		}
 		
@@ -2638,8 +2636,8 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 		/// <remarks>
 		/// Call after the attaching, with the list as it was before it. The caller attaches rather than passing what to attach,
 		/// because the compiler does the attaching for it: Plan.AttachDependency puts a dependency on whatever object the plan has
-		/// pushed as its creation object. The two instructions are the pair AlterOperator uses, and only sound as a pair - the
-		/// first of them clears the whole list on undo and the second then refills it with what was there.
+		/// pushed as its creation object. The two instructions are only sound as a pair - the first of them clears the whole list
+		/// on undo and the second then refills it with what was there.
 		/// </remarks>
 		public void RecordAttachedDependencies(Schema.Object objectValue, ObjectList originalDependencies)
 		{
@@ -2693,38 +2691,31 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			Catalog.OperatorResolutionCache.Clear(operatorValue.OperatorName);
 		}
 		
-		public void AlterOperator(Schema.Operator oldOperator, Schema.Operator newOperator)
+		/// <summary>Makes a change to the body of an operator that is in the catalog, and puts the operator back whole if the change throws or is rolled back.</summary>
+		/// <remarks>
+		/// One record for everything the change does to the operator, so the change needs no undo of its own for any part of it. It is
+		/// taken back out when the change throws, because the operator has then been put back already.
+		/// </remarks>
+		public void ChangeOperator(Schema.Operator operatorValue, Action change)
 		{
+			Schema.OperatorSnapshot original = new Schema.OperatorSnapshot(operatorValue);
 			#if LOGDDLINSTRUCTIONS
-			ObjectList originalDependencies = new ObjectList();
-			oldOperator.Dependencies.CopyTo(originalDependencies);
-			#endif
-			oldOperator.Dependencies.Clear();
-			#if LOGDDLINSTRUCTIONS
+			ChangeOperatorInstruction instruction = new ChangeOperatorInstruction(original);
 			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
-				_instructions.Add(new RemoveDependenciesInstruction(oldOperator, originalDependencies));
+				_instructions.Add(instruction);
 			#endif
-				
-			oldOperator.AddDependencies(newOperator.Dependencies);
-			#if LOGDDLINSTRUCTIONS
-			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
-				_instructions.Add(new AddDependenciesInstruction(oldOperator));
-			#endif
-			oldOperator.DetermineRemotable(this);
-			
-			AlterOperatorBlockNode(oldOperator.Block, newOperator.Block.BlockNode);
-		}
-		
-		public void AlterOperatorBlockNode(Schema.OperatorBlock operatorBlock, PlanNode newNode)
-		{
-			#if LOGDDLINSTRUCTIONS
-			PlanNode originalNode = operatorBlock.BlockNode;
-			#endif
-			operatorBlock.BlockNode = newNode;
-			#if LOGDDLINSTRUCTIONS
-			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
-				_instructions.Add(new SetOperatorBlockNodeInstruction(operatorBlock, originalNode));
-			#endif
+			try
+			{
+				change();
+			}
+			catch
+			{
+				#if LOGDDLINSTRUCTIONS
+				_instructions.Remove(instruction);
+				#endif
+				original.Restore();
+				throw;
+			}
 		}
 
 		public void DropOperator(Schema.Operator operatorValue)

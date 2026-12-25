@@ -23,7 +23,7 @@ docs/migration-notes/d4-language/printed-and-scripted-d4.md	f8b835a612c1	A state
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	1e272077bd32	A view that gives itself a tag its
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b64fbd068c6c	`Script` now returns the declaration of a scalar
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	b7c008f5524f	A table's row rule written with the deprecated
-docs/migration-notes/d4-language/printed-and-scripted-d4.md	6976d1392bc8	An operator that has been through a catalog
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	c6ef5df20053	An operator that has been through a catalog
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	7ba0c4425ef3	A rolled-back change to a column's default or
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	1acabed3b617	A constraint on a whole row created by
 docs/migration-notes/d4-language/defaults-checks-and-handlers.md	c2a3c2946e4f	A change to a data type's checks, default
@@ -410,3 +410,5 @@ docs/migration-notes/d4-language/tables-in-memory.md	3e8880bbc35f	An `insert` th
 docs/migration-notes/d4-language/tables-in-memory.md	39ab6c2379b1	An `alter table` that a table on
 docs/migration-notes/d4-language/tables-in-memory.md	89b49fdd2abd	Rolling back an `alter table` on a table
 docs/migration-notes/extensions-engine/value-ownership.md	f871fb877d33	`Alphora.Dataphor.DAE.Runtime.Data.Table.Open` now calls the cursor's `InternalClose` when its
+docs/migration-notes/d4-language/printed-and-scripted-d4.md	6d0f65a4e660	An operator whose body is replaced with `alter
+docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.AlterOperator(Schema.Operator, Schema.Operator)` and `AlterOperatorBlockNode(Schema.OperatorBlock, PlanNode)` are removed, with

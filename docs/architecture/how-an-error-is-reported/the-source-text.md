@@ -19,4 +19,14 @@ A run-time error's source comes from one of three places, nearest the error firs
 - **The program's own script**, windowed round the failing node's line exactly as a compile error's is, and only while `Stack.CurrentLocator` is the program's own, since a node's line indexes the text that locator names: a cursor created in an operator body runs its operations under that operator's locator with no originator, so its source comes from the enclosing frame instead. `Program.SourceText` is read rather than `Source`, whose fallback emits a program's whole compiled code — unbounded work on an error path.
 - **Nothing**, which leaves what `RuntimeException.SetContext(PlanNode)` put there: `PlanNode.SafeEmitStatementAsString` for a node with no line number, the case with no position to report instead.
 
+## An operator whose body was altered
+
+The text such an operator keeps was never written in one place: it is the declaration from the create statement with the body that `alter operator` gave it, or, for an aggregate operator, with each block that `alter aggregate operator` replaced. The alter makes that text first and then compiles it whole (`Compiler.AlterOperator` and `AlterAggregateOperator`, through the methods a recompile uses), so the body that runs is the one a restart would produce, and a position in it is a position in the text the operator keeps. An operator that had no text, because a host class implemented it, is first given the text its definition is written out as.
+
+That text is in no document, so the operator's locator becomes its own, `operator:<name><signature>`, even where a document created it. An error inside the body names that locator and a line of that text, and `Debug.GetSource` answers the locator with the same text. The cost is that a breakpoint set in the document that created the operator no longer stops in it.
+
+A body that does not compile leaves the operator with the text, the locator and the body it had. The compile error still names the operator's own locator and a line of the text that was refused, which the operator does not keep, so the window the error carries is what shows that line. An alter that changes only tags leaves the text, the locator and the compiled body alone.
+
+## What it costs
+
 Nothing on the success path builds either: both compile-time fill points are in a catch or in a pass that only touches a non-empty message list, and the window is cut from a string already in hand.

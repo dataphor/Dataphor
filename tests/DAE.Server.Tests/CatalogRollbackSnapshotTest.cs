@@ -44,12 +44,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// "Library DDL is not transactional" section of docs/architecture/libraries-and-class-loading.md.
 	/// </item>
 	/// <item>
-	/// Anything fifteen of the cases change. Users, rights, the assignments between them and roles, a right's owner and
-	/// an operator's body are each outside every dimension the snapshot has: users and rights are rows in the catalog
-	/// store with a cache in front of them rather than objects in <c>Catalog</c>, the cache is not reachable from this
-	/// assembly and this fixture deliberately does not widen access to reach it, and an operator's emitted statement
-	/// carries its signature and not its body. Those cases run their statement and check that the rollback leaves the
-	/// rest of the catalog alone; they say nothing about the state the statement itself touched. They are declared
+	/// Anything fourteen of the cases change. Users, rights, the assignments between them and roles, and a right's owner
+	/// are each outside every dimension the snapshot has: users and rights are rows in the catalog store with a cache in
+	/// front of them rather than objects in <c>Catalog</c>, the cache is not reachable from this assembly and this fixture
+	/// deliberately does not widen access to reach it. Those cases run their statement and check that the rollback leaves
+	/// the rest of the catalog alone; they say nothing about the state the statement itself touched. They are declared
 	/// through <c>CaseTheSnapshotCannotSee</c>, so the list is the exact one, and
 	/// <c>debt-snapshot-cannot-see-users-rights-and-operator-bodies</c> is the work that would shorten it. Every one of
 	/// these statements does record an undo instruction, and the rights-cache questions were settled by
@@ -380,9 +379,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// Operators
 			yield return Case("CreateOperator", null,
 				"create operator CreateOperatorSnap() : Integer begin result := 1; end;");
-			// An operator's emitted statement carries its signature, not its body, and no property of the operator object
-			// reflects the body either, so a replaced body is outside the snapshot.
-			yield return CaseTheSnapshotCannotSee("AlterOperator",
+			// An operator's emitted statement is the text it keeps, so that text and the body's position are what these two
+			// compare. The compiled body is not in the snapshot; AlteredOperatorTest runs it after a rollback.
+			yield return Case("AlterOperator",
 				"create operator AlterOperatorSnap() : Integer begin result := 1; end;",
 				"alter operator AlterOperatorSnap() begin result := 2; end;");
 			yield return Case("DropOperator",
@@ -390,6 +389,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"drop operator DropOperatorSnap();");
 			yield return Case("CreateAggregateOperator", null,
 				"create aggregate operator CreateAggregateSnap(V : Integer) : Integer initialization begin end aggregation begin end finalization begin end;");
+			yield return Case("AlterAggregateOperator",
+				"create aggregate operator AlterAggregateSnap(V : Integer) : Integer initialization begin result := 0; end aggregation begin end finalization begin end;",
+				"alter aggregate operator AlterAggregateSnap(Integer) aggregation begin result := result + V; end;");
 			yield return Case("DropAggregateOperator",
 				"create aggregate operator DropAggregateSnap(V : Integer) : Integer initialization begin end aggregation begin end finalization begin end;",
 				"drop operator DropAggregateSnap(Integer);");
