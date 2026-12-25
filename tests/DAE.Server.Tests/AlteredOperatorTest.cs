@@ -225,6 +225,25 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Assert.That(Evaluate(String.Format(TwoRows, "AlteredMixed")), Is.EqualTo(7));
 		}
 
+		/// <summary><c>alter operator</c> is accepted for an aggregate operator too, and means the class of its aggregation block.</summary>
+		[Test]
+		public void AlterOperatorOnAnAggregateOperatorKeepsTheNewClass()
+		{
+			ExecuteScript
+			(
+				"create aggregate operator AlteredAsOperator(AValue : Integer) : Integer\r\n" +
+				"initialization class \"System.CountInitializationNode\"\r\n" +
+				"aggregation class \"System.ObjectCountAggregationNode\"\r\n" +
+				"finalization begin result := result + 100; end;\r\n"
+			);
+			ExecuteScript("alter operator AlteredAsOperator(Integer) alter class \"System.IntegerSumAggregationNode\";");
+
+			Assert.That(Evaluate(String.Format(TwoRows, "AlteredAsOperator")), Is.EqualTo(107));
+			string script = (string)Evaluate("Script('AlteredAsOperator(Integer)')");
+			Assert.That(script, Does.Contain("System.IntegerSumAggregationNode"));
+			Assert.That(script, Does.Not.Contain("System.ObjectCountAggregationNode"));
+		}
+
 		/// <summary>The second alter also names a host class, which is changed in place and so has an undo of its own to agree with.</summary>
 		[Test]
 		public void RollingBackAnAlteredAggregateOperatorRestoresItsTextAndItsDependencies()

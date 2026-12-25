@@ -6923,17 +6923,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 							node.CreateOperator.DetermineRemotable(plan.CatalogDeviceSession);
 						}
 						
-						node.CreateOperator.IsRemotable = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsRemotable", node.CreateOperator.IsRemotable.ToString()));
-						node.CreateOperator.IsLiteral = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsLiteral", node.CreateOperator.IsLiteral.ToString()));
-						node.CreateOperator.IsFunctional = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsFunctional", node.CreateOperator.IsFunctional.ToString()));
-						node.CreateOperator.IsDeterministic = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsDeterministic", node.CreateOperator.IsDeterministic.ToString()));
-						node.CreateOperator.IsRepeatable = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsRepeatable", node.CreateOperator.IsRepeatable.ToString()));
-						node.CreateOperator.IsNilable = Convert.ToBoolean(MetaData.GetTag(node.CreateOperator.MetaData, "DAE.IsNilable", node.CreateOperator.IsNilable.ToString()));
-						
-						if (!node.CreateOperator.IsRepeatable && node.CreateOperator.IsDeterministic)
-							node.CreateOperator.IsDeterministic = false;
-						if (!node.CreateOperator.IsDeterministic && node.CreateOperator.IsLiteral)
-							node.CreateOperator.IsLiteral = false;
+						ApplyCharacteristicTags(node.CreateOperator);
 						node.DetermineCharacteristics(plan);
 
 						return node;
@@ -7376,17 +7366,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 						*/
 
 						operatorValue.DetermineRemotable(plan.CatalogDeviceSession);
-						operatorValue.IsRemotable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRemotable", operatorValue.IsRemotable.ToString()));
-						operatorValue.IsLiteral = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsLiteral", operatorValue.IsLiteral.ToString()));
-						operatorValue.IsFunctional = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsFunctional", operatorValue.IsFunctional.ToString()));
-						operatorValue.IsDeterministic = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsDeterministic", operatorValue.IsDeterministic.ToString()));
-						operatorValue.IsRepeatable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsRepeatable", operatorValue.IsRepeatable.ToString()));
-						operatorValue.IsNilable = Convert.ToBoolean(MetaData.GetTag(operatorValue.MetaData, "DAE.IsNilable", operatorValue.IsNilable.ToString()));
-
-						if (!operatorValue.IsRepeatable && operatorValue.IsDeterministic)
-							operatorValue.IsDeterministic = false;
-						if (!operatorValue.IsDeterministic && operatorValue.IsLiteral)
-							operatorValue.IsLiteral = false;
+						ApplyCharacteristicTags(operatorValue);
 
 						node.DetermineCharacteristics(plan);
 						return node;
@@ -10480,7 +10460,16 @@ namespace Alphora.Dataphor.DAE.Compiling
 		{
 			if (blockText == null)
 			{
-				AlterBlockClass(operatorValue.Block, statement.Block.AlterClassDefinition);
+				Schema.AggregateOperator aggregateOperator = operatorValue as Schema.AggregateOperator;
+				if (aggregateOperator == null)
+					AlterBlockClass(operatorValue.Block, statement.Block.AlterClassDefinition);
+				else
+				{
+					// This class is the aggregation block's, and an aggregate operator that has a D4 block names it in its text as well.
+					AlterAggregateOperatorStatement aggregateStatement = new AlterAggregateOperatorStatement();
+					aggregateStatement.Aggregation.AlterClassDefinition = statement.Block.AlterClassDefinition;
+					AlterAggregateOperator(plan, aggregateOperator, aggregateStatement, null, null, null);
+				}
 				return;
 			}
 
