@@ -1,4 +1,4 @@
-description: One automated check now starts the development environment, connects it to a server and runs a script, so the build fails if the tool the product's own developers use stops working. Review the new check and the helper code it shares with the matching check for the desktop client.
+description: One automated check now starts the development environment, connects it to a server and runs a script, so the build fails if the tool the product's own developers use stops working.
 architecture: docs/modernization-plan.md#ws3-test-suite
 files: tests/UI.Tests/DesktopProgramProcess.cs (new), tests/UI.Tests/DataphoriaProcess.cs (new), tests/UI.Tests/DataphoriaSmokeTest.cs (new), tests/UI.Tests/WindowsClientProcess.cs, tests/UI.Tests/WindowsClientSmokeTest.cs, tests/UI.Tests/AttachedDataViewTest.cs, tests/UI.Tests/UI.Tests.csproj, tests/TestFixtures/HostedInstance.cs, AGENTS.md, docs/modernization-plan.md, docs/contributing/running-the-samples.md
 difficulty: medium
@@ -65,3 +65,27 @@ Filters, on `tests/UI.Tests` in Debug, after a clean `dotnet build Dataphor.slnx
 ## Documentation corrected
 
 The `AGENTS.md` passage on `tests/UI.Tests` (nine fixtures reach a server, four copy libraries, the `USERPROFILE` rule), the L6, `test-ui-smoke` and `ui-dataphoria-port` rows of the plan, and `running-the-samples.md`, which also said in three places that no variable moves Dataphoria's own two files; `USERPROFILE` does. The size, link, migration-notes and path-hygiene checks pass.
+
+## Review findings
+
+**Read:** the implement diff, the two program helpers and the fixture in full, a whitespace-insensitive comparison of `DesktopProgramProcess` with the `WindowsClientProcess` it came from, and the product code the case depends on (`D4Editor`, `ScriptExecutor`, `PathUtility`, `Program`).
+
+**Fixed in this pass (minor)**
+
+- **A failure's own message could be lost while its diagnostics were gathered.** `Windows()` now throws when the desktop cannot be searched, and `Diagnostic` calls it several times, so such a throw would have replaced the failure being reported. `Diagnostic` now keeps the problem and notes that the rest could not be read. There is no test for it: it was found by reading and the failure was not produced.
+- **`AGENTS.md`, the layout table's Dataphoria row**, still said that `ui-dataphoria-port` starts the program. It now names `DataphoriaSmokeTest`.
+
+**Checked, nothing found**
+
+- *Moved code:* no wait, guard or diagnostic was dropped; the differences are the ones the handoff lists.
+- *Race between the outcome text and the result pane:* none. `ScriptExecutor` posts each result and then the finish from one thread, and `D4Editor` fills the pane before it sets the status text.
+- *The person's own files:* the only files Dataphoria places in the user's application-data folder go through `PathUtility.UserAppDataPath` or the redirected alias folder, and no code it uses writes to the registry. `ImageCaptureForm` uses the local application-data folder, which this case never opens.
+- *Clean-up:* an Inconclusive set-up starts nothing, a set-up that throws tears itself down, and every wait is bounded. An invoke is not, which the handoff and the code both say.
+- *Tests:* one case, on a path nothing else covers; none to cut and none owed.
+- *Documentation:* the plan rows, `running-the-samples.md` and the `AGENTS.md` passage agree with the code. The size, link, migration-notes and path-hygiene checks pass.
+
+**Major findings:** none, so no ticket was filed. **New tripwires:** none; the two conditional concerns here (no first-run password case, a leaked program if the test host dies) already have a `NOTE:` at their sites.
+
+**What was run:** a clean `dotnet build Dataphor.slnx`, then after the fix a rebuild of `tests/UI.Tests` and that whole project once in Debug, as the ring around a change to its shared helper. It ran as three concurrent parts, with the visible-window fixtures in one and the clipboard fixtures in another: 4 + 325 + 88 passed, which is all 417 tests discovered, in 83 s. The files under `%APPDATA%\Alphora`, `%ProgramData%\Alphora` and the layout's `bin` were identical before and after, and no program was left running. `tests/DAE.Server.Tests` was not run: the only shared file changed, `HostedInstance.cs`, changed in a comment.
+
+**Still open:** the new case's first continuous-integration run (the *Build and test* workflow for the implement commit) had not finished when this was written, so that it passes there, and in Release at all, is not yet known.

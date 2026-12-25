@@ -588,6 +588,22 @@ namespace Alphora.Dataphor.UI.Tests
 
 			AttachAScreenshot();
 
+			// Whatever goes wrong while the program is being described, the problem above is what the case has to report.
+			try
+			{
+				AppendWhatIsOnScreen(result, element);
+			}
+			catch (Exception exception)
+			{
+				result.AppendFormat("The rest could not be read: {0}: {1}", exception.GetType().Name, exception.Message);
+				result.AppendLine();
+			}
+
+			return result.ToString();
+		}
+
+		private void AppendWhatIsOnScreen(StringBuilder result, AutomationElement element)
+		{
 			foreach (AutomationElement window in Windows())
 				if (IsTheExceptionDialog(window))
 				{
@@ -604,8 +620,6 @@ namespace Alphora.Dataphor.UI.Tests
 			else
 				foreach (AutomationElement window in Windows())
 					AppendTree(result, window, 1);
-
-			return result.ToString();
 		}
 
 		/// <summary>Appends what a reader needs from this one program that the depth-limited tree does not reach; nothing by default.</summary>
