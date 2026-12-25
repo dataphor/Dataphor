@@ -5,6 +5,7 @@ Which rules decide a comparison, an order or a range when the work is done in a 
 **A device answers with its database's comparison and its database's order.** An expression Dataphor pushes into a database server is evaluated by that server, so equality, ordering and collation are the database's and not D4's. The two disagree in known places:
 
 - D4's `String`, `Name` and `UserID` are case-sensitive and ordered by character code. A SQL Server column on a case-insensitive collation is neither, and a PostgreSQL column under a language collation is not ordered that way.
+- SQL Server pads the shorter of two strings with blanks before comparing them, under every collation, so `'a'` equals `'a '` there, in `CompareText` as well. D4 and PostgreSQL tell the two apart.
 - D4 orders a `Guid` as it is written. SQL Server compares a `uniqueidentifier` from its last six bytes first. PostgreSQL's `uuid` agrees with D4.
 - `Max` and `Min` over text ignore case in D4 and follow the collation in a database.
 
@@ -12,7 +13,7 @@ The same expression can therefore answer differently depending on where it ran, 
 
 **A device does not reproduce D4's range checks.** A D4 `Byte` is a `smallint` in PostgreSQL, so `ToByte(300)` pushed into the server answers 300 where the engine refuses it. The engine refuses such a value when it reads one, but a restriction, a key check or an aggregate evaluated in the database never brings it that far.
 
-**This covers comparison, order and range, and nothing else.** An operator whose meaning does not depend on how two values compare owes the engine's answer: a value rendered as text, the length of a value, a position inside it, the current time, a truth value that is nil. So does `CompareText`, as far as ignoring case goes, because ignoring case is what the operator means. A map that gives a different answer there is a defect.
+**This covers comparison, order and range, and nothing else.** An operator whose meaning does not depend on how two values compare owes the engine's answer: a value rendered as text, the length of a value, a position inside it, the current time, a truth value that is nil. So does `CompareText`, as far as ignoring case goes, because ignoring case is what the operator means; which letters are one letter in two cases is still the server's table, and a PostgreSQL database under the `C` locale folds only A to Z. A map that gives a different answer there is a defect.
 
 ## Why the database's rules
 

@@ -657,7 +657,8 @@ begin
 			// Globalization.d4 in TestFramework.Coverage.Scripts pins the rule - so this map must not be folded back into that
 			// block. lower() rather than upper() makes no difference: measured on 16.2 under an English_United States.1252
 			// collation the two answer identically for every pair that could tell them apart, the ordering being the
-			// collation's rather than ordinal.
+			// collation's rather than ordinal. Under the C locale lower() folds A to Z and nothing else (measured on 16.2), so there
+			// an accented letter and its capital are different text to this map and the same text to the engine.
 			// NOTE: folding both sides means a restriction or a join on this operator cannot use a plain index on the column.
 			// Nothing known indexes on CompareText, so the simple form is kept; a deployment that needs the index can add an
 			// expression index over lower() of the column.

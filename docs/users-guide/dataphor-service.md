@@ -199,6 +199,7 @@ A file naming the SQL Server Compact catalog store of an earlier release will no
 **When Dataphor hands a comparison, a sort or a range check to the database that holds a table, the database's own rules decide the answer.** They are not always Dataphor's. This is what release 3.1 did, and it is kept on purpose: changing it would change which rows an application finds. The reasons and the alternatives are in `docs/architecture/devices/whose-answer-a-device-gives.md` in the source repository. What an application gets:
 
 - **Text follows the database's collation.** Dataphor treats `Smith` and `SMITH` as different text. A database on a case-insensitive collation, which a stock SQL Server uses, treats them as the same: a restriction finds both, a join matches them, and a key refuses the second. The collation also decides the order text comes back in, and what `Max` and `Min` over text answer.
+- **SQL Server ignores blanks at the end of text**, whichever collation the database has. `Smith` with a blank after it equals `Smith` there. Dataphor and PostgreSQL treat the two as different.
 - **A `Guid` on SQL Server sorts in SQL Server's order**, which starts from the last six bytes. Dataphor sorts a `Guid` as it is written, and so does PostgreSQL.
 - **PostgreSQL does not refuse a value outside the range of a `Byte`.** It has no one-byte whole number, so `ToByte(300)` answers 300 in the database where Dataphor refuses it. Dataphor still refuses such a value when it reads one, but a condition or a total worked out in the database can use it.
 
@@ -206,8 +207,8 @@ The same expression can answer differently depending on where it ran. Dataphor s
 
 What to do about it:
 
-- **To ignore case on any database**, use `CompareText`. It ignores case wherever it runs, apart from a few letters outside ASCII whose capitals the database and Dataphor map differently. Test whether its answer is negative, zero or positive, because the size of the number differs.
-- **To tell case apart on SQL Server**, create the database with a case-sensitive collation before Dataphor creates its tables there. Do not change the collation under an application that is already running without testing it, because that changes which rows it finds.
+- **To ignore case on any database**, use `CompareText`. It ignores the case of the letters A to Z wherever it runs. For accented and non-Latin letters the database's own rules decide which are the same letter: a PostgreSQL database created with the `C` locale treats `é` and `É` as different, and SQL Server differs from Dataphor in a few rare letters. Test whether its answer is negative, zero or positive, because the size of the number differs.
+- **To tell case apart on SQL Server**, create the database with a case-sensitive collation before Dataphor creates its tables there. Do not change the collation under an application that is already running without testing it, because that changes which rows it finds. It does not make blanks at the end count.
 - **To get Dataphor's own comparison or order**, copy the rows into a session table and compare or sort them there.
 
 ## Which SQL Server versions work
