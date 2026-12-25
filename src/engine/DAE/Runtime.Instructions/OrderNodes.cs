@@ -1248,7 +1248,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// Without an index the server reads the whole table for each run, so after enough of them it is cheaper to read the table
 		/// into memory once. Measured 2026-12-25 in Release over 200,000 rows, one such read costs as much as about 230 runs on SQL
 		/// Server 2016 and 55 on PostgreSQL 16, and this is between the two. In Debug the numbers for a table of a tenth the size
-		/// were lower by a quarter or less, so they depend little on the size of the table.
+		/// were lower by about a quarter at most, so they depend little on the size of the table.
 		/// </remarks>
 		public const int UnindexedRunSearchLimit = 100;
 
@@ -1264,6 +1264,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		{
 			get
 			{
+				// NOTE: an index that begins with only some of the joined columns does not count, because a value of those alone may be
+				// shared by much of the table; if a join on several columns is reported slow, or reads a large table into memory, over such
+				// an index, count one whose first column is among them.
 				var runColumns = new HashSet<string>(Order.Columns.Take(RunColumnCount).Select(c => c.Column.Name));
 				bool IsIndexOverRun(MetaData metaData, IEnumerable<string> columnNames)
 				{
