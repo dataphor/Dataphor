@@ -5,6 +5,7 @@ difficulty: medium
 repro: verified
 severity: wrong-result
 likelihood: unusual
+tradeoffs: It needs a key with a nilable column, a missing value and an equality on every key column, and correcting it changes the lookup that joins, references and views share.
 ----
 # An equality with a missing value finds the row with a nil
 
@@ -34,3 +35,5 @@ A restriction an application writes returns the same rows whichever algorithm an
 The engine builds the same plain comparison for lookups of its own (`Compiler.BuildKeyEqualExpression`), in joins, references and changes made through views. Some may find a row with a nil in its key only because of this fault, so each caller needs checking before the lookup changes. A caller that means *nil matches nil* should say so with `BuildRowEqualExpression`, as application transactions do since K82. Joining `TK` to a table with the same two pairs matched both rows, the nil one included. Whether that is right was not examined, and this ticket does not ask for it to change.
 
 Found while researching `bug-two-conditions-on-one-column-return-rows-that-meet-only-one`, which corrects the same rule for ranges.
+
+**Gardener, 2026-12-25:** deferred past the first release. The case is narrow, and a change to a shared lookup is a larger risk just before a release than the fault is.
