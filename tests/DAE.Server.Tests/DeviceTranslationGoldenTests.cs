@@ -566,6 +566,9 @@ create table ReplacedSort in " + DeviceName + @" { K : ReversedInteger, V : Inte
 			// table's is null in a row with no match. The case above has nothing on top of the join and so cannot show it (K80).
 			new TranslationCase("Query.Join.Right.Restrict", TranslationCaseKind.Query, "(Employee right join (Department rename { ID Department_ID, Name DepartmentName })) where Department_ID = 1"),
 			new TranslationCase("Query.Join.Right.Join", TranslationCaseKind.Query, "(Employee right join (Department rename { ID Department_ID, Name DepartmentName })) left join (Ledger rename { ID Department_ID, Note LedgerNote, Amount LedgerAmount })"),
+			// The right operand is itself a right join, so the outer condition reads that join's second table: it has to be nested,
+			// because the operand's own joins otherwise follow the condition that names their table and the server refuses it.
+			new TranslationCase("Query.Join.Right.Nested", TranslationCaseKind.Query, "(Ledger rename { ID Department_ID, Note LedgerNote, Amount LedgerAmount }) right join (Employee right join (Department rename { ID Department_ID, Name DepartmentName }))"),
 			new TranslationCase("Query.Aggregate", TranslationCaseKind.Query, "Employee group by { Department_ID } add { Sum(Salary) TotalSalary, Count() Headcount }"),
 			new TranslationCase("Query.Union", TranslationCaseKind.Query, "(Employee over { ID }) union (Department over { ID })"),
 			// An order by belongs to a select statement: D4ToSQL parses one statement, and without the select that statement ends

@@ -914,6 +914,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 								rightSelectExpression.FromClause.HasJoins()
 							)
 						) || 
+						// Joins of the right argument are appended after this one, so its condition could not name any but their first table
+						((planNode is RightOuterJoinNode) && rightSelectExpression.FromClause.HasJoins()) ||
 						isBushy
 					)
 					{
@@ -933,6 +935,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						}
 						else if (localDevicePlan.CurrentQueryContext().IsAggregate)
 							nestingReason += "it contains aggregation.";
+						else if ((planNode is RightOuterJoinNode) && rightSelectExpression.FromClause.HasJoins())
+							nestingReason += "the join is right outer and the right argument has at least one join.";
 						else if (isBushy)
 							nestingReason += "both the left and right join arguments contain joins.";
 						else
