@@ -1,0 +1,93 @@
+/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+/*
+	The names an aggregate uses inside itself, met in the expression it aggregates
+
+	An aggregate keeps its result, its operands and the variables of its initialization block in stack slots of its own. A
+	name in the source expression that matches one of them means the caller's variable. It used to read the aggregate's
+	slot, which gave a wrong answer and no error. The compared variable is 2 in every case.
+*/
+
+create table TestAggregateSource { I : Integer, K : Integer, key { I } };
+insert table { row { 1 I, 1 K }, row { 2 I, 1 K }, row { 3 I, 2 K } } into TestAggregateSource;
+
+create aggregate operator TestAggregateSourceSum(AItem : Integer) : Integer
+initialization
+begin
+	var LTotal : Integer := 0;
+	result := 0;
+end
+aggregation
+begin
+	LTotal := LTotal + AItem;
+end
+finalization
+begin
+	result := LTotal;
+end;
+
+create operator TestAggregateSourceCheck(const ACase : String, const AActual : Decimal, const AExpected : Decimal)
+begin
+	if IsNil(AActual) or (AActual <> AExpected) then
+		raise Error(ACase + ' answered ' + IfNil(AActual.ToString(), 'nil') + ', not ' + AExpected.ToString());
+end;
+
+// result, which every aggregate has. In an operator it is also the caller's own variable.
+create operator TestAggregateSourceCountByResult() : Integer
+begin
+	result := 2;
+	result := Count(TestAggregateSource where I >= result);
+end;
+
+create operator TestAggregateSourceSumByResult() : Integer
+begin
+	result := 2;
+	result := Sum(I from (TestAggregateSource where I >= result));
+end;
+
+TestAggregateSourceCheck('Count by result', TestAggregateSourceCountByResult(), 2);
+TestAggregateSourceCheck('Sum by result', TestAggregateSourceSumByResult(), 5);
+
+// The control: no name matches.
+begin
+	var LValue := 2;
+	TestAggregateSourceCheck('The control', Sum(I from (TestAggregateSource where I >= LValue)), 5);
+end;
+
+// AValue, the operand of the shipped aggregates.
+begin
+	var AValue := 2;
+	TestAggregateSourceCheck('Sum by operand', Sum(I from (TestAggregateSource where I >= AValue)), 5);
+	TestAggregateSourceCheck('Sum of a column computed from the operand name', Sum(J from (TestAggregateSource add { I + AValue J })), 12);
+	TestAggregateSourceCheck('An aggregate inside the source of another',
+		Sum(I from (TestAggregateSource where I >= Count(TestAggregateSource where I >= AValue))), 5);
+	TestAggregateSourceCheck('A name used in the source of two nested aggregates',
+		Sum(I from (TestAggregateSource where (I >= Count(TestAggregateSource where I >= AValue)) and (I >= AValue))), 5);
+	TestAggregateSourceCheck('A group over a restriction',
+		Count((TestAggregateSource where I >= AValue) group by { K } add { Sum(I) S } where S >= 2), 2);
+end;
+
+// The operand and the block variable of an aggregate operator written in D4, and the variable the shipped averages keep.
+begin
+	var AItem := 2;
+	TestAggregateSourceCheck('The operand of a D4 aggregate', TestAggregateSourceSum(I from (TestAggregateSource where I >= AItem)), 5);
+end;
+
+begin
+	var LTotal := 2;
+	TestAggregateSourceCheck('A variable of an initialization block', TestAggregateSourceSum(I from (TestAggregateSource where I >= LTotal)), 5);
+end;
+
+begin
+	var LCounter := 2;
+	TestAggregateSourceCheck('The counter of an average', Avg(I from (TestAggregateSource where I >= LCounter)), 2.5d);
+end;
+
+drop operator TestAggregateSourceSumByResult();
+drop operator TestAggregateSourceCountByResult();
+drop operator TestAggregateSourceCheck(const String, const Decimal, const Decimal);
+drop aggregate operator TestAggregateSourceSum(Integer);
+drop table TestAggregateSource;

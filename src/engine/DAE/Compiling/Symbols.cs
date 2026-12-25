@@ -215,6 +215,27 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return variableIndex;
 		}
 		
+		/// <summary>Replaces every symbol of the current window with a nameless one, and returns the symbols it replaced.</summary>
+		/// <remarks>
+		/// The replacements take the given type rather than keeping their own, because in a row context an identifier is
+		/// also looked for among the columns of a row-typed symbol. This counts from Base and not by Count, which covers
+		/// the whole stack while AllowExtraWindowAccess is on.
+		/// </remarks>
+		internal Symbol[] HideWindow(Schema.IDataType dataType)
+		{
+			Symbol[] hidden = new Symbol[_count - Base];
+			Array.Copy(_stack, Base, hidden, 0, hidden.Length);
+			for (int index = Base; index < _count; index++)
+				_stack[index] = new Symbol(String.Empty, dataType);
+			return hidden;
+		}
+
+		/// <summary>Puts back the symbols a call to <see cref="HideWindow"/> on the same window returned.</summary>
+		internal void RestoreWindow(Symbol[] hidden)
+		{
+			Array.Copy(hidden, 0, _stack, Base, hidden.Length);
+		}
+		
 		public bool HasCursorTypeVariables()
 		{
 			for (int index = _count - 1; index >= (AllowExtraWindowAccess ? 0 : Base); index--)

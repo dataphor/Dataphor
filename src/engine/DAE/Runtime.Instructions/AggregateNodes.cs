@@ -120,6 +120,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						plan.Symbols.Push(new Symbol(_valueNames[index], SourceNode.DataType.Columns[_aggregateColumnIndexes[index]].DataType));
 					try
 					{
+						// The source was compiled where the aggregate's own names do not exist, so a name in it that matches
+						// one of them is the caller's. The slots stay, because the positions in the source count them.
+						Symbol[] hiddenSymbols = plan.Symbols.HideWindow(plan.DataTypes.SystemScalar);
 						// This AllowExtraWindowAccess call remains in the runtime because it allows the
 						// determine binding step to find the reference to the external source restriction values
 						plan.Symbols.AllowExtraWindowAccess = true;
@@ -134,6 +137,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						finally
 						{
 							plan.Symbols.AllowExtraWindowAccess = false;
+							plan.Symbols.RestoreWindow(hiddenSymbols);
 						}
 						
 						plan.Symbols.PushFrame();
