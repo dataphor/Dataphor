@@ -252,7 +252,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					}
 					catch (Exception exception)
 					{
-						_deviceSession.TransactionFailure = _connection.TransactionFailure;
+						_deviceSession.TransactionFailure = CostsTheSessionItsTransaction(_connection);
 						throw _deviceSession.WrapException(exception);
 					}
 				}
@@ -654,14 +654,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				catch (Exception exception)
 				{
 					SQLConnection connection = _connection;
-					if (connection != null)
-						_deviceSession.TransactionFailure = connection.TransactionFailure;
 					ReleaseFailedCursor();
 
-					// Again, because SQL Server's client learns of a transaction lost in a fetch only as the reader is closed. Not for a
-					// browse cursor: what it lost was the transaction of a connection of its own, and the session's is as it was.
-					if ((connection != null) && (_isolationLevel != SQLIsolationLevel.ReadUncommitted) && connection.TransactionFailure)
-						_deviceSession.TransactionFailure = true;
+					// Asked once the cursor is released, because SQL Server's client learns of a transaction lost in a fetch only as the
+					// reader is closed
+					if (connection != null)
+						_deviceSession.TransactionFailure = CostsTheSessionItsTransaction(connection);
 					throw _deviceSession.WrapException(exception);
 				}
 				finally
@@ -670,6 +668,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						_bufferIndex = 0;
 				}
 			}
+		}
+
+		/// <summary>Whether the transaction the session has open went with a failure of this cursor on the given connection.</summary>
+		/// <remarks>Never for a browse cursor: what it loses is the transaction of a connection of its own, and the session's is as it was.</remarks>
+		private bool CostsTheSessionItsTransaction(SQLConnection connection)
+		{
+			return (_isolationLevel != SQLIsolationLevel.ReadUncommitted) && connection.TransactionFailure;
 		}
 
 		// Set once the target system has refused a fetch on this cursor: it has been taken off its connection and nothing can

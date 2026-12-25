@@ -1,7 +1,6 @@
-description: When a database throws a transaction away partway through a program and the program handles the error, whatever it wrote next was saved permanently by itself, although the program was told that everything had been rolled back. That work is now refused, with the error that lost the transaction. Review the change.
-prereq: bug-a-nested-transaction-is-not-reflected-at-the-database
+description: When a database threw a transaction away partway through a program and the program handled the error, whatever it wrote next was saved permanently by itself, although the program was told that everything had been rolled back. That work is now refused, with the error that lost the transaction.
 architecture: docs/modernization-plan.md#ws7-devices-and-libraries
-files: src/engine/DAE/Server/ServerProcess.cs, src/engine/DAE/Server/ServerTransaction.cs, src/engine/DAE/Schema/Device.cs, src/engine/DAE/Connection/SQLConnection.cs, src/engine/DAE/Connection/SQLCommand.cs, src/engine/Server/Connection/MSSQLConnection.cs, src/engine/Server/Connection/MSSQLServerCursor.cs, src/engine/Server/Device.Catalog/ServerCatalogDeviceSession.cs, libraries/SQLDevice/Source/SQLDevice.cs, libraries/SQLDevice/Source/SQLDeviceCursor.cs, tests/DAE.Server.Tests/LostTransactionTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, tests/DAE.Server.Tests/MSSQLDiscardedTransactionTest.cs, tests/DAE.Server.Tests/DeviceCoverageCorpus.cs, docs/architecture/devices/nested-transactions.md, docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md
+files: src/engine/DAE/Server/ServerProcess.cs, src/engine/DAE/Server/ServerTransaction.cs, src/engine/DAE/Schema/Device.cs, src/engine/DAE/Connection/SQLConnection.cs, src/engine/DAE/Connection/SQLCommand.cs, src/engine/Server/Connection/MSSQLConnection.cs, src/engine/Server/Connection/MSSQLServerCursor.cs, src/engine/Server/Device.Catalog/ServerCatalogDeviceSession.cs, libraries/SQLDevice/Source/SQLDevice.cs, libraries/SQLDevice/Source/SQLDeviceCursor.cs, tests/DAE.Server.Tests/LostTransactionTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/MSSQLDiscardedTransactionTest.cs, tests/DAE.Server.Tests/DeviceCoverageCorpus.cs, docs/architecture/devices/nested-transactions.md, docs/migration-notes/devices-and-connections/when-a-device-statement-fails.md
 difficulty: hard
 severity: wrong-result
 likelihood: unusual
@@ -102,10 +101,42 @@ The documentation checks pass: `check_notes.py`, `check_size.py`, `check_links.p
 - **Cosmetic, from reading the code:** a deferred column read refused inside `SQLDeviceSession.Open` may carry 114112 twice in its chain of messages.
 - `CheckNotHalfCommitted` was public. It was new in 4.0 and no document told an extension to call it, so the rename has no migration note.
 
-## Use cases to try
+## Review findings
 
-- A handler that logs the error to a table on the same device, or on another device: refused, and the statement reports 114112.
-- The same handler after an error that costs nothing, such as a divide by zero on SQL Server: works as before. Measured at the server: `xact_state()` is 1 after error 8134 and 0 after error 245.
-- A program with implicit transactions off that rolls back, begins again and retries: works.
-- `while TransactionCount() > 0 do RollbackTransaction();` after a loss: works.
-- PostgreSQL, where a refused statement costs only itself: a handler can still write.
+The sections above are the implement stage's account. Where this one differs, this one is right.
+
+**Read:** the whole diff of `ticket(implement): bug-work-after-a-lost-transaction-is-stored-on-its-own`, and around it the begin, commit, rollback and end-of-call code of `ServerProcess`, the deferred handlers, `DeviceSession`, `SQLDeviceSession` with its connection pools, both cursor classes, `SQLQuery`, `SQLExecute`, deferred column reads, and the connection and command classes.
+
+### Fixed in this pass
+
+- **A browse cursor that lost its own connection still cost the program its transaction.** The implement stage left browse cursors out of the second question in `FetchNext` only. The first question there, and the one asked when a cursor is opened, still took the browse connection's loss for the session's. So a dropped connection or a deadlock on a browse cursor rolled back the program's work, and since this change also refused what it did next. Both sites now go through `SQLDeviceCursor.CostsTheSessionItsTransaction`, and `FetchNext` asks once, after the cursor is released. The new case `LivePGSQLDeviceTest.ALostBrowseConnectionDoesNotCostTheProgramItsTransaction` ends the browse connection at the server while it is being read. It fails with 114112 when the browse exception is taken out, and passes with it. It covers the fetch; the open has no case of its own.
+- **Documentation.** `nested-transactions.md` said that a transaction is no longer lost once PostgreSQL has gone back to a savepoint. That holds for the connection, but the engine keeps a loss it has been told of, so the sentence now says so. The migration note mentions the browse cursor, and `AGENTS.md` has the new case and counts (34 cases in `LivePGSQLDeviceTest`).
+
+### Checked, and nothing to change
+
+- **When the refusal ends.** `_callLossCause` is cleared at the end of the outermost call on every path, a client's commit included. A rollback is exempt through `InRollback`, also for the catalog's undo.
+- **Browse connections are not reused after a loss.** `ReleaseConnection` disposes them even when their commit fails, so the new refusal in `SQLCommand` cannot meet a stale one.
+- **Callers that open a statement outside the device's error handling** (reconciliation, and `SQLQuery` finding out its columns). They do not report a loss themselves, but the next statement or the commit does, through the connection's own check.
+- **The bounded rollback loop, resource clean-up in `SQLQuery`, and type safety of the missing `@retval`:** read, no finding.
+- **The implement stage's tests:** each covers a different path, and none was cut.
+
+### Major findings, tickets and tripwires
+
+None filed and no new tripwire. The one defect found had a local fix. The one case that remains by design already has its `NOTE:` at `_callLossCause`, and I agree with it: the engine cannot tell it from a program that ended its transaction on purpose.
+
+### Still not covered
+
+The implement stage's list under *Known gaps* stands: ODBC and OLE DB connections, custom devices, other server versions, and no test of its own for the refusal at a server link, for a catalog change, or of 106213 through `SQLExecute` and `SQLQuery`. The first two use the same check at a seam that `PartialCommitTest` covers for 106213. Release was not run here; CI runs it.
+
+### What was run
+
+Debug, after the fix, once, as four parts at the same time (7 m 17 s), against SQL Server 2016 LocalDB and PostgreSQL 16. The build has no errors.
+
+| Part | Why | Result |
+|---|---|---|
+| Engine fixtures: the implement stage's set, plus column-change and library-drop rollback, server links, concurrency, session clean-up, cursors, error values and connection messages | what a refusal or a changed rollback would break | 247 passed |
+| Coverage scripts matching `Transaction`, `Constraint`, `References`, `EventHandlers`, `Cursor`, and `Exceptions`, `ServerLink`, `SessionTables`, `SessionAndProcessScopedTables` (the name filter also takes in fixture cases with those words) | every engine area the diff touches | 224 passed, 7 skipped |
+| `LiveDeviceTest`, the SQL Server store contract, parameter, spatial, discarded-transaction and version fixtures | the SQL Server device and connection | 69 passed, 1 skipped (the corpus roll-up, a warning) |
+| `LivePGSQLDeviceTest`, `PGSQLStatementSavepointTest`, the PostgreSQL store fixtures | the shared SQL device code | 66 passed, 1 skipped (the corpus roll-up, a warning) |
+
+The documentation checks pass: `check_notes.py`, `check_size.py`, `check_links.py` with `--index-coverage`, `check_quotes.py` and `check_paths.py`.

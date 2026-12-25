@@ -1694,6 +1694,57 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 		}
 
+		/// <summary>
+		/// A browse cursor reads on a connection of its own, so losing that connection does not cost the program its transaction. The
+		/// device used to report the loss as the session's, and the engine rolled back everything the program had done.
+		/// </summary>
+		/// <remarks>The rows are wide and many, so that the server is still sending them when its side of the connection is ended.</remarks>
+		[Test]
+		public void ALostBrowseConnectionDoesNotCostTheProgramItsTransaction()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("lose the connection of a browse cursor on a PostgreSQL device"));
+
+			const string EndTheBrowseConnection =
+				"select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = current_database() and state = ''active'' and pid <> pg_backend_pid()";
+
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\ncreate table WideTest in {1} {{ ID : Integer, S : SQLDevice.SQLText, key {{ ID }} }};\r\nSQLDevice.SQLExecute('{0}.{1}', 'insert into \"WideTest\" select G, repeat(''x'', 2000) from generate_series(1, 10000) G');\r\n",
+					DeviceLibraryName,
+					DeviceUnderTestName
+				)
+			);
+			try
+			{
+				WithTheTransactionFailureTable
+				(
+					() =>
+					{
+						_instance.ExecuteScript
+						(
+							String.Format
+							(
+								"SetLibrary('{0}');\r\nbegin\r\n\t{2}\r\n\tvar LLost : Boolean := false;\r\n\tvar LCursor := cursor(WideTest isolation browse);\r\n\ttry\r\n\t\tLCursor.Next();\r\n\t\tSQLDevice.SQLExecute('{0}.{1}', '{4}');\r\n\t\ttry while LCursor.Next() do; except LLost := true; end;\r\n\tfinally\r\n\t\tLCursor.Close();\r\n\tend;\r\n\tif not LLost then raise Error('the browse cursor read to its end');\r\n\t{3}\r\nend;\r\n",
+								DeviceLibraryName,
+								DeviceUnderTestName,
+								InsertIntoTheTransactionFailureTable(1),
+								InsertIntoTheTransactionFailureTable(2),
+								EndTheBrowseConnection
+							)
+						);
+						Assert.That(TransactionFailureRowCount(), Is.EqualTo(2));
+					}
+				);
+			}
+			finally
+			{
+				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table WideTest;\r\n", DeviceLibraryName));
+			}
+		}
+
 		private static void EndTheDevicesConnections()
 		{
 			using (PostgreSQLConnection connection = new PostgreSQLConnection(TestEnvironment.PGSQLConnectionStringFor("postgres")))

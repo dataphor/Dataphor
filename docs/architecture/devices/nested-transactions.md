@@ -29,7 +29,7 @@ PostgreSQL makes the whole transaction unusable when any statement in it fails. 
 
 SQL Server discards a transaction outright on some errors and refuses to go back to a savepoint in it. A connection that knows its transaction is gone (`TransactionFailure`) refuses to commit it, set a savepoint in it or release one, with error 127125, rather than ask the database: PostgreSQL answers the commit of an aborted transaction by rolling back without an error. The device reports such a failure as 114112 and the engine rolls back every level.
 
-Going back to a savepoint is tried even then, because PostgreSQL gives an aborted transaction back usable. If it succeeds, the transaction is no longer lost.
+Going back to a savepoint is tried even then, because PostgreSQL gives an aborted transaction back usable. If it succeeds, the connection can be used again, but a loss the device has already reported to the engine still stands.
 
 **Work after the loss is refused.** SQL Server runs a statement sent after it has discarded the transaction outside any transaction, and keeps what it did. So once a device has reported a loss, `ServerProcess.CheckTransactionAcceptsWork` refuses all device work, reads included, with the failure that lost the transaction, until one of these:
 
