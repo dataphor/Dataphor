@@ -862,6 +862,8 @@ namespace Alphora.Dataphor.DAE.Server
 			return true;
 		}
 
+		// NOTE: nothing defines INCLUDEKEYVALUECOMPARISON; if it is turned on, this comparison answers nil for a row with a nil in its key
+		// and the cast below throws, so compile it with Compiler.BuildRowEqualExpression, in which a nil matches a nil.
 		#if INCLUDEKEYVALUECOMPARISON
 		private bool KeyValuesDifferent(IRow oldRow, IRow newRow)
 		{

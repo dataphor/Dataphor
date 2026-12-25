@@ -36,7 +36,6 @@ Three lookups use it: the statement that copies a row in (`BaseTableVarNode.Ensu
 
 - An in-memory table with a nil in *part* of its key is now slower than before (the 0 to 3 s line above), because those rows are scanned for where the seek used to find them. A `NOTE:` at `BuildFindByKey` says what to do if it matters.
 - A unique index that lets rows repeat a null is adopted as a key, so two such rows are one row to the transaction. That is `bug-a-unique-index-that-allows-repeated-nulls-is-adopted-as-a-key`, in `plan/`; it was not tested here.
-- Other callers of `BuildKeyEqualExpression` were not examined, as the ticket said. Two of them also compare rows by key, so a nil could matter there: `ServerTransaction.cs:593` (the check of deferred row changes at commit) and `TableNode.cs:1071` and `1076` (an update and a delete the engine compiles for a table expression). Neither was tested.
 - The dead `#if !USENAMEDROWVARIABLES` branches in `CompileTableMapRetrieveNodes` named variables that do not exist and could not compile. They went with the code they sat in, and so did that file's `#define`, which nothing else there used; `compiler-defines.md` now counts 9 files.
 
 ## Tests
@@ -50,7 +49,7 @@ The probe's list gained one change, a delete by a key of one text column, which 
 
 Without the correction all 14 changes are wrong on both servers and the database-free test fails.
 
-## What was run
+## What the implement stage ran
 
 `dotnet build Dataphor.slnx` (Debug): no errors. Then, against SQL Server 2016 LocalDB and PostgreSQL 16.2, all passing except where noted:
 
@@ -59,3 +58,36 @@ Without the correction all 14 changes are wrong on both servers and the database
 - `Name=RemoteATOperatorEvaluation|Name=Exceptions`: the first passed; the second is a recorded known failure (`test-pre-3-1-scripts-policy`) and failed in its recorded way
 
 The rest of the two live fixtures was not run. `check_notes.py`, `check_size.py`, `check_paths.py` and the documentation link check: no findings. K82 in the known-defects record describes the defect.
+
+## Review findings
+
+No defect was found in the change. Two comments were added; no behaviour, test or document changed in review.
+
+**Checked and correct**
+
+- *Lookups.* The key, operand columns and nilable flags are the ones the old code used, and a key with no nilable column still compiles to the old condition. The statement's `if` tests only the row being copied, so the device still gets a plain `column = value` for an ordinary row.
+- *Cases the tests do not cover*, run by hand on in-memory tables, all right: inserting a second row with an existing nil key inside a transaction is refused (whole key nil, and part of it); deleting a nil-key row, inserting it again and updating it, read inside the transaction and after the commit; a nil-key row inserted in a transaction begun for an insert; a table whose key has no columns; and an update through a view over a table with a nil in its key. No test was added: none of these failed, and the reproduction covers the code they share.
+- *Tests.* Each reproduces the defect at a layer that shows it. None was cut.
+- *Documents.* The case counts in `AGENTS.md` (29 and 38) and the 9 files in `compiler-defines.md` were measured again and are right. Byte-order marks and line endings of every changed file are as they were.
+
+**The two callers the implement stage left untested cannot run today**, so neither is a defect:
+
+- `ServerTransaction.cs`, the key comparison for deferred row checks, is compiled only under `INCLUDEKEYVALUECOMPARISON`, which nothing defines.
+- `TableNode.EnsureModifyNodes` serves `ExecuteDeviceInsert`, `ExecuteDeviceUpdate` and `ExecuteDeviceDelete`, whose only other mentions are in a comment.
+
+**Tripwires.** Both would go wrong over a nil in a key if they were ever brought into use; a `NOTE:` at each site says so and what to use instead. The implement stage's own `NOTE:`, about scanning an in-memory table, is at `BuildFindByKey`.
+
+**Not examined:** the four `BuildKeyEqualExpression` calls in `libraries/System.Internet/Source/RESTNodes.cs`, which find a row by a key given in a web request. They are outside this change.
+
+**Major findings, new tickets:** none, because nothing found is wrong today.
+
+**What was run.** `dotnet build Dataphor.slnx` (Debug), before and after the two comments: no errors. Then once, in four parallel runs before the comments were added, against SQL Server 2016 LocalDB and PostgreSQL 16; every run exited 0 and the statement-change check found nothing:
+
+| Run | Result |
+|---|---|
+| all of `LiveDeviceTest` | 28 passed; the corpus case is Skipped, as it always is, with its recorded failures |
+| all of `LivePGSQLDeviceTest` | 37 passed; the corpus case likewise |
+| `ApplicationTransactionTest`, `StoredObjectNamesTest`, `RemoteEventHandlerCacheTest`, `QuotaDeleteCostTest`, `LoadedOperatorSourceTest`, `OutOfProcessClientTest`, `CursorTest`, `PartialCommitTest`, `*KeyEnforcementTest`, `MetadataTagNameTest` | 76 passed |
+| coverage scripts: `*ApplicationTransactions`, `RemoteATOperatorEvaluation`, `Exceptions`, `*Constraint*`, `Transaction.*`, `KeyAffectingUpdate`, `JoinKeyInference`, `NilLibrary` | 70 passed, 5 Skipped (`Exceptions` is a recorded known failure; the others are three script fragments and `Transaction.Isolation.Run`) |
+
+`check_notes.py`, `check_size.py`, `check_paths.py` and the documentation link check: no findings.

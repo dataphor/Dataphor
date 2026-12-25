@@ -1042,6 +1042,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
+		// NOTE: only ExecuteDeviceInsert, ExecuteDeviceUpdate and ExecuteDeviceDelete use these, and nothing calls those; if something does,
+		// the update and the delete here will not find a row with a nil in its key (see Compiler.BuildFindByKey).
 		protected void EnsureModifyNodes(Plan plan)
 		{
 			lock (this)
