@@ -128,6 +128,25 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 				_cannedCursors.Add(CannedCursor.Refusing(fragment, columnName, rowCount));
 		}
 
+		/// <summary>
+		/// Allows a cursor whose statement contains <paramref name="fragment"/> to be opened, answering no row, under a
+		/// schema of one column named <paramref name="columnName"/>.
+		/// </summary>
+		/// <remarks>
+		/// For a case about which statements a device is sent and not about their rows. It has to be asked for by name: an
+		/// unarmed cursor is still refused, for the reason the class remarks give.
+		/// </remarks>
+		public static void ArmEmptyCursor(string fragment, string columnName)
+		{
+			if (String.IsNullOrEmpty(fragment))
+				throw new ArgumentException("An armed cursor needs a statement fragment to match on.", nameof(fragment));
+			if (String.IsNullOrEmpty(columnName))
+				throw new ArgumentException("An armed cursor needs the name of the column it answers.", nameof(columnName));
+
+			lock (_lock)
+				_cannedCursors.Add(CannedCursor.Empty(fragment, columnName));
+		}
+
 		/// <summary>The armed answer for <paramref name="statement"/>, or null if none was armed for it.</summary>
 		public static CannedCursor FindCannedCursor(string statement)
 		{
@@ -190,6 +209,12 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 			return new CannedCursor(fragment, columnName, 0, rowCount, true);
 		}
 
+		/// <summary>An arming that answers end of file at once; see <see cref="Recorder.ArmEmptyCursor"/>.</summary>
+		public static CannedCursor Empty(string fragment, string columnName)
+		{
+			return new CannedCursor(fragment, columnName, 0, 0, false);
+		}
+
 		/// <summary>A cursor whose statement contains this text is answered by this canned row.</summary>
 		public string Fragment { get; }
 
@@ -217,6 +242,8 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 		public override string ToString() =>
 			RefusesTheFetchAfterItsRows
 				? String.Format("\"{0}\" -> {1} = 1..{2}, then the next fetch refused", Fragment, ColumnName, RowCount)
-				: String.Format("\"{0}\" -> {1} = {2}", Fragment, ColumnName, Value);
+				: RowCount == 0
+					? String.Format("\"{0}\" -> no row", Fragment)
+					: String.Format("\"{0}\" -> {1} = {2}", Fragment, ColumnName, Value);
 	}
 }

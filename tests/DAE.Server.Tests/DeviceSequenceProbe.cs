@@ -59,6 +59,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"row { 'a' S, 1 ID, 1 V }, row { 'A' S, 2 ID, 2 V }, row { 'a' S, 3 ID, 3 V }, row { 'A' S, 4 ID, 4 V }, row { 'b' S, 1 ID, 5 V }"
 			),
 			(
+				"SequenceUnindexed",
+				"S : String, ID : Integer, V : Integer, key { ID }",
+				"row { 'a' S, 1 ID, 1 V }, row { 'A' S, 2 ID, 2 V }, row { 'a' S, 3 ID, 3 V }, row { 'A' S, 4 ID, 4 V }, row { 'b' S, 5 ID, 5 V }"
+			),
+			(
 				"SequenceReversed",
 				"K : SequenceReverse, V : Integer, key { K }",
 				"row { SequenceReverse(1) K, 1 V }, row { SequenceReverse(2) K, 2 V }, row { SequenceReverse(3) K, 3 V }"
@@ -96,6 +101,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a left join on text several rows share", "(({0}.OuterMany left join {0}.SequenceGroup{1}) where IsNotNil(V)) over {{ W, ID }}"),
 			("a right join on text several rows share", "(({0}.SequenceGroup{1} right join {0}.OuterMany) where IsNotNil(V)) over {{ W, ID }}"),
 			("a left join, the rows with no match or no key", "(({0}.OuterMany left join {0}.SequenceGroup{1}) where IsNil(V)) over {{ W }}"),
+			("a left join of many rows on text with no index", "(({0}.OuterLong left join {0}.SequenceUnindexed{1}) where IsNotNil(V)) over {{ W, ID }}"),
+			("a right join of many rows on text with no index", "(({0}.SequenceUnindexed{1} right join {0}.OuterLong) where IsNotNil(V)) over {{ W, ID }}"),
 			("over", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) over {{ S }}"),
 			("group by", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) group by {{ S }} add {{ Count() C }}"),
 			("return 1", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) return 1 by {{ S }}"),
@@ -184,6 +191,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			// Keyed on something else, so the join has to search and cannot merge.
 			script.Add("create table OuterMany in System.Temp { S : String { nil }, W : Integer, key { W } };");
 			script.Add("insert table { row { 'a' S, 1 W }, row { 'A' S, 2 W }, row { 'b' S, 3 W }, row { nil as String S, 4 W }, row { 'Date' S, 5 W } } into OuterMany;");
+			// In the engine's order 'A' is the first row, 'a' the 101st and 'b' the 102nd, so that the last search answered by a
+			// query, the one that reads the whole table instead (BrowseNode.RunSearchLimit) and one after it each have a match to find.
+			script.Add("create table OuterLong in System.Temp { S : String, W : Integer, key { S } };");
+			script.Add("insert table { row { 'A' S, 1 W }, row { 'a' S, 101 W }, row { 'b' S, 102 W }, row { 'c' S, 103 W } } into OuterLong;");
+			script.Add("for var LIndex : Integer := 2 to 100 do insert row { 'K' + LIndex.ToString() S, LIndex W } into OuterLong;");
 			script.Add("create operator SequenceUnmapped(const AValue : Integer) : Boolean begin result := true; end;");
 			return String.Join("\r\n", script);
 		}
@@ -191,7 +203,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		internal static string Removal(string libraryName, string deviceName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName), "drop operator SequenceUnmapped(Integer);" };
-			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterReversed", "OuterGroup", "OuterMany" })
+			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterReversed", "OuterGroup", "OuterMany", "OuterLong" })
 				script.Add(String.Format("drop table {0};", name));
 			foreach (var table in DeviceTables)
 			{

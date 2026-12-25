@@ -15202,14 +15202,18 @@ namespace Alphora.Dataphor.DAE.Compiling
 		/// <summary>Ensures that a join can search the source by the first columnCount columns of its order and then step through every row equal to the key by the engine's own comparison. This method should only be called in a binding context.</summary>
 		/// <remarks>
 		/// The engine cannot tell where a run of rows that a device calls equal ends: a case-insensitive database returns
-		/// a, A, a, A for one value. Where the device answers the source, each search asks it for the run (BrowseRunTable);
+		/// a, A, a, A for one value. Where the device answers the source, a search asks it for the run (BrowseRunTable);
 		/// any other source in a device's sequence is sorted again. Anywhere else the source is returned as it is.
+		/// Where isMergeable says that a merge would have read the source once but for that sequence, and the device has no index
+		/// to find a run by, the number of runs asked for is limited, and the searches after them read the source once instead.
 		/// </remarks>
-		public static TableNode EnsureRunSearchableNode(Plan plan, TableNode sourceNode, int columnCount)
+		public static TableNode EnsureRunSearchableNode(Plan plan, TableNode sourceNode, int columnCount, bool isMergeable)
 		{
 			if ((sourceNode.Order != null) && sourceNode.Order.IsDeviceSequence(columnCount) && (sourceNode is BrowseNode browseNode) && browseNode.SourceNode.DeviceSupported)
 			{
 				browseNode.RunColumnCount = columnCount;
+				if (isMergeable && !browseNode.HasRunIndex)
+					browseNode.RunSearchLimit = BrowseNode.UnindexedRunSearchLimit;
 				return browseNode;
 			}
 

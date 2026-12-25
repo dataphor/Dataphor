@@ -1179,9 +1179,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			// device that can stop reading a query early, which both do with a cursor on the server.
 			// Where several rows can share the key, each outer row asks for the rows equal to its own (Compiler.EnsureRunSearchableNode).
 			// Measured the same day over the same numbers of rows, ten to a key: with an index on the key, SQL Server 4 s where the
-			// copy took 6 to 7 s, and PostgreSQL 5 to 6 s either way. With no index each outer row reads the whole table, 20 to 30 ms
-			// on SQL Server and 85 ms on PostgreSQL, so the copy wins from about 300 outer rows on one and 100 on the other
-			// (a-join-on-a-text-column-with-no-index-reads-the-table-once-per-row).
+			// copy took 6 to 7 s, and PostgreSQL 5 to 6 s either way. With no index the server reads the whole table for each outer
+			// row, so where D4 declares no key or order over the joined columns the join asks for 100 of them and then reads the table
+			// into a copy after all (BrowseNode.RunSearchLimit): 10,000 outer rows 6 s on SQL Server and 7 s on PostgreSQL.
+			// NOTE: accepted tradeoff - only a join that would have been a merge but for the sequence is limited so. The others were
+			// searched in release 3.1 too, so they are no slower than they were, and a table with an index that D4 has not been told
+			// of would be read into memory for nothing; revisit if an inner join on a column with no index is reported slow.
 			return
 				AreJoinOrdersMergeable(plan) &&
 				!LeftNode.Order.IsDeviceSequence(_leftKey.Columns.Count) &&
@@ -1251,7 +1254,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					else
 					{
 						_joinAlgorithm = typeof(NonUniqueLeftSearchedJoinTable);
-						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count);
+						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count, AreJoinOrdersMergeable(plan));
 					}
 
 					if (RightNode.Order != null)
@@ -1264,7 +1267,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					else
 					{
 						_joinAlgorithm = typeof(NonUniqueRightSearchedJoinTable);
-						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count);
+						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count, AreJoinOrdersMergeable(plan));
 					}
 						
 					if (LeftNode.Order != null)
@@ -3404,7 +3407,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					else
 					{
 						_joinAlgorithm = typeof(NonUniqueSearchedLeftJoinTable);
-						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count);
+						Nodes[1] = Compiler.EnsureRunSearchableNode(plan, RightNode, _rightKey.Columns.Count, AreJoinOrdersMergeable(plan));
 					}
 						
 					if (LeftNode.Order != null)
@@ -4225,7 +4228,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					else
 					{
 						_joinAlgorithm = typeof(NonUniqueSearchedRightJoinTable);
-						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count);
+						Nodes[0] = Compiler.EnsureRunSearchableNode(plan, LeftNode, _leftKey.Columns.Count, AreJoinOrdersMergeable(plan));
 					}
 						
 					if (RightNode.Order != null)

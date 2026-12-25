@@ -1243,6 +1243,42 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// </remarks>
 		public int RunColumnCount { get; internal set; }
 
+		/// <summary>How many runs are asked for before the whole source is read instead, where the device has no index to find a run by.</summary>
+		/// <remarks>
+		/// Without an index the server reads the whole table for each run, so after enough of them it is cheaper to read the table
+		/// into memory once. Measured 2026-12-25 in Release over 200,000 rows, one such read costs as much as about 230 runs on SQL
+		/// Server 2016 and 55 on PostgreSQL 16, and this is between the two. In Debug the numbers for a table of a tenth the size
+		/// were lower by a quarter or less, so they depend little on the size of the table.
+		/// </remarks>
+		public const int UnindexedRunSearchLimit = 100;
+
+		/// <summary>How many times one cursor over this node asks the device for a run; the next search reads the whole source, and the ones after it are answered from that. 0 where there is no limit.</summary>
+		public int RunSearchLimit { get; internal set; }
+
+		/// <summary>Whether the source declares a key or an order that begins with the columns of a run, in any sequence or direction, and that an index in the device stands behind.</summary>
+		/// <remarks>
+		/// This reads the source's table variable, because the requested order is among this node's own (BaseOrderNode.DetermineDataType).
+		/// No index stands behind a key that reconciliation imposed on a table without one, nor behind anything the device is told not to reconcile.
+		/// </remarks>
+		internal bool HasRunIndex
+		{
+			get
+			{
+				var runColumns = new HashSet<string>(Order.Columns.Take(RunColumnCount).Select(c => c.Column.Name));
+				bool IsIndexOverRun(MetaData metaData, IEnumerable<string> columnNames)
+				{
+					return
+						runColumns.SetEquals(columnNames.Take(RunColumnCount)) &&
+						!Compiler.GetBooleanTag(metaData, "Storage.IsImposedKey", false) &&
+						Compiler.GetBooleanTag(metaData, "Storage.ShouldReconcile", true);
+				}
+
+				return
+					SourceNode.TableVar.Keys.Any(k => IsIndexOverRun(k.MetaData, k.Columns.ColumnNames)) ||
+					SourceNode.TableVar.Orders.Any(o => IsIndexOverRun(o.MetaData, o.Columns.Select(c => c.Column.Name)));
+			}
+		}
+
 		private TableNode _runNode;
 
 		/// <summary>The statement that reads the rows the device calls equal to the row named origin on the stack, in no particular order.</summary>
@@ -1332,6 +1368,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			base.WritePlanAttributes(writer);
 			if (RunColumnCount > 0)
 				writer.WriteAttributeString("RunColumnCount", RunColumnCount.ToString());
+			if (RunSearchLimit > 0)
+				writer.WriteAttributeString("RunSearchLimit", RunSearchLimit.ToString());
 		}
 	}
 

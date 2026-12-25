@@ -447,11 +447,18 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 		}
     }
     
-    /// <summary>A browse that a join searches for a key several rows share (BrowseNode.RunColumnCount). Each search asks the device for the rows equal to the key and holds them in the engine's sequence.</summary>
+    /// <summary>A browse that a join searches for a key several rows share (BrowseNode.RunColumnCount). A search asks the device for the rows equal to the key and holds them in the engine's sequence. Where the node limits how often (BrowseNode.RunSearchLimit), the search after the last of those reads the whole source instead, and it and all later ones are answered from that.</summary>
     /// <remarks>
+    /// <para>
     /// The device decides where the run of equal rows ends, which the engine's comparison cannot (Order.IsDeviceSequence), and
-    /// the join's own comparison then decides which of those rows match. Nothing is read before the first FindNearest, and no
-    /// other kind of search asks the device, so this serves only a join that begins every run with one.
+    /// the join's own comparison then decides which of those rows match, as it does among the rows of the whole source. Nothing
+    /// is read before the first FindNearest, and no other kind of search asks the device, so this serves only a join that begins
+    /// every run with one.
+    /// </para>
+    /// <para>
+    /// The limit is reached or not while the join is read, because only then is it known how many outer rows there are. Once the
+    /// whole source has been read, the outer rows that follow see the table as it was then. A Reset starts over with runs.
+    /// </para>
     /// </remarks>
     public class BrowseRunTable : BrowseCopyTable
     {
@@ -460,10 +467,20 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			_runNode = runNode;
 		}
 
+		public new BrowseNode Node { get { return (BrowseNode)_node; } }
+
 		private readonly TableNode _runNode;
 
-		/// <summary>The key of the run held, or null where there is none: before the first search, and for a key with a nil in it, which equals nothing.</summary>
+		/// <summary>The key of the run held, or null where there is none: before the first search, for a key with a nil in it, which equals nothing, and once the whole source is held.</summary>
 		private Row _origin;
+
+		// NOTE: this counts for one cursor, so a join that is run again for each row of something larger starts from 0 each time and
+		// may never reach the limit; if such a join over a table with no index is reported slow, keep the count and the rows for the
+		// length of the program. They cannot be kept on the plan node, which processes share.
+		private int _runCount;
+
+		/// <summary>Whether the whole source is held, or being read, rather than one run.</summary>
+		private bool _isWhole;
 
 		private void SetOrigin(IRow key)
 		{
@@ -486,19 +503,39 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		private void StartOver()
+		{
+			DisposeOrigin();
+			_runCount = 0;
+			_isWhole = false;
+		}
+
 		protected override void InternalClose()
 		{
 			base.InternalClose();
-			DisposeOrigin();
+			StartOver();
+		}
+
+		// A search refills the buffer through the base's method, not through this one.
+		protected override void InternalReset()
+		{
+			StartOver();
+			base.InternalReset();
 		}
 
 		protected override ITable ExecuteSource()
 		{
-			return (ITable)_runNode.Execute(Program);
+			return _isWhole ? base.ExecuteSource() : (ITable)_runNode.Execute(Program);
 		}
 
 		protected override void PopulateTable()
 		{
+			if (_isWhole)
+			{
+				base.PopulateTable();
+				return;
+			}
+
 			if (_origin == null)
 			{
 				_rowCount = 0;
@@ -516,10 +553,41 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			}
 		}
 
+		private void ReadRun(IRow key)
+		{
+			SetOrigin(key);
+			if (_origin != null)
+			{
+				if ((Node.RunSearchLimit > 0) && (_runCount >= Node.RunSearchLimit))
+				{
+					ReadWholeSource();
+					return;
+				}
+				_runCount++;
+			}
+			base.InternalReset();
+		}
+
+		private void ReadWholeSource()
+		{
+			DisposeOrigin();
+			_isWhole = true;
+			try
+			{
+				base.InternalReset();
+			}
+			catch
+			{
+				// A later search must not take the rows read before the error for the whole source.
+				_isWhole = false;
+				throw;
+			}
+		}
+
 		protected override void InternalFindNearest(IRow row)
 		{
-			SetOrigin(row);
-			InternalReset();
+			if (!_isWhole)
+				ReadRun(row);
 			base.InternalFindNearest(row);
 		}
     }

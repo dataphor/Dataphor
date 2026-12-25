@@ -67,4 +67,17 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 			return null;
 		}
 	}
+
+	/// <summary>
+	/// Allows a cursor whose statement contains a fragment to be opened, answering no row. See
+	/// <see cref="Recorder.ArmEmptyCursor"/> for why an empty answer has to be asked for.
+	/// </summary>
+	public class SQLRecorderArmEmptyCursorNode : InstructionNode
+	{
+		public override object InternalExecute(Program program, object[] arguments)
+		{
+			Recorder.ArmEmptyCursor((string)arguments[0], (string)arguments[1]);
+			return null;
+		}
+	}
 }

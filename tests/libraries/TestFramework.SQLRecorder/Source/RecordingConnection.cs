@@ -57,7 +57,8 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 	/// <summary>
 	/// Records the statement a device built, with the parameters it bound. An execution records and returns; a cursor open
 	/// records too but is only <i>answered</i> from an armed canned row (<see cref="Recorder.ArmCursor"/>, or
-	/// <see cref="Recorder.ArmRefusingCursor"/> for a read that fails partway through), and is refused otherwise.
+	/// <see cref="Recorder.ArmRefusingCursor"/> for a read that fails partway through, or
+	/// <see cref="Recorder.ArmEmptyCursor"/> for one that finds nothing), and is refused otherwise.
 	/// </summary>
 	public class RecordingCommand : SQLCommand
 	{
@@ -179,7 +180,7 @@ namespace Alphora.Dataphor.DAE.SQLRecorder
 	}
 
 	/// <summary>
-	/// The rows of one column an armed cursor answers with - one row, or a given number of them followed by a refused
+	/// The rows of one column an armed cursor answers with - one row, none, or a given number of them followed by a refused
 	/// fetch. Everything a cursor can be asked beyond that one column throws, so a read this recorder cannot honestly
 	/// serve fails rather than returning something made up.
 	/// </summary>

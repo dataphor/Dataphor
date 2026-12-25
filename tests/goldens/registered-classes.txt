@@ -17,6 +17,7 @@ Alphora.Dataphor.DAE.Diagnostics.TestParserEmitterNode,Alphora.Dataphor.DAE.Diag
 Alphora.Dataphor.DAE.Diagnostics.TestSearchableNode,Alphora.Dataphor.DAE.Diagnostics	TestFramework.Coverage.Base	Alphora.Dataphor.DAE.Diagnostics
 Alphora.Dataphor.DAE.Diagnostics.TestStreamsNode,Alphora.Dataphor.DAE.Diagnostics	TestFramework.Coverage.Base	Alphora.Dataphor.DAE.Diagnostics
 Alphora.Dataphor.DAE.SQLRecorder.SQLRecorderArmCursorNode,Alphora.Dataphor.DAE.SQLRecorder	TestFramework.SQLRecorder	Alphora.Dataphor.DAE.SQLRecorder
+Alphora.Dataphor.DAE.SQLRecorder.SQLRecorderArmEmptyCursorNode,Alphora.Dataphor.DAE.SQLRecorder	TestFramework.SQLRecorder	Alphora.Dataphor.DAE.SQLRecorder
 Alphora.Dataphor.DAE.SQLRecorder.SQLRecorderArmRefusingCursorNode,Alphora.Dataphor.DAE.SQLRecorder	TestFramework.SQLRecorder	Alphora.Dataphor.DAE.SQLRecorder
 Alphora.Dataphor.DAE.SQLRecorder.SQLRecorderClearNode,Alphora.Dataphor.DAE.SQLRecorder	TestFramework.SQLRecorder	Alphora.Dataphor.DAE.SQLRecorder
 Alphora.Dataphor.DAE.SQLRecorder.SQLRecorderConnectionsNode,Alphora.Dataphor.DAE.SQLRecorder	TestFramework.SQLRecorder	Alphora.Dataphor.DAE.SQLRecorder
