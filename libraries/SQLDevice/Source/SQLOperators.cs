@@ -945,7 +945,22 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					localDevicePlan.PopQueryContext();
 					
 					// Merge the query contexts
-					localDevicePlan.CurrentQueryContext().RangeVars.AddRange(leftContext.RangeVars);
+					if (planNode is RightOuterJoinNode)
+					{
+						// A column both sides have takes its value from the right side here, because the left one is null in a row with no match.
+						// Leave the left copy out, so that an operator on top of the join finds the right one. The range variables are copied
+						// because the join condition and the rowexists column still read the left copy through leftContext.
+						foreach (SQLRangeVar rangeVar in leftContext.RangeVars)
+						{
+							SQLRangeVar newRangeVar = new SQLRangeVar(rangeVar.Name);
+							foreach (SQLRangeVarColumn rangeVarColumn in rangeVar.Columns)
+								if (!rightTableVar.Columns.ContainsName(rangeVarColumn.TableVarColumn.Name))
+									newRangeVar.Columns.Add(rangeVarColumn);
+							localDevicePlan.CurrentQueryContext().RangeVars.Add(newRangeVar);
+						}
+					}
+					else
+						localDevicePlan.CurrentQueryContext().RangeVars.AddRange(leftContext.RangeVars);
 					localDevicePlan.CurrentQueryContext().AddedColumns.AddRange(leftContext.AddedColumns);
 					if ((planNode is WithoutNode) || (planNode is HavingNode))
 					{

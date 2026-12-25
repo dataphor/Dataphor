@@ -562,6 +562,10 @@ create table ReplacedSort in " + DeviceName + @" { K : ReversedInteger, V : Inte
 			new TranslationCase("Query.Join.Inner", TranslationCaseKind.Query, "Employee join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Left", TranslationCaseKind.Query, "Employee left join (Department rename { ID Department_ID, Name DepartmentName })"),
 			new TranslationCase("Query.Join.Right", TranslationCaseKind.Query, "Employee right join (Department rename { ID Department_ID, Name DepartmentName })"),
+			// The shared column of a right join, read by an operator on top of the join: it is the right table's, because the left
+			// table's is null in a row with no match. The case above has nothing on top of the join and so cannot show it (K80).
+			new TranslationCase("Query.Join.Right.Restrict", TranslationCaseKind.Query, "(Employee right join (Department rename { ID Department_ID, Name DepartmentName })) where Department_ID = 1"),
+			new TranslationCase("Query.Join.Right.Join", TranslationCaseKind.Query, "(Employee right join (Department rename { ID Department_ID, Name DepartmentName })) left join (Ledger rename { ID Department_ID, Note LedgerNote, Amount LedgerAmount })"),
 			new TranslationCase("Query.Aggregate", TranslationCaseKind.Query, "Employee group by { Department_ID } add { Sum(Salary) TotalSalary, Count() Headcount }"),
 			new TranslationCase("Query.Union", TranslationCaseKind.Query, "(Employee over { ID }) union (Department over { ID })"),
 			// An order by belongs to a select statement: D4ToSQL parses one statement, and without the select that statement ends
