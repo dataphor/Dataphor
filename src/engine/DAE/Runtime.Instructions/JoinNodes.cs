@@ -1204,21 +1204,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				!RightNode.Order.IsDeviceSequence(_rightKey.Columns.Count);
 		}
 		
+		/// <summary>Determines the order the join compares the two keys by.</summary>
+		/// <remarks>
+		/// This has to be the order IsJoinOrder accepts an input for, which is in each type's unique sort. A merge steps past
+		/// whichever side the comparison says is behind, so comparing by the type's default sort, which an application can
+		/// replace (create sort), steps past rows it has not matched.
+		/// </remarks>
+		protected void DetermineJoinOrder(Plan plan)
+		{
+			_joinOrder = Compiler.OrderFromKey(plan, _leftKey.Columns);
+		}
+		
 		protected virtual void DetermineJoinAlgorithm(Plan plan)
 		{
 			if (_expression == null)
 				_joinAlgorithm = typeof(TimesTable);
 			else
 			{
-				_joinOrder = Compiler.OrderFromKey(plan, _leftKey.Columns);
-				Schema.OrderColumn column;
-				for (int index = 0; index < _joinOrder.Columns.Count; index++)
-				{
-					column = _joinOrder.Columns[index];
-					column.Sort = Compiler.GetSort(plan, column.Column.DataType);
-					plan.AttachDependency(column.Sort);
-					column.IsDefaultSort = true;
-				}
+				DetermineJoinOrder(plan);
 
 				// if no inputs are ordered by join keys, add an order node to one side
 				if (!IsJoinOrder(plan, _leftKey, LeftNode) && !IsJoinOrder(plan, _rightKey, RightNode))
@@ -3410,15 +3413,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				_joinAlgorithm = typeof(TimesTable);
 			else
 			{
-				_joinOrder = Compiler.OrderFromKey(plan, _leftKey.Columns);
-				Schema.OrderColumn column;
-				for (int index = 0; index < _joinOrder.Columns.Count; index++)
-				{
-					column = _joinOrder.Columns[index];
-					column.Sort = Compiler.GetSort(plan, column.Column.DataType);
-					plan.AttachDependency(column.Sort);
-					column.IsDefaultSort = true;
-				}
+				DetermineJoinOrder(plan);
 
 				// if no inputs are ordered by join keys, add an order node to the right side
 				if (!IsJoinOrder(plan, _rightKey, RightNode))
@@ -4239,15 +4234,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				_joinAlgorithm = typeof(TimesTable);
 			else
 			{
-				_joinOrder = Compiler.OrderFromKey(plan, _leftKey.Columns);
-				Schema.OrderColumn column;
-				for (int index = 0; index < _joinOrder.Columns.Count; index++)
-				{
-					column = _joinOrder.Columns[index];
-					column.Sort = Compiler.GetSort(plan, column.Column.DataType);
-					plan.AttachDependency(column.Sort);
-					column.IsDefaultSort = true;
-				}
+				DetermineJoinOrder(plan);
 
 				// if no inputs are ordered by join keys, add an order node to the left side
 				if (!IsJoinOrder(plan, _leftKey, LeftNode))

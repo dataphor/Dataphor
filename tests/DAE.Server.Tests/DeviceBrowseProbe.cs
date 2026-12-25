@@ -107,7 +107,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 			finally
 			{
-				instance.ExecuteScript(DeviceSequenceProbe.Removal(libraryName));
+				instance.ExecuteScript(DeviceSequenceProbe.Removal(libraryName, deviceName));
 			}
 		}
 

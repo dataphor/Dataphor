@@ -57,6 +57,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"SequenceGroup",
 				"S : String, ID : Integer, V : Integer, key { S, ID }",
 				"row { 'a' S, 1 ID, 1 V }, row { 'A' S, 2 ID, 2 V }, row { 'a' S, 3 ID, 3 V }, row { 'A' S, 4 ID, 4 V }, row { 'b' S, 1 ID, 5 V }"
+			),
+			(
+				"SequenceReversed",
+				"K : SequenceReverse, V : Integer, key { K }",
+				"row { SequenceReverse(1) K, 1 V }, row { SequenceReverse(2) K, 2 V }, row { SequenceReverse(3) K, 3 V }"
 			)
 		];
 
@@ -74,6 +79,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a left join on Guid", "(({0}.OuterGuid left join {0}.SequenceGuid{1}) where IsNotNil(V)) over {{ W }}"),
 			("a right join on Guid", "(({0}.SequenceGuid{1} right join {0}.OuterGuid) where IsNotNil(V)) over {{ W }}"),
 			("a left join on Integer", "(({0}.OuterInteger left join {0}.SequenceInteger{1}) where IsNotNil(V)) over {{ W }}"),
+			("a left join on a type with its own default sort", "(({0}.OuterReversed left join {0}.SequenceReversed{1}) where IsNotNil(V)) over {{ W }}"),
 			("a left join on text to several rows each", "(({0}.OuterGroup left join {0}.SequenceGroup{1}) where IsNotNil(V)) over {{ W, ID }}"),
 			("a right join on text to several rows each", "(({0}.SequenceGroup{1} right join {0}.OuterGroup) where IsNotNil(V)) over {{ W, ID }}"),
 			("a join on text several rows share", "({0}.OuterMany join {0}.SequenceGroup{1}) over {{ W, V }}"),
@@ -113,6 +119,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 				// The device sorts an Integer as the engine does, so the cheaper algorithm has to survive there.
 				Check(instance, disagreements, String.Format("GetJoinAlgorithm('{0}.OuterInteger left join {0}.SequenceInteger')", libraryName), "MergeLeftJoinTable");
+				// A merge would find the same rows, because it steps by the type's unique sort, which is the database's order too.
+				// What needs the device to say that its order is not the engine's is a quota or a distinct in the default sort.
+				Check(instance, disagreements, String.Format("GetJoinAlgorithm('{0}.OuterReversed left join {0}.SequenceReversed')", libraryName), "RightUniqueSearchedLeftJoinTable");
 				Check(instance, disagreements, String.Format("GetRestrictionAlgorithm('{0}.SequenceInteger where I >= {0}.OuterInteger[2].I')", libraryName), "ScanTable");
 				foreach (var join in new[] { (Outer: "OuterMany", AsksForRuns: true), (Outer: "OuterGroup {{ S T, W V }}", AsksForRuns: false) })
 				{
@@ -124,7 +133,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 			finally
 			{
-				instance.ExecuteScript(Removal(libraryName));
+				instance.ExecuteScript(Removal(libraryName, deviceName));
 			}
 		}
 
@@ -138,6 +147,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		internal static string Creation(string libraryName, string deviceName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName) };
+			script.Add("create type SequenceReverse like Integer;");
+			script.Add("create sort SequenceReverse using right.value ?= left.value;");
 			foreach (var table in DeviceTables)
 				foreach (var target in new[] { (Name: table.Name, Device: deviceName), (Name: table.Name + CopySuffix, Device: "System.Temp") })
 				{
@@ -152,6 +163,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			script.Add("insert SequenceGuidCopy { G, V W } into OuterGuid;");
 			script.Add("create table OuterInteger in System.Temp { I : Integer, W : Integer, key { I } };");
 			script.Add("insert SequenceIntegerCopy { I, V W } into OuterInteger;");
+			script.Add("create table OuterReversed in System.Temp { K : SequenceReverse, W : Integer, key { K } };");
+			script.Add("insert (SequenceReversedCopy where V > 1) { K, V W } into OuterReversed;");
 			script.Add("create table OuterGroup in System.Temp { S : String, W : Integer, key { S } };");
 			script.Add("insert table { row { 'a' S, 1 W }, row { 'A' S, 2 W }, row { 'b' S, 3 W } } into OuterGroup;");
 			// Keyed on something else, so the join has to search and cannot merge.
@@ -161,16 +174,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return String.Join("\r\n", script);
 		}
 
-		internal static string Removal(string libraryName)
+		internal static string Removal(string libraryName, string deviceName)
 		{
 			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName), "drop operator SequenceUnmapped(Integer);" };
-			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterGroup", "OuterMany" })
+			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterReversed", "OuterGroup", "OuterMany" })
 				script.Add(String.Format("drop table {0};", name));
 			foreach (var table in DeviceTables)
 			{
 				script.Add(String.Format("drop table {0};", table.Name));
 				script.Add(String.Format("drop table {0}{1};", table.Name, CopySuffix));
 			}
+			script.Add("drop sort SequenceReverse;");
+			script.Add(String.Format("alter device {0} {{ drop type SequenceReverse }};", deviceName));
+			script.Add("drop type SequenceReverse;");
 			return String.Join("\r\n", script);
 		}
 	}

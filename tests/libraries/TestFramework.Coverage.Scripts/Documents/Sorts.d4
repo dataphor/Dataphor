@@ -170,3 +170,99 @@ drop sort ProperName;
 
 drop type ProperName;
 
+// A join over a type whose default sort was replaced. The rows are kept in the type's unique sort, which comes from ?=,
+// so a merge that compares by the default one steps past rows it has not matched. Each count is checked beside the name
+// of the algorithm, so that the blocks go on testing a merge.
+create type SortReversed like Integer;
+
+create sort SortReversed using right.value ?= left.value;
+
+create table SortReversedA { K : SortReversed, W : Integer, key { K } };
+
+create table SortReversedB { K : SortReversed, V : Integer, key { K } };
+
+SortReversedA := table { row { SortReversed(2) K, 2 W }, row { SortReversed(3) K, 3 W } };
+
+SortReversedB := table { row { SortReversed(1) K, 1 V }, row { SortReversed(2) K, 2 V }, row { SortReversed(3) K, 3 V } };
+
+CheckJoinAlgorithm('SortReversedA join SortReversedB', 'UniqueMergeJoinTable');
+CheckCount('SortReversedA join SortReversedB', 2);
+
+CheckJoinAlgorithm('SortReversedA left join SortReversedB', 'MergeLeftJoinTable');
+CheckCount('(SortReversedA left join SortReversedB) where IsNotNil(V)', 2);
+
+CheckJoinAlgorithm('SortReversedA right join SortReversedB', 'MergeRightJoinTable');
+CheckCount('(SortReversedA right join SortReversedB) where IsNotNil(W)', 2);
+
+drop table SortReversedA;
+
+drop table SortReversedB;
+
+drop sort SortReversed;
+
+drop type SortReversed;
+
+// The same with a sort that ignores case. SortNameByID is keyed on another column, so its join has to search.
+create type SortName like String;
+
+create sort SortName using CompareText(left.value, right.value);
+
+create table SortNameA { K : SortName, W : Integer, key { K } };
+
+create table SortNameB { K : SortName, V : Integer, key { K } };
+
+create table SortNameByID { ID : Integer, K : SortName, key { ID } };
+
+SortNameA := table { row { SortName('Banana') K, 1 W }, row { SortName('Date') K, 2 W }, row { SortName('apple') K, 3 W } };
+
+SortNameB :=
+	table
+	{
+		row { SortName('Banana') K, 1 V },
+		row { SortName('cherry') K, 2 V },
+		row { SortName('apple') K, 3 V },
+		row { SortName('Date') K, 4 V }
+	};
+
+SortNameByID := SortNameA { W ID, K };
+
+CheckJoinAlgorithm('SortNameA join SortNameB', 'UniqueMergeJoinTable');
+CheckCount('SortNameA join SortNameB', 3);
+
+CheckJoinAlgorithm('SortNameA left join SortNameB', 'MergeLeftJoinTable');
+CheckCount('(SortNameA left join SortNameB) where IsNotNil(V)', 3);
+
+CheckJoinAlgorithm('SortNameA right join SortNameB', 'MergeRightJoinTable');
+CheckCount('(SortNameA right join SortNameB) where IsNotNil(W)', 3);
+
+CheckJoinAlgorithm('SortNameByID join SortNameB', 'RightUniqueSearchedJoinTable');
+CheckCount('SortNameByID join SortNameB', 3);
+
+// Two values that only the default sort calls equal are not equal, so they do not join, whichever algorithm runs.
+SortNameA := table { row { SortName('apple') K, 1 W } };
+
+SortNameB := table { row { SortName('APPLE') K, 1 V } };
+
+SortNameByID := SortNameA { W ID, K };
+
+CheckJoinAlgorithm('SortNameA join SortNameB', 'UniqueMergeJoinTable');
+CheckCount('SortNameA join SortNameB', 0);
+
+CheckJoinAlgorithm('SortNameA left join SortNameB', 'MergeLeftJoinTable');
+CheckCount('(SortNameA left join SortNameB) where IsNotNil(V)', 0);
+
+CheckJoinAlgorithm('SortNameA right join SortNameB', 'MergeRightJoinTable');
+CheckCount('(SortNameA right join SortNameB) where IsNotNil(W)', 0);
+
+CheckJoinAlgorithm('SortNameByID join SortNameB', 'RightUniqueSearchedJoinTable');
+CheckCount('SortNameByID join SortNameB', 0);
+
+drop table SortNameA;
+
+drop table SortNameB;
+
+drop table SortNameByID;
+
+drop sort SortName;
+
+drop type SortName;
