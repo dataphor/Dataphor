@@ -10245,6 +10245,7 @@ namespace Alphora.Dataphor.DAE.Compiling
 			//AcquireDependentLocks(APlan, LObject, LockMode.Exclusive);
 			node.ScalarType = (Schema.ScalarType)objectValue;
 			node.IsUnique = localStatement.IsUnique;
+			node.IsEquality = localStatement.IsEquality;
 			return node;
 		}
 

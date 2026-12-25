@@ -5005,6 +5005,11 @@ namespace Alphora.Dataphor.DAE.Language.D4
 			_isUnique = isUnique;
 		}
 		
+		public DropSortStatement(string scalarTypeName, bool isUnique, bool isEquality) : this(scalarTypeName, isUnique)
+		{
+			_isEquality = isEquality;
+		}
+		
 		// ScalarTypeName
 		protected string _scalarTypeName;
 		public string ScalarTypeName
@@ -5018,6 +5023,14 @@ namespace Alphora.Dataphor.DAE.Language.D4
 		{
 			get { return _isUnique; }
 			set { _isUnique = value; }
+		}
+		
+		private bool _isEquality;
+		/// <summary>Whether the statement drops the sort the engine made for the type's equality. D4 has no syntax for it, as it has none for <see cref="IsUnique"/>: only the engine's own drops say so.</summary>
+		public bool IsEquality
+		{
+			get { return _isEquality; }
+			set { _isEquality = value; }
 		}
 	}
 

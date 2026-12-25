@@ -619,7 +619,7 @@ namespace Alphora.Dataphor.DAE.Schema
 		
 		public override Statement EmitDropStatement(EmitMode mode)
 		{
-			return new DropSortStatement(DataType.Name, _isUnique);
+			return new DropSortStatement(DataType.Name, _isUnique, _isEquality);
 		}
 
 		/// <summary>Returns true if the compare expression for this sort is syntactically equivalent to the compare expression of the given sort.</summary>

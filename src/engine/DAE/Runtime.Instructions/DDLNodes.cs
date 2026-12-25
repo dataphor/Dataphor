@@ -176,6 +176,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				string[] deviceMapNames = new string[deviceMaps.Count];
 				deviceMaps.CopyTo(deviceMapNames, 0);
 				PlanNode node = Compiler.Compile(program.Plan, program.Catalog.EmitDropStatement(program.CatalogDeviceSession, deviceMapNames, String.Empty, false, true, true, true));
+				DropOperatorNode.MarkOwnerIsChanging(node);
 				node.Execute(program);
 			}
 						
@@ -184,6 +185,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				string[] dependentNames = new string[dependents.Count];
 				dependents.CopyTo(dependentNames, 0);
 				PlanNode node = Compiler.Compile(program.Plan, program.Catalog.EmitDropStatement(program.CatalogDeviceSession, dependentNames, String.Empty, false, true, true, true));
+				DropOperatorNode.MarkOwnerIsChanging(node);
 				node.Execute(program);
 			}
 		}
@@ -533,17 +535,24 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			set { _isUnique = value; }
 		}
 		
+		private bool _isEquality;
+		public bool IsEquality
+		{
+			get { return _isEquality; }
+			set { _isEquality = value; }
+		}
+		
 		public override object InternalExecute(Program program)
 		{
 			lock (program.Catalog)
 			{
-				Schema.Sort sort = _isUnique ? _scalarType.UniqueSort : _scalarType.Sort;
+				Schema.Sort sort = _isEquality ? _scalarType.EqualitySort : (_isUnique ? _scalarType.UniqueSort : _scalarType.Sort);
 				if (sort != null)
 				{
 					CheckNotSystem(program, sort);
 					CheckNoDependents(program, sort);
 					
-					program.CatalogDeviceSession.DetachSort(_scalarType, sort, _isUnique, false);
+					program.CatalogDeviceSession.DetachSort(_scalarType, sort, _isUnique, _isEquality);
 					program.CatalogDeviceSession.DropSort(sort);
 				}
 				program.CatalogDeviceSession.UpdateCatalogObject(_scalarType);
@@ -2431,13 +2440,19 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
+		/// <summary>Drops an operator of the type being altered, as a part of altering it.</summary>
+		private static void DropOwnedOperator(Program program, Schema.Operator operatorValue)
+		{
+			new DropOperatorNode(operatorValue) { IsOwnerChanging = true }.Execute(program);
+		}
+		
 		protected void DropSpecials(Program program, Schema.ScalarType scalarType, DropSpecialDefinitions dropSpecials)
 		{
 			foreach (DropSpecialDefinition specialDefinition in dropSpecials)
 			{
 				if (scalarType.IsSpecialOperator != null)
 				{
-					new DropOperatorNode(scalarType.IsSpecialOperator).Execute(program);
+					DropOwnedOperator(program, scalarType.IsSpecialOperator);
 					program.CatalogDeviceSession.SetScalarTypeIsSpecialOperator(scalarType, null);
 				}
 				
@@ -2445,9 +2460,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				Schema.Special special = scalarType.Specials[specialDefinition.Name];
 
 				// drop operator ScalarTypeNameSpecialName()
-				new DropOperatorNode(special.Comparer).Execute(program);
+				DropOwnedOperator(program, special.Comparer);
 				// drop operator IsSpecialName(ScalarType)
-				new DropOperatorNode(special.Selector).Execute(program);
+				DropOwnedOperator(program, special.Selector);
 
 				program.CatalogDeviceSession.DropSpecial(scalarType, special);
 			}
@@ -2464,7 +2479,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				{
 					if (scalarType.IsSpecialOperator != null)
 					{
-						new DropOperatorNode(scalarType.IsSpecialOperator).Execute(program);
+						DropOwnedOperator(program, scalarType.IsSpecialOperator);
 						program.CatalogDeviceSession.SetScalarTypeIsSpecialOperator(scalarType, null);
 					}
 					
@@ -2486,11 +2501,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 							newComparer.AddDependencies(newSpecial.Dependencies);
 						newComparer.DetermineRemotable(program.CatalogDeviceSession);
 
-						new DropOperatorNode(special.Selector).Execute(program);
+						DropOwnedOperator(program, special.Selector);
 						new CreateOperatorNode(newSelector).Execute(program);
 						newSpecial.Selector = newSelector;
 
-						new DropOperatorNode(special.Comparer).Execute(program);
+						DropOwnedOperator(program, special.Comparer);
 						new CreateOperatorNode(newComparer).Execute(program);
 						newSpecial.Comparer = newComparer;
 						
@@ -2529,7 +2544,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				// If we are deserializing, then there is no need to recreate the IsSpecial operator
 				if ((!program.ServerProcess.InLoadingContext()) && (scalarType.IsSpecialOperator != null))
 				{
-					new DropOperatorNode(scalarType.IsSpecialOperator).Execute(program);
+					DropOwnedOperator(program, scalarType.IsSpecialOperator);
 					program.CatalogDeviceSession.SetScalarTypeIsSpecialOperator(scalarType, null);
 				}
 				
@@ -2555,13 +2570,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				foreach (Schema.Property property in representation.Properties)
 				{
 					if (property.ReadAccessor != null)
-						new DropOperatorNode(property.ReadAccessor).Execute(program);
+						DropOwnedOperator(program, property.ReadAccessor);
 					if (property.WriteAccessor != null)
-						new DropOperatorNode(property.WriteAccessor).Execute(program);
+						DropOwnedOperator(program, property.WriteAccessor);
 				}
 
 				if (representation.Selector != null)				
-					new DropOperatorNode(representation.Selector).Execute(program);
+					DropOwnedOperator(program, representation.Selector);
 				program.CatalogDeviceSession.DropRepresentation(scalarType, representation);
 				scalarType.ResetNativeRepresentationCache();
 			}
@@ -2636,8 +2651,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			foreach (DropPropertyDefinition propertyDefinition in dropProperties)
 			{
 				Schema.Property property = representation.Properties[propertyDefinition.PropertyName];
-				new DropOperatorNode(property.ReadAccessor).Execute(program);
-				new DropOperatorNode(property.WriteAccessor).Execute(program);
+				DropOwnedOperator(program, property.ReadAccessor);
+				DropOwnedOperator(program, property.WriteAccessor);
 				program.CatalogDeviceSession.DropProperty(representation, property);
 			}
 		}
@@ -3557,6 +3572,88 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			set { _dropOperator = value; }
 		}
 		
+		/// <summary>True where the engine drops the operator as a part of dropping or altering what it was generated for, rather than for a statement that names the operator.</summary>
+		/// <remarks>What the operator was generated for is then going too, or is about to be given another operator and stored, so its use of this one neither refuses the drop nor needs clearing.</remarks>
+		public bool IsOwnerChanging { get; set; }
+		
+		/// <summary>Sets <see cref="IsOwnerChanging"/> on every operator drop in a compiled drop script.</summary>
+		/// <remarks>The whole script, and not only the drops of one type's operators: it also drops what depends on the type, which can be a type like it with operators of its own.</remarks>
+		public static void MarkOwnerIsChanging(PlanNode node)
+		{
+			if (node is DropOperatorNode dropOperatorNode)
+				dropOperatorNode.IsOwnerChanging = true;
+			for (int index = 0; index < node.NodeCount; index++)
+				MarkOwnerIsChanging(node.Nodes[index]);
+		}
+		
+		/// <summary>Refuses to drop an operator that its representation, property or special refers to.</summary>
+		/// <remarks>
+		/// Clearing the reference instead, as is done for a type's own operators, is no answer for these: a representation is
+		/// stored with the code of its selector and accessors, and a special is loaded, altered and dropped through its two operators.
+		/// </remarks>
+		private void CheckOwnerCanDoWithout(Schema.Object owner)
+		{
+			int operatorID = _dropOperator.ID;
+			bool isNeeded =
+				((owner is Schema.Representation representation) && (representation.SelectorID == operatorID))
+					|| ((owner is Schema.Property property) && ((property.ReadAccessorID == operatorID) || (property.WriteAccessorID == operatorID)))
+					|| ((owner is Schema.Special special) && ((special.SelectorID == operatorID) || (special.ComparerID == operatorID)));
+			if (isNeeded)
+				throw new CompilerException(CompilerException.Codes.ObjectHasDependents, _dropOperator.Name, ExceptionUtility.StringsToCommaList(new[] { owner.Description }));
+		}
+		
+		/// <summary>Drops the maps that were generated for the operator in the devices its type is mapped into. A map somebody declared refuses the drop.</summary>
+		/// <remarks>
+		/// A map is recorded as depending on what the operator was generated for, so it is found among the dependents of that. The
+		/// header of one names the class of the map, which a device library declares, so only the resolved object says that it is a map.
+		/// NOTE: this loads every dependent of the type into the catalog cache, and starts the device of any that is in one. A
+		/// comparison is normally replaced before the type has any; if dropping one ever shows up as slow, or fails because a
+		/// device is out of reach, read the operator's maps from the store's DAEDeviceObjects table instead.
+		/// </remarks>
+		private void DropDeviceOperatorMaps(Program program, Schema.Object owner)
+		{
+			int dependencyID = owner is Schema.Property property ? property.Representation.ID : owner.ID;
+			List<Schema.DeviceOperator> maps = new List<Schema.DeviceOperator>();
+			foreach (Schema.DependentObjectHeader header in program.CatalogDeviceSession.SelectObjectDependents(dependencyID, false))
+				if ((header.ResolveObject(program.CatalogDeviceSession) is Schema.DeviceOperator map) && (map.Operator.ID == _dropOperator.ID))
+				{
+					if (!map.IsGenerated)
+						throw new CompilerException(CompilerException.Codes.ObjectHasDependents, _dropOperator.Name, ExceptionUtility.StringsToCommaList(new[] { map.Description }));
+					maps.Add(map);
+				}
+			
+			foreach (Schema.DeviceOperator map in maps)
+			{
+				CheckNoDependents(program, map);
+				program.CatalogDeviceSession.DropDeviceOperator(map);
+			}
+		}
+		
+		/// <summary>Drops the sorts the engine made for the type out of the operator, so that the next use of the type makes them out of what the operator is replaced with.</summary>
+		/// <remarks>Refused where something depends on such a sort, a key over the type for instance, as the drop of a comparison the application declared is.</remarks>
+		private void DropSortsMadeFrom(Program program, Schema.ScalarType scalarType)
+		{
+			if ((scalarType.UniqueSort == null) && (scalarType.UniqueSortID >= 0))
+				program.CatalogDeviceSession.ResolveCatalogObject(scalarType.UniqueSortID);
+			if ((scalarType.UniqueSort != null) && Calls(scalarType.UniqueSort.CompareNode, _dropOperator.ID))
+				new DropSortNode { ScalarType = scalarType, IsUnique = true }.Execute(program);
+			
+			if ((scalarType.EqualitySort == null) && (scalarType.EqualitySortID >= 0))
+				program.CatalogDeviceSession.ResolveCatalogObject(scalarType.EqualitySortID);
+			if ((scalarType.EqualitySort != null) && Calls(scalarType.EqualitySort.CompareNode, _dropOperator.ID))
+				new DropSortNode { ScalarType = scalarType, IsEquality = true }.Execute(program);
+		}
+		
+		private static bool Calls(PlanNode node, int operatorID)
+		{
+			if ((node is InstructionNodeBase instructionNode) && (instructionNode.Operator != null) && (instructionNode.Operator.ID == operatorID))
+				return true;
+			for (int index = 0; index < node.NodeCount; index++)
+				if (Calls(node.Nodes[index], operatorID))
+					return true;
+			return false;
+		}
+		
 		public override void BindToProcess(Plan plan)
 		{
 			if (_dropOperator == null)
@@ -3573,10 +3670,29 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			CheckNotSystem(program, _dropOperator);
 			program.ServerProcess.ServerSession.Server.ATDevice.ReportOperatorChange(program.ServerProcess, _dropOperator);
 
+			// What uses a generated operator is recorded as using what it was generated for (Plan.AttachDependency), so neither of the
+			// two checks after this one sees it. Not in a loading context, where an operator only leaves the cache
+			// (CatalogDeviceSession.ClearCachedCatalogObjects) and the store still has it and everything that uses it.
+			Schema.Object owner = null;
+			if (_dropOperator.IsGenerated && (_dropOperator.GeneratorID >= 0) && !program.ServerProcess.InLoadingContext())
+				owner = _dropOperator.ResolveGenerator(program.CatalogDeviceSession);
+			Schema.ScalarType ownerType = IsOwnerChanging ? null : owner as Schema.ScalarType;
+			if (owner != null)
+			{
+				if (!IsOwnerChanging)
+					CheckOwnerCanDoWithout(owner);
+				// The sorts first: a refusal in either step leaves the steps before it done, and a sort is made again when it is next needed.
+				if (ownerType != null)
+					DropSortsMadeFrom(program, ownerType);
+				DropDeviceOperatorMaps(program, owner);
+			}
+
 			DropGeneratedSorts(program, _dropOperator);
 			CheckNoDependents(program, _dropOperator);
 			
 			program.CatalogDeviceSession.DropOperator(_dropOperator);
+			if (ownerType != null)
+				program.CatalogDeviceSession.ClearScalarTypeGeneratedOperator(ownerType, _dropOperator);
 			
 			if (ShouldAffectDerivationTimeStamp)
 			{

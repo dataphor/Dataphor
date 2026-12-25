@@ -568,91 +568,6 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			}
 		}
 		
-		protected class ClearRepresentationSelectorInstruction : DDLInstruction
-		{
-			public ClearRepresentationSelectorInstruction(Schema.Representation representation, Schema.Operator originalSelector)
-			{
-				_representation = representation;
-				_originalSelector = originalSelector;
-			}
-			
-			private Schema.Representation _representation;
-			private Schema.Operator _originalSelector;
-
-			public override void Undo(CatalogDeviceSession session)
-			{
-				_representation.Selector = _originalSelector;
-			}
-		}
-		
-		protected class ClearPropertyReadAccessorInstruction : DDLInstruction
-		{
-			public ClearPropertyReadAccessorInstruction(Schema.Property property, Schema.Operator originalReadAccessor)
-			{
-				_property = property;
-				_originalReadAccessor = originalReadAccessor;
-			}
-			
-			private Schema.Property _property;
-			private Schema.Operator _originalReadAccessor;
-
-			public override void Undo(CatalogDeviceSession session)
-			{
-				_property.ReadAccessor = _originalReadAccessor;
-			}
-		}
-		
-		protected class ClearPropertyWriteAccessorInstruction : DDLInstruction
-		{
-			public ClearPropertyWriteAccessorInstruction(Schema.Property property, Schema.Operator originalWriteAccessor)
-			{
-				_property = property;
-				_originalWriteAccessor = originalWriteAccessor;
-			}
-			
-			private Schema.Property _property;
-			private Schema.Operator _originalWriteAccessor;
-
-			public override void Undo(CatalogDeviceSession session)
-			{
-				_property.WriteAccessor = _originalWriteAccessor;
-			}
-		}
-		
-		protected class ClearSpecialSelectorInstruction : DDLInstruction
-		{
-			public ClearSpecialSelectorInstruction(Schema.Special special, Schema.Operator originalSelector)
-			{
-				_special = special;
-				_originalSelector = originalSelector;
-			}
-			
-			private Schema.Special _special;
-			private Schema.Operator _originalSelector;
-
-			public override void Undo(CatalogDeviceSession session)
-			{
-				_special.Selector = _originalSelector;
-			}
-		}
-		
-		protected class ClearSpecialComparerInstruction : DDLInstruction
-		{
-			public ClearSpecialComparerInstruction(Schema.Special special, Schema.Operator originalComparer)
-			{
-				_special = special;
-				_originalComparer = originalComparer;
-			}
-			
-			private Schema.Special _special;
-			private Schema.Operator _originalComparer;
-
-			public override void Undo(CatalogDeviceSession session)
-			{
-				_special.Comparer = _originalComparer;
-			}
-		}
-		
 		protected class AlterMetaDataInstruction : DDLInstruction
 		{
 			public AlterMetaDataInstruction(Schema.Object objectValue, MetaData originalMetaData)
@@ -3425,6 +3340,40 @@ namespace Alphora.Dataphor.DAE.Device.Catalog
 			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
 				_instructions.Add(new SetScalarTypeIsSpecialOperatorInstruction(scalarType, originalOperator));
 			#endif
+		}
+
+		/// <summary>Makes a type forget an equality, comparison or IsSpecial operator that was generated for it and has been dropped, and stores the type again.</summary>
+		/// <remarks>
+		/// The type's stored definition names these operators by number, and a type that names one the store no longer has cannot
+		/// be loaded. The numbers are what is compared, because the type may not have resolved its operators yet.
+		/// </remarks>
+		public void ClearScalarTypeGeneratedOperator(Schema.ScalarType scalarType, Schema.Operator operatorValue)
+		{
+			DDLInstruction instruction;
+			if (scalarType.EqualityOperatorID == operatorValue.ID)
+			{
+				scalarType.EqualityOperator = null;
+				instruction = new ClearScalarTypeEqualityOperatorInstruction(scalarType, operatorValue);
+			}
+			else if (scalarType.ComparisonOperatorID == operatorValue.ID)
+			{
+				scalarType.ComparisonOperator = null;
+				instruction = new ClearScalarTypeComparisonOperatorInstruction(scalarType, operatorValue);
+			}
+			else if (scalarType.IsSpecialOperatorID == operatorValue.ID)
+			{
+				scalarType.IsSpecialOperator = null;
+				instruction = new ClearScalarTypeIsSpecialOperatorInstruction(scalarType, operatorValue);
+			}
+			else
+				return;
+
+			#if LOGDDLINSTRUCTIONS
+			if ((!ServerProcess.InLoadingContext()) && ServerProcess.InTransaction)
+				_instructions.Add(instruction);
+			#endif
+			
+			UpdateCatalogObject(scalarType);
 		}
 
 		private void AttachSpecial(Schema.ScalarType scalarType, Schema.Special special)

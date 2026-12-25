@@ -424,3 +424,6 @@ docs/migration-notes/d4-language/comparing-and-ordering-values.md	fd44b644cb10	A
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	418719b76989	A list read with an `order by`, or
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	4b16f5c7a395	A join of data Dataphor holds itself with
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	7cd2bfb2c4c6	A range condition the engine evaluates itself returns
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	5ec553d60aff	A type whose generated `iEqual`, `iCompare` or `IsSpecial`
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	1ecc5ee0f9a1	Three drops of an operator that `create type`
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	f69a376dcf05	A type can be dropped after `Distinct` has

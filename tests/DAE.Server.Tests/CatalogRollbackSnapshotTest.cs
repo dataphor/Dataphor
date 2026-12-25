@@ -325,6 +325,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			yield return Case("DropType",
 				"create type DropTypeSnap { representation DropTypeSnap { Value : Integer } };",
 				"drop type DropTypeSnap;");
+			// The key makes the sort the engine keeps for the type, which goes with the comparison and has to come back with it.
+			yield return Case("DropTypeComparison",
+				"create type DropTypeComparisonSnap like Integer; create table DropTypeComparisonKeySnap { V : DropTypeComparisonSnap, key { V } }; drop table DropTypeComparisonKeySnap;",
+				"drop operator iCompare(DropTypeComparisonSnap, DropTypeComparisonSnap);");
 			yield return Case("CreateTypeLike", null,
 				"create type CreateTypeLikeSnap like String;");
 			yield return Case("CreateTypeConstraint",
