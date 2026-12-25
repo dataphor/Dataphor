@@ -25,8 +25,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// rendering case gives at length: a value in C# would be a second oracle beside the device-coverage corpus
 	/// (decision D2), and this family is one where the corpus's own expectation contradicts the engine - its
 	/// NameFromGuid check wants the underscored form without the <c>Object_</c> prefix that
-	/// Schema.Object.NameFromGuid puts on every name it makes, and
-	/// tickets/blocked/device-corpus-expectations-the-engine-contradicts owns that ruling.
+	/// Schema.Object.NameFromGuid puts on every name it makes, and the engine's answer is the specification there
+	/// (<see cref="DeviceCoverageCorpus.EngineAnswerRule"/>).
 	/// </para>
 	/// </remarks>
 	public static class DeviceGuidMapProbe

@@ -282,6 +282,89 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		private const string SucceededStatus = "Succeeded";
 
 		/// <summary>
+		/// The owner of a failure family no ticket is going to end: the rule that the engine's answer is the specification, so
+		/// that a check recording another one keeps it, unedited, and goes on failing.
+		/// </summary>
+		public const string EngineAnswerRule = "docs/modernization-plan.md#ws3-test-suite";
+
+		/// <summary>
+		/// The twenty-seven checks that rule settles on every SQL device: each records an answer the engine does not give, so
+		/// no device can pass it and agree with the engine. What only one device fails is in that device's own fixture.
+		/// </summary>
+		/// <remarks>
+		/// The engine's answers were read from the engine itself on 2026-12-24. The numbers are the ids a run reports, which are
+		/// assigned as the corpus is loaded and can move, so a pattern matches the message and never the id.
+		/// </remarks>
+		public static readonly (string Owner, Regex Pattern)[] SettledFailureFamilies =
+		[
+			(
+				// 509, 724, 725, 770, 772, 773: D4 answers for a position or a length at or past the end of the text; it is no error.
+				EngineAnswerRule,
+				new Regex(@"failed to throw on (?:index|length) out of range", RegexOptions.CultureInvariant)
+			),
+			(
+				// 922, 923, 931, 932: ToInteger of a fraction gives a whole number, not an error.
+				EngineAnswerRule,
+				new Regex(@"ToInteger\((?:Decimal|Money)\) failed to throw on", RegexOptions.CultureInvariant)
+			),
+			(
+				// 918: the two texts ToGuid is expected to refuse are valid Guids.
+				EngineAnswerRule,
+				new Regex(@"ToGuid\(String\) failed to throw on non-Guid values", RegexOptions.CultureInvariant)
+			),
+			(
+				// 146, 148, 798: the engine writes AM or PM and the checks record neither; 146 and 148 also contradict each other.
+				EngineAnswerRule,
+				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 170: the engine numbers Sunday 0 and the check numbers it 1.
+				EngineAnswerRule,
+				new Regex(@"System\.DayOfWeek\(DateTime\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 371: records that UserID("CASETEST") does not equal itself.
+				EngineAnswerRule,
+				new Regex(@"iEqual\(UserID,UserID\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 431, 552: an outer join leaves Integer1 nil in a row with no match, and the checks record the other side's value.
+				EngineAnswerRule,
+				new Regex(@"Specified i(?:Left|Right)Join\(table,table\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 558 to 561: 255 shifted right by 3 is 31 and the checks record 32.
+				EngineAnswerRule,
+				new Regex(@"iShiftRight\([A-Za-z]+,Integer\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 612: records 5 for LastPos(" Carbon", "East Carbon"), which is 4 - as 611 records for the same search.
+				EngineAnswerRule,
+				new Regex(@"LastPos\(String, String\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 717: records the name without the Object_ the engine puts in front of it.
+				EngineAnswerRule,
+				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 988: records "True" and "False" where the engine answers "true" and "false".
+				EngineAnswerRule,
+				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 992: records the eight decimal places of the column, "1.00000000", where the engine answers "1".
+				EngineAnswerRule,
+				new Regex(@"ToString\(Decimal\) failed", RegexOptions.CultureInvariant)
+			),
+			(
+				// 996: records "-1.00" where the engine answers "($1.00)".
+				EngineAnswerRule,
+				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
+			)
+		];
+
+		/// <summary>
 		/// Runs every check the corpus decides applies to <paramref name="deviceName"/> and returns what each recorded. The
 		/// name is the one the corpus's own scripts use - unqualified, resolved with ObjectName on a session whose default
 		/// library is the corpus library, so that a device in any library the corpus requires is reachable.
@@ -346,11 +429,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// harness losing a verdict, not the device giving a new answer.
 		/// </remarks>
 		/// <param name="server">How the fixture names the server it measured, for the assertion messages.</param>
+		/// <param name="knownFailureFamilies">Each family with its owner: the ticket that will end it, or <see cref="EngineAnswerRule"/>.</param>
 		public static void AssertTheRecordedFailureFamilies
 		(
 			DeviceCoverageCorpusRun run,
 			string server,
-			IEnumerable<(string Ticket, Regex Pattern)> knownFailureFamilies
+			IEnumerable<(string Owner, Regex Pattern)> knownFailureFamilies
 		)
 		{
 			string rollUp = run.RollUp;
@@ -379,9 +463,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			if (run.Failures.Count == 0)
 				Assert.Fail(String.Format("the corpus now runs to the end against {0}. Every recorded failure family has gone: record what it does now in the fixture, which is what the fixture is for.\r\n{1}", server, rollUp));
 
-			foreach ((string ticket, Regex pattern) in knownFailureFamilies)
+			foreach ((string owner, Regex pattern) in knownFailureFamilies)
 				if (!pattern.IsMatch(rollUp))
-					Assert.Fail(String.Format("known-failure ({0}): expected the roll-up to match \"{1}\", and it did not. Against {2} the corpus reported:\r\n{3}", ticket, pattern, server, rollUp));
+					Assert.Fail(String.Format("known failure (owned by {0}): expected the roll-up to match \"{1}\", and it did not. Against {2} the corpus reported:\r\n{3}", owner, pattern, server, rollUp));
 
 			Assert.Warn(String.Format("known failures against {0}:\r\n{1}", server, rollUp));
 		}

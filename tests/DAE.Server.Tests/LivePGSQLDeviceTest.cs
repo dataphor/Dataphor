@@ -265,99 +265,54 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		// carries the date it was measured, which is the only thing keeping a stale one honest. If a fourth copy ever
 		// wants writing, give the partition one owner and have the others point at it instead.
 		/// <summary>
-		/// The families of device-case failure this corpus still has against a PostgreSQL server, each with the ticket that
-		/// owns it and a pattern the roll-up must contain. The same bargain a known-failure entry of the coverage manifest
-		/// strikes: the corpus must fail, and fail in these ways, or the run fails - so a family that is fixed is reported
-		/// rather than quietly matching nothing. A failure in a family nothing here records is not asserted; the last
-		/// paragraph of the remarks says why.
+		/// The families of device-case failure this corpus has against a PostgreSQL server, each with its owner - the ticket
+		/// that will end it, or the rule that settles it - and a pattern the roll-up must contain. The same bargain a
+		/// known-failure entry of the coverage manifest strikes: the corpus must fail, and fail in these ways, or the run
+		/// fails - so a family that is fixed is reported rather than quietly matching nothing. A failure in a family nothing
+		/// here records is not asserted; the last paragraph of the remarks says why.
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// Measured 2026-12-24 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
-		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 872 pass and 64
-		/// fail (3 Type, 61 Operator)</b>, 41 of them with a pattern here and 23 without.
+		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 879 pass and 57
+		/// fail (3 Type, 54 Operator)</b>. Every one of the 57 has an owner, and none is a device defect that nobody owns:
 		/// </para>
+		/// <list type="bullet">
+		/// <item><description>
+		/// <b>30 are settled</b>, by the rule <see cref="DeviceCoverageCorpus.EngineAnswerRule"/> names, and are not waiting for
+		/// a change to anything. 27 of them fail the same way on SQL Server and are in
+		/// <see cref="DeviceCoverageCorpus.SettledFailureFamilies"/>; the other three are Avg(Integer), below.
+		/// </description></item>
+		/// <item><description>
+		/// <b>24 belong to device-pushdown-comparison-and-order-semantics</b>: 19 where a value outside a D4 type's range
+		/// reaches PostgreSQL, which has no such range, and five where the database's collation answers a comparison or an order -
+		/// 1017 and 1018, and 388, 423 and 659, which are the only failures of the 57 with no pattern below.
+		/// </description></item>
+		/// <item><description>
+		/// <b>3 belong to feat-let-a-sql-device-key-a-binary-column</b>: 70, 71 and 568, each a table whose rows differ only in
+		/// a Binary column.
+		/// </description></item>
+		/// </list>
 		/// <para>
-		/// It was 167 until bug-a-nested-transaction-is-not-reflected-at-the-database, and 104 of the 164 operator failures
-		/// among them said nothing about their check. Each was a case whose BeforeScript calls the corpus's own NegativeTest
-		/// helper, meaning "the server must refuse this statement". The server refused it, the whole transaction went with it,
-		/// and the corpus's own enclosing commit then failed. A refused statement costs only itself now, so those checks report
-		/// what they found: 103 of the 104 pass, and no check that passed before fails. The one left is 893,
-		/// System.ToByte(System.String), whose text had never run to its end before: its drop statement drops a table the
-		/// check has already dropped.
-		/// </para>
-		/// <para>
-		/// <b>None of the 61 operator failures is a verdict on this device's translation.</b> Each was compared with what the
-		/// engine answers for the expression rather than with the recorded expectation. <b>36 are on the corpus's own side</b>:
-		/// 13 whose text cannot compile or names something that is not there, 893 among them, and 23 whose recorded
-		/// expectation contradicts the engine. device-corpus-expectations-the-engine-contradicts owns the ruling on all 36.
-		/// <b>22 are the question of whether a device owes the engine's answer</b>, which
-		/// device-pushdown-comparison-and-order-semantics owns: 19 where a value outside a D4 type's range reaches PostgreSQL,
-		/// which has no such range, and 3 where a comparison or an order is answered by the database's collation. The
-		/// remaining 3 - 146, 148 and 717 - were device defects whose expectations are on the corpus's own side as well, so
-		/// the tickets that corrected the device left the checks failing. That triage and this fixture's families are not the
-		/// same partition and do not add to the same totals: a family here is one the run asserts a pattern for, and a failure
-		/// without one reaches the reader through the roll-up instead.
-		/// </para>
-		/// <para>
-		/// Nineteen of the checks that fail on the corpus's own side have a pattern below - fourteen of the first triage, the
-		/// three whose device defect has been fixed and whose expectation is the corpus's as well, and 988 and 992, which
-		/// joined them when the shared Boolean and Decimal renderings were corrected - every one of them
-		/// pointed at device-corpus-expectations-the-engine-contradicts, which owns the ruling on them, rather than at a
-		/// device ticket. Each was measured on 2026-12-11 with the device returning exactly what the engine returns for
-		/// the same value, or with the check's own text failing to compile. Ten expect a refusal that neither the engine
-		/// nor the device gives: SubString, Insert and Remove with an index or a length at the end of the string (509, 724, 725,
-		/// 770, 772, 773) and ToInteger over a Decimal or a Money that has to be rounded (922, 923, 931, 932). Then 146
-		/// and 148, two sequences of the same System.DateTime.ReadAsString operator with two different expectations, so
-		/// no device can pass both; 798, which expects a twenty-four-hour 11:01:00 for Time(11,1,1); 996, which expects
-		/// ToString(Money) to render -$1.00 as "-1.00" where the engine's own conversion is decimal.ToString("C") and
-		/// gives "($1.00)"; 717, which expects NameFromGuid to give the underscored form of the Guid alone where the
-		/// engine's own Schema.Object.NameFromGuid puts an Object_ prefix on every name it makes; 988, which expects
-		/// ToString(Boolean) to render "True" and "False" where the engine's own BooleanToStringNode answers the
-		/// lower-case D4 keywords; 992, which expects ToString(Decimal) to keep the eight decimal places its column stores
-		/// where the engine drops the zeros; and 366 and 371, whose
-		/// own insert statements call System.GroupName(String), an operator the engine does not have. Two device defects
-		/// were in this group and have gone: bug-pgsql-device-renders-dates-and-amounts-as-wrong-text rewrote the five
-		/// maps that rendered a date, a timestamp or an amount as text the engine does not render, and
-		/// bug-pgsql-device-guid-maps-treat-a-uuid-as-text cast the six maps that crossed between a uuid and a character
-		/// string with no cast at all. The third defect, System.CompareText, was not in this group - check 101's
-		/// expectation agreed with the engine all along - and that check passes now.
-		/// </para>
-		/// <para>
-		/// Of the 3 type failures, neither family is this device's translation: case 70 is a keyless table of Binary,
-		/// which this device holds with a key of no columns and so with one row, so the engine refuses the corpus's second
-		/// distinct value rather than the server refusing anything, and cases 1017 and 1018 are PostgreSQL comparing a
-		/// character varying column by the database collation, which is case-sensitive, where the corpus expects D4's
-		/// case-insensitive UserID.
-		/// </para>
-		/// <para>
-		/// Two families that stood here have gone outright rather than being repointed, and nothing replaces their
-		/// messages. The Time family was 8 type cases, 786 to 793, every one of them "operator does not exist: time
-		/// without time zone &lt;&gt; timestamp without time zone": this device declared a D4 Time column as a PostgreSQL
-		/// time and translated every operator over one against a timestamp on 1900-01-01, and
-		/// bug-pgsql-device-time-is-timestamp rewrote those fifteen translations. The current-time family was two cases,
-		/// "System.DateTime current time values were not retrieved properly" and its System.Date sibling, and
-		/// bug-device-current-time-comes-from-the-database-clock stopped both SQL devices translating the three
-		/// current-time operators to the database server's clock. Neither is in the roll-up above.
-		/// </para>
-		/// <para>
-		/// Two cases an earlier measurement expected back did not come back: 706 and 707, "Next() returned an unexpected
-		/// row", the ordering family of device-pushdown-comparison-and-order-semantics - the ticket that owns
-		/// whether a comparison or an order pushed into a database server is promised to give the engine's answer. They
-		/// pass on this cluster. They were measured against PostgreSQL 18.7 in a container, which is also where the UserID
-		/// family below was first seen, so read the ordering family as server- or collation-dependent in the same way
-		/// rather than as fixed.
+		/// Two cases an earlier measurement found failing pass on this cluster: 706 and 707, "Next() returned an unexpected
+		/// row", the ordering family of device-pushdown-comparison-and-order-semantics. They were measured against PostgreSQL
+		/// 18.7 in a container, so read that family as server- or collation-dependent rather than as fixed.
 		/// </para>
 		/// <para>
 		/// What is deliberately <em>not</em> asserted is the number of failures, or that every failure falls in a family
-		/// here: 44 distinct messages were measured on 2026-12-11, several of them collation- or version-dependent, so a
-		/// count pinned to one cluster would fail on the next server this matrix is measured against. The roll-up carries
-		/// the counts and every failure line and is reported whole as a warning, so what a run found reaches the TRX
-		/// whether or not a pattern here names it.
+		/// here: several of them are collation- or version-dependent, so a count pinned to one cluster would fail on the next
+		/// server this matrix is measured against. The roll-up carries the counts and every failure line and is reported whole
+		/// as a warning, so what a run found reaches the TRX whether or not a pattern here names it.
 		/// </para>
 		/// </remarks>
-		private static readonly (string Ticket, Regex Pattern)[] KnownFailureFamilies =
+		private static readonly (string Owner, Regex Pattern)[] KnownFailureFamilies =
 		[
+			.. DeviceCoverageCorpus.SettledFailureFamilies,
+			(
+				// 57, 58, 250: record Avg(Integer) as a whole number; the engine declares it a Decimal and does not round.
+				DeviceCoverageCorpus.EngineAnswerRule,
+				new Regex(@"System\.Avg\(Integer\) failed", RegexOptions.CultureInvariant)
+			),
 			(
 				// Case 70, and the message is the engine's rather than the server's. The table is created now - a keyless
 				// declaration infers its key over the columns the device can compare, and this device compares no Binary
@@ -366,6 +321,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// qualifying it is the corpus library's, not this fixture's.
 				"feat-let-a-sql-device-key-a-binary-column",
 				new Regex(@"Violation of insert transition for constraint ""Key"" defined on table ""[^""]*ListBinaryTestTable""", RegexOptions.CultureInvariant)
+			),
+			(
+				// Cases 71 and 568: one column of the table is not a Binary, so the key is that column alone, and two rows that
+				// differ only in a Binary are one row to it.
+				"feat-let-a-sql-device-key-a-binary-column",
+				new Regex(@"The table ListBinary(?:StringBinary|Boolean)TestTable already has a row with", RegexOptions.CultureInvariant)
 			),
 			(
 				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same ticket.
@@ -380,63 +341,6 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// "failed to throw on Negative Overflow".
 				"device-pushdown-comparison-and-order-semantics",
 				new Regex(@"failed to throw on (?:positive overflow|negative overflow|numbers outside of the range)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
-			),
-			(
-				// 10 operator cases whose message is the same shape as the family above and whose owner is not: the corpus
-				// expects a refusal that the engine does not give either, so the device is not the disagreement. They are
-				// SubString, Insert and Remove with an index or a length at the end of the string (509, 724, 725, 770, 772,
-				// 773) and ToInteger over a Decimal or a Money that has to be rounded (922, 923, 931, 932). Two entries
-				// rather than one wider pattern, so that each half names the ticket that can actually resolve it.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"failed to throw on (?:index out of range|length out of range|Decimals unrepresentable|Moneys unrepresentable)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
-			),
-			(
-				// 3 operator cases - 146, 148 and 798 - whose recorded expectation is not what the engine renders; the
-				// remarks above say what each expects and why the device may not be changed to match it.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"\.ReadAsString\([A-Za-z]+\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 996, of the same family and the one the pattern above cannot match - the corpus names a conversion
-				// failure after the conversion rather than after an accessor.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"ToString\(Money\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 992, of the same family and newly failing here, as it is on the sibling fixture. The corpus records
-				// "0.00000000", "1.00000000" and "128.00000000" for ToString(Decimal) - a decimal(28, 8) column's full stored
-				// scale - where the engine's DecimalToStringNode answers "0", "1" and "128", that node being
-				// decimal.ToString("0.#############################"). Both SQL devices rendered the column's scale until
-				// bug-sql-devices-render-a-decimal-with-trailing-zeros, so this check used to pass against a device that did not
-				// agree with the engine. That is what 717, 988, 996 and this one have in common: the corpus was recorded against a
-				// device, so wherever a device disagreed with the engine about an operator, the corpus agrees with the device.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"ToString\(Decimal\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 988, of the same family and newly failing here: the corpus records "True" and "False" for
-				// ToString(Boolean) where the engine's BooleanToStringNode answers the lower-case D4 keywords. The shared
-				// SQLDevice.SQLBooleanToString class rendered the capitalised form on both SQL devices until
-				// bug-mssql-device-renders-values-as-text-the-engine-does-not, so this check used to pass against a device
-				// that did not agree with the engine. The sibling fixture carries the same pattern.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"ToString\(Boolean\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Case 717, of the same family: the corpus expects the underscored Guid without the Object_ prefix
-				// Schema.Object.NameFromGuid puts on it, so correcting the map to the engine's answer
-				// (bug-pgsql-device-guid-maps-treat-a-uuid-as-text) left this check failing on its own expectation. The
-				// other two Guid checks that failed, 227 and 993, pass and have no pattern here.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"NameFromGuid\(Guid\) failed", RegexOptions.CultureInvariant)
-			),
-			(
-				// Cases 366 and 371, of the same family: their own insert statements call System.GroupName(String), an
-				// operator the engine does not have, so the checks cannot run at all. Pointed at the device corpus's own
-				// ticket rather than at test-pre-3-1-scripts-policy, which ruled on the engine's coverage *scripts* and
-				// says in as many words that the device corpus - rows of a table, not scripts - was not covered by it.
-				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"Unable to resolve operator reference ""GroupName""", RegexOptions.CultureInvariant)
 			)
 		];
 
@@ -877,9 +781,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <para>
 		/// Why in C# when the corpus has cases over these operators: several of the corpus's own recorded expectations over
 		/// them disagree with the engine, and two disagree with each other - checks 146 and 148 are the same
-		/// System.DateTime.ReadAsString sequence with two different expectations, so no device can pass both - and a
-		/// recorded expectation may not be edited to settle that; device-corpus-expectations-the-engine-contradicts owns
-		/// the ruling. Asking the engine for the expectation needs no ruling. Like every rendering check in this suite it
+		/// System.DateTime.ReadAsString sequence with two different expectations, so no device can pass both. The engine's
+		/// answer is the specification there (<see cref="DeviceCoverageCorpus.EngineAnswerRule"/>), so the engine is what this
+		/// asks for the expectation. Like every rendering check in this suite it
 		/// reads the engine in the culture the process runs in, and the device's SQL spells the en-US ordering and the
 		/// English AM and PM, so the two agree only while that is the culture; the maps carry a note saying so. The sibling
 		/// of <see cref="LiveDeviceTest.EveryRenderingMapReturnsTheTextTheEngineReturns"/>, which covers the same eleven
@@ -1106,15 +1010,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			yield return "Remove({0}, -1, 1)";
 
 			// LastIndexOf and LastPos are left out where the pattern is empty, and only there, for the reason the sibling
-			// leaves IndexOf and Pos out at the same point: the engine answers -1 for an empty pattern deliberately
-			// (StringUtility in src/engine/DAE/Runtime.Instructions/StringNodes.cs guards every one of these operators with
-			// searchFor == String.Empty ? -1), this device answers the position PostgreSQL's own position() implies - 0 over
-			// an empty value and the value's length over a longer one, measured - and which of the two is the specification
-			// is the ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for, the corpus having
-			// recorded the device's answer for the same question about Pos in its check 722. This case reads every other
-			// expectation from the engine at run time, so covering the empty pattern here would decide that ruling by
-			// accident; the measurement is an appended arm of that ticket. The three defects this case was added for are
-			// wrong whichever way it goes, and rows 4 and 11 still reach them through EndsWith and StartsWith above.
+			// leaves IndexOf and Pos out at the same point: the engine answers -1 for an empty pattern, this device answers the
+			// value's length, and the device is allowed to differ there. The NOTE on System.LastIndexOf in
+			// libraries/PGSQLDevice/Source/SystemCatalog.d4 records it. Rows 4 and 11, whose pattern is empty, still reach the
+			// defects this case was added for through EndsWith and StartsWith above.
 			if (needle.Length > 0)
 			{
 				yield return String.Format("LastIndexOf({{0}}, \"{0}\")", needle);

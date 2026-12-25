@@ -144,23 +144,11 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	// nothing but blanks compared equal to '' and every Pos searching for a space answered 0 - measured 2026-12-12 on SQL
 	// Server 2016 LocalDB: Pos(' ', 'a b') was 0 where the engine answers 1.
 	//
-	// NOTE: an empty pattern answers 0 here and -1 in the engine, and that is a contradiction in the record rather than a
-	// defect to fix. The engine's -1 is deliberate - StringUtility.IndexOf in
-	// src/engine/DAE/Runtime.Instructions/StringNodes.cs reads "searchFor == String.Empty ? -1 : ...", and its
-	// LastIndexOf and both start-index overloads say the same - but the device-coverage corpus records 0: check 722
-	// (System.Pos_System_String_System_String_/1) carries the row { "", "", 0 } and passes on this device today.
-	// Measured 2026-12-12: changing this arm to 0, which makes the operator answer -1, makes that check fail. Which record
-	// wins is the ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for, where this is an
-	// arm-one entry; until it is made, the corpus's answer stands and this stays as it is.
-	//
-	// NOTE: the arm as written does not propagate nil, which that ruling also now carries. It fires on the pattern alone,
-	// so an empty pattern over a nil column answers 0 where this engine's own StringPosNode, CharIndex and the PostgreSQL
-	// device's position() all answer nil. The guard is "and <the value> is not null" in the when clause - measured
-	// 2026-12-13 on SQL Server 2016 LocalDB, with every other answer of the arm unchanged - and the equivalent guard is
-	// in the SQLDevice.Pos and SQLDevice.IndexOf translation strings of libraries/MSSQLDevice/Source/SystemCatalog.d4,
-	// which carry this same arm over an unbounded text column. It is not applied here because this arm's whole existence
-	// is what that ruling decides: answer the engine's -1 and the arm goes away, taking the hole with it, so the guard
-	// lands with the ruling rather than before it.
+	// NOTE: accepted tradeoff - an empty pattern answers 0 here, over a nil value too, where the engine answers -1 and nil.
+	// Answering as the engine does was declined, because an application can depend on the 0 without knowing it: a filter
+	// written Pos(ASearch, Name) >= 0 shows every row while ASearch is empty, and would show none with -1, or lose the rows
+	// whose Name is nil with a nil guard on this arm. It is the answer 3.x gave, and check 722 of the device-coverage corpus
+	// records it. MSSQLIndexOf is the same. Revisit if an application needs the engine's answer from a device.
 	public class MSSQLPos : SQLDeviceOperator
 	{
 		public MSSQLPos(int iD, string name)
@@ -213,7 +201,7 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	}
 
 	// IndexOf(AString, ASubString) ::= case when DataLength(ASubString) = 0 then 1 else CharIndex(ASubString, AString) end - 1
-	// The emptiness test and the empty pattern's unsettled answer are described on MSSQLPos above.
+	// The emptiness test and the empty pattern's answer are described on MSSQLPos above.
 	public class MSSQLIndexOf : SQLDeviceOperator
 	{
 		public MSSQLIndexOf(int iD, string name)

@@ -22,9 +22,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// </para>
 	/// <para>
 	/// The expectation is never written here. Reading it from the engine at run time is what keeps these cases from being a
-	/// second oracle beside the device-coverage corpus (decision D2), and it is what makes them sound while a corpus
-	/// expectation that contradicts the engine is unruled
-	/// (tickets/blocked/device-corpus-expectations-the-engine-contradicts).
+	/// second oracle beside the device-coverage corpus (decision D2), and it is what makes them sound where a corpus
+	/// expectation contradicts the engine, whose answer is the specification
+	/// (<see cref="DeviceCoverageCorpus.EngineAnswerRule"/>).
 	/// </para>
 	/// </remarks>
 	public static class DeviceMapComparison

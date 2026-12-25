@@ -297,8 +297,8 @@ begin
         create operator System.Guid.AsString(System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "Convert(UniqueIdentifier, {{0}})" }},			
 	    // Object_ because Schema.Object.NameFromGuid prefixes every name it makes with it, in a method with no branch;
 	    // without the prefix this device answered a different name from the engine for the same call. The corpus's check
-	    // 717 records the unprefixed form and so starts failing on this device - the engine is the oracle for what an
-	    // operator means, and whether that expectation should change is tickets/blocked/device-corpus-expectations-the-engine-contradicts'.
+	    // 717 records the unprefixed form and so fails on this device, and stays as it is: the engine's answer is the
+	    // specification for what an operator means (docs/modernization-plan.md, WS3).
 	    create operator System.NameFromGuid(System.Guid) static tags {{ Storage.TranslationString = "('Object_' + Replace(Lower({{0}}), '-', '_'))", DAE.IsSystem = "true" }},
 	  
 		create type System.VersionNumber class "SQLDevice.SQLVersionNumber" static tags {{ DAE.IsSystem = "true" }},
@@ -902,17 +902,12 @@ begin
 			// at character 5,001: uncast CharIndex answered 0 - not found - where uncast PATINDEX answered 5001, so without the cast
 			// this would trade the wildcard defect for a wrong answer on every value longer than 4,000 characters. Same spelling as
 			// SQLDevice.SQLText.ReadValue and SQLDevice.Length above; keep the three identical.
-			// The empty-pattern arm keeps today's answer rather than deciding it: CharIndex('', x) is 0, so without the arm these
-			// maps would answer -1 for an empty pattern where PatIndex answered 0, and which of the two is the specification is the
-			// ruling tickets/blocked/device-corpus-expectations-the-engine-contradicts asks for - the engine's -1 is deliberate and
-			// the device-coverage corpus's check 722 records 0 - so this leaves it where it is and lets that ruling move it. Two
-			// things the arm has to get right to keep that answer and nothing else. It tests DataLength(...) = 0 and not = '',
-			// because T-SQL compares character strings blank-padded, so a pattern of nothing but blanks compares equal to '' - the
-			// defect MSSQLPos's own NOTE records - and with this test a pattern of one blank answers 8 over the value above, which
-			// is the engine's answer. And it fires only over a value that is not nil, because nil propagates through every operator
-			// here and through CharIndex: measured 2026-12-13 on the same server, the arm without that guard answers 0 for an empty
-			// pattern over a nil column, where PatIndex, the engine and the PostgreSQL device's position() all answer nil. MSSQLPos
-			// and MSSQLIndexOf carry the same unguarded arm over a System.String column, which is recorded on that ruling.
+			// The empty-pattern arm keeps the 0 these maps have always answered, where CharIndex('', x) - 1 would answer the engine's
+			// -1; the NOTE on MSSQLPos in Device.MSSQL/MSSQLOperators.cs says why that answer stays. It tests DataLength(...) = 0 and
+			// not = '', because T-SQL compares character strings blank-padded, so a pattern of nothing but blanks compares equal to
+			// ''; with this test a pattern of one blank answers 8 over the value above, which is the engine's answer. And it fires
+			// only over a value that is not nil, because PatIndex answered nil over one, as the engine does; MSSQLPos and
+			// MSSQLIndexOf have always answered 0 there and carry no such guard.
 			// Escaping %, _ and [ inside the pattern was not worth its complexity, the cast not being materially slower than the
 			// pattern match it replaces: on 2,000 rows of 20,006-character values with the needle at the end - the worst case for
 			// both, both scanning the whole value - PATINDEX took 6,857 ms and 6,930 ms over two runs and CharIndex over the cast
