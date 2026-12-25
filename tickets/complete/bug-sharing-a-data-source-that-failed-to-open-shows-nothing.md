@@ -31,3 +31,28 @@ Run: `dotnet build Dataphor.slnx` (Debug, 0 errors), then `dotnet test tests/UI.
 - The field is not cleared when a form closes, so a source that failed still counts as having nothing. If its form is opened again, a source sharing it that opens first runs its own query before switching over. Deliberate; not tested.
 - If the shared source's open fails and the sharing source's own query then fails too, inside that notification, only the shared source's error is reported: the `catch` around the notification discards the second. Read from the code, not tested.
 - The tests set `Source.Surrogate` directly. No test goes through a form element's `sourcelinktype`, and the migration note's first difference (a sharing source with no query of its own shows the shared data) is read from the code, not tested.
+
+## Review findings
+
+**Checked.** The implement diff first, then the whole of `Source`'s open, close, activate and surrogate code, compared with the 3.1 version of the same file; the callers that set `Surrogate` (form action, frame, notebook page); the tests; the migration note; byte-order marks and line endings.
+
+**Found and fixed**
+- The migration note described the shared source whose query fails but not the one that has no query, which behaves the same way. Added, and its key in `pages.tsv` updated.
+
+**Checked, nothing to change**
+- *Chained links* (a source sharing one that itself shares a third): each source records its own outcome and raises its own notification, so the outcome passes along the chain. Read from the code.
+- *Order of events*: the field is set before either notification, so a sharing source already open reacts to it and one opened later reads it. The reproduction covers the first order at form opening and the second by relinking.
+- *A disabled shared source* leaves the field false, but `Enabled` is tested first, so the sharing source still opens its own view.
+- *The sharing source's own error discarded when both queries fail*: 3.1 did the same, because it raised the notification from inside the same kind of `catch`. Not a regression; no ticket.
+- *`ISource` implementations that are not `Source`*: the repository has none, and for an outside one `Enabled` alone still decides, as in 3.1.
+- *The note's claim that 3.1 showed nothing for a sharing source with no query*: confirmed in the 3.1 code, whose `Activate` turned such a source off.
+- *Tests*: each pins a separate behaviour with a real server and no mocks. None cut, none added; the untested `sourcelinktype` route only assigns `Surrogate`.
+- *Docs*: no user guide, reference or architecture page describes surrogate sources, so only the migration note applies.
+
+**Tickets filed**: none; nothing major was found. **Tripwires**: none; the two limits worth knowing (the wait for an unopened source, and the field surviving a form closing) are already in the code comments.
+
+**Run.** `dotnet build Dataphor.slnx` (Debug): 0 errors. One ring wider than implement, in `tests/UI.Tests`, as two filtered runs side by side, each once:
+- `SourceSurrogateTest`, `SourceActionReferenceTest`, `AttachedDataViewTest`, `ClipboardActionTest`, `FormDesignerCopyNodeTest`, `WindowsClientSmokeTest` (sources, bound controls and the real client): 42 passed, 0 failed.
+- `FormActivationRoundTripTest`, `FormSaveRuntimeStateTest`, `FormDocument*`, `FormCustomizationSaveTest`, `FrontendClientSerializationTest` (opening and saving forms): 206 passed, 0 failed.
+
+`check_notes.py` and `check_size.py` report no errors after the note was edited. The reproduction was not run again against the unfixed code; the fix stage did that.
