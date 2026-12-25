@@ -29,6 +29,7 @@ A query on a view answers the same whether its plan is new or reused, and goes o
 ## What to know before designing it
 
 - The table under the view also works out there whether its owner may insert, update and delete (`DetermineRights`, `HasRight`). Inside the context those all answer yes and outside it they do not, so an update through a view may differ between a new and a reused plan as well. That was not measured.
-- A test has to repeat the same text through something that uses the plan cache: `IServerProcess.PrepareExpression`, or `Evaluate` in D4. A script run with `ExecuteAs` is compiled each time and does not show this.
+- A test has to repeat the same text through something that uses the plan cache: `IServerProcess.PrepareExpression`, or `Evaluate` in D4. A script run with `ExecuteAs` is compiled each time and does not show this. `OperatorOwnerLosesRightTest` in `tests/DAE.Server.Tests` holds the same rule for operators and is where the case for views belongs.
 - `docs/users-guide/security.md`, under "Determination of Rights", says "The same is meant to hold for a view, but in this release a query over such a view can be refused when it is run again". The fix replaces that sentence with a statement that views behave as operators do.
+- A view given with `SetObjectOwner` to a user who never had the right to the table should be refused the same way, since only the owner's current rights are checked. That was read in the code and not measured.
 - Applications can notice the change, so it needs a migration note.
