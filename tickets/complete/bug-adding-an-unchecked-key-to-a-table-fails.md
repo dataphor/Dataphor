@@ -39,3 +39,36 @@ K88 in `known-defects.md`, and a new last entry in `docs/migration-notes/d4-lang
 ## Related, not part of this
 
 A refused `alter table` whose error is caught and whose transaction commits keeps part of the change. That is an accepted tradeoff, recorded at `AlterTableNode.InternalExecute`; `feat-a-failed-alter-table-undoes-its-own-changes` is the alternative.
+
+## Review findings
+
+No defect found, and no file changed in this stage.
+
+**Checked by reading**
+
+- **The correction.** `AttachKey` is reached from `CreateKey` and from the undo of a dropped key, and both now accept a key with no constraint. `CreateKeys` in `DDLNodes.cs` is the only place that creates one, and it leaves `Constraint` nil exactly when the key is not enforced. The return comes after the key is added and before anything else can fail, so `CreateKey` always goes on to record its undo instruction.
+- **`DetachKey`.** The three constraint collections are `Schema.Objects`, whose `SafeRemove` tests for nil, so the claim that it needed no change is right.
+- **SQL devices.** The key's index is translated from the key definition alone and never reads the constraint. No SQL device was run in this stage; the measurements on SQL Server are the fix stage's.
+- **The three tests.** Each covers a different outcome (creation, rollback, a refused clustered key), so none was cut.
+- **Documents.** The K88 entry, the migration note and the coverage-manifest note match the code. `docs/reference/tags.md` describes the tag correctly as it stands.
+
+**Checked by hand**, with a D4 script in an in-process engine over an in-memory table, because no test covers these. All gave the right answer:
+
+- `alter view` creating an unchecked key, rolled back: the key is gone afterwards.
+- Creating a key both unchecked and sparse, rolled back.
+- Creating an unchecked key and then turning its enforcement on in the same transaction, rolled back: a duplicate row is accepted afterwards, so neither the key's constraint nor the key was left.
+- Dropping an unchecked key, rolled back: the key is there and can be dropped again.
+
+No tests were added for them: they go through the same few lines the three tests already cover.
+
+**Run once (Debug), after a clean `dotnet build Dataphor.slnx`**, no failures:
+
+- Coverage scripts, 22 passed and 4 skipped by their manifest entries (`ViewDependencies`, `ForeignSuperKeysAndConstantReferences`, `Transaction.Atomicity.Run`, `Transaction.Isolation.Run`): `Orders`, `Tables`, `ScanTable`, `Browse`, `Views`, `ViewUpdatability`, `ViewDependencies`, `JoinKeyInference`, `KeyAffectingUpdate`, `DeferredConstraintsWithKeys`, `SemiTables`, `Transaction.RolledBackDrop`, `Transaction.Atomicity.Run`, `Transaction.Atomicity.TestDAE`, `Transaction.Isolation.Run`, `Constraints`, `TransitionConstraints`, `DeferredConstraintChecking`, `ForeignSuperKeysAndConstantReferences`, `SerializationTables`, `SerializationViews`, `SerializationConstraints`, `SystemCatalog`, `SystemCatalogOperators`, `SessionTables`, `ApplicationTransactions`.
+- Fixtures, 148 passed: `AlteredKeyEnforcementTest`, `CopiedKeyEnforcementTest`, `CatalogRollbackSnapshotTest`, `ColumnChangeRollbackTest`, `MemoryDeviceConcurrencyTest`, `CatalogStoreTest`.
+- `check_notes.py`, `check_size.py`, `check_paths.py` and `check_links.py`: no findings.
+
+**Dispositions**
+
+- Minor findings: none.
+- Major findings and new tickets: none. The one related gap, a refused `alter table` that keeps part of its change, is already an accepted tradeoff with its own ticket.
+- Tripwires: none. The added code is one nil test, with no condition under which it would later need attention.
