@@ -684,7 +684,9 @@ if not exists (select * from sysdatabases where name = '{0}')
 											sc.name as ColumnName, 
 											sik.key_ordinal as OrdinalPosition,
 											si.is_unique IsUnique,
-											sik.is_descending_key IsDescending
+											sik.is_descending_key IsDescending,
+											case when {0}si.is_disabled = 1 then 1 else 0 end as IsPartial,
+											0 as NullsAreDistinct
 										from sys.objects as so
 											join sys.schemas as ss on so.schema_id = ss.schema_id
 											join sys.indexes as si on si.object_id = so.object_id
@@ -693,9 +695,14 @@ if not exists (select * from sysdatabases where name = '{0}')
 										where (so.type = 'U' or so.type = 'V')
 											and so.is_ms_shipped = 0
 											and INDEXPROPERTY(so.object_id, si.name, 'IsStatistics') = 0
-											{0}
+											and sik.key_ordinal > 0 -- not a column the index only includes
+											{1}
 										order by ss.name, so.name, si.index_id, sik.key_ordinal
 									",
+									// SQL Server 2005 has neither an index with a where clause nor the column that says so.
+									_majorVersion < 10
+										? String.Empty
+										: "si.has_filter = 1 or ",
 									tableVar == null
 										? String.Empty
 										: String.Format("and so.name = '{0}'", ToSQLIdentifier(tableVar))

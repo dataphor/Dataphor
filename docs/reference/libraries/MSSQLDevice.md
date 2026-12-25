@@ -163,7 +163,7 @@ The following table lists the settings available for all SQL devices, e.g. MSSQL
 <tr>
 <td><code>DeviceIndexesExpression</code></td>
 <td><pre class="text"><code>&lt;string&gt;</code></pre></td>
-<td>Specifies an SQL statement in the dialect of the target system to be used to retrieve the set of indexes and index keys defined on the tables in the target database. The default is set appropriately by each device.</td>
+<td>Specifies an SQL statement in the dialect of the target system to be used to retrieve the set of indexes and index keys defined on the tables in the target database. The default is set appropriately by each device. The result has seven columns, in this order: table schema, table name, index name, column name, ordinal position, whether the index is unique, and whether the column is descending. Two more may follow, each 0 or 1 and counted as 0 where it is missing: <code>IsPartial</code>, 1 where the index does not hold every row of the table (it has a <code>where</code> clause, or is disabled or invalid), and <code>NullsAreDistinct</code>, 1 where rows with a null in the index are exempt from it. A device adopting an existing table does not make a unique index with <code>IsPartial</code> a key, and makes one with <code>NullsAreDistinct</code> over a nullable column a sparse key. A statement without the two columns makes every unique index an ordinary key, even one that lets rows repeat.</td>
 <td></td>
 </tr>
 <tr>

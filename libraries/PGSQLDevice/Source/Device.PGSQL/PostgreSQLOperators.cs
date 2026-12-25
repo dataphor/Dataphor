@@ -102,9 +102,7 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 					// server only where the translation nests the select inside a larger statement.
 					selectExpression.ForSpecifier = ForSpecifier.Update;
 
-				selectExpression.SelectClause.Distinct =
-					(tableVar.Keys.Count == 1) &&
-					Convert.ToBoolean(D4.MetaData.GetTag(tableVar.Keys[0].MetaData, "Storage.IsImposedKey", "false"));
+				selectExpression.SelectClause.Distinct = SQLDevice.MustReadDistinct(tableVar);
 
 				return selectExpression;
 			}

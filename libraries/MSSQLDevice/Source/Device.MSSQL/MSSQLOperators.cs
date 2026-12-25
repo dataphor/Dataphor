@@ -96,10 +96,7 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 					selectExpression.SelectClause.Columns.Add(
 						localDevicePlan.GetRangeVarColumn(column.Name, true).GetColumnExpression());
 
-				selectExpression.SelectClause.Distinct =
-					(tableVar.Keys.Count == 1) &&
-					Convert.ToBoolean(MetaData.GetTag(tableVar.Keys[0].MetaData, "Storage.IsImposedKey", "false"));
-				// TODO: Fix this in the DB2 and base SQL devices !!!
+				selectExpression.SelectClause.Distinct = SQLDevice.MustReadDistinct(tableVar);
 
 				return selectExpression;
 			}

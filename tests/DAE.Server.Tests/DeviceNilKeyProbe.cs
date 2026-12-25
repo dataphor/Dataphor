@@ -196,6 +196,28 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return inside == committed ? inside : String.Format("({0}) inside the transaction and ({1}) once committed", inside, committed);
 		}
 
+		/// <summary>As the overload below, on a session of its own.</summary>
+		public static string Rows(TestServerInstance instance, string expression)
+		{
+			IServerSession session = instance.Connect();
+			try
+			{
+				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+				try
+				{
+					return Rows(process, expression);
+				}
+				finally
+				{
+					session.StopProcess(process);
+				}
+			}
+			finally
+			{
+				instance.Server.Disconnect(session);
+			}
+		}
+
 		/// <summary>The rows of an expression as text, sorted here because a device and the engine need not agree on an order.</summary>
 		private static string Rows(IServerProcess process, string expression)
 		{

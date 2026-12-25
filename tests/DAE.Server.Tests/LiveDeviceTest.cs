@@ -1254,6 +1254,44 @@ end;
 		}
 
 		/// <summary>
+		/// A change to one row of a table this device adopted changes one row, where the table has a unique index that several rows
+		/// with the same values can satisfy. Every such row was changed (K89).
+		/// </summary>
+		[Test]
+		public void AChangeToAnAdoptedTableReachesOneRow()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("change rows of a table a SQL Server device adopted"));
+
+			DeviceAdoptedKeyProbe.AssertAChangeReachesOneRow(_instance, DeviceLibraryName, DeviceUnderTestName, false);
+		}
+
+		/// <summary>The key each kind of index is adopted as, and an index that is not in force for every row left out and named.</summary>
+		[Test]
+		public void AnAdoptedTableGetsAKeyThatIsTrueOfItsRows()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("adopt SQL Server tables with each kind of index"));
+
+			Assert.That
+			(
+				DeviceAdoptedKeyProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName, DeviceAdoptedKeyProbe.MSSQLShapes),
+				Is.Empty,
+				"a table was not adopted with the keys its indexes stand for"
+			);
+		}
+
+		/// <summary>Such a table is refused where a key of all its columns would not be true either, and the error says what cost it.</summary>
+		[Test]
+		public void AnAdoptedTableWithNoTrueKeyIsRefused()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("refuse a SQL Server table that can be given no true key"));
+
+			DeviceAdoptedKeyProbe.AssertATableWithNoOtherKeyIsRefused(_instance, DeviceLibraryName, DeviceUnderTestName, false);
+		}
+
+		/// <summary>
 		/// The same changes reach the same rows when they are made inside an application transaction, as a form makes them.
 		/// </summary>
 		/// <remarks>

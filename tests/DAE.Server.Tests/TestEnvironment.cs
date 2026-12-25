@@ -345,7 +345,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>The body of a D4 string literal; a single quote in the value is doubled, which is the only escape it has.</summary>
-		private static string D4StringLiteral(string value)
+		internal static string D4StringLiteral(string value)
 		{
 			return (value ?? String.Empty).Replace("'", "''");
 		}

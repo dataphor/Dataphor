@@ -1323,6 +1323,113 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// A change to one row of a table this device adopted changes one row, where the table has a unique index that several rows
+		/// with the same values can satisfy. Every such row was changed (K89).
+		/// </summary>
+		[Test]
+		public void AChangeToAnAdoptedTableReachesOneRow()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("change rows of a table a PostgreSQL device adopted"));
+
+			DeviceAdoptedKeyProbe.AssertAChangeReachesOneRow(_instance, DeviceLibraryName, DeviceUnderTestName, true);
+		}
+
+		/// <summary>The key each kind of index is adopted as, and an index that is not in force for every row left out and named.</summary>
+		[Test]
+		public void AnAdoptedTableGetsAKeyThatIsTrueOfItsRows()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("adopt PostgreSQL tables with each kind of index"));
+
+			Assert.That
+			(
+				DeviceAdoptedKeyProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName, DeviceAdoptedKeyProbe.PGSQLShapes((int)DeviceProperty(LibraryDeviceName, "MajorVersion"))),
+				Is.Empty,
+				"a table was not adopted with the keys its indexes stand for"
+			);
+		}
+
+		/// <summary>Such a table is refused where a key of all its columns would not be true either, and the error says what cost it.</summary>
+		[Test]
+		public void AnAdoptedTableWithNoTrueKeyIsRefused()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("refuse a PostgreSQL table that can be given no true key"));
+
+			DeviceAdoptedKeyProbe.AssertATableWithNoOtherKeyIsRefused(_instance, DeviceLibraryName, DeviceUnderTestName, true);
+		}
+
+		/// <summary>
+		/// A table the device created itself keeps its key when it is reconciled, in both directions. PostgreSQL's index for a key with a
+		/// nilable column reads back as a sparse key and a key of every column, and neither is a difference: taking them for one would
+		/// have DeviceReconciliationScript rebuild the index every time, or give the table a second key.
+		/// </summary>
+		/// <remarks>The names are tagged so that the device recognises the table as its own with no Schema setting.</remarks>
+		[Test]
+		public void AKeyTheDeviceCreatedOverANilableColumnIsLeftAsItIs()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("reconcile a table the PostgreSQL device created with a nilable key column"));
+
+			const string tableName = "CreatedNilKey";
+			const string nativeTableName = "creatednilkey";
+			_instance.ExecuteScript
+			(
+				String.Format
+				(
+					"SetLibrary('{0}');\r\n"
+						+ "create table {1} in {2} {{ A : Integer tags {{ Storage.Name = 'a' }}, B : Integer {{ nil }} tags {{ Storage.Name = 'b' }}, "
+						+ "V : Integer tags {{ Storage.Name = 'v' }}, key {{ A, B }} }} tags {{ Storage.Name = '{3}' }};\r\n",
+					DeviceLibraryName,
+					tableName,
+					DeviceUnderTestName,
+					nativeTableName
+				)
+			);
+			try
+			{
+				Assert.That
+				(
+					_instance.Evaluate(String.Format("DeviceReconciliationScript('{0}.{1}', '{0}.{2}')", DeviceLibraryName, DeviceUnderTestName, tableName)),
+					Is.EqualTo(String.Empty),
+					"reconciling the table would change its database."
+				);
+				Assert.That(ReconcileOneTable(tableName), Is.Empty, "Reconcile reported errors.");
+				Assert.That(DeviceAdoptedKeyProbe.Describe(FindReconciledTableVar(nativeTableName)), Is.EqualTo("key { A, B }"));
+			}
+			finally
+			{
+				DropTheTable(nativeTableName);
+			}
+		}
+
+		/// <summary>
+		/// A materialized view with an index is passed by. PostgreSQL lists its index and not its columns, and the index of a table
+		/// the device had not read stopped the reconciliation of every table with <c>Object "..." not found</c>.
+		/// </summary>
+		[Test]
+		public void AnIndexedMaterializedViewDoesNotStopAReconciliation()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("reconcile a PostgreSQL database that has a materialized view"));
+
+			const string statement = "SQLDevice.SQLExecute('{0}.{1}', '{2}');";
+			void Execute(string sql) => _instance.ExecuteScript(String.Format(statement, DeviceLibraryName, DeviceUnderTestName, sql));
+
+			Execute("create materialized view indexedview as select 1 as a");
+			try
+			{
+				Execute("create index indexedview_x on indexedview (a)");
+				Assert.That(ReconcileOneTable("indexedview"), Is.Empty);
+			}
+			finally
+			{
+				Execute("drop materialized view indexedview");
+			}
+		}
+
+		/// <summary>
 		/// The same changes reach the same rows when they are made inside an application transaction, as a form makes them.
 		/// </summary>
 		/// <remarks>
@@ -2738,89 +2845,19 @@ end;
 			}
 		}
 
-		/// <summary>
-		/// Reconciles the one table of the given native name, and returns the errors Reconcile reported - one per object it
-		/// could not reconcile. The two-argument form of the operator, which narrows the device's catalog query to that one
-		/// table; see the case above for why the whole device is not reconciled.
-		/// </summary>
-		/// <remarks>
-		/// No transaction of this pass's own, which is how a deployment reconciles and what MSSQLVersionMatrixTest does: the
-		/// whole reconciliation runs while the cursor is opened, so it is the open call's own implicit transaction that
-		/// carries the table variable into the catalog. Reconcile returns its failures rather than raising them, so a pass
-		/// that only executed it would report a silent partial reconciliation as a success.
-		/// </remarks>
 		private List<string> ReconcileOneTable(string nativeTableName)
 		{
-			List<string> errors = new List<string>();
-			IServerSession session = _instance.Server.Connect(new SessionInfo("Admin", String.Empty, DeviceLibraryName));
-			try
-			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					IServerCursor cursor =
-						process.OpenCursor
-						(
-							String.Format("Reconcile('{0}.{1}', '{2}')", DeviceLibraryName, DeviceUnderTestName, nativeTableName),
-							null
-						);
-					try
-					{
-						while (cursor.Next())
-							using (IRow row = cursor.Select())
-								errors.Add(Convert.ToString(row["Error"]));
-					}
-					finally
-					{
-						process.CloseCursor(cursor);
-					}
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
-			}
-			finally
-			{
-				_instance.Server.Disconnect(session);
-			}
-			return errors;
+			return DeviceAdoptedKeyProbe.Reconcile(_instance, DeviceLibraryName, DeviceUnderTestName, nativeTableName);
 		}
 
-		/// <summary>
-		/// Takes a case's table away again - this fixture empties its database at the start of a run, not at the end. The
-		/// D4 table variable where the reconciliation made one, which takes the server's table with it because this device's
-		/// reconciliation mode includes command; the server's table directly where it did not, so that a reconciliation that
-		/// failed does not leave the table behind for the next run to adopt.
-		/// </summary>
-		/// <remarks>
-		/// The native name is quoted in the drop statement: unquoted, PostgreSQL folds it, and a drop of a table whose name
-		/// has a capital letter in it would silently drop nothing and leave the table for the next run to adopt.
-		/// </remarks>
 		private void DropTheTable(string nativeTableName)
 		{
-			Schema.BaseTableVar tableVar = FindReconciledTableVar(nativeTableName);
-			_instance.ExecuteScript
-			(
-				tableVar == null
-					? String.Format
-						(
-							"SetLibrary('{0}');\r\nSQLDevice.SQLExecute('{1}', 'drop table if exists \"{2}\"');\r\n",
-							DeviceLibraryName,
-							DeviceUnderTestName,
-							nativeTableName
-						)
-					: String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, tableVar.Name)
-			);
+			DeviceAdoptedKeyProbe.Drop(_instance, DeviceLibraryName, DeviceUnderTestName, nativeTableName);
 		}
 
-		/// <summary>The table variable in the catalog whose Storage.Name tag is the given native table name, or null.</summary>
 		private Schema.BaseTableVar FindReconciledTableVar(string nativeTableName)
 		{
-			foreach (Schema.Object objectValue in _instance.Server.Catalog)
-				if (objectValue is Schema.BaseTableVar && D4.MetaData.GetTag(objectValue.MetaData, "Storage.Name", null) == nativeTableName)
-					return (Schema.BaseTableVar)objectValue;
-			return null;
+			return DeviceAdoptedKeyProbe.FindTableVar(_instance, nativeTableName);
 		}
 
 		/// <summary>The reconciled column whose Storage.Name tag is the given native column name, failing where there is none.</summary>

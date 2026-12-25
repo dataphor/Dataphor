@@ -124,9 +124,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					selectExpression.SelectClause.Columns.Add(rangeVarColumn.GetColumnExpression());
 				}
 
-				selectExpression.SelectClause.Distinct = 
-					(tableVar.Keys.Count == 1) && 
-					Convert.ToBoolean(D4.MetaData.GetTag(tableVar.Keys[0].MetaData, "Storage.IsImposedKey", "false"));
+				selectExpression.SelectClause.Distinct = SQLDevice.MustReadDistinct(tableVar);
 				
 				return selectExpression;
 			}

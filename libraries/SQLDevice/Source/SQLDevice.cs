@@ -13,6 +13,7 @@ using System.Text;
 namespace Alphora.Dataphor.DAE.Device.SQL
 {
 	using System.Collections.Generic;
+	using System.Linq;
 	using Alphora.Dataphor.DAE.Compiling;
 	using Alphora.Dataphor.DAE.Connection;
 	using Alphora.Dataphor.DAE.Language;
@@ -42,7 +43,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			Storage.IsClustered -> Indicates that the key on which it appears should be defined as a clustered index // Deprecated, replaced by DAE.IsClustered, same semantics
 			Storage.ShouldReconcile -> Indicates that the object on which it appears should be reconciled with the target system.
 			Storage.ExcludedColumns -> written by catalog reconciliation onto a table variable it created, naming each column of the target system's table that the device would not map
-			Storage.ExcludedKeys -> written by catalog reconciliation onto a table variable it created, naming each unique index of the target system's table that was dropped because the table variable has no column of that name
+			Storage.ExcludedKeys -> written by catalog reconciliation onto a table variable it created, naming each unique index of the target system's table that was dropped because the table variable has no column of that name, or because the target system does not hold every row of the table to it
 			Storage.ExcludedOrders -> as Storage.ExcludedKeys, for a non-unique index. The table variable loses an access path and nothing else
 
 		Basic Data type mapping ->
@@ -161,6 +162,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				OrdinalPosition integer,
 				IsUnique integer, // 0 = false, 1 = true
 				IsDescending integer, // 0 = false, 1 = true
+				// The last two may be left out, and are then 0. They say what a unique index does not promise, and are read from its first row.
+				IsPartial integer, // 1 where some rows of the table are exempt from the index: it has a where clause, or is not in force. It is not adopted as a key
+				NullsAreDistinct integer, // 1 where the rows with a null in the index are exempt from it. Over a nullable column it is adopted as a sparse key
 
 			Catalog description expects that the GetDeviceForeignKeysExpression return result sets in the following form:
 			
@@ -2219,10 +2223,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// every other table on the device adopts as before.
 		/// </para>
 		/// <para>
-		/// A table variable arrives here with no keys where GetDeviceCatalog imposed none, which it does where an imposed
-		/// key would cover only part of the table - AnImposedKeyWouldCoverPartOfTheTable has which shapes those are and why
-		/// the key would be false of the table's rows. The refusal carries which loss cost the table its key, so that a
-		/// deployment reading the one error row can see what to change on the server.
+		/// A table variable arrives here with no key, or with sparse keys only, where GetDeviceCatalog imposed none, which it
+		/// does where an imposed key would cover only part of the table - AnImposedKeyWouldCoverPartOfTheTable has which shapes
+		/// those are and why the key would be false of the table's rows. The refusal carries which loss cost the table its key,
+		/// so that a deployment reading the one error row can see what to change on the server.
 		/// </para>
 		/// <para>
 		/// Not in CheckSupported, which is the other place a device refuses a table: Compiler.CompileCreateTableStatement
@@ -2232,7 +2236,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// </remarks>
 		protected override void CreateDeviceTableInServer(ServerProcess process, TableVar tableVar)
 		{
-			if (tableVar.Keys.Count == 0)
+			if (!HasDenseKey(tableVar))
 				throw new SQLException
 				(
 					SQLException.Codes.CannotAdoptKeylessTable,
@@ -2242,6 +2246,51 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				);
 
 			base.CreateDeviceTableInServer(process, tableVar);
+
+			// Reported here and not where the index is read, because every reading of the catalog also reads the indexes the
+			// device created itself, and the tables of those keep the keys they were declared with.
+			foreach (Key key in tableVar.Keys)
+				if (key.IsSparse)
+					process.ServerSession.Server.LogMessage
+					(
+						LogEntryType.Warning,
+						String.Format
+						(
+							"Device \"{0}\" gave table variable \"{1}\" a sparse key for unique index {2}: the server accepts any number of rows with a null there, so the index does not identify a row.",
+							Name,
+							tableVar.Name,
+							DescribeSparseKey(key)
+						)
+					);
+		}
+
+		/// <summary>Whether the table variable has a key that tells any two of its rows apart, which a sparse one does not.</summary>
+		private static bool HasDenseKey(TableVar tableVar)
+		{
+			return tableVar.Keys.Any(key => !key.IsSparse);
+		}
+
+		private static bool IsImposedKey(Key key)
+		{
+			return Convert.ToBoolean(D4.MetaData.GetTag(key.MetaData, "Storage.IsImposedKey", "false"));
+		}
+
+		/// <summary>Whether a read of this table has to leave out repeated rows, because nothing but a key the reconciliation imposed tells its rows apart.</summary>
+		public static bool MustReadDistinct(TableVar tableVar)
+		{
+			return tableVar.Keys.Any(IsImposedKey) && tableVar.Keys.All(key => key.IsSparse || IsImposedKey(key));
+		}
+
+		/// <summary>The unique index behind a sparse key, and its nullable columns, by the names they have in the database.</summary>
+		private static string DescribeSparseKey(Key key)
+		{
+			return
+				String.Format
+				(
+					"{0} ({1})",
+					D4.MetaData.GetTag(key.MetaData, "Storage.Name", key.Name),
+					String.Join(", ", key.Columns.Cast<TableVarColumn>().Where(column => column.IsNilable).Select(column => D4.MetaData.GetTag(column.MetaData, "Storage.Name", column.Name)))
+				);
 		}
 
 		/// <summary>What cost this reconciled table variable its key, in the words the refusal above carries.</summary>
@@ -2259,6 +2308,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			string excludedKeys = D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedKeys", String.Empty);
 			if (excludedKeys != String.Empty)
 				losses.Add("unique index dropped: " + excludedKeys);
+
+			string sparseKeys = String.Join(", ", tableVar.Keys.Where(key => key.IsSparse).Select(DescribeSparseKey));
+			if (sparseKeys != String.Empty)
+				losses.Add("unique index that accepts repeated nulls: " + sparseKeys);
 
 			string excludedColumns = D4.MetaData.GetTag(tableVar.MetaData, "Storage.ExcludedColumns", String.Empty);
 			if (excludedColumns != String.Empty)
@@ -2383,15 +2436,14 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				
 			// Ensure All keys and orders have supporting indexes
 			// TODO: Replace an imposed key if a new key is added
-			// NOTE: the drop below exempts Storage.IsImposedKey and this loop does not, so a key the reconciliation invented
-			// would be created on the target system as a real unique index where the device table variable has none. Nothing
-			// reaches that today: GetDeviceCatalog imposes a key over every keyless table it does adopt, so the device table
-			// variable carries the same key and Key.Equals matches it. It becomes reachable if a table variable with an imposed
-			// key can ever meet a device table that gets none - a catalog adopted before AnImposedKeyWouldCoverPartOfTheTable
-			// started refusing those shapes, reconciled with master = server or both.
+			// NOTE: a key the reconciliation invented is created on the target system as a real unique index where the device
+			// table variable has no key but sparse ones. Nothing reaches that today: GetDeviceCatalog imposes a key over every
+			// such table it does adopt, so the device table variable carries the same key and Key.Equals matches it. It becomes
+			// reachable if a table variable with an imposed key can ever meet a device table that gets none - a catalog adopted
+			// before AnImposedKeyWouldCoverPartOfTheTable started refusing those shapes, reconciled with master = server or both.
 			foreach (Schema.Key key in sourceTableVar.Keys)
 				if (Convert.ToBoolean(D4.MetaData.GetTag(key.MetaData, "Storage.ShouldReconcile", "true")))
-					if (!targetTableVar.Keys.Contains(key) && (!key.IsSparse || !targetTableVar.Orders.Contains(CreateOrderFromSparseKey(plan, key))))
+					if (TargetNeedsKey(plan, key, targetTableVar, options))
 					{
 						// Add the key to the target table var
 						statement.CreateKeys.Add(key.EmitStatement(D4.EmitMode.ForCopy));
@@ -2405,7 +2457,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			// Ensure ATargetTableVar.Keys is a subset of ASourceTableVar.Keys
 			if ((options & ReconcileOptions.ShouldDropKeys) != 0)
 				foreach (Schema.Key key in targetTableVar.Keys)
-					if (!sourceTableVar.Keys.Contains(key) && !Convert.ToBoolean(D4.MetaData.GetTag(key.MetaData, "Storage.IsImposedKey", "false")))
+					// A sparse key here can be the unique index of a dense one in the source: see TargetNeedsKey.
+					if (!sourceTableVar.Keys.Contains(key) && !IsImposedKey(key) && !(key.IsSparse && sourceTableVar.Keys.Any(key.Equivalent)))
 					{
 						statement.DropKeys.Add(new SchemaLevelDropKeyDefinition(key));
 						reconciliationRequired = true;
@@ -2434,6 +2487,28 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					}
 
 			return statement;
+		}
+
+		/// <summary>Whether reconciling has to add this key of the source table variable to the target one.</summary>
+		/// <remarks>
+		/// PostgreSQL enforces a key { A, B } with a nilable B by an ordinary unique index, which reads back as a sparse key. So a
+		/// sparse and a dense key over the same columns are not a difference by themselves: taking them for one would drop and create
+		/// the index again in every DeviceReconciliationScript. The exception is a sparse key in the server where the index refuses
+		/// rows the key allows.
+		/// </remarks>
+		private bool TargetNeedsKey(Plan plan, Schema.Key key, TableVar targetTableVar, ReconcileOptions options)
+		{
+			if (targetTableVar.Keys.Contains(key))
+				return false;
+
+			// A key is imposed on a table that has none of its own.
+			if (IsImposedKey(key) && targetTableVar.Keys.Any(targetKey => !targetKey.IsSparse && !IsImposedKey(targetKey)))
+				return false;
+
+			if (key.IsSparse && targetTableVar.Orders.Contains(CreateOrderFromSparseKey(plan, key)))
+				return false;
+
+			return !targetTableVar.Keys.Any(key.Equivalent) || (key.IsSparse && ((options & ReconcileOptions.ShouldDropKeys) != 0));
 		}
 
 		private Schema.Order CreateOrderFromSparseKey(Plan plan, Schema.Key key )
@@ -2501,8 +2576,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		{
 			if (key != null)
 			{
-				if (!tableVar.Keys.Contains(key) && (key.Columns.Count > 0))
-					tableVar.Keys.Add(key);
+				if (key.Columns.Count > 0)
+					AttachKey(tableVar, key);
 				key = null;
 			}
 			else if (order != null)
@@ -2513,6 +2588,20 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			}
 		}
 		
+		/// <summary>Adds a key to a table variable being read from the database, keeping one key for each set of columns.</summary>
+		/// <remarks>A dense key is kept over a sparse one, because it says everything the sparse one does.</remarks>
+		private static void AttachKey(TableVar tableVar, Key key)
+		{
+			Key existingKey = tableVar.Keys.FirstOrDefault(key.Equivalent);
+			if (existingKey != null)
+			{
+				if (key.IsSparse || !existingKey.IsSparse)
+					return;
+				tableVar.Keys.Remove(existingKey);
+			}
+			tableVar.Keys.Add(key);
+		}
+
 		private string _deviceTablesExpression = String.Empty;
 		public string DeviceTablesExpression
 		{
@@ -2829,25 +2918,40 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		/// </remarks>
 		protected void ReportExcludedIndex(Plan plan, BaseTableVar localTableVar, string schemaName, string tableName, string indexName, string nativeColumnName, bool isKey)
 		{
+			ReportExcludedIndex
+			(
+				plan,
+				localTableVar,
+				schemaName,
+				tableName,
+				indexName,
+				isKey,
+				String.Format("table variable \"{0}\" has no column \"{1}\"", localTableVar.Name, nativeColumnName),
+				nativeColumnName
+			);
+		}
+
+		/// <summary>As the overload above, for any reason: once as the log gives it, and once as the tag's entry does.</summary>
+		private void ReportExcludedIndex(Plan plan, BaseTableVar localTableVar, string schemaName, string tableName, string indexName, bool isKey, string reason, string entryReason)
+		{
 			plan.ServerProcess.ServerSession.Server.LogMessage
 			(
 				LogEntryType.Warning,
 				String.Format
 				(
-					"Device \"{0}\" excluded {1} index \"{2}\" from the reconciliation of table \"{3}.{4}\" because table variable \"{5}\" has no column \"{6}\".",
+					"Device \"{0}\" excluded {1} index \"{2}\" from the reconciliation of table \"{3}.{4}\" because {5}.",
 					Name,
 					isKey ? "unique" : "non-unique",
 					indexName,
 					schemaName,
 					tableName,
-					localTableVar.Name,
-					nativeColumnName
+					reason
 				)
 			);
 
 			string tagName = isKey ? "Storage.ExcludedKeys" : "Storage.ExcludedOrders";
 			string excluded = D4.MetaData.GetTag(localTableVar.MetaData, tagName, String.Empty);
-			string entry = String.Format("{0} ({1})", indexName, nativeColumnName);
+			string entry = String.Format("{0} ({1})", indexName, entryReason);
 			localTableVar.MetaData.Tags.AddOrUpdate(tagName, excluded == String.Empty ? entry : excluded + ", " + entry, true);
 		}
 
@@ -2885,42 +2989,50 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					OrderColumn orderColumn;
 					int columnIndex = -1;
 					bool shouldIncludeIndex = true;
+					bool nullsAreDistinct = false;
+
+					// An expression a deployment wrote for its device may return neither of the columns read this way.
+					bool ReadOptionalFlag(int index)
+					{
+						return (index < cursor.ColumnCount) && (Convert.ToInt32(cursor[index]) != 0);
+					}
+
+					void FinishIndex()
+					{
+						if (shouldIncludeIndex)
+						{
+							if ((key != null) && nullsAreDistinct && key.IsNilable)
+							{
+								key.IsSparse = true;
+								key.AddMetaDataTag("DAE.IsSparse", "true", false);
+							}
+							AttachKeyOrOrder(plan, localTableVar, ref key, ref order);
+						}
+						key = null;
+						order = null;
+					}
 					
 					while (cursor.Next())
 					{
-						if (schemaName != (string)cursor[0] || tableName != (string)cursor[1])
+						bool isNewTable = schemaName != (string)cursor[0] || tableName != (string)cursor[1];
+						bool isNewIndex = isNewTable || indexName != (string)cursor[2];
+						if (isNewIndex)
+							FinishIndex();
+
+						if (isNewTable)
 						{
-							if ((localTableVar != null) && shouldIncludeIndex)
-								AttachKeyOrOrder(plan, localTableVar, ref key, ref order);
-							else
-							{
-								key = null;
-								order = null;
-							}
-							
 							schemaName = (string)cursor[0];
 							tableName = (string)cursor[1];
-							localTableVar = (BaseTableVar)deviceCatalog[GetServerTableName(plan, serverCatalog, schemaName, tableName)];
-							indexName = (string)cursor[2];
-							D4.MetaData metaData = new D4.MetaData();
-							metaData.Tags.Add(new D4.Tag("Storage.Name", indexName, false, true));
-							if (Convert.ToInt32(cursor[5]) != 0)
-								key = new Key(plan.GetNextObjectID(), metaData);
-							else
-								order = new Order(plan.GetNextObjectID(), metaData);
-							shouldIncludeIndex = true;
+							int tableIndex = deviceCatalog.IndexOf(GetServerTableName(plan, serverCatalog, schemaName, tableName));
+							localTableVar = tableIndex < 0 ? null : (BaseTableVar)deviceCatalog[tableIndex];
 						}
-						
-						if (indexName != (string)cursor[2])
-						{
-							if (shouldIncludeIndex)
-								AttachKeyOrOrder(plan, localTableVar, ref key, ref order);
-							else
-							{
-								key = null;
-								order = null;
-							}
 
+						// PostgreSQL lists the indexes of a materialized view, and of a table the login has no right to, but not their columns.
+						if (localTableVar == null)
+							continue;
+
+						if (isNewIndex)
+						{
 							indexName = (string)cursor[2];
 							D4.MetaData metaData = new D4.MetaData();
 							metaData.Tags.Add(new D4.Tag("Storage.Name", indexName, false, true));
@@ -2929,6 +3041,25 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 							else
 								order = new Order(plan.GetNextObjectID(), metaData);
 							shouldIncludeIndex = true;
+							nullsAreDistinct = ReadOptionalFlag(8);
+
+							// Not made an order either: ReconcileTable drops from the database an order the server's table variable
+							// does not have.
+							if ((key != null) && ReadOptionalFlag(7))
+							{
+								ReportExcludedIndex
+								(
+									plan,
+									localTableVar,
+									schemaName,
+									tableName,
+									indexName,
+									true,
+									"it does not cover every row of the table: it has a where clause, or is disabled or invalid",
+									"does not cover every row"
+								);
+								shouldIncludeIndex = false;
+							}
 						}
 						
 						if (key != null)
@@ -2968,8 +3099,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						}
 					}
 					
-					if (shouldIncludeIndex)
-						AttachKeyOrOrder(plan, localTableVar, ref key, ref order);
+					FinishIndex();
 				}
 				catch (Exception E)
 				{
@@ -3173,13 +3303,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				GetDeviceIndexes(plan, serverCatalog, catalog, tableVar);
 				GetDeviceForeignKeys(plan, serverCatalog, catalog, tableVar);
 				
-				// Impose a key on each table if one is not defined by the device
+				// Impose a key on each table if one is not defined by the device. A sparse key does not identify a row.
 				foreach (Schema.Object objectValue in catalog)
-					if ((objectValue is TableVar) && (((TableVar)objectValue).Keys.Count == 0))
+					if ((objectValue is TableVar) && !HasDenseKey((TableVar)objectValue))
 					{
 						TableVar localTableVar = (TableVar)objectValue;
 
-						// No key where one would cover only part of the table: the table variable is then left with none and
+						// No key where one would cover only part of the table: the table variable is then left without one and
 						// CreateDeviceTableInServer refuses that one table, which the predicate's remarks have the reasoning for.
 						if (AnImposedKeyWouldCoverPartOfTheTable(localTableVar))
 							continue;
@@ -3192,7 +3322,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						key.IsGenerated = true;
 						key.MetaData = new D4.MetaData();
 						key.MetaData.Tags.Add(new D4.Tag("Storage.IsImposedKey", "true"));
-						localTableVar.Keys.Add(key);
+						AttachKey(localTableVar, key);
 					}
 			}
 

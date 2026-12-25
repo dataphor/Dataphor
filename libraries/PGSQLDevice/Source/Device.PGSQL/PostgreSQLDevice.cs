@@ -603,6 +603,11 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 				);
         }
 
+        /// <remarks>
+        /// indnullsnotdistinct arrived with PostgreSQL 15 and indnkeyatts with 11, and naming a column the server does not have is
+        /// an error. They are read out of the row as JSON, which answers null where there is none, because the device does not know
+        /// the server's version unless ShouldDetermineVersion is set. indoption counts from 0, and its lowest bit is descending.
+        /// </remarks>
         protected override string GetDeviceIndexesExpression(TableVar tableVar)
         {
 			return
@@ -618,11 +623,15 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 										ca.attname as ColumnName,
 										ca.attnum as OrdinalPosition,
 										i.indisunique as IsUnique,
-										case when i.indoption[0]=3  then TRUE else FALSE end as IsDescending
+										(i.indoption[ca.attnum - 1] & 1) = 1 as IsDescending,
+										case when i.indpred is not null or not i.indisvalid then 1 else 0 end as IsPartial,
+										case when coalesce(to_jsonb(i) ->> 'indnullsnotdistinct', 'false') = 'true' then 0 else 1 end as NullsAreDistinct
 									from pg_index i 
 										join pg_class tc on tc.oid = i.indrelid
 										join pg_class ic on ic.oid = i.indexrelid
 										join pg_attribute ca on ca.attrelid = ic.oid
+											-- not a column the index only includes
+											and ca.attnum <= coalesce(cast(to_jsonb(i) ->> 'indnkeyatts' as integer), i.indnatts)
 										join pg_namespace tn on tn.oid = tc.relnamespace
 									where tn.nspname not in ('information_schema','pg_catalog','pg_toast')
 									{0}
