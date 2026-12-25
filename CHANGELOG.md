@@ -8,7 +8,7 @@ Every release of Dataphor, newest first. The format is [Keep a Changelog](https:
 
 So:
 
-- **One line per entry**, under one of the six headings — Added, Changed, Deprecated, Removed, Fixed, Security — in the `Unreleased` section at the top. Leave out a heading with nothing under it.
+- **One line per entry**, under one of the six headings — Added, Changed, Deprecated, Removed, Fixed, Security — in the `Unreleased` section at the top. Leave out a heading with nothing under it. A released version may end with a seventh, *Known limitations*: what somebody using it could run into, with the way round it.
 - **Where the change affects an application, link its migration-notes page** instead of explaining the change. "What broke and what to do about it" is that page's job; "what happened in this release" is this one's.
 - **Group by area, not by commit.** `git log` is the per-commit history and this file is not trying to be one.
 - A release moves `Unreleased` into a dated version section. [The release checklist](docs/contributing/release-checklist.md) is the step-by-step.
@@ -54,10 +54,51 @@ This section's date is filled in when the release is tagged. What it describes i
 
 ### Fixed
 
-- More than 170 defects found while porting (counted 2026-12-24), the code ones with reproduction tests: catalog and transaction-rollback errors, value-lifetime and stream-ownership bugs, cursor and query-plan faults, device translation faults, and client and user-interface defects. The ones an application can notice are in the migration notes, on the page for the artifact they affect; `git log` has the rest.
+- More than 170 defects found while porting (counted 2026-12-24), the code ones with reproduction tests: catalog and transaction-rollback errors, value-lifetime and stream-ownership bugs, joins, lists and filters that returned wrong rows or left some out, cursor and query-plan faults, device translation faults, and client and user-interface defects. The ones an application can notice are in the migration notes, on the page for the artifact they affect; `git log` has the rest.
 
 ### Security
 
 - **Connections can be encrypted, and are not unless you configure it.** An instance that sets `securetransport` and names a certificate serves its connections over TLS to clients whose security mode is `Transport`. An instance that sets `requiresecureconnection` with nothing encrypting its connections now refuses to start, and a client that asks for `Transport` is no longer connected in the clear. The certificate identifies the server; nothing on the connection authenticates the client beyond the Dataphor login. — [Deployment and hosting](docs/migration-notes/deployment-and-hosting.md), [Security posture](docs/users-guide/security-posture.md)
 - **Account passwords are stored as salted one-way hashes**, and the device-user and server-link passwords the server must be able to send are sealed under a key belonging to that instance alone. In 3.1 all of them were encrypted with one key compiled into the product. Back up `SecretKey.dat` with the catalog. A password written into a device's own definition is still in the clear, and a library's script still carries its server links' sealed passwords. — [Deployment and hosting](docs/migration-notes/deployment-and-hosting.md), [Security posture](docs/users-guide/security-posture.md)
 - **The built-in `Admin` account is still created with no password.** The development environment asks for one when it creates an instance, the command line can set one, and a server whose `Admin` has none says so in its log at every start. Set it before anything else can reach the instance. — [Deployment and hosting](docs/migration-notes/deployment-and-hosting.md)
+
+### Known limitations
+
+Several of these were in 3.1 as well.
+
+**Data and queries**
+
+- `drop type` also deletes, with its rows, a table that has a key on the type. A drop that is refused, caught and then committed inside a transaction can leave the type and its tables unreadable. Drop the tables first.
+- Replacing a table's only key in one `alter table` statement is refused. Create the new key in one statement and drop the old one in the next. If a program catches the refusal and commits, the table can no longer be read.
+- A list written with `browse by` also leaves out rows that have no value in a key column the engine added to its order, such as the rows of an outer join with no match.
+- Joining columns of two different types, such as an `Integer` and a `Long`, fails with an internal error; with some application-defined types it leaves out matching rows. Convert one side.
+- A lookup by every column of a key, where one of the values is missing, can return the row that has nothing in that column.
+- A form cannot open over a table whose key column has a type with its own sort order.
+- A view, or an operator while it runs, reads the caller's temporary session table where that has the same name as the table it uses.
+- A list that Dataphor filters itself is slow over a large table when it also has a range condition on a column it is not sorted by.
+- `EnforcePredicate` on a `return` expression makes every insert and update through it fail. It is off by default.
+
+**Types and operators**
+
+- The server stops when it next opens a catalog holding a type with a representation whose write code reads that same representation, and `alter type` lets a type lose its only representation, after which the type cannot be used or dropped.
+- Operators written before a type's generated comparison was replaced go on using the old one, and an exported catalog script leaves out that the generated one was dropped.
+- A change to only the tags of an operator takes effect when the server restarts.
+
+**SQL Server and PostgreSQL**
+
+- `Reconcile` creates a table the database does not have and leaves an existing one as it is, whatever the Developer's Guide says. `DeviceReconciliationScript` returns the statements to review and run.
+- With both sides as the master, `Reconcile` reports an error for a table that Dataphor itself created.
+- Adopting a PostgreSQL database brings in its tables and not its foreign keys. Declare the references in D4.
+- Where Dataphor chose the key of an adopted table, a column added to that table in the database afterwards can make the key untrue.
+
+**Permissions**
+
+- The REST and JSON operators of `System.Internet` can be used only by an administrator until somebody grants the rights.
+- The author of a view can use it to change a table they may only read. An owner's right to their own object cannot be taken away.
+- Pointing an existing operator at another registered .NET class does not need the right that creating one with a class does.
+
+**Development environment and documentation**
+
+- *New script* fails with an internal error while the development environment is not connected to a server.
+- An error inside a table's constraint names the script that changed the table, with a line number from the one that created it.
+- Some pictures in the guides show an older version of the product.

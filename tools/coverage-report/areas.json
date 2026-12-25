@@ -37,9 +37,12 @@
       "WindowsClient",
       "DAEConfigUtil",
       "Dataphoria",
-      "Alphora.Shipping"
+      "Alphora.Shipping",
+      "Alphora.Dataphor.DAE.MSSQL",
+      "Alphora.Dataphor.DAE.PGSQL"
     ],
     "ignored": [
+      "WixToolset.Dtf.WindowsInstaller",
       "DAE.Server.Tests",
       "Common.Tests",
       "UI.Tests",
