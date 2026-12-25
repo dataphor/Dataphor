@@ -3606,7 +3606,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// <remarks>
 		/// A map is recorded as depending on what the operator was generated for, so it is found among the dependents of that. The
 		/// header of one names the class of the map, which a device library declares, so only the resolved object says that it is a map.
-		/// NOTE: this loads every dependent of the type into the catalog cache, and starts the device of any that is in one. A
+		/// A dependent that is a part of another object, as a constraint or a column is, is never a map, and is skipped because it may
+		/// not resolve: a statement that drops a constraint and then a special has taken the constraint from the type in memory, while
+		/// the store lists it until the statement ends and the type is stored again.
+		/// NOTE: this loads every other dependent of the type into the catalog cache, and starts the device of any that is in one. A
 		/// comparison is normally replaced before the type has any; if dropping one ever shows up as slow, or fails because a
 		/// device is out of reach, read the operator's maps from the store's DAEDeviceObjects table instead.
 		/// </remarks>
@@ -3615,7 +3618,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			int dependencyID = owner is Schema.Property property ? property.Representation.ID : owner.ID;
 			List<Schema.DeviceOperator> maps = new List<Schema.DeviceOperator>();
 			foreach (Schema.DependentObjectHeader header in program.CatalogDeviceSession.SelectObjectDependents(dependencyID, false))
-				if ((header.ResolveObject(program.CatalogDeviceSession) is Schema.DeviceOperator map) && (map.Operator.ID == _dropOperator.ID))
+				if ((header.CatalogObjectID < 0) && (header.ResolveObject(program.CatalogDeviceSession) is Schema.DeviceOperator map) && (map.Operator.ID == _dropOperator.ID))
 				{
 					if (!map.IsGenerated)
 						throw new CompilerException(CompilerException.Codes.ObjectHasDependents, _dropOperator.Name, ExceptionUtility.StringsToCommaList(new[] { map.Description }));

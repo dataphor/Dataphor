@@ -217,6 +217,34 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// Dropping a special drops its generated operators, and the search for their device maps goes through what the catalog
+		/// store lists as depending on the type. A constraint dropped just before is still listed there, and could not be resolved.
+		/// </summary>
+		[Test]
+		public void AConstraintAndASpecialAreDroppedTogether()
+		{
+			using (TestServerInstance instance = new TestServerInstance(nameof(AConstraintAndASpecialAreDroppedTogether)))
+			{
+				instance.Server.Start();
+				instance.ExecuteScript
+				(
+					"create type Dropped like String { constraint TV Length(value.Value) = 3, special Unknown Dropped('999') };" +
+					"create type Altered like String { constraint TV Length(value.Value) = 3, special Unknown Altered('999') };"
+				);
+
+				Assert.Multiple
+				(
+					() =>
+					{
+						Assert.DoesNotThrow(() => instance.ExecuteScript("drop type Dropped;"));
+						Assert.DoesNotThrow(() => instance.ExecuteScript("alter type Altered { drop constraint TV, drop special Unknown };"));
+					}
+				);
+				Assert.That(instance.Evaluate("Altered('12345').Value"), Is.EqualTo("12345"), "The constraint is still enforced.");
+			}
+		}
+
+		/// <summary>
 		/// A type mapped into a SQL device has generated maps for its operators, and the map of a dropped one named an operator
 		/// that no longer resolved, so the type could be neither unmapped nor dropped. A map somebody declared refuses the drop.
 		/// </summary>
