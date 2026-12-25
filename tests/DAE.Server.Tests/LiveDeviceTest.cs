@@ -178,12 +178,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// 12 cases, every one of them a To<numeric>(String) check whose string cannot convert - 893, 894, 915, 916, 936,
 				// 937, 953, 954, 959, 960, 978 and 979 - and the one family here that is nobody's defect. SQL Server throws the
 				// whole transaction away when the conversion fails, and CheckDeviceItemFromTable runs a whole check in one statement
-				// and so in one transaction, the create of its table and the drop included. The first use of the connection after the
-				// loss reports it. No savepoint helps: SQL Server refuses to go back to one in a transaction it has doomed. What
-				// would have to change is the shape of the check, which is the third arm of the corpus ruling. The pattern is the
-				// innermost message, which the roll-up prints first; the device's transaction failure stands over it.
+				// and so in one transaction, the create of its table and the drop included. Everything the check does after that is
+				// refused, recording its result too, and DeviceCoverageCorpus takes the verdict from the error the statement raises.
+				// No savepoint helps: SQL Server refuses to go back to one in a transaction it has doomed. What would have to change is
+				// the shape of the check, which is the third arm of the corpus ruling. The server words the failure in three ways, by
+				// the type converted to: tinyint, smallint and int (893, 894, 936, 937, 978, 979), numeric and bigint (915, 916, 953,
+				// 954), and money (959, 960).
 				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"The server has discarded this transaction", RegexOptions.CultureInvariant)
+				new Regex
+				(
+					@"Conversion failed when converting the nvarchar value|Error converting data type nvarchar to|Cannot convert a char value to money",
+					RegexOptions.CultureInvariant
+				)
 			),
 			(
 				// 14 cases, and the first of the eight families of device-corpus-expectations-the-engine-contradicts'
@@ -316,9 +322,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			),
 			(
 				// Cases 1001 and 1003, of the same arm: their data includes the comma-separated forms "23,12,56" and "1,2,14",
-				// which the engine refuses as well as the server does.
+				// which the engine refuses as well as the server does. They lose their transaction like the first family above, and the
+				// pattern is written so that neither stands in for the other: these two are a time and a varchar.
 				"device-corpus-expectations-the-engine-contradicts",
-				new Regex(@"Conversion failed when converting", RegexOptions.CultureInvariant)
+				new Regex(@"Conversion failed when converting (?:date and/or time|the varchar value)", RegexOptions.CultureInvariant)
 			),
 			(
 				// 6 cases where the column's collation answers a comparison the device pushed down and D4's own answer
@@ -1919,10 +1926,8 @@ end;
 		/// What it asserts is the two things an application sees: the statement <em>raises</em> rather than reporting success, and
 		/// the error is the device's transaction failure (DeviceException 114112, which is also what tells the engine to roll
 		/// back) rather than the server's own conversion error; and the row the statement wrote is not in the table while the row
-		/// that was there before it still is. Measured 2026-12-12 against SQL Server 2016 LocalDB, the statement reports
-		/// <em>Transaction failure on device ""TestFramework.Coverage.Base.TestDevice"". All active transactions have been rolled
-		/// back.</em> over <em>Exceptions occurred while executing SQL command.</em> over error 127125, which is the commit
-		/// finding that the server had already discarded the transaction.
+		/// that was there before it still is. The server's error is under the transaction failure. It used to be error 127125, from
+		/// the commit finding that the server had already discarded the transaction, because the fetch did not notice.
 		/// </para>
 		/// <para>
 		/// A live case rather than a coverage script because no script the coverage runner finds may need a database server, and
@@ -1938,27 +1943,143 @@ end;
 			if (!TestEnvironment.MSSQLConfigured)
 				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("doom a transaction on a SQL Server device and see what the statement reports"));
 
+			AssertReportsADoomedTransactionAndStoresNothing(DoomedTransaction);
+		}
+
+		private void AssertReportsADoomedTransactionAndStoresNothing(string script)
+		{
+			WithTheDoomedTransactionTable
+			(
+				() =>
+				{
+					string reported = FrontendFixture.FlattenMessages(Assert.Catch(() => _instance.ExecuteScript(script)));
+					Assert.That
+					(
+						reported,
+						Does.Contain("Transaction failure on device").And.Contain("Conversion failed"),
+						"the statement whose transaction the server discarded did not report a transaction failure and the server's error behind it. It raised: " + reported
+					);
+					Assert.That
+					(
+						DoomedTransactionRowCount(),
+						Is.EqualTo(1),
+						"the table does not hold exactly the row that was there before the doomed statement: either a row that statement wrote survived, or the one before it did not."
+					);
+				}
+			);
+		}
+
+		private object DoomedTransactionRowCount()
+		{
+			return _instance.Evaluate(String.Format("Count({0})", DoomedTransactionTableName));
+		}
+
+		private void WithTheDoomedTransactionTable(Action body)
+		{
 			_instance.ExecuteScript(DoomedTransactionTableCreation);
 			try
 			{
-				string reported = FrontendFixture.FlattenMessages(Assert.Catch(() => _instance.ExecuteScript(DoomedTransaction)));
-				Assert.That
-				(
-					reported,
-					Does.Contain("Transaction failure on device"),
-					"the statement whose transaction the server discarded did not report a transaction failure. It raised: " + reported
-				);
-				Assert.That
-				(
-					_instance.Evaluate(String.Format("Count({0})", DoomedTransactionTableName)),
-					Is.EqualTo(1),
-					"the table does not hold exactly the row that was there before the doomed statement: either the row that statement wrote survived, or the one before it did not."
-				);
+				body();
 			}
 			finally
 			{
 				_instance.ExecuteScript(String.Format("SetLibrary('{0}');\r\ndrop table {1};\r\n", DeviceLibraryName, DoomedTransactionTableShortName));
 			}
+		}
+
+		/// <summary>One statement that dooms its transaction, handles the error and then runs something else.</summary>
+		private static string DoomThen(string doom, bool inACallOfItsOwn, string work)
+		{
+			return
+				String.Format
+				(
+					"SetLibrary('{0}');\r\nbegin\r\n\ttry\r\n\t\t{1}\r\n\texcept on LError : Error do\r\n\t\tvar LSwallowed : Boolean := true;\r\n\tend;\r\n\t{2}\r\nend;\r\n",
+					DeviceLibraryName,
+					inACallOfItsOwn ? String.Format("Execute(\"SetLibrary('{0}'); {1}\");", DeviceLibraryName, doom) : doom,
+					work
+				);
+		}
+
+		private static readonly string DoomWithARead =
+			String.Format("if Count({0} where ToInteger(S) > 0) < 0 then raise Error('unreachable');", DoomedTransactionTableShortName);
+
+		private static readonly string DoomWithADirectQuery =
+			String.Format
+			(
+				"if Count(SQLDevice.SQLQuery(Name('{0}.{1}'), 'select cast(S as int) as Q from {2}')) < 0 then raise Error('unreachable');",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				DoomedTransactionTableShortName
+			);
+
+		private static readonly string WriteAfterTheLoss =
+			String.Format("insert table {{ row {{ 2 ID, 'def' S }} }} into {0};", DoomedTransactionTableShortName);
+
+		private static readonly string DirectWriteAfterTheLoss =
+			String.Format
+			(
+				"SQLDevice.SQLExecute('{0}.{1}', \"insert into {2} (ID, S) values (2, 'def')\");",
+				DeviceLibraryName,
+				DeviceUnderTestName,
+				DoomedTransactionTableShortName
+			);
+
+		/// <summary>
+		/// What a program writes after the server has thrown its transaction away is refused. The server runs a statement sent then
+		/// outside any transaction, so the row used to be stored by a statement that reported everything rolled back.
+		/// </summary>
+		/// <remarks>
+		/// The conversion fails in a fetch, where the client learns that the transaction is gone only as the reader is closed. A
+		/// conversion that fails in a statement executed without a reader is known at once, and is not what this is about.
+		/// </remarks>
+		[TestCase(false, false)]
+		[TestCase(false, true)]
+		[TestCase(true, false)]
+		[TestCase(true, true)]
+		public void AWriteAfterADoomedTransactionIsRefused(bool lostInACallOfItsOwn, bool writtenDirectly)
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("write to a SQL Server device after it has lost its transaction"));
+
+			AssertReportsADoomedTransactionAndStoresNothing(DoomThen(DoomWithARead, lostInACallOfItsOwn, writtenDirectly ? DirectWriteAfterTheLoss : WriteAfterTheLoss));
+		}
+
+		/// <summary>
+		/// A query the application wrote itself loses the transaction the same way, and says why. The device was never told of the loss,
+		/// and the server's error was replaced by one about a nil value.
+		/// </summary>
+		[TestCase(false)]
+		[TestCase(true)]
+		public void ADirectQueryThatDoomsItsTransactionReportsTheServersError(bool lostInACallOfItsOwn)
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("lose a transaction to a query sent through SQLQuery"));
+
+			AssertReportsADoomedTransactionAndStoresNothing(DoomThen(DoomWithADirectQuery, lostInACallOfItsOwn, WriteAfterTheLoss));
+		}
+
+		private static readonly string DoomABrowseCursor =
+			String.Format
+			(
+				"var LCursor := cursor({0} where ToInteger(S) > 0 isolation browse); try LCursor.Next(); finally LCursor.Close(); end;",
+				DoomedTransactionTableShortName
+			);
+
+		/// <summary>A browse cursor reads on a connection of its own, so the transaction the server throws away over it is not the program's.</summary>
+		[Test]
+		public void ADoomedBrowseCursorDoesNotCostTheProgramItsTransaction()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("doom the transaction of a browse cursor on a SQL Server device"));
+
+			WithTheDoomedTransactionTable
+			(
+				() =>
+				{
+					_instance.ExecuteScript(DoomThen(DoomABrowseCursor, false, WriteAfterTheLoss));
+					Assert.That(DoomedTransactionRowCount(), Is.EqualTo(2), "the row written after the browse cursor failed is not in the table.");
+				}
+			);
 		}
 
 		[Test]

@@ -203,7 +203,26 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// </remarks>
 		private void CheckNotDoomed()
 		{
-			if (_transactionFailure)
+			if (TransactionFailure)
+				throw new ConnectionException(ConnectionException.Codes.TransactionDoomed);
+		}
+
+		/// <summary>Whether the target system has discarded the transaction in progress, and would run a statement sent now outside it.</summary>
+		/// <remarks>
+		/// Narrower than <see cref="TransactionFailure"/>, and asked of the client library each time. A target system that aborts a
+		/// transaction and refuses what follows, as PostgreSQL does, has not discarded it, and a savepoint may still give it back usable.
+		/// False unless the connection class can tell.
+		/// </remarks>
+		protected virtual bool IsTransactionDiscarded { get { return false; } }
+
+		/// <summary>Refuses a statement that would run outside the transaction it was meant for, and be kept by itself.</summary>
+		/// <remarks>
+		/// For a loss nobody above has noticed. It is also all that stands between one and the SQL Server catalog store, which has no
+		/// device session above it to ask.
+		/// </remarks>
+		internal void CheckTransactionNotDiscarded()
+		{
+			if (InTransaction && IsTransactionDiscarded)
 				throw new ConnectionException(ConnectionException.Codes.TransactionDoomed);
 		}
 
@@ -374,7 +393,7 @@ namespace Alphora.Dataphor.DAE.Connection
 
 		protected bool _transactionFailure;		
 		/// <summary>Indicates that the currently active transaction has been rolled back by the target system due to a deadlock, or connection failure.</summary>
-		public bool TransactionFailure { get { return _transactionFailure; } }
+		public bool TransactionFailure { get { return _transactionFailure || (InTransaction && IsTransactionDiscarded); } }
 		
 /*
 		public void CleanupConnectionState(bool AShouldThrow)

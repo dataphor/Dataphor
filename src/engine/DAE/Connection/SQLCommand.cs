@@ -159,6 +159,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			Prepare();
 			try
 			{
+				_connection.CheckTransactionNotDiscarded();
 				_connection.SetActiveCommand(this);
 				try
 				{
@@ -196,6 +197,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			Prepare();
 			try
 			{
+				_connection.CheckTransactionNotDiscarded();
 				return InternalOpen(cursorType, cursorIsolationLevel);
 			}
 			catch (Exception exception)

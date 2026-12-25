@@ -31,6 +31,20 @@ SQL Server discards a transaction outright on some errors and refuses to go back
 
 Going back to a savepoint is tried even then, because PostgreSQL gives an aborted transaction back usable. If it succeeds, the transaction is no longer lost.
 
+**Work after the loss is refused.** SQL Server runs a statement sent after it has discarded the transaction outside any transaction, and keeps what it did. So once a device has reported a loss, `ServerProcess.CheckTransactionAcceptsWork` refuses all device work, reads included, with the failure that lost the transaction, until one of these:
+
+- the program or the client has rolled back the outermost level itself;
+- a program that began the lost transaction itself, with implicit transactions off, begins another;
+- the outermost call has ended, so the next statement starts afresh.
+
+A rollback is never refused. Nor is beginning a transaction, but a level begun after the loss of one the call did not begin accepts no work, and is rolled back when the call ends. A cursor that is already open is refused only when it next needs a connection.
+
+`DeviceSession` asks before each of its four work methods. `SQLDeviceSession.RequestConnection` asks too, because SQL sent through `SQLExecute` or `SQLQuery` and deferred column reads come straight to it. The same check refuses work on a level whose commit failed part-way, with error 106213.
+
+**SQL Server's client can be late to say that the transaction is gone.** When the error arrives while a reader is being read, the client marks the transaction only as that reader is closed. So `SQLDeviceCursor` and `SQLQuery` ask after they have released the cursor. A browse cursor is left out: it reads on a connection of its own, so what it loses is not the program's transaction.
+
+`SQLConnection.IsTransactionDiscarded` is what they ask. It is false unless a connection class overrides it, and `MSSQLConnection` does. `SQLCommand` also asks it before each statement and refuses with 127125, for a loss nobody has noticed. That is the only guard the SQL Server catalog store has, since no device session stands above its connection. PostgreSQL needs none of this: it refuses what follows in an aborted transaction by itself.
+
 A connection can also be found closed, by an inner rollback for instance, while outer levels are still open. `RequestConnection` replaces a closed connection only when no transaction was on it. With one on it the statement fails with 114112, because on a new connection the outer levels would commit without the work the lost one held.
 
 ## What the catalog must not undo twice
@@ -45,4 +59,4 @@ The session records that when it rolls a level back, and clears it when it commi
 
 ## Where this is tested
 
-`PGSQLStatementSavepointTest` covers the statement savepoint through the connection class alone. `LivePGSQLDeviceTest` and `LiveDeviceTest` cover both kinds through D4 against real servers, sharing the cases in `NestedDeviceLevelCases`. All three need a database server; the root `AGENTS.md` says how to name one.
+`PGSQLStatementSavepointTest` covers the statement savepoint through the connection class alone, and `MSSQLDiscardedTransactionTest` the refusal of a statement after SQL Server has discarded the transaction. `LivePGSQLDeviceTest` and `LiveDeviceTest` cover both kinds of savepoint through D4 against real servers, sharing the cases in `NestedDeviceLevelCases`, and `LiveDeviceTest` the work refused after a loss. All four need a database server; the root `AGENTS.md` says how to name one. `LostTransactionTest` needs none: it covers what the engine does about a loss, on an in-memory device that reports one.

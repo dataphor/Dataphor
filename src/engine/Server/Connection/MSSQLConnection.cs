@@ -142,8 +142,7 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// <para>
 		/// A transaction the server has doomed cannot be committed, and - the point of this arm - must not be reported as
 		/// committed. SQL Server discarded the transaction's work when the statement that doomed it failed, and nothing later
-		/// in the transaction says so: measured 2026-12-12, an insert run inside an already-doomed transaction succeeds and is
-		/// then thrown away with the rest, there being no equivalent of PostgreSQL's "current transaction is aborted, commands
+		/// in the transaction says so, there being no equivalent of PostgreSQL's "current transaction is aborted, commands
 		/// ignored". So skipping the commit silently, which is what this method used to do, told the engine and through it the
 		/// application that the work had been kept. That is the shape of the PostgreSQL defect
 		/// bug-pgsql-connection-discards-the-error-code: there the connection reported nothing, the engine issued COMMIT on a
@@ -158,10 +157,10 @@ namespace Alphora.Dataphor.DAE.Connection
 		/// </para>
 		/// <para>
 		/// NOTE: this path leaves _transaction holding the completed transaction object, because base.InternalCommitTransaction
-		/// - the one site that clears the field - is never reached, and the rollback arm below leaves it the same way. Measured
-		/// 2026-12-12: a command given that completed object still executes, and a fresh BeginTransaction on the same
-		/// connection succeeds and overwrites the field, so nothing is broken by it today. If that ever stops being true,
-		/// clear the field on these paths rather than relying on the next BeginTransaction.
+		/// - the one site that clears the field - is never reached, and the rollback arm below leaves it the same way. A command
+		/// given that object runs outside any transaction, and the server keeps what it did (measured 2026-12-24), which is why
+		/// SQLCommand asks CheckTransactionNotDiscarded first. A fresh BeginTransaction on the same connection succeeds and
+		/// overwrites the field.
 		/// </para>
 		/// </remarks>
 		protected override void InternalCommitTransaction()
@@ -169,6 +168,13 @@ namespace Alphora.Dataphor.DAE.Connection
 			CheckNotZombied();
 			base.InternalCommitTransaction();
 		}
+
+		/// <remarks>
+		/// The client sets the flag when the error reaches it in ExecuteNonQuery, but for one that reaches it in a reader's Read only
+		/// when that reader is disposed (measured 2026-12-24 on Microsoft.Data.SqlClient 7.1.2). So the answer to a failed fetch is
+		/// not known until the cursor has been released. Asked in catch blocks, so it answers no where the flag cannot be read.
+		/// </remarks>
+		protected override bool IsTransactionDiscarded { get { return CanReadIsZombied(_transaction) && IsZombied(_transaction); } }
 
 		private void CheckNotZombied()
 		{
@@ -259,7 +265,7 @@ namespace Alphora.Dataphor.DAE.Connection
 			// transaction failure" where the flag cannot be read loses nothing that is not reported elsewhere: the next commit
 			// or rollback on the connection reads the same flag where its raise is the primary error, and every transaction ends
 			// in one of the two.
-			return CanReadIsZombied(_transaction) && IsZombied(_transaction);
+			return IsTransactionDiscarded;
 		}
 
 		/// <remarks>

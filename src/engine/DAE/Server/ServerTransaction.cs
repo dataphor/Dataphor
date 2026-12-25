@@ -49,7 +49,7 @@ namespace Alphora.Dataphor.DAE.Server
 		
 		// NOTE: this transaction is still the current one while it disposes - ValidatingBaseList.RemoveAt disposes the item before
 		// it decrements the count - and by then CommitBegun may be set with InRollback back to false, so anything added here that
-		// reached a participant would be refused by ServerProcess.CheckNotHalfCommitted. Nothing on this path does today:
+		// reached a participant would be refused by ServerProcess.CheckTransactionAcceptsWork. Nothing on this path does today:
 		// UnprepareDeferredHandlers only deallocates native rows, and ServerTransactions.UnprepareDeferredConstraintChecks, which
 		// does touch a device, is reached only from ServerProcess.Dispose, after every transaction has been rolled back.
 		protected override void Dispose(bool disposing)
@@ -103,6 +103,13 @@ namespace Alphora.Dataphor.DAE.Server
 			set { _implicitCallDepth = value; }
 		}
 		
+		/// <summary>The device failure that lost this transaction, or null. Kept on the outermost level only, because a loss costs every level.</summary>
+		/// <remarks>
+		/// It goes with that level, so it outlives the call that met it for exactly as long as the lost transaction stays open: a
+		/// client whose commit met the loss keeps its levels and can go on to call.
+		/// </remarks>
+		public Exception LossCause { get; set; }
+		
 		private bool _inRollback;
 		public bool InRollback
 		{
@@ -117,7 +124,7 @@ namespace Alphora.Dataphor.DAE.Server
 		/// failed part-way: some participants may have committed the level and some not, and no protocol can undo the ones that
 		/// have. The level can then only be rolled back, which three refusals enforce: <c>ServerProcess.InternalPrepareTransaction</c>
 		/// refuses a retried commit, <c>ServerProcess.InternalBeginTransaction</c> refuses a level on top of it, and
-		/// <c>ServerProcess.CheckNotHalfCommitted</c> refuses work on it at every seam where work reaches a participant.
+		/// <c>ServerProcess.CheckTransactionAcceptsWork</c> refuses work on it at every seam where work reaches a participant.
 		/// </para>
 		/// <para>
 		/// Set after the prepare rather than before it: a commit that fails inside prepare - a deferred constraint violation, the
@@ -169,7 +176,8 @@ namespace Alphora.Dataphor.DAE.Server
 						handler.Invoke(program);
 
 						// A handler that lost the transaction in a call of its own and handled the error has had every level rolled back,
-						// this one and its list of handlers with them.
+						// this one and its list of handlers with them, whether or not it has begun another since.
+						program.ServerProcess.CheckTransactionAcceptsWork();
 						program.ServerProcess.CheckInTransaction();
 					}
 					program.ServerProcess.InternalCommitTransaction();

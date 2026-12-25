@@ -4029,6 +4029,10 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public virtual SQLConnectionHeader RequestConnection(bool isBrowseCursor)
 		{
+			// Asked here as well as in Schema.DeviceSession, because SQLExecute, SQLQuery, a deferred column read and the Connection
+			// property come straight here
+			ServerProcess.CheckTransactionAcceptsWork();
+
 			SQLConnectionHeader connectionHeader = isBrowseCursor ? _browsePool.AvailableConnectionHeader() : _executePool.AvailableConnectionHeader();
 
 			// Ensure Transaction Started
@@ -6201,6 +6205,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				SQLDeviceSession deviceSession = program.DeviceConnect(_sQLDevice) as SQLDeviceSession;				
 				SQLExecuteNode.GetParameters(program, _sQLDevice, parameters, inValues, _conversionNodes);
 				
+				SQLConnection connection = deviceSession.Connection;
 				LocalTable result = new LocalTable(this, program);
 				try
 				{
@@ -6214,7 +6219,7 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 						using 
 						(
 							SQLCursor cursor = 
-								deviceSession.Connection.Open
+								connection.Open
 								(
 									_statement, 
 									parameters, 
@@ -6249,10 +6254,12 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 					
 					return result;
 				}
-				catch
+				catch (Exception exception)
 				{
 					result.Dispose();
-					throw;
+					// The cursor has been disposed by now, which is when a loss met in a fetch can be seen
+					deviceSession.TransactionFailure = connection.TransactionFailure;
+					throw deviceSession.WrapException(exception);
 				}
 			}
 			finally

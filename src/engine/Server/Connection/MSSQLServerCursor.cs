@@ -98,23 +98,26 @@ namespace Alphora.Dataphor.DAE.Connection
 			// Determine if there are additional fetches to do, or if this is it
 			if (command.ContainsParameter("@retval"))
 			{
-				int returnCode = (int)command.GetParameterValue("@retval");
+				object returnCode = command.GetParameterValue("@retval");
 				switch (returnCode)
 				{
 					case 16: _eOF = true; break;
 					case 0: _eOF = false; break;
+					// A batch the server aborted returns no output parameters, and leaves no server cursor to close. While reading, a
+					// missing code is a refused fetch like any other: taking it for the end would shorten the result in silence.
+					case null or DBNull when !reportARefusedFetch: _eOF = true; break;
 					// The return code is in the message because an error that says only "Unable to open cursor." names nothing a
 					// reader can act on: it cost the device-coverage corpus 125 verdicts of its own.
 					default:
 						if (reportARefusedFetch)
-							throw new ConnectionException(ConnectionException.Codes.UnableToOpenCursor, returnCode);
+							throw new ConnectionException(ConnectionException.Codes.UnableToOpenCursor, returnCode ?? "nothing");
 						break;
 				}
 			}
 			
 			// If we have not yet obtained the cursor, retrieve it (should only happen after reading the row of the open cursor call).
-			if ((_cursorHandle == 0) && command.ContainsParameter("@cursor"))
-				_cursorHandle = (int)command.GetParameterValue("@cursor");
+			if ((_cursorHandle == 0) && command.ContainsParameter("@cursor") && (command.GetParameterValue("@cursor") is int cursorHandle))
+				_cursorHandle = cursorHandle;
 		}
 
 /*

@@ -653,9 +653,15 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 				}
 				catch (Exception exception)
 				{
-					if (_connection != null)
-						_deviceSession.TransactionFailure = _connection.TransactionFailure;
+					SQLConnection connection = _connection;
+					if (connection != null)
+						_deviceSession.TransactionFailure = connection.TransactionFailure;
 					ReleaseFailedCursor();
+
+					// Again, because SQL Server's client learns of a transaction lost in a fetch only as the reader is closed. Not for a
+					// browse cursor: what it lost was the transaction of a connection of its own, and the session's is as it was.
+					if ((connection != null) && (_isolationLevel != SQLIsolationLevel.ReadUncommitted) && connection.TransactionFailure)
+						_deviceSession.TransactionFailure = true;
 					throw _deviceSession.WrapException(exception);
 				}
 				finally

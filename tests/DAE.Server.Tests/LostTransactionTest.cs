@@ -17,7 +17,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <summary>
 	/// What a program is told when a back end throws its transaction away and the program handles the error. The failure that lost
 	/// the transaction must be reported by whatever comes to end that transaction - the program's own commit, or the end of the
-	/// statement - rather than <em>No transaction in progress</em>, or nothing at all with the work gone.
+	/// statement - rather than <em>No transaction in progress</em>, or nothing at all with the work gone. And what the program asks
+	/// of a device before then is refused with that failure, rather than stored by itself.
 	/// </summary>
 	/// <remarks>
 	/// LossTable is on an in-memory device that reports a lost transaction when a row with a negative ID is inserted, the way a SQL
@@ -49,16 +50,17 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				create reference CheckedTable_OtherTable CheckedTable {{ ID }} references OtherTable {{ ID }};
 			", LosingDevice.ClassName));
 
-			foreach ((string table, string lose) in new[] { ("HandledDirectly", LoseDirectly), ("HandledInACall", LoseInACallOfItsOwn) })
+			const string UseADevice = "Execute('Count(OtherTable);');";
+			foreach ((string table, string lose, string then) in new[] { ("HandledDirectly", LoseDirectly, UseADevice), ("HandledInACall", LoseInACallOfItsOwn, UseADevice), ("BegunAgain", LoseInACallOfItsOwn, "BeginTransaction();") })
 				Instance.ExecuteScript(String.Format(@"
 					create table {0} {{ ID : Integer, key {{ ID }} }};
 					create operator On{0}(const ARow : row {{ ID : Integer }})
 					begin
 						try {1} except end;
-						Execute('Count(OtherTable);');
+						{2}
 					end;
 					attach operator On{0} to {0} on after insert tags {{ DAE.IsDeferred = ""true"" }};
-				", table, lose));
+				", table, lose, then));
 		}
 
 		[SetUp]
@@ -164,8 +166,9 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		// A program that manages its own transactions lost only the one it began, so beginning another is the end of the matter. The
 		// handler's call before its rollback and the retry's call after it both meet a loss still pending when it was met directly:
-		// neither may roll back what the program is about to end, or has just begun, itself.
-		[TestCase(LoseDirectly, "Execute('insert row { 9 ID } into OtherTable;'); RollbackTransaction();")]
+		// neither may roll back what the program is about to end, or has just begun, itself. The handler's call touches no device,
+		// because work in the lost transaction is refused.
+		[TestCase(LoseDirectly, "Execute('var LX : Integer := 1;'); RollbackTransaction();")]
 		[TestCase(LoseInACallOfItsOwn, "")]
 		public void AProgramThatRetriesItsOwnTransactionSucceeds(string lose, string rollback)
 		{
@@ -192,6 +195,74 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ExecuteScript("SetUseImplicitTransactions(true);");
 
 			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// Row 2 used to be accepted, and after a loss in a call of its own it was stored, by a statement that reported everything rolled
+		// back. The error raised after it is what a statement reports if it is accepted.
+		[TestCase(LoseDirectly, "insert row { 2 ID } into LossTable;")]
+		[TestCase(LoseInACallOfItsOwn, "insert row { 2 ID } into LossTable;")]
+		[TestCase(LoseInACallOfItsOwn, "Execute('insert row { 2 ID } into LossTable;');")]
+		[TestCase(LoseInACallOfItsOwn, "BeginTransaction(); insert row { 2 ID } into LossTable; CommitTransaction();")]
+		[TestCase(LoseInACallOfItsOwn, "var LCount : Integer := Count(LossTable);")]
+		public void WorkAfterALossIsRefused(string lose, string work)
+		{
+			Exception exception = AssertReportsTheLoss(() => ExecuteScript("begin insert row { 1 ID } into LossTable; try " + lose + " except end; " + work + " raise Error('accepted'); end;"));
+			Assert.That(exception.ToString(), Does.Contain(LosingDeviceSession.FailureMessage(-1)));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// With implicit transactions off, where a write needs no transaction to be stored. AProgramThatRetriesItsOwnTransactionSucceeds
+		// is the program that does begin another.
+		[TestCase(LoseDirectly)]
+		[TestCase(LoseInACallOfItsOwn)]
+		public void AProgramThatLostItsOwnTransactionMustBeginAnother(string lose)
+		{
+			ExecuteScript("SetUseImplicitTransactions(false);");
+			AssertReportsTheLoss(() => ExecuteScript("begin BeginTransaction(); insert row { 1 ID } into LossTable; try " + lose + " except end; insert row { 2 ID } into LossTable; raise Error('accepted'); end;"));
+
+			// The statement is over, and the loss with it
+			ExecuteScript("insert row { 3 ID } into LossTable;");
+			ExecuteScript("SetUseImplicitTransactions(true);");
+
+			Assert.That(RowCount("LossTable where ID = 3"), Is.EqualTo(1));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(1));
+		}
+
+		// The first commit leaves the client its transaction, as a commit that fails in its deferred handlers does. The second used to
+		// succeed: the loss was forgotten with the call that had met it.
+		[Test]
+		public void AClientsLostTransactionCanOnlyBeRolledBack()
+		{
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript("insert row { 1 ID } into HandledDirectly;");
+			AssertReportsTheLoss(() => Process.CommitTransaction());
+
+			AssertReportsTheLoss(() => Process.CommitTransaction());
+			AssertReportsTheLoss(() => ExecuteScript("insert row { 2 ID } into LossTable;"));
+			Process.RollbackTransaction();
+
+			Assert.That(Process.InTransaction, Is.False);
+			Assert.That(RowCount("HandledDirectly"), Is.EqualTo(0));
+			Assert.That(RowCount("LossTable"), Is.EqualTo(0));
+		}
+
+		// The statement began with one level open, so the one its handler begins looked like the client's own and was left open.
+		[Test]
+		public void ATransactionBegunAfterTheClientsWasLostDoesNotOutliveTheStatement()
+		{
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			AssertReportsTheLoss(() => ExecuteScript("begin try " + LoseInACallOfItsOwn + " except end; BeginTransaction(); end;"));
+			Assert.That(Process.TransactionCount, Is.EqualTo(0));
+		}
+
+		// Left open, it would be what the client's next commit commits, and that would succeed.
+		[Test]
+		public void ATransactionADeferredHandlerBeginsAfterTheLossDoesNotOutliveTheCommit()
+		{
+			Process.BeginTransaction(IsolationLevel.Isolated);
+			ExecuteScript("insert row { 1 ID } into BegunAgain;");
+			AssertReportsTheLoss(() => Process.CommitTransaction());
+			Assert.That(Process.TransactionCount, Is.EqualTo(0));
 		}
 
 		[Test]

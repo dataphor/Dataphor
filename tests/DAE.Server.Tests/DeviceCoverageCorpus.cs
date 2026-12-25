@@ -17,20 +17,31 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// <summary>One check of the device-coverage corpus that the applicability query decided applies to a device.</summary>
 	public sealed class DeviceCheck
 	{
-		public DeviceCheck(int id, string kind)
+		public DeviceCheck(int id, string name, int sequence, string kind)
 		{
 			ID = id;
+			Name = name;
+			Sequence = sequence;
 			Kind = kind;
 		}
 
 		/// <summary>The corpus's DeviceCase.ID, which is what TestDevice takes.</summary>
 		public int ID { get; }
 
+		/// <summary>DeviceCase.Name; see <see cref="DeviceCheckResult.Name"/>.</summary>
+		public string Name { get; }
+
+		/// <summary>DeviceCase.Sequence; see <see cref="DeviceCheckResult.Sequence"/>.</summary>
+		public int Sequence { get; }
+
 		/// <summary>DeviceCase.Type: "Type" for a scalar type's round trip, "Operator" for an operator's translation.</summary>
 		public string Kind { get; }
 	}
 
-	/// <summary>What the corpus recorded for one check - a row of DeviceCaseResults, with the check's own naming beside it.</summary>
+	/// <summary>
+	/// What the corpus recorded for one check - a row of DeviceCaseResults, with the check's own naming beside it - or, for a
+	/// check whose statement lost its transaction and with it the right to record anything, the error that statement raised.
+	/// </summary>
 	public sealed class DeviceCheckResult
 	{
 		public DeviceCheckResult(int id, string name, int sequence, string kind, bool succeeded, string message)
@@ -55,7 +66,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		public bool Succeeded { get; }
 
-		/// <summary>The recorded Results text: "Succeeded", or the error the check failed with.</summary>
+		/// <summary>The recorded Results text: "Succeeded", or the error the check failed with, its innermost message first.</summary>
 		public string Message { get; }
 
 		/// <summary>How the tickets about this corpus name a check, so that a roll-up line can be looked up.</summary>
@@ -102,7 +113,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public IReadOnlyList<DeviceCheck> Applicable => _applicable;
 
 		private readonly List<DeviceCheckResult> _results;
-		/// <summary>Every result row the run left in DeviceCaseResults for this device, in ascending ID order.</summary>
+		/// <summary>Every result row the run left in DeviceCaseResults for this device, and every check that lost its transaction, in ascending ID order.</summary>
 		public IReadOnlyList<DeviceCheckResult> Results => _results;
 
 		private readonly List<DeviceCheckResult> _failures = new List<DeviceCheckResult>();
@@ -110,7 +121,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		private readonly List<DeviceCheck> _unrecorded = new List<DeviceCheck>();
 		/// <summary>
-		/// The applicable checks that recorded nothing. Empty is what makes the roll-up the whole truth rather than a tail:
+		/// The applicable checks that recorded nothing and did not say why. Empty is what makes the roll-up the whole truth rather than a tail:
 		/// before the corpus was driven one check per statement, results written before the first server-side failure could
 		/// go with the transaction that failure rolled back, and nothing said so.
 		/// </summary>
@@ -136,7 +147,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// What a check's own statement raised past the corpus's error handling, one entry per statement that raised. The
 		/// corpus records a failure itself and raises nothing, so an entry here is an error its handler could not catch -
 		/// which, with the whole corpus in one statement, ended the run. A statement that reports a lost transaction is left
-		/// out: that is the engine's report about the statement, made after the corpus handled the failure and recorded it.
+		/// out: its error is the check's result.
 		/// </summary>
 		public IReadOnlyList<string> Escapes => _escapes;
 
@@ -163,7 +174,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			{
 				StringBuilder result = new StringBuilder();
 				result.AppendFormat("{0}: {1} applicable device cases ({2})", _deviceName, _applicable.Count, Breakdown(KindsOf(_applicable)));
-				result.AppendFormat(", {0} recorded a result", _results.Count);
+				result.AppendFormat(", {0} have a result", _results.Count);
 				result.AppendFormat(", {0} succeeded, {1} failed", _results.Count - _failures.Count, _failures.Count);
 				if (_failures.Count > 0)
 					result.AppendFormat(" ({0})", Breakdown(KindsOf(_failures)));
@@ -253,6 +264,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// applicable checks and 936 results, where the single statement left two of them unrecorded.
 	/// </para>
 	/// <para>
+	/// A check that costs its transaction can record nothing: the corpus handles the error and then writes its result row, and
+	/// that write is refused with the rest of the work in a lost transaction. Its statement raises the failure that lost it, so
+	/// the verdict is taken from there.
+	/// </para>
+	/// <para>
 	/// The two scripts stay in the library, for Dataphoria and for a run by hand, and say at their top what they can and
 	/// cannot report.
 	/// </para>
@@ -280,10 +296,34 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			Execute(instance, String.Format("delete DeviceCaseResults where DeviceName = {0};", device));
 
 			List<DeviceCheck> applicable = ReadApplicable(instance, device, out string qualifiedDeviceName);
-			List<string> escapes = RunEachCheck(instance, applicable, deviceName);
+			List<string> escapes = RunEachCheck(instance, applicable, deviceName, out Dictionary<int, string> losses);
 			List<DeviceCheckResult> results = ReadResults(instance, device);
+			AddTheLosses(results, applicable, losses);
 
 			return new DeviceCoverageCorpusRun(qualifiedDeviceName ?? deviceName, applicable, results, escapes);
+		}
+
+		/// <summary>Adds a failure for each check that recorded nothing because its statement lost the transaction.</summary>
+		private static void AddTheLosses(List<DeviceCheckResult> results, List<DeviceCheck> applicable, Dictionary<int, string> losses)
+		{
+			HashSet<int> recorded = new HashSet<int>();
+			foreach (DeviceCheckResult result in results)
+				recorded.Add(result.ID);
+
+			foreach (DeviceCheck check in applicable)
+				if (!recorded.Contains(check.ID) && losses.TryGetValue(check.ID, out string message))
+					results.Add(new DeviceCheckResult(check.ID, check.Name, check.Sequence, check.Kind, false, message));
+
+			results.Sort((left, right) => left.ID.CompareTo(right.ID));
+		}
+
+		/// <summary>An error the way the corpus's own GetErrorDescription writes one: the innermost message first.</summary>
+		private static string DescribeAsTheCorpusDoes(Exception exception)
+		{
+			List<string> messages = new List<string>();
+			for (Exception current = exception; current != null; current = current.InnerException)
+				messages.Insert(0, current.Message);
+			return String.Join("\r\n----\r\n", messages);
 		}
 
 		/// <summary>
@@ -389,11 +429,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ReadRows
 			(
 				instance,
-				String.Format("ApplicableDeviceCases where DeviceName = {0} over {{ ID, DeviceName, Type }}", device),
+				String.Format("(ApplicableDeviceCases where DeviceName = {0} over {{ ID, DeviceName, Type }}) join (DeviceCase over {{ ID, Name, Sequence }})", device),
 				row =>
 				{
 					deviceName ??= Convert.ToString(row["DeviceName"]);
-					result.Add(new DeviceCheck(Convert.ToInt32(row["ID"]), Convert.ToString(row["Type"])));
+					result.Add(new DeviceCheck(Convert.ToInt32(row["ID"]), Convert.ToString(row["Name"]), Convert.ToInt32(row["Sequence"]), Convert.ToString(row["Type"])));
 				}
 			);
 			result.Sort((left, right) => left.ID.CompareTo(right.ID));
@@ -481,9 +521,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// handler is caught here and reported: with the whole corpus in one statement such an error ended the run, and
 		/// every check after it was simply never reached.
 		/// </summary>
-		private static List<string> RunEachCheck(TestServerInstance instance, List<DeviceCheck> applicable, string deviceName)
+		/// <param name="losses">For each check whose statement lost its transaction, by the check's ID, the error it raised.</param>
+		private static List<string> RunEachCheck(TestServerInstance instance, List<DeviceCheck> applicable, string deviceName, out Dictionary<int, string> losses)
 		{
 			List<string> escapes = new List<string>();
+			losses = new Dictionary<int, string>();
 			IServerSession session = Connect(instance);
 			try
 			{
@@ -498,10 +540,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						}
 						catch (Exception exception)
 						{
-							// A check whose device lost the transaction is reported by its statement even though the corpus handled
-							// the failure and recorded it. If the record went with the transaction, the check is unrecorded, which
-							// fails the run by itself.
-							if (InProcessTestFixture.FindError(exception, (int)Device.DeviceException.Codes.TransactionFailure) == null)
+							Exception loss = InProcessTestFixture.FindError(exception, (int)Device.DeviceException.Codes.TransactionFailure);
+							if (loss != null)
+								losses.Add(check.ID, DescribeAsTheCorpusDoes(loss));
+							else
 								escapes.Add(String.Format("Device Case {0} raised: {1}", check.ID, FrontendFixture.FlattenMessages(exception)));
 
 							// A statement that raised can leave the process holding a transaction the device has already

@@ -659,13 +659,13 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <remarks>
 		/// The funnel for every use of a link - <c>Program.RemoteConnect</c> for the three runtime sites (<c>ExecuteOn</c>,
 		/// <c>EvaluateOn</c> and <c>select … on &lt;link&gt;</c>) and <c>Plan.RemoteConnect</c> for the compile-time one that
-		/// describes a remote table - which is why the refusal of work on a half-committed level is asked here, and why the
-		/// enlistment is. Refusing the compile-time path too is harmless: it only happens as part of a statement that would be
-		/// refused anyway.
+		/// describes a remote table - which is why the refusal of work the transaction no longer accepts is asked here, and why
+		/// the enlistment is. Refusing the compile-time path too is harmless: it only happens as part of a statement that would
+		/// be refused anyway.
 		/// </remarks>
 		internal RemoteSession RemoteConnect(Schema.ServerLink serverLink)
 		{
-			CheckNotHalfCommitted();
+			CheckTransactionAcceptsWork();
 
 			int index = RemoteSessions.IndexOf(serverLink);
 			if (index >= 0)
@@ -1396,20 +1396,28 @@ namespace Alphora.Dataphor.DAE.Server
 		private void CheckTransactionNotLost()
 		{
 			CheckInTransaction();
-			if (_stopErrorCause != null)
-				ExceptionDispatchInfo.Throw(_stopErrorCause);
+			if (RootTransaction.LossCause != null)
+				ExceptionDispatchInfo.Throw(RootTransaction.LossCause);
 		}
 
-		/// <summary>Refuses work on a transaction level whose commit has already failed part-way: such a level can only be rolled back.</summary>
+		/// <summary>Refuses work in a transaction that can only be rolled back: one whose commit has already failed part-way, or one a device has lost.</summary>
 		/// <remarks>
 		/// <para>
+		/// A lost transaction is refused because the back end is no longer in it: SQL Server runs a statement sent then outside any
+		/// transaction and keeps what it did, although the program is told that everything was rolled back. The refusal is the
+		/// failure that lost the transaction. It stands until the program or the client has rolled the outermost level back itself,
+		/// until a program that began the lost transaction begins another (see <see cref="InternalBeginTransaction"/>), or until the
+		/// outermost call has ended. Beginning a transaction is not refused, only work in it.
+		/// </para>
+		/// <para>
 		/// Asked at the seams where work reaches a participant - <c>Schema.DeviceSession</c>'s <c>Execute</c>, <c>InsertRow</c>,
-		/// <c>UpdateRow</c> and <c>DeleteRow</c>, <c>ServerCatalogDeviceSession.AcquireCatalogStoreConnection</c> for a write, and
-		/// <see cref="RemoteConnect"/> - rather than at the statement boundary. A statement is the wrong place for two measured
+		/// <c>UpdateRow</c> and <c>DeleteRow</c>, <c>ServerCatalogDeviceSession.AcquireCatalogStoreConnection</c> for a write,
+		/// <see cref="RemoteConnect"/>, and <c>SQLDeviceSession.RequestConnection</c>, which SQL an application sends itself reaches
+		/// without passing any of the others - rather than at the statement boundary. A statement is the wrong place for two measured
 		/// reasons: <c>RollbackTransaction()</c> is itself an ordinary D4 operator invocation, so a blanket refusal there would
 		/// refuse the one call that gets the session out (including the <c>while TransactionCount() &gt; 0 do
 		/// RollbackTransaction();</c> idiom, whose plan root is a <c>while</c> and so cannot be recognised and exempted); and a
-		/// script that swallows the failed commit in its own error handler has no statement boundary between that failure and the
+		/// script that swallows the failure in its own error handler has no statement boundary between that failure and the
 		/// work after it.
 		/// </para>
 		/// <para>
@@ -1442,10 +1450,20 @@ namespace Alphora.Dataphor.DAE.Server
 		/// which this process cannot clean up if the link then fails (see <c>DiscardRemoteSession</c>).
 		/// </para>
 		/// </remarks>
-		public void CheckNotHalfCommitted()
+		public void CheckTransactionAcceptsWork()
 		{
-			if (InTransaction && CurrentTransaction.CommitBegun && !CurrentTransaction.InRollback)
-				throw new ServerException(ServerException.Codes.TransactionCanOnlyBeRolledBack);
+			if (InTransaction)
+			{
+				if (CurrentTransaction.InRollback)
+					return;
+				if (CurrentTransaction.CommitBegun)
+					throw new ServerException(ServerException.Codes.TransactionCanOnlyBeRolledBack);
+				if (RootTransaction.LossCause != null)
+					ExceptionDispatchInfo.Throw(RootTransaction.LossCause);
+			}
+
+			if (_callLossCause != null)
+				ExceptionDispatchInfo.Throw(_callLossCause);
 		}
 
 		// UseDTC
@@ -1534,7 +1552,8 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <remarks>
 		/// A program's own prepare or commit is inside a call already. One the client makes is not, and an <c>Execute</c> in a deferred
 		/// handler was then the outermost call, which begins by forgetting a failure still pending: the commit reported success. A
-		/// failure pending from before is forgotten here for the same reason as there; it left the client its levels.
+		/// failure pending from before is forgotten here for the same reason as there. It left the client its levels, and if it lost
+		/// them their transaction still says so (<see cref="ServerTransaction.LossCause"/>).
 		/// </remarks>
 		private void RunAsTransactionalCall(Action action)
 		{
@@ -1553,6 +1572,9 @@ namespace Alphora.Dataphor.DAE.Server
 			}
 			finally
 			{
+				if (_callLossCause != null)
+					RollbackLostLevels();
+				_callLossCause = null;
 				_transactionalCallDepth--;
 			}
 		}
@@ -1598,7 +1620,10 @@ namespace Alphora.Dataphor.DAE.Server
 				// a transaction when it began: that one is still lost, whatever is begun after it - an implicit transaction for a
 				// nested call, say - and the call has yet to report it.
 				if ((_transactionalCallDepth == 0) || !_outermostCallHadTransaction)
+				{
 					_transactionLossCause = null;
+					_callLossCause = null;
+				}
 			}
 
 			ServerTransaction transaction = _transactions.BeginTransaction(this, isolationLevel);
@@ -1619,8 +1644,8 @@ namespace Alphora.Dataphor.DAE.Server
 				// The begin is all or nothing: the failing participant has begun nothing, so undo this level on those that began it.
 				// NOTE: a device's WrapException sets StopError on a connection or transaction failure, which during a statement makes
 				// EndTransactionalCall roll back every level. A begin called by the client that fails that way unwinds only its own level
-				// here, and the client's next call or commit clears StopError, so the outer levels are kept; rolling them back too would be
-				// a separate decision.
+				// here, and the outer levels stay open until the client rolls them back, refusing work and a commit meanwhile
+				// (ServerTransaction.LossCause); rolling them back here too would be a separate decision.
 				transaction.InRollback = true;
 				try
 				{
@@ -1832,7 +1857,7 @@ namespace Alphora.Dataphor.DAE.Server
 				// committed nothing and stays retryable.
 				//
 				// In the catch rather than before the loops, so that the commit's own work on the participants is not refused by
-				// CheckNotHalfCommitted: EndTransaction(true) deletes the deferred constraint checks this level logged, which is a
+				// CheckTransactionAcceptsWork: EndTransaction(true) deletes the deferred constraint checks this level logged, which is a
 				// cursor and a delete on a device, and a deferred device stop can write the catalog store. Nothing can observe the
 				// record any earlier - the refusals that read it are reached only from outside a commit - so this costs nothing and
 				// saves the commit an exemption of its own, which the rollback needs (see ServerTransaction.InRollback).
@@ -1873,7 +1898,7 @@ namespace Alphora.Dataphor.DAE.Server
 		/// <c>debt-remote-session-lazy-enlistment</c> has landed, and the two questions this used to leave open are settled. A
 		/// connection's open levels are a contiguous prefix of this process's level stack, so comparing counts still answers
 		/// which level it holds and needs no record of which transaction each remote level was begun for. And
-		/// <see cref="CheckNotHalfCommitted"/> stays unconditional at <see cref="RemoteConnect"/>: a connection that holds fewer
+		/// <see cref="CheckTransactionAcceptsWork"/> stays unconditional at <see cref="RemoteConnect"/>: a connection that holds fewer
 		/// levels would otherwise be caught up *into* a level that can only be rolled back, and one that holds the level is doing
 		/// work on a half-committed level, which is refused on every participant, reads included.
 		/// </para>
@@ -2350,12 +2375,21 @@ namespace Alphora.Dataphor.DAE.Server
 			StopError = true;
 			if (_stopErrorCause == null)
 				_stopErrorCause = cause;
+			if (InTransaction && (RootTransaction.LossCause == null))
+				RootTransaction.LossCause = cause;
 		}
 
 		// The device failure over which EndTransactionalCall rolled back every transaction of the process; null if it has not, or
 		// if that is over with because another has been begun (see InternalBeginTransaction). Kept over calls that run with no
 		// transaction, so that a client which ends the lost one some statements later is still told what became of it.
 		private Exception _transactionLossCause;
+
+		// The same failure for as long as the calls around the one that met it are running, which is how long it refuses their work.
+		// The transaction that carried it (ServerTransaction.LossCause) went with the rollback.
+		// NOTE: with implicit transactions off, a program can leave its transaction open, lose it in an Execute and end without an
+		// error, and the client's next statement then runs with no transaction. That looks the same from here as a program that
+		// ended its transaction on purpose, so nothing refuses it; the client is told at its commit, by _transactionLossCause.
+		private Exception _callLossCause;
 
 		// Whether the outermost transactional call had a transaction, its own implicit one or the client's, when it began
 		private bool _outermostCallHadTransaction;
@@ -2525,6 +2559,14 @@ namespace Alphora.Dataphor.DAE.Server
 			return errors;
 		}
 
+		/// <summary>Rolls back every level after a loss. A failure is only logged, because the loss is what is reported.</summary>
+		private void RollbackLostLevels()
+		{
+			CleanupErrors errors = RollbackLevelsAbove(0);
+			if (errors.Exception != null)
+				ServerSession.Server.LogError(errors.Exception);
+		}
+
 		internal void EndTransactionalCall(int nestingLevel, Exception exception)
 		{
 			try
@@ -2539,21 +2581,20 @@ namespace Alphora.Dataphor.DAE.Server
 						answersForTransaction = true;
 						if (_transactionLossCause == null)
 							_transactionLossCause = _stopErrorCause;
+						if (_callLossCause == null)
+							_callLossCause = _stopErrorCause;
 					}
 
-					while (_transactions.Count > 0)
-						try
-						{
-							InternalRollbackTransaction();
-						}
-						catch (Exception E)
-						{
-							ServerSession.Server.LogError(E);
-						}
+					RollbackLostLevels();
 
 					// Acted on. After the rollbacks, because a device whose rollback fails can set it again.
 					StopError = false;
 				}
+
+				// A level open now was begun by a program that had already lost the transaction it ran in, and could do no work.
+				// nestingLevel counts levels that are gone, so it would pass for the client's own and be left open.
+				if ((_transactionalCallDepth == 1) && (_callLossCause != null))
+					RollbackLostLevels();
 
 				// The error this call reports although its own work raised none. A program that handled the failure that lost its
 				// transaction would otherwise be told that its work is stored.
@@ -2614,6 +2655,8 @@ namespace Alphora.Dataphor.DAE.Server
 				if (EndingOwnImplicitTransaction(nestingLevel))
 					_transactions[0].ImplicitCallDepth = 0;
 				_transactionalCallDepth--;
+				if (_transactionalCallDepth == 0)
+					_callLossCause = null;
 				EndCall();
 			}
 		}
