@@ -4,8 +4,6 @@
 	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
 */
 
-#define USENAMEDROWVARIABLES // Can be disabled independently in this unit without being disabled globally
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -1767,36 +1765,14 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 					try
 					{
 						Schema.Key clusteringKey = Compiler.FindClusteringKey(plan, tableMap.TableVar);
-						#if !USENAMEDROWVARIABLES
-						Schema.RowType oldRowType = new Schema.RowType(ATableMap.TableVar.DataType.Columns, Keywords.Old);
-						Schema.RowType oldKeyType = new Schema.RowType(clusteringKey.Columns, Keywords.Old);
-						Schema.RowType keyType = new Schema.RowType(clusteringKey.Columns);
-						#endif
 						plan.EnterRowContext();
 						try
 						{
-							#if USENAMEDROWVARIABLES
 							plan.Symbols.Push(new Symbol(Keywords.Old, tableMap.TableVar.DataType.RowType));
-							#else
-							plan.Symbols.Push(new Symbol(String.Empty, oldRowType));
-							#endif
 							try
 							{
-								var deletedRowNodeExpression =
-									new UnaryExpression
-									(
-										Instructions.Exists,
-										new RestrictExpression
-										(
-											new IdentifierExpression(Object.EnsureRooted(tableMap.DeletedTableVar.Name)),
-											#if USENAMEDROWVARIABLES
-											Compiler.BuildKeyEqualExpression(plan, Keywords.Old, String.Empty, clusteringKey.Columns, clusteringKey.Columns)
-											#else
-											Compiler.BuildKeyEqualExpression(LPlan, LOldKeyType.Columns, LKeyType.Columns)
-											#endif
-										)
-									);
-							
+								var deletedRowNodeExpression = Compiler.BuildExistsByKeyExpression(plan, tableMap.DeletedTableVar.Name, Keywords.Old, clusteringKey);
+
 								var planNode = Compiler.Compile(plan, deletedRowNodeExpression);
 								plan.CheckCompiled();
 
@@ -1808,19 +1784,7 @@ namespace Alphora.Dataphor.DAE.Device.ApplicationTransaction
 										plan,
 										new BinaryExpression
 										(
-											new UnaryExpression
-											(
-												Instructions.Exists,
-												new RestrictExpression
-												(
-													new IdentifierExpression(Object.EnsureRooted(tableMap.TableVar.Name)),
-													#if USENAMEDROWVARIABLES
-													Compiler.BuildKeyEqualExpression(plan, Keywords.Old, String.Empty, clusteringKey.Columns, clusteringKey.Columns)
-													#else
-													Compiler.BuildKeyEqualExpression(LPlan, LOldKeyType.Columns, LKeyType.Columns)
-													#endif
-												)
-											),
+											Compiler.BuildExistsByKeyExpression(plan, tableMap.TableVar.Name, Keywords.Old, clusteringKey),
 											Instructions.Or,
 											deletedRowNodeExpression
 										)

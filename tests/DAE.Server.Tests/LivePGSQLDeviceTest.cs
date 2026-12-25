@@ -1323,6 +1323,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		}
 
 		/// <summary>
+		/// The same changes reach the same rows when they are made inside an application transaction, as a form makes them.
+		/// </summary>
+		/// <remarks>
+		/// The transaction's copy of the table left out every row with a nil in its key, so such a row could not be read, changed or
+		/// deleted there (K82).
+		/// </remarks>
+		[Test]
+		public void AnApplicationTransactionHasTheRowsWhoseKeyHasANil()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("change rows whose key has a nil in it inside an application transaction, through a PostgreSQL device"));
+
+			Assert.That
+			(
+				DeviceNilKeyProbe.DisagreementsInAnApplicationTransaction(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"a change made inside an application transaction did not leave the device with the rows the engine has"
+			);
+		}
+
+		/// <summary>
 		/// A cursor that moves both ways over rows this device sorted and the engine then worked on keeps one sequence, whichever
 		/// way it is read and whichever row it starts from.
 		/// </summary>

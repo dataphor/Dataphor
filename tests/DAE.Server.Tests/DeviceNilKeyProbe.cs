@@ -29,6 +29,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// and the two have to hold the same rows afterwards. No expected row is written here, for the reason
 	/// <see cref="DeviceMapComparison"/> gives.
 	/// </para>
+	/// <para>
+	/// The same changes are made inside an application transaction, the private copy of the rows a form edits. The engine fills
+	/// that copy by looking each row up again by its key, and left out a row with a nil there (K82).
+	/// </para>
 	/// </remarks>
 	public static class DeviceNilKeyProbe
 	{
@@ -78,6 +82,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("an update through a cursor", Pair, PairRows, UpdateThroughACursor, ""),
 			("a delete through a cursor", Pair, PairRows, DeleteThroughACursor, ""),
 			("an update by a key of one text column", Text, TextRows, "update {0} set {{ V := V + 10 }};", ""),
+			("a delete by a key of one text column", Text, TextRows, "delete {0} where IsNil(S);", ""),
 			("an update by a key with two nils at once", Several, SeveralRows, "update {0} set {{ V := V + 10 }};", ""),
 			("a delete by a key with two nils at once", Several, SeveralRows, "delete {0} where V > 1;", ""),
 			("an update beside a deferred column", Deferred, DeferredRows, "update {0} set {{ V := V + 10 }};", "{ A, B, V }"),
@@ -90,37 +95,65 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		public static List<string> Disagreements(TestServerInstance instance, string libraryName, string deviceName)
 		{
+			return Disagreements(instance, libraryName, deviceName, RowsAfterChange);
+		}
+
+		/// <summary>
+		/// As <see cref="Disagreements(TestServerInstance, string, string)"/>, with the device's change made inside an application
+		/// transaction, whose rows are read before it is committed and again afterwards.
+		/// </summary>
+		public static List<string> DisagreementsInAnApplicationTransaction(TestServerInstance instance, string libraryName, string deviceName)
+		{
+			return Disagreements(instance, libraryName, deviceName, RowsAfterChangeInAnApplicationTransaction);
+		}
+
+		private static List<string> Disagreements(TestServerInstance instance, string libraryName, string deviceName, Func<IServerProcess, string, string, string> deviceRowsAfter)
+		{
 			var disagreements = new List<string>();
 			foreach (var change in Changes)
 			{
-				string RowsAfter(string targetName)
+				string RowsAfter(string targetName, Func<IServerProcess, string, string, string> rowsAfter)
 				{
-					string setLibrary = String.Format("SetLibrary('{0}'); ", libraryName);
-					instance.ExecuteScript
-					(
-						String.Format
-						(
-							"{0}create table {1} in {2} {{ {3} }}; insert table {{ {4} }} into {1};",
-							setLibrary, TableName, targetName, change.Definition, change.Rows
-						)
-					);
+					IServerSession session = instance.Connect();
 					try
 					{
-						if (change.Change != "")
-							instance.ExecuteScript(setLibrary + String.Format(change.Change, TableName));
-						return Rows(instance, String.Format("{0}.{1} {2}", libraryName, TableName, change.Columns));
+						IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
+						try
+						{
+							process.ExecuteScript(String.Format("SetLibrary('{0}');", libraryName));
+							process.ExecuteScript
+							(
+								String.Format
+								(
+									"create table {0} in {1} {{ {2} }}; insert table {{ {3} }} into {0};",
+									TableName, targetName, change.Definition, change.Rows
+								)
+							);
+							try
+							{
+								return rowsAfter(process, String.Format(change.Change, TableName), String.Format("{0} {1}", TableName, change.Columns));
+							}
+							finally
+							{
+								process.ExecuteScript(String.Format("drop table {0};", TableName));
+							}
+						}
+						finally
+						{
+							session.StopProcess(process);
+						}
 					}
 					finally
 					{
-						instance.ExecuteScript(String.Format("{0}drop table {1};", setLibrary, TableName));
+						instance.Server.Disconnect(session);
 					}
 				}
 
-				string fromEngine = RowsAfter("System.Temp");
+				string fromEngine = RowsAfter("System.Temp", RowsAfterChange);
 				string fromDevice;
 				try
 				{
-					fromDevice = RowsAfter(deviceName);
+					fromDevice = RowsAfter(deviceName, deviceRowsAfter);
 				}
 				catch (Exception exception)
 				{
@@ -136,36 +169,47 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			return disagreements;
 		}
 
-		/// <summary>The rows of an expression as text, sorted here because a device and the engine need not agree on an order.</summary>
-		private static string Rows(TestServerInstance instance, string expression)
+		private static string RowsAfterChange(IServerProcess process, string change, string expression)
 		{
-			var rows = new List<string>();
-			IServerSession session = instance.Connect();
+			if (change != "")
+				process.ExecuteScript(change);
+			return Rows(process, expression);
+		}
+
+		/// <summary>The rows the change left, which are given twice where the transaction and the table it was committed to differ.</summary>
+		private static string RowsAfterChangeInAnApplicationTransaction(IServerProcess process, string change, string expression)
+		{
+			Guid id = process.BeginApplicationTransaction(true, false);
+			string inside;
 			try
 			{
-				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
-				try
-				{
-					IServerCursor cursor = process.OpenCursor("select " + expression, null);
-					try
-					{
-						while (cursor.Next())
-							using (IRow row = cursor.Select())
-								rows.Add(String.Join(" ", Enumerable.Range(0, row.DataType.Columns.Count).Select(index => row.HasValue(index) ? row[index].ToString() : "nil")));
-					}
-					finally
-					{
-						process.CloseCursor(cursor);
-					}
-				}
-				finally
-				{
-					session.StopProcess(process);
-				}
+				inside = RowsAfterChange(process, change, expression);
+				process.LeaveApplicationTransaction();
+				process.CommitApplicationTransaction(id);
+			}
+			catch
+			{
+				process.RollbackApplicationTransaction(id);
+				throw;
+			}
+			string committed = Rows(process, expression);
+			return inside == committed ? inside : String.Format("({0}) inside the transaction and ({1}) once committed", inside, committed);
+		}
+
+		/// <summary>The rows of an expression as text, sorted here because a device and the engine need not agree on an order.</summary>
+		private static string Rows(IServerProcess process, string expression)
+		{
+			var rows = new List<string>();
+			IServerCursor cursor = process.OpenCursor("select " + expression, null);
+			try
+			{
+				while (cursor.Next())
+					using (IRow row = cursor.Select())
+						rows.Add(String.Join(" ", Enumerable.Range(0, row.DataType.Columns.Count).Select(index => row.HasValue(index) ? row[index].ToString() : "nil")));
 			}
 			finally
 			{
-				instance.Server.Disconnect(session);
+				process.CloseCursor(cursor);
 			}
 			rows.Sort(StringComparer.Ordinal);
 			return String.Join(" | ", rows);

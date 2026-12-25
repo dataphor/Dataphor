@@ -146,6 +146,27 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			ExecuteScript("if not exists (ATCommitOutsideTransaction) then raise Error('The application transaction commit lost the insert.');");
 		}
 
+		// The transaction copies a row in by looking it up again by its key, and keeps a deleted one from being copied in again
+		// the same way. The engine's own lookup finds nothing where every column of the key is nil, so such a row was missing;
+		// copied in but not looked up properly, a deleted one would come back at the next read (K82).
+		[Test]
+		public void TestRowWhoseWholeKeyIsNil()
+		{
+			ExecuteScript("create table ATNilKey { ID : Integer { nil }, V : Integer, key { ID } };");
+			ExecuteScript("insert table { row { 1 ID, 1 V }, row { nil as Integer ID, 2 V } } into ATNilKey;");
+
+			Guid id = Process.BeginApplicationTransaction(true, false);
+			ExecuteScript("if Count(ATNilKey) <> 2 then raise Error('The row whose key is nil is not in the application transaction.');");
+			ExecuteScript("update ATNilKey set { V := 20 } where IsNil(ID);");
+			ExecuteScript("if not exists (ATNilKey where IsNil(ID) and V = 20) then raise Error('The update was lost to a later read.');");
+			ExecuteScript("delete ATNilKey where IsNil(ID);");
+			ExecuteScript("if exists (ATNilKey where IsNil(ID)) then raise Error('The deleted row came back at the next read.');");
+			Process.LeaveApplicationTransaction();
+			Process.CommitApplicationTransaction(id);
+
+			ExecuteScript("if Count(ATNilKey) <> 1 or exists (ATNilKey where IsNil(ID)) then raise Error('The commit did not delete the row whose key is nil.');");
+		}
+
 		private static void AssertLeaveRefused(TestDelegate leave)
 		{
 			Exception exception = Assert.Catch(leave);

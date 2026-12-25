@@ -14538,6 +14538,53 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return expression;
 		}
 		
+		/// <summary>
+		/// Builds an expression or statement that finds a row again by its key, where a nil in a column of the key is one more
+		/// value and matches a nil. <paramref name="build"/> is given the condition and answers what is to be done with it.
+		/// </summary>
+		/// <remarks>
+		/// The plain comparison of <see cref="BuildKeyEqualExpression(Plan, string, string, Schema.TableVarColumnsBase, Schema.TableVarColumnsBase)"/>
+		/// finds no row by a nil: a database answers that nothing equals null, and a seek of the engine's own gives up when
+		/// every column of the key is nil. A comparison in which a nil matches a nil finds it, but the engine cannot seek by
+		/// one and reads the whole table. So <paramref name="choose"/> puts the two under a test of the row being looked for,
+		/// and only a row with a nil in its key pays for the longer one. A key with no nilable column gets the plain one alone.
+		/// </remarks>
+		// NOTE: a row of an in-memory table with a nil in part of its key is found by a scan; if an in-memory table with many such rows
+		// ever makes an application transaction slow, seek by the columns that cannot be nil first and compare the rest.
+		internal static T BuildFindByKey<T>(Plan plan, string rowVarName, Schema.Key key, Func<Expression, T> build, Func<Expression, T, T, T> choose)
+		{
+			T plain = build(BuildKeyEqualExpression(plan, String.Empty, rowVarName, key.Columns, key.Columns));
+
+			BitArray isNilable = new BitArray(key.Columns.Count);
+			Expression hasNil = null;
+			for (int index = 0; index < key.Columns.Count; index++)
+				if (key.Columns[index].IsNilable)
+				{
+					isNilable[index] = true;
+					Expression isNil = new CallExpression(IsNilOperatorName, new Expression[] { new QualifierExpression(new IdentifierExpression(rowVarName), new IdentifierExpression(key.Columns[index].Name)) });
+					hasNil = hasNil == null ? isNil : new BinaryExpression(hasNil, Instructions.Or, isNil);
+				}
+
+			if (hasNil == null)
+				return plain;
+
+			return choose(hasNil, build(BuildRowEqualExpression(plan, String.Empty, rowVarName, key.Columns, isNilable)), plain);
+		}
+
+		/// <summary>Builds a test of whether a table has a row with the key of the given one, found as <see cref="BuildFindByKey"/> finds it.</summary>
+		internal static Expression BuildExistsByKeyExpression(Plan plan, string tableName, string rowVarName, Schema.Key key)
+		{
+			return
+				BuildFindByKey<Expression>
+				(
+					plan,
+					rowVarName,
+					key,
+					condition => new UnaryExpression(Instructions.Exists, new RestrictExpression(new IdentifierExpression(Schema.Object.EnsureRooted(tableName)), condition)),
+					(hasNil, withNil, plain) => new IfExpression(hasNil, withNil, plain)
+				);
+		}
+		
 		public static Expression BuildKeyEqualExpression(Plan plan, string leftRowVarName, string rightRowVarName, Schema.TableVarColumnsBase leftColumns, Schema.TableVarColumnsBase rightColumns)
 		{
 			Expression expression = null;

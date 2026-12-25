@@ -1962,59 +1962,41 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		private PlanNode _joinATNode;
 		
+		// insert with { Unchecked = "True" } SourceTable where ACondition into ATTable
+		private Statement BuildCopyStatement(Expression condition)
+		{
+			InsertStatement insertStatement =
+				new InsertStatement
+				(
+					new RestrictExpression(new IdentifierExpression(Schema.Object.EnsureRooted(_tableVar.SourceTableName)), condition),
+					new IdentifierExpression(Schema.Object.EnsureRooted(_tableVar.Name))
+				);
+
+			insertStatement.Modifiers = new LanguageModifiers();
+			insertStatement.Modifiers.Add(new LanguageModifier("Unchecked", "True"));
+			return insertStatement;
+		}
+
 		private void EnsureJoinATNode(Plan plan, Schema.RowType rowType)
 		{
 			if (_joinATNode == null)
 			{
-				Schema.RowType keyType = new Schema.RowType(Compiler.FindClusteringKey(plan, _tableVar).Columns);
+				Schema.Key clusteringKey = Compiler.FindClusteringKey(plan, _tableVar);
 				plan.Symbols.Push(new Symbol("ATRow", rowType));
 				try
 				{
-					InsertStatement insertStatement =
-						new InsertStatement
-						(
-							new RestrictExpression
-							(
-								new IdentifierExpression(Schema.Object.EnsureRooted(_tableVar.SourceTableName)), 
-								Compiler.BuildKeyEqualExpression
-								(
-									plan, 
-									String.Empty, 
-									"ATRow", 
-									keyType.Columns,
-									keyType.Columns
-								)
-							), 
-							new IdentifierExpression(Schema.Object.EnsureRooted(_tableVar.Name))
-						);
-						
-					insertStatement.Modifiers = new LanguageModifiers();
-					insertStatement.Modifiers.Add(new LanguageModifier("Unchecked", "True"));
-
-					Statement statement = 
+					Statement statement =
 						new IfStatement
 						(
-							new UnaryExpression
+							new UnaryExpression(Instructions.Not, Compiler.BuildExistsByKeyExpression(plan, _tableVar.Name, "ATRow", clusteringKey)),
+							Compiler.BuildFindByKey<Statement>
 							(
-								Instructions.Not, 
-								new UnaryExpression
-								(
-									Instructions.Exists, 
-									new RestrictExpression
-									(
-										new IdentifierExpression(Schema.Object.EnsureRooted(_tableVar.Name)), 
-										Compiler.BuildKeyEqualExpression
-										(
-											plan, 
-											String.Empty, 
-											"ATRow", 
-											keyType.Columns, 
-											keyType.Columns
-										)
-									)
-								)
-							), 
-							insertStatement,
+								plan,
+								"ATRow",
+								clusteringKey,
+								BuildCopyStatement,
+								(hasNil, withNil, plain) => new IfStatement(hasNil, withNil, plain)
+							),
 							null
 						);
 
@@ -2061,6 +2043,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if this retrieve is from an ATTable
 					if not exists (ATTable where KeyColumns = ARow.KeyColumns)
 						insert with { Unchecked = "True" } SourceTable where KeyColumns = ARow.KeyColumns into ATTable
+				where a nil in a key column matches a nil (see Compiler.BuildFindByKey)
 			*/
 			if (_tableVar.SourceTableName != null)
 			{
