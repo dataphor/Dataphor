@@ -884,6 +884,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			Plan plan = new Plan(program.ServerProcess);
 			try
 			{
+				// The node of a base table is emitted as nothing but the table's name in the catalog, unless it is a session table, so a
+				// session table must not answer to it. An application transaction commits through a node that every session shares, and
+				// what is compiled here is kept on it.
+				if ((this is BaseTableVarNode) && !TableVar.IsSessionObject)
+					plan.PushStoredObjectContext(TableVar.Library);
 				plan.PushGlobalContext();
 				try
 				{

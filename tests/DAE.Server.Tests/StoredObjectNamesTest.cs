@@ -140,7 +140,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// The stored table has rows, because an application transaction copies them in through statements of its own, and so does
-		/// the commit.
+		/// the commit. The update is there because its commit also looks for the row it changes, in a select of its own.
 		/// </summary>
 		[Test]
 		public void AnApplicationTransactionChangesTheStoredTable()
@@ -149,7 +149,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			(
 				"create table Changed { ID : Integer, key { ID } };\r\n" +
 				"insert table { row { 10 ID }, row { 11 ID }, row { 12 ID } } into Changed;\r\n" +
-				"create operator AddsToChanged() : Integer begin insert row { 5 ID } into Changed; result := Count(Changed); end;\r\n" +
+				"create operator AddsToChanged() : Integer begin insert row { 5 ID } into Changed; update Changed set { ID := 13 } where ID = 12; result := Count(Changed); end;\r\n" +
 				"create session table Changed { ID : Integer, key { ID } };\r\n" +
 				"insert table { row { 1 ID }, row { 2 ID } } into Changed;\r\n"
 			);
@@ -158,6 +158,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 			Assert.That(Evaluate("Count(Changed)"), Is.EqualTo(2), "the session table");
 			Assert.That(Instance.Evaluate("Count(Changed)"), Is.EqualTo(4), "the stored table");
+			Assert.That(Instance.Evaluate("Max(ID from Changed)"), Is.EqualTo(13), "the row the operator updated");
 		}
 
 		/// <summary>The application transaction works on a copy of the table, which has the table's own default and event handler.</summary>
