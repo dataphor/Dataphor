@@ -52,6 +52,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		];
 
 		/// <summary>
+		/// Each way the text of a row already read is given back to the database, over the table {0}, its columns {1} and {2}, the
+		/// device {3} and the table's name in the database {4}. Each leaves the long text as its answer.
+		/// </summary>
+		private static readonly string[] GivenToTheDevice =
+		[
+			"var LRow := {0}[1 by {{ {1} }}]; insert row {{ 11 {1}, LRow.{2} {2} }} into {0}; AAnswer := {0}[11 by {{ {1} }}].{2}.Value; delete {0} where {1} = 11;",
+			"var LRow := {0}[1 by {{ {1} }}]; insert row {{ 12 {1} }} into {0}; update {0} set {{ {2} := LRow.{2} }} where {1} = 12; AAnswer := {0}[12 by {{ {1} }}].{2}.Value; delete {0} where {1} = 12;",
+			"var LRow := {0}[1 by {{ {1} }}]; AAnswer := {0}[1 by {{ {1} }}].{2}.Value; if not exists({0} where {1} < Length(LRow.{2})) then AAnswer := 'no row was found';",
+			"var LRow := {0}[1 by {{ {1} }}]; insert row {{ 13 {1} }} into {0}; SQLDevice.SQLExecute(Name('{3}'), 'update {4} set note = @ANote where id = 13', row {{ LRow.{2} ANote }}); AAnswer := {0}[13 by {{ {1} }}].{2}.Value; delete {0} where {1} = 13;"
+		];
+
+		/// <summary>
 		/// Asks every question of an adopted table, and answers a line for each whose answer was wrong or that left a stream behind.
 		/// </summary>
 		/// <param name="executeOnTheServer">Runs a statement on the device's database without going through the device.</param>
@@ -93,6 +105,18 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 						disagreements
 					);
 				}
+
+				// The device reads the value too, where the row it came from gives it one to send to the database
+				foreach (string script in GivenToTheDevice)
+					Ask
+					(
+						instance,
+						libraryName,
+						script,
+						"begin " + String.Format(script, table.Name, id.Name, note.Name, libraryName + "." + deviceName, TextTableName) + " end;",
+						longText,
+						disagreements
+					);
 				return disagreements;
 			}
 			finally
@@ -107,7 +131,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 
 		/// <summary>
 		/// Reads a Binary the device fetches with its row but hands the engine as a stream, because it is long, by each way the
-		/// device fills a row, and answers a line for each that failed or left a stream behind.
+		/// device fills a row, and gives it back to the device as a parameter, and answers a line for each that failed or left a
+		/// stream behind.
 		/// </summary>
 		public static List<string> LargeBinaryDisagreements(TestServerInstance instance, string libraryName, string deviceName)
 		{
@@ -127,7 +152,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				{
 					"foreach var LRow in cursor({0}) do AAnswer := AAnswer + ToString(Length(LRow.B)) + '|';",
 					"var LRow := {0}[1 by {{ ID }}]; AAnswer := ToString(Length(LRow.B)) + '|'; LRow := {0}[2 by {{ ID }}]; AAnswer := AAnswer + ToString(Length(LRow.B)) + '|';",
-					"foreach var LRow in cursor(SQLDevice.SQLQuery(Name('{1}'), 'select * from \"{0}\"')) do AAnswer := AAnswer + ToString(Length(LRow.B)) + '|';"
+					"foreach var LRow in cursor(SQLDevice.SQLQuery(Name('{1}'), 'select * from \"{0}\"')) do AAnswer := AAnswer + ToString(Length(LRow.B)) + '|';",
+					"foreach var LRow in cursor({0}) do begin update {0} set {{ B := LRow.B }} where ID = LRow.ID; AAnswer := AAnswer + ToString(Length(LRow.B)) + '|'; end;"
 				})
 					Ask(instance, libraryName, script, "begin " + String.Format(script, BinaryTableName, libraryName + "." + deviceName) + " end;", length + "|" + length + "|", disagreements);
 				return disagreements;

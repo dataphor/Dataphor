@@ -1,6 +1,6 @@
 description: Reading the text of a large-text column of an existing SQL Server or PostgreSQL table failed with an internal error whenever Dataphor, rather than the database, evaluated the expression. It now gives the text, and reading rows no longer leaves streams in the server's memory.
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
-files: src/engine/DAE/Runtime.Data/DataValue.cs, src/engine/DAE/Runtime.Instructions/InstructionNode.cs, src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/AggregateNodes.cs, src/engine/DAE/Runtime.Instructions/ConversionNodes.cs, src/engine/DAE/Runtime.Instructions/SystemNodes.cs, libraries/SQLDevice/Source/SQLDevice.cs, tests/DAE.Server.Tests/DeferredOperandTest.cs, tests/DAE.Server.Tests/DeviceDeferredReadProbe.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, docs/modernization-plan/known-defects.md, docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md, docs/migration-notes/extensions-engine/value-ownership.md
+files: src/engine/DAE/Runtime.Data/DataValue.cs, src/engine/DAE/Runtime.Instructions/InstructionNode.cs, src/engine/DAE/Runtime.Instructions/ImperativeNodes.cs, src/engine/DAE/Runtime.Instructions/AggregateNodes.cs, src/engine/DAE/Runtime.Instructions/ConversionNodes.cs, src/engine/DAE/Runtime.Instructions/SystemNodes.cs, libraries/SQLDevice/Source/SQLDevice.cs, libraries/SQLDevice/Source/SQLTypes.cs, tests/DAE.Server.Tests/DeferredOperandTest.cs, tests/DAE.Server.Tests/DeviceDeferredReadProbe.cs, tests/DAE.Server.Tests/LivePGSQLDeviceTest.cs, tests/DAE.Server.Tests/LiveDeviceTest.cs, docs/modernization-plan/known-defects.md, docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md, docs/migration-notes/extensions-engine/value-ownership.md
 difficulty: medium
 repro: verified
 severity: wrong-result
@@ -57,3 +57,36 @@ The documentation checks (links, page sizes, migration notes, D4 examples, quote
 ## Found and filed separately
 
 `bug-an-aggregate-reads-its-own-operand-in-place-of-a-variable-of-that-name` (in `fix/`): a variable named `result`, or named as the aggregate names its operand, is misread inside an aggregate's source, silently. The tests here call their parameter `AText` and not `AValue` to stay clear of it.
+
+## Review findings
+
+The implement diff was read first, then the code around it: `DataValue.ReadDeferred`, the four instruction shapes and their cleanup, the aggregate and conversion nodes, the stream manager, every place the SQL device fills a row or makes a parameter, and the places that build a `ValueNode`.
+
+**Major, fixed here: the device itself could not take a deferred value.** The change covered values given to an operator, not values given back to the database. Copying a row into a table (`insert`), an `update` that uses the value, a restriction with the value as a parameter, and `SQLExecute` with it in its parameter row all still failed with *Unable to cast object of type 'StreamID' to type 'System.String'*, measured on SQL Server LocalDB and PostgreSQL 16 before the fix. `SQLScalarType.ParameterFromScalar` now reads the value, which covers every parameter. The two callers that also write the value as a literal read it once beforehand. It was fixed here and not filed because it is the same defect and the fix is local.
+
+**Minor, fixed here:**
+
+- `PrepareSQLParameters` never released what its plan nodes gave it, so a restriction with a deferred parameter left two streams behind. It now follows the engine's rule for a `const` operand. The release is safe for a `ValueNode`: the only code that wraps a row's own value in one for a device is `ExecuteDeviceInsert` and `ExecuteDeviceUpdate`, which nothing calls.
+- The row of a single-row read was not disposed when the read failed part way, and the key row built for each deferred value was never disposed. Both are closed. Neither was reproduced: a script asking for one row of two did not reach the first, and a key does not normally hold a stream.
+- The `NOTE:` on `ValueNode` gave a reason that no longer holds: `RestrictTables.cs` no longer builds one. That clause is gone.
+
+**Tests.** `DeviceDeferredReadProbe` gained the four ways of giving a text back to the database, which failed on both servers before the fix, and an update with a 40,000-byte `Binary`, added after the fix and so not seen to fail. No existing test was cut: the no-database cases cover each calling shape once.
+
+**Documentation.** K84, K85, the application's migration note and `operand-ownership.md` now cover the device's side. The tag reference, the extension note and the case counts in `AGENTS.md` were read and needed nothing.
+
+**Tripwires.** None added. The `NOTE:` on `ReadDeferred` about the two cases that still fail (a condition that is only a deferred `Boolean` column, and operators that evaluate their own arguments) was checked and stands: both need a column tagged by hand.
+
+**New tickets.** None. `bug-an-aggregate-reads-its-own-operand-in-place-of-a-variable-of-that-name`, filed by the implement stage, was read and left as it is.
+
+**Not checked.** SQL Server's `text` type (the live case uses `ntext`), the cost of the extra type test for each argument, and Release, which CI builds.
+
+### What was run
+
+`dotnet build Dataphor.slnx` in Debug, no errors, then `tests/DAE.Server.Tests`, every run with exit code 0:
+
+- All coverage scripts, because every script goes through the changed instruction shapes: 133 passed, 20 skipped.
+- Fixtures matching `PGSQL` against PostgreSQL 16: 84 passed, 1 skipped. `LiveDeviceTest` and fixtures matching `MSSQL` against SQL Server LocalDB: 104 passed, 1 skipped. The skipped case in each is the device corpus, which reports its recorded failures that way.
+- `DeferredOperandTest`, the ownership, stream, application transaction, cursor, remote validation and device type and operator map fixtures: 169 passed.
+- After the last edit, which was the two row disposals: both live device fixtures (38 and 29 passed, and the corpus case of each), the `Transaction.Atomicity` scripts with SQL Server configured (13 passed, 3 skipped), and the device translation goldens with `DeferredOperandTest` and `OperandOwnershipShapeTest` (34 passed). The coverage scripts were not repeated after it.
+
+The documentation checks (links, page sizes, migration notes, D4 examples, quoted blocks, path hygiene) pass.

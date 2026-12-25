@@ -26,6 +26,8 @@ A device can put a handle (`StreamID`) in a row in place of a value it reads onl
 
 The handle remains the argument. `CleanupOperand` is given it and not the value, because the handle is what the call may own; the value read from it needs no release. A `var` operand keeps its handle, since the write-back would otherwise replace the caller's.
 
+A SQL device meets the same handle when a value is sent to the database, and reads it in `SQLScalarType.ParameterFromScalar`. `SQLDeviceSession.PrepareSQLParameters` evaluates plan nodes for a statement's parameters, outside any call, so it applies the `const` rule itself: it releases what a node gave it unless the node only lent it.
+
 ## Where to look
 
 | Concern | Code |

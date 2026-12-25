@@ -932,16 +932,17 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			int rowIndex = row.DataType.Columns.IndexOfName(column.Name);
 			if (row.HasValue(rowIndex))
 			{
+				object keyValue = DataValue.ReadDeferred(manager, scalarType.ScalarType, scalarType.ScalarType, row[rowIndex]);
 				parameters.Add
 				(
 					new SQLParameter
 					(
 						parameterName,
 						scalarType.GetSQLParameterType(column),
-						scalarType.ParameterFromScalar(manager, row[rowIndex]),
+						scalarType.ParameterFromScalar(manager, keyValue),
 						SQLDirection.In,
 						GetParameterMarker(scalarType, column),
-						useLiteral ? scalarType.ToLiteral(manager, row[rowIndex]) : null
+						useLiteral ? scalarType.ToLiteral(manager, keyValue) : null
 					)
 				);
 				columnCondition = new BinaryExpression(columnExpression, "iEqual", new QueryParameterExpression(parameterName));
@@ -4524,27 +4525,36 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 
 		protected void PrepareSQLParameters(Program program, SQLDevicePlanNode devicePlanNode, bool isCursor, SQLParameters parameters)
 		{
-			object paramValue;
-			object nativeParamValue;
 			foreach (SQLPlanParameter planParameter in devicePlanNode.PlanParameters)
 			{
-				paramValue = planParameter.PlanNode.Execute(program);
-                nativeParamValue = (paramValue == null) ? null : planParameter.ScalarType.ParameterFromScalar(program.ValueManager, paramValue);
-                if (nativeParamValue != null)
-                    SetParameterValueLength(nativeParamValue, planParameter);
+				object argument = planParameter.PlanNode.Execute(program);
+				try
+				{
+					// Read here, because the literal is made from the value too
+					object paramValue = DataValue.ReadDeferred(program.ValueManager, planParameter.ScalarType.ScalarType, planParameter.PlanNode.DataType, argument);
+					object nativeParamValue = (paramValue == null) ? null : planParameter.ScalarType.ParameterFromScalar(program.ValueManager, paramValue);
+					if (nativeParamValue != null)
+						SetParameterValueLength(nativeParamValue, planParameter);
 
-				parameters.Add
-				(
-					new SQLParameter
+					parameters.Add
 					(
-						planParameter.SQLParameter.Name, 
-						planParameter.SQLParameter.Type, 
-						nativeParamValue,
-						planParameter.SQLParameter.Direction,
-						planParameter.SQLParameter.Marker,
-						Device.UseParametersForCursors && isCursor ? null : planParameter.ScalarType.ToLiteral(program.ValueManager, paramValue)
-					)
-				);
+						new SQLParameter
+						(
+							planParameter.SQLParameter.Name, 
+							planParameter.SQLParameter.Type, 
+							nativeParamValue,
+							planParameter.SQLParameter.Direction,
+							planParameter.SQLParameter.Marker,
+							Device.UseParametersForCursors && isCursor ? null : planParameter.ScalarType.ToLiteral(program.ValueManager, paramValue)
+						)
+					);
+				}
+				finally
+				{
+					// The parameter holds a native value of its own, so what the node gave is released here unless it was only lent
+					if (!planParameter.PlanNode.ReturnsByReference)
+						DataValue.DisposeValue(program.ValueManager, argument);
+				}
 			}
 		}
 
@@ -4677,15 +4687,23 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 									else
 									{
 										Row row = new Row(program.ValueManager, (Schema.IRowType)planNode.DataType);
-										var rowDeviceNode = planNode.DeviceNode as RowSQLDevicePlanNode;
-										for (int index = 0; index < row.DataType.Columns.Count; index++)
-											if (!cursor.IsNull(index))
-												SQLDeviceUtility.SetRowValue(ServerProcess.ValueManager, row, index, rowDeviceNode.MappedTypes[index].ToScalar(ServerProcess.ValueManager, cursor[index]));
-												
-										if (cursor.Next())
-											throw new RuntimeException(RuntimeException.Codes.InvalidRowExtractorExpression);
+										try
+										{
+											var rowDeviceNode = planNode.DeviceNode as RowSQLDevicePlanNode;
+											for (int index = 0; index < row.DataType.Columns.Count; index++)
+												if (!cursor.IsNull(index))
+													SQLDeviceUtility.SetRowValue(ServerProcess.ValueManager, row, index, rowDeviceNode.MappedTypes[index].ToScalar(ServerProcess.ValueManager, cursor[index]));
+													
+											if (cursor.Next())
+												throw new RuntimeException(RuntimeException.Codes.InvalidRowExtractorExpression);
 
-										return row;
+											return row;
+										}
+										catch
+										{
+											row.Dispose();
+											throw;
+										}
 									}
 								}
 								else
@@ -5529,7 +5547,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 							// set up a deferred read stream using the device session as the provider
 							string statement;
 							SQLParameters parameters;
-							GetDeferredStatement(InternalGetKey(), columnIndex, out statement, out parameters);
+							using (IRow key = InternalGetKey())
+								GetDeferredStatement(key, columnIndex, out statement, out parameters);
 							StreamID streamID = Program.ServerProcess.Register(_deviceSession);
 							_deviceSession.Create
 							(

@@ -43,7 +43,9 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public virtual object ParameterFromScalar(IValueManager AManager, object AValue)
 		{
-			return FromScalar(AManager, AValue);
+			// A row read from a device can hold a handle to a value not fetched yet, and FromScalar casts to the native type
+			object LValue = DataValue.ReadDeferred(AManager, ScalarType, ScalarType, AValue);
+			return LValue == null ? null : FromScalar(AManager, LValue);
 		}
 		
 		public virtual Stream GetParameterStreamAdapter(IValueManager AManager, Stream AStream)

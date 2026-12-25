@@ -324,7 +324,7 @@ docs/migration-notes/extensions-user-interface.md	74654697f690	**The development
 docs/migration-notes/extensions-user-interface.md	1c10cef11a70	**A designer class derived from `D4Editor`, and a
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	16848db5204e	A text column adopted from a database the
 docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	ad69cad2c638	A PostgreSQL device now finds a table whose
-docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	de6cc19570ec	An expression over a large text column of an adopted
+docs/migration-notes/devices-and-connections/adopting-an-existing-schema.md	784ea1d1af96	An expression over a large text column of an adopted
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	b2f1187ebaea	A SQL Server or PostgreSQL device no longer
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	2628c547042d	Writing to a table a PostgreSQL device adopted
 docs/migration-notes/devices-and-connections/the-key-an-adopted-table-gets.md	928714e4b5c6	A SQL Server or PostgreSQL device no longer
