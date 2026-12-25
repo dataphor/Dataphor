@@ -675,6 +675,7 @@ begin
 			create operator System.String.ReadValue(System.String) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.String.WriteValue(System.String, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.IsSpecial(System.String) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
+			// NOTE: accepted tradeoff - the text comparisons here, and the Name and UserID ones above, follow the database's collation and not D4's rules. Leaving them to the engine, folding both sides and naming a collation were declined: the first two lose the index, and a collation does nothing for a table the device adopted. Revisit if an application needs D4's own comparison from a device. The rule is in docs/architecture/devices/whose-answer-a-device-gives.md.
 			create operator System.iCompare(System.String, System.String) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.iEqual(System.String, System.String) class "SQLDevice.SQLEqual" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.iNotEqual(System.String, System.String) class "SQLDevice.SQLNotEqual" static tags {{ DAE.IsSystem = "true" }}, 
@@ -705,18 +706,16 @@ begin
 			// is the direction to be wrong in where the two disagree. Where it is wrong, concretely: Globalization.d4 pins on the
 			// engine that CompareText(Unicode({{ 305 }}), 'I') is not 0 - a dotless i is not an I - and the server's Upper makes
 			// those two the same text, so a CompareText over a device column answers 0 for that pair. No fold reproduces the
-			// engine's case table; folding buys D4's equality for cased ASCII and an approximation of it elsewhere, which is the
-			// same blocked ticket's territory as the sign and the ordering below.
+			// engine's case table; folding buys D4's equality for cased ASCII and an approximation of it elsewhere.
 			// NOTE: folding both sides means a restriction or a join on this operator cannot use a plain index on the column.
 			// Nothing known indexes on CompareText, so the simple form is kept; a deployment that needs the index can add a
 			// computed column over Upper of the column and index that.
 			// What folding does not fix, and what was equally true of SQLCompare before it: this answers the sign where the engine
 			// answers the difference between the first differing characters (CompareText("Alphora", "ora") is -14 there, -1 here), and
 			// the folded values are ordered by the database's collation rather than by character code, so even the sign can differ -
-			// CompareText("A_B", "ab") is 29 in the engine and -1 here. Both belong to
-			// device-pushdown-comparison-and-order-semantics, which carries the measurement that
-			// docs/reference/system-library/operators/System.CompareText.md documents the result as -1, 0 or 1 - the sign this map
-			// gives and not the difference the engine gives.
+			// CompareText("A_B", "ab") is 29 in the engine and -1 here. Neither is a defect: the operator's reference page promises
+			// the sign and not the difference, and the order of two values is the database's
+			// (docs/architecture/devices/whose-answer-a-device-gives.md).
 			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when Upper({{0}}) = Upper({{1}}) then 0 when Upper({{0}}) < Upper({{1}}) then -1 when Upper({{0}}) > Upper({{1}}) then 1 else null end)", DAE.IsSystem = "true" }}, 
 			// Characters, not bytes, with trailing blanks counted - and T-SQL has no single function for that. DATALENGTH
 			// counts bytes, which is twice the characters now that a D4 String is an nvarchar column (MSSQLString), and LEN
@@ -1154,8 +1153,8 @@ begin
 		    // compares equal and both operators answer true where the engine answers false. And the empty pattern needs no
 		    // case of its own now - Left(x, 0) and Right(x, 0) are both '' - which is what the Len({{1}}) <> 0 guard these
 		    // maps used to carry got wrong, answering false where the engine answers true. Both comparisons are still the
-		    // column's collation's, so whether they ignore case is the open question of
-		    // tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here.
+		    // column's collation's, so whether they ignore case is the database's to say
+		    // (docs/architecture/devices/whose-answer-a-device-gives.md).
 		    create operator System.StartsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when Left(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
 		    create operator System.EndsWith(System.String, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when Right(cast({{0}} as nvarchar(max)), (Len(cast({{1}} as nvarchar(max)) + '.') - 1)) + '.' = cast({{1}} as nvarchar(max)) + '.' then 1 else 0 end" }},
 		    create operator System.IsDigit(System.String, System.Integer) static tags {{ Storage.TranslationString = "case when ({{0}}) is null or ({{1}}) is null then null when substring({{0}}, {{1}} + 1, 1) like '[0-9]' then 1 else 0 end", DAE.IsSystem = "true" }},

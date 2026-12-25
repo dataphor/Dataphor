@@ -852,8 +852,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	// This is deliberate rather than a port defect: it dates to the 2009 upstream commit b6d4917c, and check 659 of the
 	// device-coverage corpus records the case-insensitive answer, so the behaviour is the specification by this
 	// repository's rule. Do not "correct" it to a case-sensitive comparison - that would break a recorded expectation.
-	// It is also why no collation a device could name lets a SQL device reproduce Max(String): see the blocked ticket
-	// device-pushdown-comparison-and-order-semantics, which carries this as an arm.
+	// It is also why no collation a device could name lets a SQL device reproduce Max(String); a device answers by its
+	// database's comparison instead (docs/architecture/devices/whose-answer-a-device-gives.md).
     public class StringMinAggregationNode : PlanNode
     {
 		public override object InternalExecute(Program program)

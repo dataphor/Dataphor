@@ -79,7 +79,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-24 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the start
+		/// Measured 2026-12-25 against SQL Server 2016 LocalDB (MSSQLLocalDB), on a database this fixture empties at the start
 		/// of the run: <b>962 cases apply - 210 of kind Type and 752 of kind Operator - 905 pass and 57 fail (5 Type, 52
 		/// Operator)</b>. Every one of the 57 has an owner, and none is a device defect that nobody owns:
 		/// </para>
@@ -91,8 +91,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// transaction, and five over operators the PostgreSQL device has no map for - four ToLong checks and 955.
 		/// </description></item>
 		/// <item><description>
-		/// <b>10 belong to device-pushdown-comparison-and-order-semantics</b>: what a comparison or an order evaluated in a
-		/// database ought to answer.
+		/// <b>10 are settled by the other rule</b>, <see cref="DeviceCoverageCorpus.DatabaseAnswerRule"/>: eight where this
+		/// database's collation ignores case and D4 does not, and two over the order of a uniqueidentifier.
 		/// </description></item>
 		/// <item><description>
 		/// <b>3 belong to feat-let-a-sql-device-key-a-binary-column</b>: 70, 71 and 568, each a table whose rows differ only in
@@ -106,7 +106,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// <para>
 		/// Each pattern must match the roll-up, so a family that stops happening fails the run. <b>The failure count is
 		/// deliberately not asserted, and neither is the attribution being complete</b>: the set is collation- and
-		/// version-dependent - the ten pushdown failures turn mostly on this database's collation - and a count pinned to one
+		/// version-dependent - eight of the 57 turn on this database's collation - and a count pinned to one
 		/// server would fail on the next, which is one CI runs against (at most SQL Server 2019, below the supported minimum).
 		/// So a <em>new</em> failure arrives as a line in the roll-up, which is reported whole as a warning; reading it is how a
 		/// new family is noticed.
@@ -152,14 +152,14 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// 6 cases where the column's collation answers a comparison the device pushed down and D4's own answer
 				// differs: System.String/108 and /109 (761, 762), iEqual(String,String) (368), iGreater(Name,Name) (388),
 				// iGreater(String,String) (391), and the case-sensitivity half of StartsWith (752). The operand types are in the
-				// pattern because 371, iEqual(UserID,UserID), ends with the same sentence and is one of the settled checks.
-				"device-pushdown-comparison-and-order-semantics",
+				// pattern because 371, iEqual(UserID,UserID), ends with the same sentence and records an answer that is not the
+				// engine's.
+				DeviceCoverageCorpus.DatabaseAnswerRule,
 				new Regex(@"compared insensitively|\((?:String,String|Name,Name)\) failed\. Did not compare case sensitively", RegexOptions.CultureInvariant)
 			),
 			(
-				// 2 cases, the ordering half of the same blocked ticket: SQL Server orders a uniqueidentifier differently
-				// (224, 225).
-				"device-pushdown-comparison-and-order-semantics",
+				// 2 cases, the ordering half of the same rule: SQL Server orders a uniqueidentifier differently (224, 225).
+				DeviceCoverageCorpus.DatabaseAnswerRule,
 				new Regex(@"Next\(\) returned an unexpected row", RegexOptions.CultureInvariant)
 			),
 			(
@@ -167,7 +167,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				// from the collation family's above. Measured 2026-12-11 on a second database collated
 				// SQL_Latin1_General_CP1_CS_AS: both operators agree with the engine on every case-differing pair there and
 				// disagree on this database, so for these two there is nothing wrong but the collation.
-				"device-pushdown-comparison-and-order-semantics",
+				DeviceCoverageCorpus.DatabaseAnswerRule,
 				new Regex(@"Not comparing Case Sensitively|Not working regardless of string case", RegexOptions.CultureInvariant)
 			),
 			(
@@ -1470,10 +1470,9 @@ end;
 		/// characters, so CompareText("Alphora", "ora") is -14 on the engine and -1 through a device that answers the sign - and
 		/// the ordering, the folded values being ordered by the database's collation rather than by character code, which is
 		/// why CompareText("A_B", "ab") is 29 on the engine and -1 here. Both measured the same day, both unchanged by this
-		/// fix, and both belong to device-pushdown-comparison-and-order-semantics - which carries the measurement that the
-		/// shipped reference page, docs/reference/system-library/operators/System.CompareText.md, documents the result as
-		/// -1, 0 or 1, so the engine is the outlier on the magnitude rather than the device. A pair differing only in case is
-		/// the one comparison where no collation and no sign convention can excuse a difference.
+		/// fix, and neither is a defect: the operator's reference page promises the sign and not the magnitude, and the order
+		/// of two values is the database's (docs/architecture/devices/whose-answer-a-device-gives.md). A pair differing only
+		/// in case is the one comparison where no collation and no sign convention can excuse a difference.
 		/// </para>
 		/// <para>
 		/// The golden Query.Restrict.CompareText of <see cref="MSSQLDeviceTranslationGoldenTests"/> is the other half of the

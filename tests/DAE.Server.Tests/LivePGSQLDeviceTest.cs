@@ -273,20 +273,21 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </summary>
 		/// <remarks>
 		/// <para>
-		/// Measured 2026-12-24 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
+		/// Measured 2026-12-25 against PostgreSQL 16.2, on a trust-authentication cluster whose initdb locale is
 		/// English_United States.1252: <b>936 cases apply - 210 of kind Type and 726 of kind Operator - 879 pass and 57
 		/// fail (3 Type, 54 Operator)</b>. Every one of the 57 has an owner, and none is a device defect that nobody owns:
 		/// </para>
 		/// <list type="bullet">
 		/// <item><description>
-		/// <b>30 are settled</b>, by the rule <see cref="DeviceCoverageCorpus.EngineAnswerRule"/> names, and are not waiting for
+		/// <b>32 are settled</b>, by the rule <see cref="DeviceCoverageCorpus.EngineAnswerRule"/> names, and are not waiting for
 		/// a change to anything. 27 of them fail the same way on SQL Server and are in
-		/// <see cref="DeviceCoverageCorpus.SettledFailureFamilies"/>; the other three are Avg(Integer), below.
+		/// <see cref="DeviceCoverageCorpus.SettledFailureFamilies"/>; the other five are Avg(Integer) and UserID, below.
 		/// </description></item>
 		/// <item><description>
-		/// <b>24 belong to device-pushdown-comparison-and-order-semantics</b>: 19 where a value outside a D4 type's range
-		/// reaches PostgreSQL, which has no such range, and five where the database's collation answers a comparison or an order -
-		/// 1017 and 1018, and 388, 423 and 659, which are the only failures of the 57 with no pattern below.
+		/// <b>22 are settled by the other rule</b>, <see cref="DeviceCoverageCorpus.DatabaseAnswerRule"/>: 19 where a value
+		/// outside a D4 type's range reaches PostgreSQL, which has no such range, and 388, 423 and 659, where the database's
+		/// collation answers a comparison or an order. Those three are the only failures of the 57 with no pattern below, on
+		/// purpose: they turn on the locale the cluster was created with.
 		/// </description></item>
 		/// <item><description>
 		/// <b>3 belong to feat-let-a-sql-device-key-a-binary-column</b>: 70, 71 and 568, each a table whose rows differ only in
@@ -295,8 +296,8 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// </list>
 		/// <para>
 		/// Two cases an earlier measurement found failing pass on this cluster: 706 and 707, "Next() returned an unexpected
-		/// row", the ordering family of device-pushdown-comparison-and-order-semantics. They were measured against PostgreSQL
-		/// 18.7 in a container, so read that family as server- or collation-dependent rather than as fixed.
+		/// row", where the database orders text by its own rules. They were measured against PostgreSQL 18.7 in a container, so
+		/// read that family as server- or collation-dependent rather than as fixed.
 		/// </para>
 		/// <para>
 		/// What is deliberately <em>not</em> asserted is the number of failures, or that every failure falls in a family
@@ -314,6 +315,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"System\.Avg\(Integer\) failed", RegexOptions.CultureInvariant)
 			),
 			(
+				// 1017, 1018: record that two UserIDs differing only in case are equal. They are not equal in the engine or
+				// here; the two checks pass on SQL Server only where its collation ignores case.
+				DeviceCoverageCorpus.EngineAnswerRule,
+				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
+			),
+			(
 				// Case 70, and the message is the engine's rather than the server's. The table is created now - a keyless
 				// declaration infers its key over the columns the device can compare, and this device compares no Binary
 				// column, so the key has no columns at all and the table holds exactly one row. The corpus's second,
@@ -329,17 +336,12 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				new Regex(@"The table ListBinary(?:StringBinary|Boolean)TestTable already has a row with", RegexOptions.CultureInvariant)
 			),
 			(
-				// Cases 1017 and 1018, and the mirror of the SQL Server half of the same ticket.
-				"device-pushdown-comparison-and-order-semantics",
-				new Regex(@"System\.UserID compared sensitively", RegexOptions.CultureInvariant)
-			),
-			(
 				// 19 operator cases - 231, 462, 587 and the sixteen ToByte checks 866-869, 875-878, 888-891 and 895-898 -
 				// where a value outside a D4 type's range reaches PostgreSQL, which has no such range: a D4 Byte is a
 				// smallint there, so the cast or the arithmetic the device pushes answers 256 where the engine refuses it.
 				// Matched without regard to case because the corpus writes both "failed to throw on positive overflow" and
 				// "failed to throw on Negative Overflow".
-				"device-pushdown-comparison-and-order-semantics",
+				DeviceCoverageCorpus.DatabaseAnswerRule,
 				new Regex(@"failed to throw on (?:positive overflow|negative overflow|numbers outside of the range)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)
 			)
 		];
@@ -1089,10 +1091,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// for the reason <see cref="CharacterCountColumnName"/> gives. The nil row (12) is here now: every
 		/// boolean-returning map on both SQL devices used to answer D4 false where an argument is nil and the engine
 		/// answers nil, which this case recorded as an exclusion while
-		/// bug-a-device-boolean-map-answers-false-over-a-nil-value owned it, and which that ticket closed. Whether a
-		/// comparison this device pushes into the server owes the engine's answer about *case* is a third question, and
-		/// not this case's either: the three defects above are wrong under every collation, and the ruling is
-		/// tickets/blocked/device-pushdown-comparison-and-order-semantics.
+		/// bug-a-device-boolean-map-answers-false-over-a-nil-value owned it, and which that ticket closed. Letter case is
+		/// not this case's either: a comparison this device pushes into the server follows the database's collation, by the
+		/// rule in docs/architecture/devices/whose-answer-a-device-gives.md, and the three defects above are wrong under
+		/// every collation.
 		/// </para>
 		/// </remarks>
 		[Test]
@@ -1319,11 +1321,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// One pair, because one behaviour is at stake: whether the comparison the device pushes folds case. What is
 		/// deliberately not pinned here is the magnitude - the engine returns the character difference, so
 		/// CompareText("Dataphor", "Alphora") is 3 on the engine and 1 through a device that normalises the sign, and the
-		/// corpus's check 101 records the sign - as does the shipped reference page for the operator,
-		/// docs/reference/system-library/operators/System.CompareText.md, which documents the result as -1, 0 or 1, so the
-		/// corpus is not the only witness against the engine here. Settling that is the engine's business, and
-		/// device-pushdown-comparison-and-order-semantics owns whether a device owes the engine's answer at all. A pair
-		/// differing only in case is the one comparison where no collation and no sign convention can excuse a difference.
+		/// corpus's check 101 records the sign. Both are right: the operator's reference page promises the sign and no more.
+		/// Nor is the order of two different values, which is the database's
+		/// (docs/architecture/devices/whose-answer-a-device-gives.md). A pair differing only in case is the one comparison
+		/// where no collation and no sign convention can excuse a difference.
 		/// </para>
 		/// </remarks>
 		[Test]

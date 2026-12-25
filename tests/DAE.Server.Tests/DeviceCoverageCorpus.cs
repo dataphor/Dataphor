@@ -288,8 +288,15 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		public const string EngineAnswerRule = "docs/modernization-plan.md#ws3-test-suite";
 
 		/// <summary>
-		/// The twenty-seven checks that rule settles on every SQL device: each records an answer the engine does not give, so
-		/// no device can pass it and agree with the engine. What only one device fails is in that device's own fixture.
+		/// The other rule that settles a failure family: a device answers a comparison, an order or a range by its database's
+		/// rules. The check records D4's answer, the database gives its own, and that is the answer an application gets.
+		/// </summary>
+		public const string DatabaseAnswerRule = "docs/architecture/devices/whose-answer-a-device-gives.md";
+
+		/// <summary>
+		/// The twenty-seven checks <see cref="EngineAnswerRule"/> settles on every SQL device: each records an answer the
+		/// engine does not give, so no device can pass it and agree with the engine. What only one device fails is in that
+		/// device's own fixture.
 		/// </summary>
 		/// <remarks>
 		/// The engine's answers were read from the engine itself on 2026-12-24. The numbers are the ids a run reports, which are
@@ -429,7 +436,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 		/// harness losing a verdict, not the device giving a new answer.
 		/// </remarks>
 		/// <param name="server">How the fixture names the server it measured, for the assertion messages.</param>
-		/// <param name="knownFailureFamilies">Each family with its owner: the ticket that will end it, or <see cref="EngineAnswerRule"/>.</param>
+		/// <param name="knownFailureFamilies">Each family with its owner: the ticket that will end it, or the rule that settles it, <see cref="EngineAnswerRule"/> or <see cref="DatabaseAnswerRule"/>.</param>
 		public static void AssertTheRecordedFailureFamilies
 		(
 			DeviceCoverageCorpusRun run,

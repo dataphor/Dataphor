@@ -69,6 +69,7 @@ begin
 	    create operator System.Short.ReadAsString(System.Short) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::varchar" }},
 	    create operator System.Short.WriteAsString(System.Short, System.String) static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{1}})::smallint" }},
 
+		// NOTE: accepted tradeoff - PostgreSQL has no one-byte integer, so a Byte is a smallint here and ToByte(300) or an overflowing sum answers a value the engine refuses. A range check in every map was declined: the engine refuses such a value when it reads one, and the answers inside the database are release 3.1's. Revisit if an application needs the refusal from the database. The rule is in docs/architecture/devices/whose-answer-a-device-gives.md.
 		create type System.Byte class "PostgreSQLDevice.PostgreSQLByte" static tags {{ DAE.IsSystem = "true" }},
 		create operator System.Byte(System.Byte) class "SQLDevice.SQLScalarSelector" static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::smallint" }},
 		create operator System.Byte.ReadValue(System.Byte) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true", Storage.TranslationString = "({{0}})::smallint" }},
@@ -638,6 +639,7 @@ begin
 			create operator System.String.ReadValue(System.String) class "SQLDevice.SQLScalarReadAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.String.WriteValue(System.String, System.String) class "SQLDevice.SQLScalarWriteAccessor" static tags {{ DAE.IsSystem = "true" }},
 			create operator System.IsSpecial(System.String) class "SQLDevice.SQLScalarIsSpecialOperator" static tags {{ DAE.IsSystem = "true" }}, 
+			// NOTE: accepted tradeoff - the text comparisons here, and the Name and UserID ones above, follow the database's collation and not D4's rules. Leaving them to the engine, folding both sides and naming a collation were declined: the first two lose the index, and a collation does nothing for a table the device adopted. Revisit if an application needs D4's own comparison from a device. The rule is in docs/architecture/devices/whose-answer-a-device-gives.md.
 			create operator System.iCompare(System.String, System.String) class "SQLDevice.SQLCompare" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.iEqual(System.String, System.String) class "SQLDevice.SQLEqual" static tags {{ DAE.IsSystem = "true" }}, 
 			create operator System.iNotEqual(System.String, System.String) class "SQLDevice.SQLNotEqual" static tags {{ DAE.IsSystem = "true" }}, 
@@ -662,10 +664,9 @@ begin
 			// What folding does not fix, and what was equally true of SQLCompare before it: this answers the sign where the
 			// engine answers the difference between the two strings (CompareText('Dataphor', 'Alphora') is 3 there, 1 here),
 			// and the folded strings are ordered by the database's collation rather than by character code, so even the sign
-			// can differ - CompareText('A_B', 'ab') is 29 in the engine and -1 here. Both belong to
-			// device-pushdown-comparison-and-order-semantics, which carries the measurement that
-			// docs/reference/system-library/operators/System.CompareText.md documents the result as -1, 0 or 1 - the sign this
-			// map gives and not the difference the engine gives.
+			// can differ - CompareText('A_B', 'ab') is 29 in the engine and -1 here. Neither is a defect: the operator's
+			// reference page promises the sign and not the difference, and the order of two values is the database's
+			// (docs/architecture/devices/whose-answer-a-device-gives.md).
 			create operator System.CompareText(System.String, System.String) static tags {{ Storage.TranslationString = "(case when lower({{0}}) = lower({{1}}) then 0 when lower({{0}}) < lower({{1}}) then -1 when lower({{0}}) > lower({{1}}) then 1 else null end)", DAE.IsSystem = "true" }},
 			create operator System.Length(System.String) class "SQLDevice.SQLCallOperator" attributes {{ "OperatorName" = "char_length" }} static tags {{ DAE.IsSystem = "true" }}, // Doesn't exclude trailing blanks
 			// The clamp in three of the maps below - System.SubString(String, Integer, Integer), System.Insert and
@@ -912,8 +913,8 @@ begin
 			// same pair on the SQL Server device, these need no character appended to both sides of the comparison, because
 			// PostgreSQL compares text and character varying without padding either side with blanks. left and right are
 			// PostgreSQL 9.1 and the supported minimum for this device is 14. Both comparisons are the column's
-			// collation's, so whether they ignore case is the open question of
-			// tickets/blocked/device-pushdown-comparison-and-order-semantics and not settled here - but note that this is
+			// collation's, so whether they ignore case is the database's to say
+			// (docs/architecture/devices/whose-answer-a-device-gives.md) - but note that this is
 			// the one thing the new shape does move, because position is *not* collation-aware and these two therefore
 			// were not either: PostgreSQL refuses position over a nondeterministic collation outright (measured 2026-12-13
 			// on 16.2: "nondeterministic collations are not supported for substring searches"), so over such a column

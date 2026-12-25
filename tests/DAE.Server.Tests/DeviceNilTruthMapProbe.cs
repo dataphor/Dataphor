@@ -53,11 +53,11 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 	/// answering both sides.
 	/// </para>
 	/// <para>
-	/// Only the absent value is asked. What these same operators owe about a <em>present</em> value drags in whether a
-	/// comparison pushed into a server answers what the engine answers about letter case, which is the open ruling
-	/// tickets/blocked/device-pushdown-comparison-and-order-semantics and must not be decided here by accident. Over nil
-	/// there is no such question - no collation makes a null anything - so every probe's absent operand stays absent and
-	/// no present-value arm belongs here.
+	/// Only the absent value is asked. About a <em>present</em> value some of these operators compare text, and a
+	/// comparison pushed into a server follows the database's rules about letter case and not the engine's
+	/// (docs/architecture/devices/whose-answer-a-device-gives.md), so the engine is no oracle for them there. Over nil it
+	/// is - no collation makes a null anything - so every probe's absent operand stays absent and no present-value arm
+	/// belongs here.
 	/// </para>
 	/// <para>
 	/// Three things make the derivation fail loudly rather than quietly go short, each reported as a line of its own: a

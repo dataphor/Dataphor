@@ -985,6 +985,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 	#endif
 	
 	// operator CompareText(string, string) : integer
+	// NOTE: accepted tradeoff - this returns the difference between the first differing characters, or between the lengths, where a SQL device returns -1, 0 or 1. Narrowing it to a sign was declined because it changes what a D4 operator returns, and only the sign is documented. Revisit if an application is found that compares the result with -1 or 1.
 	public class StringCompareTextNode : BinaryInstructionNode
 	{
 		public override object InternalExecute(Program program, object argument1, object argument2)

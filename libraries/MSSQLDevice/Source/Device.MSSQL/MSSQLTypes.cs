@@ -396,6 +396,9 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	/// D4 type : Guid
 	/// TSQL comparison operators for the TSQL uniqueidentifier data type use string semantics, not hexadecimal
 	/// </summary>
+	/// <remarks>
+	/// NOTE: accepted tradeoff - a Guid is ordered as SQL Server orders it, last six bytes first, and not as D4 does. Ordering by convert(char(36), g) collate Latin1_General_BIN2 gives D4's order and was declined: no index serves it, and the first row of a 200,000-row table keyed on the column costs 1,174 logical reads instead of 3. cast(g as binary(16)) does not give D4's order. Revisit if a deployment needs the two orders to match. The rule is in docs/architecture/devices/whose-answer-a-device-gives.md.
+	/// </remarks>
 	public class MSSQLGuid : SQLScalarType
 	{
 		public MSSQLGuid(int AID, string AName) : base(AID, AName) { }
@@ -450,10 +453,9 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 	/// </para>
 	/// <para>
 	/// NOTE: a column's collation is the database's, and nothing here sets one, so a D4 String comparison pushed into the
-	/// server is still answered by the database collation - case-insensitively on a stock SQL Server, where D4's String is
-	/// case-sensitive. Whether a device may push a comparison or an order into a server whose semantics differ from D4's is
-	/// device-pushdown-comparison-and-order-semantics' question and is not settled here; a column collation is one of the
-	/// answers open to that ruling, and it would land on this class.
+	/// server is answered by the database collation - case-insensitively on a stock SQL Server, where D4's String is
+	/// case-sensitive. That is the rule and not an omission: docs/architecture/devices/whose-answer-a-device-gives.md says
+	/// why no collation is named here.
 	/// </para>
 	/// </remarks>
 	public class MSSQLString : SQLString
