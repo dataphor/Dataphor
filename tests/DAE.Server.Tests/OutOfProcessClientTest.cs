@@ -4,6 +4,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 // Not System.Data itself: its DataView would be ambiguous with the client's, which is this
 // fixture's subject. ConnectionState, the one type wanted from it, is named in full below.
 using System.Data.Common;
@@ -300,6 +301,47 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				Assert.That(view.State, Is.EqualTo(DataSetState.Browse), "Cancel did not return the view to browse.");
 				Assert.That(view.IsEmpty(), Is.True, "The cancelled insert left a row behind.");
 			}
+		}
+
+		/// <summary>A view closed and opened again shows the rows it showed the first time.</summary>
+		/// <remarks>
+		/// The two openings do not run the same statement. The view keeps the order its cursor reported and writes it into the
+		/// next one as a browse by (TableDataSet.ClearOrder, DataView.InternalGetExpression), so the order a cursor reports has
+		/// to say whether the rows with no value in its columns are in the list. The last case is the one list they are not
+		/// in, read through the copy a static cursor makes.
+		/// </remarks>
+		[Test]
+		public void AViewOpenedAgainShowsTheSameRows()
+		{
+			_session.Execute("create table ReopenedMaster { ID : Integer, Name : String { nil }, key { ID } };");
+			_session.Execute("create table ReopenedDetail { ID : Integer, Line : Integer, key { ID, Line } };");
+			_session.Execute("insert table { row { 1 ID, 'Joe' Name }, row { 2 ID, nil as String Name }, row { 3 ID, 'John' Name } } into ReopenedMaster;");
+			_session.Execute("insert row { 1 ID, 1 Line } into ReopenedDetail;");
+
+			Assert.Multiple(() =>
+			{
+				foreach (var (expression, cursorType, expected) in new[]
+				{
+					("ReopenedMaster left join ReopenedDetail", CursorType.Dynamic, "1 2 3"),
+					("ReopenedMaster left join ReopenedDetail order by { Name }", CursorType.Dynamic, "2 1 3"),
+					("ReopenedMaster browse by { Name }", CursorType.Static, "1 3")
+				})
+					using (DataView view = new DataView())
+					{
+						view.Session = _session;
+						view.Expression = expression;
+						view.CursorType = cursorType;
+						foreach (string opening in new[] { "first", "second" })
+						{
+							view.Open();
+							var rows = new List<string>();
+							for (; !view.EOF; view.Next())
+								rows.Add(view["ID"].AsInt32.ToString());
+							view.Close();
+							Assert.That(String.Join(" ", rows), Is.EqualTo(expected), "The " + opening + " opening of " + expression);
+						}
+					}
+			});
 		}
 
 		/// <summary>

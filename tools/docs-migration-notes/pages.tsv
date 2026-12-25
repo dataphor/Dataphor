@@ -421,3 +421,6 @@ docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.Al
 docs/migration-notes/d4-language.md	acd41165c6d7	The names in a stored operator mean the same
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	c0e714e13f96	`FindNearest` lands on the nearest row in
 docs/migration-notes/d4-language/comparing-and-ordering-values.md	fd44b644cb10	A join over a column whose type was
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	418719b76989	A list read with an `order by`, or
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	4b16f5c7a395	A join of data Dataphor holds itself with
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	7cd2bfb2c4c6	A range condition the engine evaluates itself returns

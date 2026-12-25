@@ -394,3 +394,36 @@ TestRestriction("TestScan where Y > 5 and Y < 5", "table of { X : Integer, Y : I
 
 drop table TestScan;
 
+// A row with no value in the column satisfies no range over it, and the direction a table's order is declared in does not
+// matter. Such a row comes first in an ascending order, so a range with no lower bound returned it, and a range over a
+// descending order returned the rows outside it.
+create table TestScanNil in Temp
+{
+	X : Integer,
+	Y : Integer { nil },
+	Z : Integer { nil },
+	key { X },
+	order { Y },
+	order { Z desc }
+};
+
+insert
+	table
+	{
+		row { 1 X, nil as Integer Y, nil as Integer Z },
+		row { 2 X, 3 Y, 3 Z },
+		row { 3 X, 5 Y, 5 Z },
+		row { 4 X, 7 Y, 7 Z }
+	}
+	into TestScanNil;
+
+TestRestriction("TestScanNil where Y < 5", "TestScanNil where X = 2", "ScanTable");
+TestRestriction("TestScanNil where Y <= 5", "TestScanNil where X in { 2, 3 }", "ScanTable");
+TestRestriction("TestScanNil where Y > 3", "TestScanNil where X in { 3, 4 }", "ScanTable");
+TestRestriction("TestScanNil where Z < 5", "TestScanNil where X = 2", "ScanTable");
+TestRestriction("TestScanNil where Z > 3", "TestScanNil where X in { 3, 4 }", "ScanTable");
+TestRestriction("TestScanNil where Z > 3 and Z < 7", "TestScanNil where X = 3", "ScanTable");
+TestBackwardsNavigable("TestScanNil where Y < 5", "TestScanNil where X = 2");
+
+drop table TestScanNil;
+

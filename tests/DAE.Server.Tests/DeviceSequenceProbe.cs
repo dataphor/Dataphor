@@ -62,6 +62,16 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"SequenceReversed",
 				"K : SequenceReverse, V : Integer, key { K }",
 				"row { SequenceReverse(1) K, 1 V }, row { SequenceReverse(2) K, 2 V }, row { SequenceReverse(3) K, 3 V }"
+			),
+			(
+				"SequenceNilKey",
+				"I : Integer, N : Integer { nil }, V : Integer, key { I, N }",
+				"row { 1 I, 1 N, 1 V }, row { 1 I, nil as Integer N, 2 V }, row { 2 I, nil as Integer N, 3 V }, row { 4 I, 4 N, 4 V }"
+			),
+			(
+				"SequenceNilOrder",
+				"I : Integer { nil }, N : Integer { nil }, V : Integer, key { V }, order { I, N }",
+				"row { 1 I, 1 N, 1 V }, row { nil as Integer I, 1 N, 2 V }, row { 2 I, nil as Integer N, 3 V }, row { 4 I, 4 N, 4 V }"
 			)
 		];
 
@@ -94,7 +104,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a range above a value", "{0}.SequenceText{1} where S > {0}.OuterText['Banana'].S"),
 			("a range below a value", "{0}.SequenceText{1} where S < {0}.OuterText['Date'].S"),
 			("a range up to a value", "{0}.SequenceText{1} where S <= {0}.OuterText['cherry'].S"),
-			("one value of several rows", "{0}.SequenceGroup{1} where S = {0}.OuterGroup['a'].S")
+			("one value of several rows", "{0}.SequenceGroup{1} where S = {0}.OuterGroup['a'].S"),
+			("a join on the first column of a key that is nil in its second", "(({0}.OuterInteger {{ W, W div 2 + 1 I }}) join {0}.SequenceNilKey{1}) over {{ W, V }}"),
+			("a range above a value, in an order that is nil in its second column", "({0}.SequenceNilOrder{1} where I > {0}.OuterInteger[1].I) over {{ V }}"),
+			("a range below a value, over a column that is nil in some rows", "({0}.SequenceNilOrder{1} where I < {0}.OuterInteger[4].I) over {{ V }}")
 		];
 
 		/// <summary>

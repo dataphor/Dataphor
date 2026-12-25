@@ -115,6 +115,19 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 			
 			Compiler.EnsureOrderUnique(plan, TableVar, Order);
+
+			// A browse an application wrote leaves out the rows with no value in a column of its order, unless the column says
+			// include nil. Nothing else does, and its order has to say so: a browse the engine adds, to go backwards or to search,
+			// reads by it, and a client opens its list again from the order the cursor reported.
+			if (!HasRowsOfWrittenBrowse(this))
+				foreach (Schema.OrderColumn orderColumn in Order.Columns)
+					orderColumn.IncludeNils = true;
+		}
+
+		/// <summary>Whether the node returns the rows of a browse by that an application wrote: the browse itself, or the copy a static or countable cursor makes of it.</summary>
+		private static bool HasRowsOfWrittenBrowse(PlanNode node)
+		{
+			return node is BrowseNode browseNode ? !browseNode.IsAccelerator : (node is CopyNode) && HasRowsOfWrittenBrowse(node.Nodes[0]);
 		}
     }
     

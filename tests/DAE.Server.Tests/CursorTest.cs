@@ -207,5 +207,35 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"
 			);
 		}
+
+		/// <summary>
+		/// What a cursor can do does not decide which rows it returns. To go backwards over an outer join the engine adds a
+		/// browse of its own, whose order has the key of the optional side in it, and that key has no value in a row with no match.
+		/// </summary>
+		[Test]
+		public void ACursorThatGoesBothWaysOverAnOuterJoinKeepsTheRowsWithNoMatch()
+		{
+			ExecuteScript
+			(
+				@"
+					create table TestOuterMaster in System.Temp { ID : Integer, key { ID } };
+					create table TestOuterDetail in System.Temp { ID : Integer, Line : Integer, key { ID, Line } };
+					insert table { row { 1 ID }, row { 2 ID }, row { 3 ID } } into TestOuterMaster;
+					insert table { row { 2 ID, 1 Line }, row { 2 ID, 2 Line } } into TestOuterDetail;
+					begin
+						var LC : cursor(typeof(TestOuterMaster left join TestOuterDetail)) :=
+							cursor(TestOuterMaster left join TestOuterDetail capabilities { navigable, backwardsnavigable, bookmarkable, searchable });
+						var LFound : String := '';
+						while LC.Next() do
+							LFound := LFound + LC.Select().ID.ToString();
+						while LC.Prior() do
+							LFound := LFound + LC.Select().ID.ToString();
+						LC.Close();
+						if LFound <> '12233221' then
+							raise Error('The cursor read ' + LFound);
+					end;
+				"
+			);
+		}
 	}
 }

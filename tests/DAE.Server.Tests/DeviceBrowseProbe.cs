@@ -60,13 +60,19 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			("a view", "{0}.SequenceView", "S")
 		];
 
-		/// <summary>The same, over a column that can be nil. A browse leaves out its nil rows unless its order includes them.</summary>
-		private static readonly (string What, string Expression, string BrowseBy, string Omitted)[] NilQuestions =
+		/// <summary>
+		/// The same, over a column that can be nil, with the whole of the clause that orders the cursor. A browse an application
+		/// wrote leaves out its nil rows unless its order includes them; an order by leaves out none.
+		/// </summary>
+		private static readonly (string What, string Expression, string Clause, string Omitted)[] NilQuestions =
 		[
-			("a restriction on a nilable column", "{0}.SequenceNil where {0}.SequenceUnmapped(V)", "G, S", "IsNil(S)"),
-			("a restriction on a nilable column, nils included", "{0}.SequenceNil where {0}.SequenceUnmapped(V)", "G, S asc include nil", "false"),
-			("over, on a nilable column", "({0}.SequenceNil where {0}.SequenceUnmapped(V)) over {{ G, S }}", "G, S", "IsNil(S)"),
-			("over, on a nilable column, nils included", "({0}.SequenceNil where {0}.SequenceUnmapped(V)) over {{ G, S }}", "G, S asc include nil", "false")
+			("a restriction on a nilable column", "{0}.SequenceNil where {0}.SequenceUnmapped(V)", "browse by {{ G, S }}", "IsNil(S)"),
+			("a restriction on a nilable column, nils included", "{0}.SequenceNil where {0}.SequenceUnmapped(V)", "browse by {{ G, S asc include nil }}", "false"),
+			("over, on a nilable column", "({0}.SequenceNil where {0}.SequenceUnmapped(V)) over {{ G, S }}", "browse by {{ G, S }}", "IsNil(S)"),
+			("over, on a nilable column, nils included", "({0}.SequenceNil where {0}.SequenceUnmapped(V)) over {{ G, S }}", "browse by {{ G, S asc include nil }}", "false"),
+			("order by, on a nilable column", "{0}.SequenceNil", "order by {{ S }}", "false"),
+			("order by, completed with a nilable key column", "{0}.SequenceNil", "order by {{ G }}", "false"),
+			("order by, over an outer join", "{0}.SequenceInteger left join ({0}.SequenceNil {{ G I, S }})", "order by {{ V }}", "false")
 		];
 
 		private const string NilCreation =
@@ -87,10 +93,10 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				instance.ExecuteScript(String.Format("SetLibrary('{0}'); create view SequenceView SequenceText where SequenceUnmapped(V); " + NilCreation, libraryName, deviceName));
 				try
 				{
-					foreach (var question in Questions.Select(q => (q.What, q.Expression, q.BrowseBy, Omitted: "false")).Concat(NilQuestions))
+					foreach (var question in Questions.Select(q => (q.What, q.Expression, Clause: q.BrowseBy == null ? "" : "browse by {{ " + q.BrowseBy + " }}", Omitted: "false")).Concat(NilQuestions))
 					{
 						var broken = new List<string>();
-						Ask(instance, broken, String.Format(question.Expression, libraryName), question.BrowseBy, question.Omitted);
+						Ask(instance, broken, String.Format(question.Expression, libraryName), String.Format(question.Clause), question.Omitted);
 						if (broken.Count > 0)
 						{
 							disagreements.Add(String.Format("{0}: {1}", question.What, String.Join(" ", broken)));
@@ -111,7 +117,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			}
 		}
 
-		private static void Ask(TestServerInstance instance, List<string> broken, string expression, string browseBy, string omitted)
+		private static void Ask(TestServerInstance instance, List<string> broken, string expression, string clause, string omitted)
 		{
 			IServerSession session = instance.Connect();
 			try
@@ -119,8 +125,7 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				IServerProcess process = session.StartProcess(new ProcessInfo(session.SessionInfo));
 				try
 				{
-					string browse = browseBy == null ? "" : String.Format(" browse by {{ {0} }}", browseBy);
-					IServerCursor cursor = process.OpenCursor(String.Format("select ({0}){1} {2}", expression, browse, Capabilities), null);
+					IServerCursor cursor = process.OpenCursor(String.Format("select ({0}) {1} {2}", expression, clause, Capabilities), null);
 					try
 					{
 						Walk(cursor, Convert.ToInt32(instance.Evaluate(String.Format("Count(({0}) where not ({1}))", expression, omitted))), broken);

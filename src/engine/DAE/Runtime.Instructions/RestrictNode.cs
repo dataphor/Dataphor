@@ -507,6 +507,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				columnIndex = order.Columns.IndexOf(scanCondition.Column.Name, Compiler.GetUniqueSort(plan, scanCondition.Column.DataType));
 				if (columnIndex != (closedConditions.Count + openConditions.Count - 1))
 					return false;
+
+				// ScanTable takes a lower bound for the start of the range and an upper bound for its end.
+				if (!order.Columns[columnIndex].Ascending)
+					return false;
 			}
 			
 			return true;
@@ -514,7 +518,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		// A scan order can be any order which includes all the columns in closed conditions, in any order,
 		// followed by all the columns in open conditions, in any order,
-		// if there is a scan condition, it must be the last order column, open or closed
+		// if there is a scan condition, it must be the last order column, open or closed, and ascending
 		protected Schema.Order FindScanOrder(Plan plan)
 		{
 			Schema.Order newOrder;				
@@ -814,6 +818,13 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					// The condition contains range comparisons against the columns of some order
 					Schema.Order scanOrder = FindScanOrder(plan);
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, SourceNode, scanOrder);
+
+					// No row with a nil in a column that has a condition satisfies it, so a browse added for this search is spared
+					// reading them from the device. The rest of the order says nothing about which rows belong.
+					if (Nodes[0] is BrowseNode browseNode)
+						for (int index = 0; index < _closedConditions.Count + _openConditions.Count; index++)
+							browseNode.Order.Columns[index].IncludeNils = false;
+
 					Order = CopyOrder(plan, SourceNode.Order);
 					_restrictionAlgorithm = DetermineScanAlgorithm();
 				}
@@ -866,6 +877,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		private bool _openConditionsUseFirstKey;
 		/// <summary>Indicates whether the open conditions should use the first key.</summary>
 		public bool OpenConditionsUseFirstKey { get { return _openConditionsUseFirstKey; } }
+
+		/// <summary>Whether the rows a scan reads can have no value in the column of its open condition.</summary>
+		public bool MayScanNils
+		{
+			get
+			{
+				int index = _closedConditions.Count;
+				return Order.Columns[index].Column.IsNilable && !((Nodes[0] is BrowseNode browseNode) && !browseNode.Order.Columns[index].IncludeNils);
+			}
+		}
 		
 		private bool _isSeekable;
 		/// <summary>Indicates whether the restriction condition is seekable.</summary>

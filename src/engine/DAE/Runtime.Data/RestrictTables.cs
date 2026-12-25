@@ -162,6 +162,16 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 			{
 				_firstKeys = new ScanKey[Node.ClosedConditions.Count];
 				_lastKeys = new ScanKey[Node.ClosedConditions.Count + Node.OpenConditions.Count];
+
+				// A row with no value satisfies no comparison, and comes before every value (RestrictNode.IsValidScanOrder has
+				// the column ascending), so a range with no lower bound of its own starts after those rows.
+				// NOTE: it steps over them one at a time. If a range over a column that is mostly nil turns out slow, search the
+				// tree for the first value instead.
+				if ((Node.OpenConditions.Count > 0) && Node.MayScanNils)
+				{
+					_firstKeys = new ScanKey[Node.ClosedConditions.Count + 1];
+					_firstKeys[Node.ClosedConditions.Count] = new ScanKey(null, true);
+				}
 			}
 		
 			Program.Stack.Push(null); // var Dummy : Scalar?
