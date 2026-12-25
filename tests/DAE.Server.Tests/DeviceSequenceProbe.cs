@@ -1,0 +1,164 @@
+﻿/*
+	Dataphor
+	This file is licensed under a modified BSD-license which can be found here: http://dataphor.org/dataphor_license.txt
+*/
+
+using System;
+using System.Collections.Generic;
+
+namespace Alphora.Dataphor.DAE.Server.Tests
+{
+	/// <summary>
+	/// The live device fixtures' check that an algorithm the engine runs over rows a database sorted answers what the same
+	/// algorithm answers over rows the engine sorted.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A database sorts by its own rules. SQL Server's usual collation and PostgreSQL's usual locale both put 'apple'
+	/// before 'Banana' where the engine puts every capital first, a case-insensitive collation calls 'a' and 'A' one
+	/// value, and SQL Server compares a uniqueidentifier from its last six bytes. An engine algorithm that steps through
+	/// such rows deciding with the engine's comparison - a merge join, the removal of duplicates, a quota, a range scan -
+	/// loses rows or repeats them (K69 in docs/modernization-plan/known-defects.md).
+	/// </para>
+	/// <para>
+	/// Each row of <see cref="Questions"/> is one expression asked twice: over a table on the device, and over an
+	/// in-memory copy of that table. No expected count is written here, for the reason <see cref="DeviceMapComparison"/>
+	/// gives. Which of the questions failed before the fix differs between the two servers - PostgreSQL tells 'a' from
+	/// 'A' and sorts a uuid as the engine does - and the ones that already agreed are kept.
+	/// </para>
+	/// <para>
+	/// Every question keeps the device from answering the whole of it: the outer side of a join is an in-memory table, and
+	/// the restrictions either call an operator the device has no map for or compare with a value read out of an in-memory
+	/// table.
+	/// </para>
+	/// </remarks>
+	public static class DeviceSequenceProbe
+	{
+		/// <summary>The tables on the device: name, columns and key, and rows.</summary>
+		private static readonly (string Name, string Definition, string Rows)[] DeviceTables =
+		[
+			(
+				"SequenceText",
+				"S : String, V : Integer, key { S }",
+				"row { 'apple' S, 1 V }, row { 'Banana' S, 2 V }, row { 'cherry' S, 3 V }, row { 'Date' S, 4 V }"
+			),
+			(
+				"SequenceGuid",
+				"G : Guid, V : Integer, key { G }",
+				"row { Guid('1d00f663-1111-2222-3333-444455556666') G, 1 V }, row { Guid('38166b83-1111-2222-3333-444455556665') G, 2 V }, " +
+					"row { Guid('68def521-1111-2222-3333-444455556663') G, 3 V }, row { Guid('d5fca099-1111-2222-3333-444455556664') G, 4 V }"
+			),
+			(
+				"SequenceInteger",
+				"I : Integer, V : Integer, key { I }",
+				"row { 1 I, 1 V }, row { 2 I, 2 V }, row { 3 I, 3 V }, row { 4 I, 4 V }"
+			),
+			(
+				"SequenceGroup",
+				"S : String, ID : Integer, V : Integer, key { S, ID }",
+				"row { 'a' S, 1 ID, 1 V }, row { 'A' S, 2 ID, 2 V }, row { 'a' S, 3 ID, 3 V }, row { 'A' S, 4 ID, 4 V }, row { 'b' S, 1 ID, 5 V }"
+			)
+		];
+
+		/// <summary>The suffix of the in-memory copy of a device table.</summary>
+		private const string CopySuffix = "Copy";
+
+		/// <summary>
+		/// Each question's expression, with {0} where the library name goes and {1} where the suffix goes that turns a
+		/// device table's name into its copy's.
+		/// </summary>
+		private static readonly (string What, string Expression)[] Questions =
+		[
+			("a left join on text", "(({0}.OuterText left join {0}.SequenceText{1}) where IsNotNil(V)) over {{ W }}"),
+			("a right join on text", "(({0}.SequenceText{1} right join {0}.OuterText) where IsNotNil(V)) over {{ W }}"),
+			("a left join on Guid", "(({0}.OuterGuid left join {0}.SequenceGuid{1}) where IsNotNil(V)) over {{ W }}"),
+			("a right join on Guid", "(({0}.SequenceGuid{1} right join {0}.OuterGuid) where IsNotNil(V)) over {{ W }}"),
+			("a left join on Integer", "(({0}.OuterInteger left join {0}.SequenceInteger{1}) where IsNotNil(V)) over {{ W }}"),
+			("a left join on text to several rows each", "(({0}.OuterGroup left join {0}.SequenceGroup{1}) where IsNotNil(V)) over {{ W, ID }}"),
+			("a right join on text to several rows each", "(({0}.SequenceGroup{1} right join {0}.OuterGroup) where IsNotNil(V)) over {{ W, ID }}"),
+			("over", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) over {{ S }}"),
+			("group by", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) group by {{ S }} add {{ Count() C }}"),
+			("return 1", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) return 1 by {{ S }}"),
+			("return 2", "({0}.SequenceGroup{1} where {0}.SequenceUnmapped(V)) return 2 by {{ S }}"),
+			("a range from a value up", "{0}.SequenceText{1} where S >= {0}.OuterText['Banana'].S"),
+			("a range above a value", "{0}.SequenceText{1} where S > {0}.OuterText['Banana'].S"),
+			("a range below a value", "{0}.SequenceText{1} where S < {0}.OuterText['Date'].S"),
+			("a range up to a value", "{0}.SequenceText{1} where S <= {0}.OuterText['cherry'].S"),
+			("one value of several rows", "{0}.SequenceGroup{1} where S = {0}.OuterGroup['a'].S")
+		];
+
+		/// <summary>
+		/// Creates the tables, asks every question of the device and of the engine, and answers the lines on which the two
+		/// disagreed. Everything created is dropped on every path.
+		/// </summary>
+		public static List<string> Disagreements(TestServerInstance instance, string libraryName, string deviceName)
+		{
+			var disagreements = new List<string>();
+			instance.ExecuteScript(Creation(libraryName, deviceName));
+			try
+			{
+				foreach (var question in Questions)
+					DeviceMapComparison.CompareWithTheEngine
+					(
+						instance,
+						disagreements,
+						question.What,
+						String.Format("Count({0})", String.Format(question.Expression, libraryName, "")),
+						String.Format("Count({0})", String.Format(question.Expression, libraryName, CopySuffix))
+					);
+
+				// The device sorts an Integer as the engine does, so the cheaper algorithm has to survive there.
+				Check(instance, disagreements, String.Format("GetJoinAlgorithm('{0}.OuterInteger left join {0}.SequenceInteger')", libraryName), "MergeLeftJoinTable");
+				Check(instance, disagreements, String.Format("GetRestrictionAlgorithm('{0}.SequenceInteger where I >= {0}.OuterInteger[2].I')", libraryName), "ScanTable");
+				return disagreements;
+			}
+			finally
+			{
+				instance.ExecuteScript(Removal(libraryName));
+			}
+		}
+
+		private static void Check(TestServerInstance instance, List<string> disagreements, string expression, string expected)
+		{
+			object answer = instance.Evaluate(expression);
+			if (!Equals(answer, expected))
+				disagreements.Add(String.Format("{0} answered \"{1}\" where \"{2}\" is expected.", expression, answer, expected));
+		}
+
+		private static string Creation(string libraryName, string deviceName)
+		{
+			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName) };
+			foreach (var table in DeviceTables)
+				foreach (var target in new[] { (Name: table.Name, Device: deviceName), (Name: table.Name + CopySuffix, Device: "System.Temp") })
+				{
+					script.Add(String.Format("create table {0} in {1} {{ {2} }};", target.Name, target.Device, table.Definition));
+					script.Add(String.Format("insert table {{ {0} }} into {1};", table.Rows, target.Name));
+				}
+
+			// The outer side of each join, in memory and keyed on the join column, which is what makes a merge eligible.
+			script.Add("create table OuterText in System.Temp { S : String, W : Integer, key { S } };");
+			script.Add("insert SequenceTextCopy { S, V W } into OuterText;");
+			script.Add("create table OuterGuid in System.Temp { G : Guid, W : Integer, key { G } };");
+			script.Add("insert SequenceGuidCopy { G, V W } into OuterGuid;");
+			script.Add("create table OuterInteger in System.Temp { I : Integer, W : Integer, key { I } };");
+			script.Add("insert SequenceIntegerCopy { I, V W } into OuterInteger;");
+			script.Add("create table OuterGroup in System.Temp { S : String, W : Integer, key { S } };");
+			script.Add("insert table { row { 'a' S, 1 W }, row { 'A' S, 2 W }, row { 'b' S, 3 W } } into OuterGroup;");
+			script.Add("create operator SequenceUnmapped(const AValue : Integer) : Boolean begin result := true; end;");
+			return String.Join("\r\n", script);
+		}
+
+		private static string Removal(string libraryName)
+		{
+			var script = new List<string> { String.Format("SetLibrary('{0}');", libraryName), "drop operator SequenceUnmapped(Integer);" };
+			foreach (string name in new[] { "OuterText", "OuterGuid", "OuterInteger", "OuterGroup" })
+				script.Add(String.Format("drop table {0};", name));
+			foreach (var table in DeviceTables)
+			{
+				script.Add(String.Format("drop table {0};", table.Name));
+				script.Add(String.Format("drop table {0}{1};", table.Name, CopySuffix));
+			}
+			return String.Join("\r\n", script);
+		}
+	}
+}

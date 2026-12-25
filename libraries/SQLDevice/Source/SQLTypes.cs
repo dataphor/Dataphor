@@ -171,6 +171,13 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			get { return FUseParametersForLiterals; }
 			set { FUseParametersForLiterals = value; }
 		}
+		
+		/// <summary>Whether the database puts the values this map stores in the sequence the engine puts the D4 values in.</summary>
+		/// <remarks>
+		/// False unless a map says otherwise, because the cost of a wrong true is a wrong answer and the cost of a wrong false is
+		/// a slower one. No text map can say true: the sequence is the database collation's to decide.
+		/// </remarks>
+		public virtual bool OrdersAsEngine { get { return false; } }
     }
 	
 	// DataTypes
@@ -183,6 +190,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     public class SQLBoolean : SQLScalarType
     {
 		public SQLBoolean(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 		
 		public override string ToLiteral(IValueManager AManager, object AValue)
 		{
@@ -222,6 +231,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     public class SQLByte : SQLScalarType
     {
 		public SQLByte(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
@@ -291,6 +302,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     {
 		public SQLShort(int AID, string AName) : base(AID, AName) {}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			//AS400 is returning AValue as Int32. Cannot cast as short so it is necessary to explicitly convert AValue to an Int16.
@@ -359,6 +372,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     public class SQLInteger : SQLScalarType
     {
 		public SQLInteger(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
@@ -433,6 +448,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     {
 		public SQLLong(int AID, string AName) : base(AID, AName) {}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			// translation problem from ADO, documentation says this will be a long, but it is in fact a decimal
@@ -502,6 +519,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     {
 		public SQLDecimal(int AID, string AName) : base(AID, AName) {}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			// TODO: This should be a decimal cast but the ADOConnection is returning an integer value as the result of evaluating Avg(Integer) when the result is a whole number
@@ -557,6 +576,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		public const string CDateTimeFormat = "yyyy/MM/dd HH:mm:ss";
 
 		public SQLDateTime(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 		
 		private string FDateTimeFormat = CDateTimeFormat;
 		public string DateTimeFormat
@@ -602,6 +623,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     {
 		public SQLTimeSpan(int AID, string AName) : base(AID, AName) {}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			// ADO translation error: docs say this should be a long, in fact it is a decimal
@@ -641,6 +664,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		public const string CDateFormat = "yyyy/MM/dd";
 		
 		public SQLDate(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		private string FDateFormat = CDateFormat;
 		public string DateFormat
@@ -688,6 +713,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 		
 		public SQLTime(int AID, string AName) : base(AID, AName) {}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		private string FTimeFormat = CTimeFormat;
 		public string TimeFormat
 		{
@@ -732,6 +759,8 @@ namespace Alphora.Dataphor.DAE.Device.SQL
     public class SQLMoney : SQLScalarType
     {
 		public SQLMoney(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{

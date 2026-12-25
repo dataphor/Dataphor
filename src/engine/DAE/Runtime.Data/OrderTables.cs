@@ -1026,6 +1026,9 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
         
         protected override int InternalCompareBookmarks(IRow bookmark1, IRow bookmark2)
         {
+			// NOTE: this is the engine's comparison, over rows that may be in a device's sequence (Order.IsDeviceSequence): zero is
+			// right either way, and the sign can say "after" of a row the device put before. If a caller comes to depend on the
+			// sign over such a table, the device has to be asked.
 			return CompareKeys(bookmark1, bookmark2);
         }
         

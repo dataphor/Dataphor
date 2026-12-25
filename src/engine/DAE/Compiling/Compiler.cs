@@ -15113,6 +15113,41 @@ namespace Alphora.Dataphor.DAE.Compiling
 			return sourceNode;
 		}
 		
+		/// <summary>Ensures that rows equal in the first columnCount columns of the source's order are adjacent, and in sequence, by the engine's own comparison. This method should only be called in a binding context.</summary>
+		/// <remarks>
+		/// Where a device sorted the rows by a rule of its own, they are read into a copy node over the same order, which sorts
+		/// them again; no device maps that node's operator, so it is the engine that sorts. Anywhere else the source is
+		/// returned as it is.
+		/// </remarks>
+		public static TableNode EnsureEngineSequenceNode(Plan plan, TableNode sourceNode, int columnCount)
+		{
+			if ((sourceNode.Order == null) || !sourceNode.Order.IsDeviceSequence(columnCount))
+				return sourceNode;
+
+			plan.PushGlobalContext();
+			try
+			{
+				plan.PushCursorContext(new CursorContext(sourceNode.CursorType, sourceNode.CursorCapabilities, sourceNode.CursorIsolation));
+				try
+				{
+					TableNode node = (TableNode)EmitCopyNode(plan, sourceNode, sourceNode.Order);
+					node.InferPopulateNode(plan);
+					node.DeterminePotentialDevice(plan);
+					node.DetermineDevice(plan);
+					node.DetermineAccessPath(plan);
+					return node;
+				}
+				finally
+				{
+					plan.PopCursorContext();
+				}
+			}
+			finally
+			{
+				plan.PopGlobalContext();
+			}
+		}
+		
 		// Source BNF -> <table expression> return (<scalar expression>, <order columns>)
 		//
 		// operator Quota(table{}, int, object) : table{}

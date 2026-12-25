@@ -192,6 +192,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
+		public override void DetermineAccessPath(Plan plan)
+		{
+			// QuotaTable counts a new value wherever a row is not equal, by the engine's comparison (_equalNode), to the row
+			// before it. It has to come before the base method, which reads this node's capabilities and order off the source.
+			if (!DeviceSupported)
+				Nodes[0] = Compiler.EnsureEngineSequenceNode(plan, SourceNode, _quotaOrder.Columns.Count);
+			base.DetermineAccessPath(plan);
+		}
+		
 		public override void DetermineCursorBehavior(Plan plan)
 		{
 			_cursorType = SourceNode.CursorType;

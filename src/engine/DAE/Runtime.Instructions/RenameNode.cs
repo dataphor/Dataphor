@@ -69,6 +69,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						);
 					newOrderColumn.Sort = orderColumn.Sort;
 					newOrderColumn.IsDefaultSort = orderColumn.IsDefaultSort;
+					newOrderColumn.IsDeviceSorted = orderColumn.IsDeviceSorted;
 					Error.AssertWarn(newOrderColumn.Sort != null, "Sort is null");
 					if (newOrderColumn.IsDefaultSort)
 						plan.AttachDependency(newOrderColumn.Sort);

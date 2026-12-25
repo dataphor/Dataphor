@@ -381,6 +381,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				newOrderColumn = new Schema.OrderColumn(TableVar.Columns[orderColumn.Column], orderColumn.Ascending, orderColumn.IncludeNils);
 				newOrderColumn.Sort = orderColumn.Sort;
 				newOrderColumn.IsDefaultSort = orderColumn.IsDefaultSort;
+				newOrderColumn.IsDeviceSorted = orderColumn.IsDeviceSorted;
 				Error.AssertWarn(newOrderColumn.Sort != null, "Sort is null");
 				localOrder.Columns.Add(newOrderColumn);
 			}
@@ -702,10 +703,37 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			base.DeterminePotentialDevice(plan);
 		}
 		
+		/// <summary>Records which columns of this node's order the given device sorts by a comparison that may not be the engine's.</summary>
+		/// <remarks>
+		/// Not done where a device assigns the order, in its own DetermineCursorBehavior, because that runs before the device
+		/// has said whether it supports the node.
+		/// </remarks>
+		protected void DetermineDeviceSequence(Plan plan, Schema.Device device)
+		{
+			if (_order != null)
+				foreach (Schema.OrderColumn column in _order.Columns)
+					column.IsDeviceSorted = !device.OrdersAsEngine(plan, column.Column.DataType);
+		}
+
+		/// <summary>Takes from the source whose comparison sorted each column of this node's order.</summary>
+		/// <remarks>
+		/// For a node that passes its source's rows through but was given its order while its data type was determined, which is
+		/// before any device had been asked.
+		/// </remarks>
+		protected void CopyDeviceSequence(TableNode sourceNode)
+		{
+			if (_order != null)
+				for (int index = 0; index < _order.Columns.Count; index++)
+					_order.Columns[index].IsDeviceSorted = 
+						(sourceNode.Order != null) && (index < sourceNode.Order.Columns.Count) && sourceNode.Order.Columns[index].IsDeviceSorted;
+		}
+		
 		public override void DetermineAccessPath(Plan plan)
 		{
 			base.DetermineAccessPath(plan);
-			if (!DeviceSupported)
+			if (DeviceSupported)
+				DetermineDeviceSequence(plan, _device);
+			else
 				DetermineCursorBehavior(plan);
 			_symbols = Compiler.SnapshotSymbols(plan);
 			if ((_cursorCapabilities & CursorCapability.Updateable) != 0)

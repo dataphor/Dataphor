@@ -268,6 +268,16 @@ if Count(TestSelector) <> 2 then
 	
 drop table TestSelector;
 
+//* A table read as its own type, with no order asked of it
+create table TestAsTable { ID : Integer, Name : String, key { ID } };
+
+insert table { row { 1 ID, "One" Name }, row { 2, "Two" } } into TestAsTable;
+
+if Count(TestAsTable as table { ID : Integer, Name : String }) <> 2 then
+	raise Error('TestAsTable failed');
+
+drop table TestAsTable;
+
 //* Nilable definition and default definition
 create table Test 
 { 

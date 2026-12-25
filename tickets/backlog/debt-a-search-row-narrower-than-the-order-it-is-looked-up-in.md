@@ -1,10 +1,10 @@
 description: Looking a row up by key is one call that every kind of table answers, and the engine sometimes hands it fewer columns than the table sorts by. Some tables treat that as "match on what I was given" and others as "match on these columns and nothing in the rest", which answers "no such row" for a row that is certainly there - so a join on a key that exempts empty values from the rule it declares may quietly drop rows.
 architecture: docs/modernization-plan.md#ws2-engine-and-server-port
 files: src/engine/DAE/Runtime.Data/TableValue.cs, src/engine/DAE/Runtime.Data/RowTreeScan.cs, src/engine/DAE/Runtime.Data/JoinTables.cs, src/engine/DAE/Runtime.Instructions/JoinNodes.cs
-repro: static
+repro: verified
 severity: wrong-result
-likelihood: contrived
-tradeoffs: The disagreement is only reachable where a table is looked up by a key that is a strict leading part of the sequence that table arrives in, which today needs a key that exempts rows with an empty value from the rule it declares, so a maintainer may reasonably wait for a user to hit it rather than settle a contract that spans every table implementation in the engine.
+likelihood: normal-use
+tradeoffs: The fix settles a contract that every table implementation in the engine shares, so it needs care out of proportion to its size, and an application that met the wrong answer will have written its query another way.
 ----
 ## The unsettled contract
 
@@ -20,6 +20,22 @@ Nobody wrote down which is right, so both readings are load-bearing somewhere an
 A join, a semijoin and a `without` all make the narrow call. `ConditionedTable.InternalOpen` (`src/engine/DAE/Runtime.Data/JoinTables.cs:34`) builds its two search rows from the **join keys** - `new Schema.RowType(Node.RightKey.Columns)` - and the searched algorithms hand one of them to `FindKey` on whichever side was made searchable (`JoinTables.cs:203` and a dozen like it). The side that was made searchable claims the join key's order *or an extension of it*: `Compiler.EnsureSearchableNode` leaves a source alone when the order it needs is already a leading part of what that source claims, and an order it has to emit is completed with the table's clustering key where the join key does not tell two rows apart on its own (`Compiler.EnsureOrderUnique`). A **sparse** key is exactly such a key: it exempts rows leaving one of its columns empty from the rule it declares, so an order over its columns is completed and a join on it gives `FindKey` one column against a claim of two - which the in-memory device answers correctly and a browse over a device's ordered read, by the reading above, does not. A key tagged `DAE.Enforced = "false"` was the other such key until `decide-what-an-unchecked-uniqueness-rule-promises` settled that the server relies on the promise such a key makes (`docs/reference/tags.md`, `Enforced`), so the compiler now completes nothing for one and a browse over a SQL device's ordered read by its columns claims the join key itself. The in-memory device still claims the completed order for such a key, `NativeTable.AccessPaths` declining to depend on the promise, so that side still makes the narrow call - and is the side that answers it correctly. The widening reading is therefore reached through a sparse key now, with the unenforced key left as the shape that shows the two readings disagreeing rather than as the one that bites.
 
 Read from the code, not measured: nothing here has been run. What would confirm it is a join whose right side is a table in a SQL device with a sparse key, joined on that key, with the right side served by a `BrowseTable` - which is what `EnsureSearchableNode` produces where the emitted order is device-supported but not searchable. `TestFramework.SQLRecorder`'s recording connection answers runtime questions about the shared SQL device with no database server, and `DATAPHOR_TEST_MSSQL` turns on the live passes; either route can show whether such a join drops the rows it should match. A join on a *policed* key is unaffected, because the claim is then the key and the row is not narrow at all.
+
+## Measured since: `having` and `without` give a wrong answer with no sparse key
+
+Measured 2026-12-25 against SQL Server 2016 LocalDB and PostgreSQL 16.2, with the same result on both. Every key is an `Integer`-led policed one, so neither a sparse key nor a difference in sorting is involved:
+
+```d4
+create table OI in System.Temp { K : Integer, W : Integer, key { K } };         // 1, 2, 3
+create table EIS in Dev { K : Integer, S : String, V : Integer, key { K, S } };         // (1,a) (1,b) (2,a)
+```
+
+| Row count of | `EIS` on the device | a copy of it in memory |
+|---|---|---|
+| `OI having EIS` | **0** | 2 |
+| `OI without EIS` | **3** | 1 |
+
+The right side is joined on the leading part of its key, so the search row has one column against a claimed order of two, and the lookup finds nothing for any row. A `having` or `without` whose right side is a detail table held in a database server and keyed by master and line is an ordinary thing to write. The section above expected the narrow call to need a sparse key, which is why this ticket used to say it was contrived.
 
 ## Why this is one ticket and not two defects
 

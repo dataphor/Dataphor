@@ -889,6 +889,20 @@ namespace Alphora.Dataphor.DAE.Schema
 			set { _includeNils = value; }
 		}
 
+		// IsDeviceSorted
+		private bool _isDeviceSorted;
+		/// <summary>Whether the rows arrive sorted by this column through a device's comparison that may not be the engine's.</summary>
+		/// <remarks>
+		/// An order names the columns a sequence is sorted by and not whose comparison sorted it: a database can put 'apple'
+		/// before 'Banana' where the engine puts it after, and the two orders are Equivalent. It is a fact about a compiled
+		/// plan, set by TableNode.DetermineAccessPath, so it takes no part in equality and is neither emitted nor saved.
+		/// </remarks>
+		public bool IsDeviceSorted
+		{
+			get { return _isDeviceSorted; }
+			set { _isDeviceSorted = value; }
+		}
+
 		// ICloneable
 		public virtual object Clone()
 		{
@@ -1177,6 +1191,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				newOrderColumn = new OrderColumn(column.Column, column.Ascending, column.IncludeNils);
 				newOrderColumn.Sort = column.Sort;
 				newOrderColumn.IsDefaultSort = column.IsDefaultSort;
+				newOrderColumn.IsDeviceSorted = column.IsDeviceSorted;
 				_columns.Add(newOrderColumn);
 			}
 		}
@@ -1193,6 +1208,7 @@ namespace Alphora.Dataphor.DAE.Schema
 				newOrderColumn = new OrderColumn(column.Column, reverse ? !column.Ascending : column.Ascending, column.IncludeNils);
 				newOrderColumn.Sort = column.Sort;
 				newOrderColumn.IsDefaultSort = column.IsDefaultSort;
+				newOrderColumn.IsDeviceSorted = column.IsDeviceSorted;
 				_columns.Add(newOrderColumn);
 			}
 		}
@@ -1298,6 +1314,19 @@ namespace Alphora.Dataphor.DAE.Schema
 		{
 			get { return _isInherited; }
 			set { _isInherited = value; }
+		}
+
+		/// <summary>Whether the engine must not step through rows in this order deciding with its own comparison of the first columnCount columns.</summary>
+		/// <remarks>
+		/// An algorithm asks about the columns it compares and no more, so a table sorted by an Integer and then by text is
+		/// still an engine sequence to a join on the Integer.
+		/// </remarks>
+		public bool IsDeviceSequence(int columnCount)
+		{
+			for (int index = 0; (index < columnCount) && (index < _columns.Count); index++)
+				if (_columns[index].IsDeviceSorted)
+					return true;
+			return false;
 		}
 
 		/// <summary>Returns true if AOrder can be used to satisfy an ordering by this order.</summary>		

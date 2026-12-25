@@ -1275,6 +1275,30 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 			);
 		}
 
+		/// <summary>
+		/// An algorithm the engine runs over rows this device sorted answers what it answers over rows the engine sorted: an
+		/// outer join, the removal of duplicates, a quota and a range, each asked of both.
+		/// </summary>
+		/// <remarks>
+		/// The questions are <see cref="DeviceSequenceProbe"/>'s, shared with the sibling case in <see cref="LiveDeviceTest"/>.
+		/// It lost rows from an outer join on text, and a range over text lost rows or returned rows outside it. The other
+		/// questions already agreed here, because this server tells two letter cases apart and sorts a uuid as the engine
+		/// does (K69); they stay as the guard against correcting too much.
+		/// </remarks>
+		[Test]
+		public void AnEngineAlgorithmOverADeviceSequenceAnswersWhatTheEngineAnswers()
+		{
+			if (!TestEnvironment.PGSQLConfigured)
+				Assert.Ignore(TestEnvironment.PGSQLNotConfigured("run the engine's own algorithms over rows a PostgreSQL device sorted"));
+
+			Assert.That
+			(
+				DeviceSequenceProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"an algorithm of the engine's answered differently over rows the device sorted"
+			);
+		}
+
 		/// <summary>The table the case-folding case below writes, on the device under test.</summary>
 		private const string CompareTextTableName = "CompareTextTest";
 

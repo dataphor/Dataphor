@@ -2365,7 +2365,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			CopyPreservedKeys(plan, SourceTableVar.Keys);
 			CopyPreservedOrders(plan, SourceTableVar.Orders);
 
-			Order = CopyOrder(plan, SourceNode.Order);
+			if (SourceNode.Order != null)
+				Order = CopyOrder(plan, SourceNode.Order);
 
 			if ((Order != null) && !TableVar.Orders.Contains(Order))
 				TableVar.Orders.Add(Order);
@@ -2376,6 +2377,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			#endif
 				CopyReferences(plan, SourceTableVar);
 			#endif
+		}
+
+		public override void DetermineCursorBehavior(Plan plan)
+		{
+			base.DetermineCursorBehavior(plan);
+			CopyDeviceSequence(SourceNode);
 		}
 
 		public override Statement EmitStatement(EmitMode mode)

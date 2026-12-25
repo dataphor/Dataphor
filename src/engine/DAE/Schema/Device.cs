@@ -1365,6 +1365,17 @@ namespace Alphora.Dataphor.DAE.Schema
 			return true;
 		}
 		
+		/// <summary>Whether this device puts values of the given type in the sequence the engine would.</summary>
+		/// <remarks>
+		/// True here because the devices in this process compare with the engine's own nodes. A device that sorts by any other
+		/// rule must answer false for the types the rule can differ on: the engine then sorts for itself, or searches, where it
+		/// would have stepped through the device's rows by its own comparison, which loses and repeats rows.
+		/// </remarks>
+		public virtual bool OrdersAsEngine(Plan plan, IDataType dataType)
+		{
+			return true;
+		}
+		
 		// verify that all types in the given table are mapped into this device
         public virtual void CheckSupported(Plan plan, TableVar tableVar)
         {

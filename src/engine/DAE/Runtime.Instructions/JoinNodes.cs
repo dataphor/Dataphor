@@ -791,6 +791,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			DetermineCursorCapabilities(plan);
 
 			_cursorIsolation = plan.CursorContext.CursorIsolation;
+
+			CopyDeviceSequence(LeftNode);
 		}
 
 		protected Type _semiTableAlgorithm;
@@ -1169,6 +1171,34 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			return true;
 		}
 		
+		/// <summary>Whether both inputs are ordered by the join keys, the same way, and one or both join keys are unique.</summary>
+		protected bool AreJoinOrdersMergeable(Plan plan)
+		{
+			return
+				IsJoinOrder(plan, _leftKey, LeftNode) &&
+				IsJoinOrder(plan, _rightKey, RightNode) &&
+				JoinOrdersAscendingCompatible(LeftNode.Order, RightNode.Order) &&
+				(_leftKey.IsUnique || _rightKey.IsUnique);
+		}
+		
+		/// <summary>Whether a merge join may step through both inputs as they arrive.</summary>
+		/// <remarks>
+		/// A merge steps whichever side the engine's comparison says is behind, so a side a device sorted by a rule of its own
+		/// makes it step past rows it has not matched. A searched join looks each key up instead.
+		/// </remarks>
+		protected bool ShouldMerge(Plan plan)
+		{
+			// NOTE: where the sequence rules a merge out, a side whose key is unique is searched, one query per outer row, rather
+			// than read into a sorted copy and merged, because the copy holds the whole table in memory. Measured 2026-12-25 over
+			// 10,000 outer rows and a 200,000-row table keyed on text, whole process: SQL Server 2016, search 9.3 s and 87 MB, copy
+			// 12.0 s and 153 MB; PostgreSQL 16, copy 11.5 s and 150 MB, search stopped after 150 s (500 outer rows took 41 s),
+			// because the search query there sends every row after the key. If that query gets a row limit, measure this again.
+			return
+				AreJoinOrdersMergeable(plan) &&
+				!LeftNode.Order.IsDeviceSequence(_leftKey.Columns.Count) &&
+				!RightNode.Order.IsDeviceSequence(_rightKey.Columns.Count);
+		}
+		
 		protected virtual void DetermineJoinAlgorithm(Plan plan)
 		{
 			if (_expression == null)
@@ -1199,7 +1229,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						Nodes[1] = Compiler.EnsureSearchableNode(plan, RightNode, _rightKey.Columns);
 				}
 
-				if (IsJoinOrder(plan, _leftKey, LeftNode) && IsJoinOrder(plan, _rightKey, RightNode) && JoinOrdersAscendingCompatible(LeftNode.Order, RightNode.Order) && (_leftKey.IsUnique || _rightKey.IsUnique))
+				if (ShouldMerge(plan))
 				{
 					// if both inputs are ordered by join keys and one or both join keys are unique
 						// use a merge join algorithm
@@ -1219,10 +1249,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						Order = CopyOrder(plan, LeftNode.Order);
 					}
 				}
-				else if (IsJoinOrder(plan, _leftKey, LeftNode))
+				else if (IsJoinOrder(plan, _leftKey, LeftNode) && (_leftKey.IsUnique || !AreJoinOrdersMergeable(plan)))
 				{
 					// else if one input is ordered by join keys
 						// use a searched join algorithm
+						// where the inputs could have been merged but for whose sequence they are in, search the side whose key is unique
 					if (_leftKey.IsUnique)
 						_joinAlgorithm = typeof(LeftUniqueSearchedJoinTable);
 					else
@@ -3382,7 +3413,11 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!IsJoinOrder(plan, _rightKey, RightNode))
 					Nodes[1] = Compiler.EnsureSearchableNode(plan, RightNode, _rightKey.Columns);
 
-				if (IsJoinOrder(plan, _leftKey, LeftNode) && IsJoinOrder(plan, _rightKey, RightNode) && JoinOrdersAscendingCompatible(LeftNode.Order, RightNode.Order) && (_leftKey.IsUnique || _rightKey.IsUnique))
+				// a search for a key several rows share compares neighbours too, so it is no way out of a merge the sequence rules out
+				if (!_rightKey.IsUnique && AreJoinOrdersMergeable(plan))
+					Nodes[1] = Compiler.EnsureEngineSequenceNode(plan, RightNode, _rightKey.Columns.Count);
+
+				if (ShouldMerge(plan))
 				{
 					// if both inputs are ordered by join keys and one or both join keys are unique
 						// use a merge join algorithm
@@ -4208,8 +4243,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 				if (!IsJoinOrder(plan, _leftKey, LeftNode))
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, LeftNode, _leftKey.Columns);
 
+				// a search for a key several rows share compares neighbours too, so it is no way out of a merge the sequence rules out
+				if (!_leftKey.IsUnique && AreJoinOrdersMergeable(plan))
+					Nodes[0] = Compiler.EnsureEngineSequenceNode(plan, LeftNode, _leftKey.Columns.Count);
+
 				// if both inputs are ordered by join keys and one or both join keys are unique
-				if (IsJoinOrder(plan, _leftKey, LeftNode) && IsJoinOrder(plan, _rightKey, RightNode) && JoinOrdersAscendingCompatible(LeftNode.Order, RightNode.Order) && (_leftKey.IsUnique || _rightKey.IsUnique))
+				if (ShouldMerge(plan))
 				{
 					// use a merge join algorithm
 					_joinAlgorithm = typeof(MergeRightJoinTable);

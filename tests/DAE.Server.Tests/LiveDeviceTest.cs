@@ -1207,6 +1207,30 @@ end;
 			);
 		}
 
+		/// <summary>
+		/// An algorithm the engine runs over rows this device sorted answers what it answers over rows the engine sorted: an
+		/// outer join, the removal of duplicates, a quota and a range, each asked of both.
+		/// </summary>
+		/// <remarks>
+		/// The questions are <see cref="DeviceSequenceProbe"/>'s, shared with the sibling case in <see cref="LivePGSQLDeviceTest"/>.
+		/// It lost rows from an outer join on text or on a Guid and from a range over text, and repeated or dropped rows in
+		/// <c>over</c>, <c>group by</c> and <c>return</c>, because this server sorts by its own collation and by its own order
+		/// of a uniqueidentifier (K69).
+		/// </remarks>
+		[Test]
+		public void AnEngineAlgorithmOverADeviceSequenceAnswersWhatTheEngineAnswers()
+		{
+			if (!TestEnvironment.MSSQLConfigured)
+				Assert.Ignore(TestEnvironment.MSSQLNotConfigured("run the engine's own algorithms over rows a SQL Server device sorted"));
+
+			Assert.That
+			(
+				DeviceSequenceProbe.Disagreements(_instance, DeviceLibraryName, DeviceUnderTestName),
+				Is.Empty,
+				"an algorithm of the engine's answered differently over rows the device sorted"
+			);
+		}
+
 		/// <summary>The table the text-search case below writes, on the device under test.</summary>
 		private const string TextSearchTableName = "TextSearchTest";
 

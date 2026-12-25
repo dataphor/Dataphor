@@ -80,6 +80,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		{
 		}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		//public MSSQLBoolean(ScalarType AScalarType, D4.ClassDefinition AClassDefinition) : base(AScalarType, AClassDefinition){}
 		//public MSSQLBoolean(ScalarType AScalarType, D4.ClassDefinition AClassDefinition, bool AIsSystem) : base(AScalarType, AClassDefinition, AIsSystem){}
 
@@ -126,6 +128,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		{
 		}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			// According to the docs for the SQLOLEDB provider this is supposed to come back as a byte, but
@@ -159,6 +163,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 			: base(AID, AName)
 		{
 		}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
@@ -197,6 +203,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		private string FDateTimeFormat = CDateTimeFormat;
 
 		public MSSQLDateTime(int AID, string AName) : base(AID, AName) { }
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public string DateTimeFormat
 		{
@@ -263,6 +271,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 
 		public MSSQLDate(int AID, string AName) : base(AID, AName) { }
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public string DateFormat
 		{
 			get { return FDateFormat; }
@@ -328,6 +338,8 @@ namespace Alphora.Dataphor.DAE.Device.MSSQL
 		private string FTimeFormat = CTimeFormat;
 
 		public MSSQLTime(int AID, string AName) : base(AID, AName) { }
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public string TimeFormat
 		{

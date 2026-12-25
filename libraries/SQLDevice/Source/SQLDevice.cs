@@ -1825,6 +1825,23 @@ namespace Alphora.Dataphor.DAE.Device.SQL
 			return false;
 		}
 		
+		/// <remarks>
+		/// The type's map answers, unless an application has given the type a default sort of its own: the database sorts by the
+		/// stored value and knows nothing of that sort.
+		/// NOTE: a column's own Storage.NativeDomainName or Storage.DomainName tag is not asked. One that keeps a number in a
+		/// text column makes the database sort it as text while this answers true; if an application is found doing that, this has
+		/// to be asked of the column rather than of its type.
+		/// </remarks>
+		public override bool OrdersAsEngine(Plan plan, Schema.IDataType dataType)
+		{
+			Schema.ScalarType scalarType = dataType as Schema.ScalarType;
+			SQLScalarType deviceScalarType = scalarType == null ? null : ResolveDeviceScalarType(plan, scalarType) as SQLScalarType;
+			return
+				(deviceScalarType != null) &&
+				deviceScalarType.OrdersAsEngine &&
+				Object.ReferenceEquals(Compiler.GetSort(plan, scalarType), Compiler.GetUniqueSort(plan, scalarType));
+		}
+		
 		protected bool IsTruthValued(DeviceOperator deviceOperator)
 		{
 			SQLDeviceOperator localDeviceOperator = deviceOperator as SQLDeviceOperator;

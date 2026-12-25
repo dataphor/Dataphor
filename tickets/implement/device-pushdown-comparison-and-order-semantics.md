@@ -30,6 +30,10 @@ Find the rest with `grep -rn "device-pushdown-comparison-and-order-semantics" AG
 - **Comments** in both `SystemCatalog.d4` files, `MSSQLTypes.cs`, `AggregateNodes.cs` and `DeviceNilTruthMapProbe.cs`: point at the architecture page instead of the ticket.
 - **`AGENTS.md`**: the `LiveDeviceTest` and `LivePGSQLDeviceTest` bullets.
 
+## `UserID` is not case-insensitive in D4
+
+Found by `engine-algorithms-assume-a-devices-order-is-their-own`, 2026-12-25. The user's guide says D4's `UserID` ignores case, and so did the architecture page until that ticket corrected it. It does not: `iEqual(UserID, UserID)` is `System.StringEqualNode`, `UserID('bob') = UserID('BOB')` is `false` in the engine, and an in-memory table keyed on a `UserID` holds both. So PostgreSQL **agrees** with the engine on cases 1017 and 1018, and it is the corpus's expectation that differs. They belong with the settled checks under `EngineAnswerRule`, not with the new rule this ticket adds, which leaves 22 on PostgreSQL for that one. The *Case-insensitive comparison* bullet of `dataphor-service.md` should say so.
+
 ## Accepted-tradeoff notes to add
 
 One `NOTE:` line each, saying what was declined, why, and when to revisit:

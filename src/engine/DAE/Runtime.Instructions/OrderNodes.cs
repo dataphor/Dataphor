@@ -199,6 +199,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			{
 				_cursorType = SourceNode.CursorType;
 				_cursorCapabilities = SourceNode.CursorCapabilities;
+				CopyDeviceSequence(SourceNode);
 			}
 		}
 		
@@ -374,6 +375,12 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		
 		public override void DetermineCursorBehavior(Plan plan)
 		{
+			// Each browse variant is a statement that ends in this order, so a source the device answers makes it the device's.
+			if (SourceNode.DeviceSupported)
+				DetermineDeviceSequence(plan, SourceNode.Device);
+			else
+				CopyDeviceSequence(SourceNode);
+
 			_cursorType = SourceNode.CursorType;
 			_requestedCursorType = plan.CursorContext.CursorType;
 			_cursorCapabilities = 

@@ -246,6 +246,15 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 			}
 		}
 		
+		public override void DetermineAccessPath(Plan plan)
+		{
+			// ProjectTable drops a row only where the row before it is equal by the engine's comparison (_equalNode). It has to
+			// come before the base method, which reads this node's capabilities and order off the source.
+			if (!DeviceSupported && (_equalNode != null))
+				Nodes[0] = Compiler.EnsureEngineSequenceNode(plan, SourceNode, Key.Columns.Count);
+			base.DetermineAccessPath(plan);
+		}
+		
 		public override void DetermineCursorBehavior(Plan plan)
 		{
 			_cursorType = SourceNode.CursorType;

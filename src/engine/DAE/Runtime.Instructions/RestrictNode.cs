@@ -805,7 +805,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 						if (_isScanable)
 						{
 							DetermineScanConditions(plan);
-							_restrictionAlgorithm = typeof(ScanTable);
+							_restrictionAlgorithm = DetermineScanAlgorithm();
 						}
 					}
 				}
@@ -815,14 +815,26 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 					Schema.Order scanOrder = FindScanOrder(plan);
 					Nodes[0] = Compiler.EnsureSearchableNode(plan, SourceNode, scanOrder);
 					Order = CopyOrder(plan, SourceNode.Order);
-					_restrictionAlgorithm = typeof(ScanTable);
+					_restrictionAlgorithm = DetermineScanAlgorithm();
 				}
 			}
 			else
 			{
 				if ((Order == null) && (SourceNode.Order != null))
 					Order = CopyOrder(plan, SourceNode.Order);
+				else
+					CopyDeviceSequence(SourceNode);
 			}
+		}
+
+		// ScanTable has the source find the start of the range and finds the end itself, with the engine's comparison, so the
+		// two have to agree about the sequence of the columns the conditions are on - the leading columns of the scan order
+		// (IsValidScanOrder). Where a device sorted the source by a rule of its own, every row is tested instead.
+		// NOTE: that reads the whole source where the scan read from one end of the range. If it shows up in a profile, the
+		// range has to be put to the device as a query with its bounds as parameters rather than found by a search.
+		private Type DetermineScanAlgorithm()
+		{
+			return Order.IsDeviceSequence(_closedConditions.Count + _openConditions.Count) ? typeof(FilterTable) : typeof(ScanTable);
 		}
 
 		public override void DetermineAccessPath(Plan plan)

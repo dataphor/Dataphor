@@ -4,8 +4,7 @@ Which rules decide a comparison, an order or a range when the work is done in a 
 
 **A device answers with its database's comparison and its database's order.** An expression Dataphor pushes into a database server is evaluated by that server, so equality, ordering and collation are the database's and not D4's. The two disagree in known places:
 
-- D4's `String` and `Name` are case-sensitive and ordered by character code. A SQL Server column on a case-insensitive collation is neither, and a PostgreSQL column under a language collation is not ordered that way.
-- D4's `UserID` is case-insensitive. A PostgreSQL column under an ordinary collation is not.
+- D4's `String`, `Name` and `UserID` are case-sensitive and ordered by character code. A SQL Server column on a case-insensitive collation is neither, and a PostgreSQL column under a language collation is not ordered that way.
 - D4 orders a `Guid` as it is written. SQL Server compares a `uniqueidentifier` from its last six bytes first. PostgreSQL's `uuid` agrees with D4.
 - `Max` and `Min` over text ignore case in D4 and follow the collation in a database.
 
@@ -27,6 +26,15 @@ The behaviour is release 3.1's, and applications were written against it. Changi
 
 ## What the engine may assume
 
-**Rows a device has ordered are in the database's order, and an engine algorithm that compares neighbouring rows for itself needs the engine's.** A merge join steps past the side it thinks is behind; an engine-side `distinct` and a quota expect equal rows to be next to each other. Given a sequence sorted by other rules they do not answer by the database's rules or by D4's. They lose rows or repeat them. So the engine may use such an algorithm over a device's sequence only where the device orders every column concerned exactly as the engine does, which is so for numbers, dates and times and is not so for text, or for a `Guid` on SQL Server. A searched join is not affected: it asks the device for each key, and whichever side is searched decides what counts as a match.
+**Rows a device has ordered are in the database's order, and an engine algorithm that compares neighbouring rows for itself needs the engine's.** A merge join steps past the side it thinks is behind; an engine-side `distinct` and a quota expect equal rows to be next to each other. Given a sequence sorted by other rules they do not answer by the database's rules or by D4's. They lose rows or repeat them. So the engine uses such an algorithm over a device's sequence only where the device orders every column concerned exactly as the engine does, which is so for numbers, dates and times and is not so for text, or for a `Guid` on SQL Server.
 
-NOTE: this is the rule, and the engine does not keep it yet. `engine-algorithms-assume-a-devices-order-is-their-own` carries the measurements and the change.
+**How the engine knows.** `Schema.Order` says which columns a sequence is sorted by and not whose comparison sorted it, so each `OrderColumn` also carries `IsDeviceSorted`. `TableNode.DetermineAccessPath` sets it where a device supports the node, by asking `Schema.Device.OrdersAsEngine` about the column's type, and a node that passes its source's rows through passes it on. It is a fact about one compiled plan: it is never saved or emitted, and two orders that differ only in it are equal. `SQLDevice` answers from the column's type map, `SQLScalarType.OrdersAsEngine`, which is false unless the map says otherwise, so a map written outside this repository is safe unchanged. A type whose default sort an application has replaced is always false.
+
+**What the engine does about it.** An algorithm asks `Order.IsDeviceSequence` about the columns it compares and no others, so a table keyed on an `Integer` and then on text is still merged on the `Integer`.
+
+- An outer join that would have been a merge searches the inner side instead, where that side's key is unique. A search on a unique key is safe because the engine checks the row the device found with its own comparison: `APPLE` in memory does not match `apple` in a case-insensitive database.
+- Where several rows can share the key, and for `distinct` and a quota, the source is read into a sorted copy (`Compiler.EnsureEngineSequenceNode`).
+- A range the engine evaluates tests every row (`FilterTable`) rather than stopping at the first one past its end (`ScanTable`).
+- An `order by` the application wrote is not sorted again. It gives the database's order, by the rule at the top of this page.
+
+NOTE: two places do not keep the rule yet, and each has a ticket. A join that was already searched, on a key several rows share, still walks the run by the engine's comparison (`bug-a-search-for-a-shared-key-misses-rows-that-differ-only-in-case`). A cursor that moves both ways over rows the engine filtered compares by one rule and reads by the other (`bug-a-browse-over-rows-the-engine-filtered-changes-its-sequence`).

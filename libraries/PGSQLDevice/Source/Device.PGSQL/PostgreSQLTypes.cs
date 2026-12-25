@@ -33,6 +33,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 		{
 		}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		//public PostgreSQLBoolean(ScalarType AScalarType, D4.ClassDefinition AClassDefinition) : base(AScalarType, AClassDefinition){}
 		//public PostgreSQLBoolean(ScalarType AScalarType, D4.ClassDefinition AClassDefinition, bool AIsSystem) : base(AScalarType, AClassDefinition, AIsSystem){}
 
@@ -78,6 +80,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 			: base(AID, AName)
 		{
 		}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
@@ -139,6 +143,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 			UseParametersForLiterals = true;
 		}
 
+		public override bool OrdersAsEngine { get { return true; } }
+
 		public override object ToScalar(IValueManager AManager, object AValue)
 		{
 			return Convert.ToDecimal(AValue);
@@ -185,6 +191,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 		public const string CDateTimeFormat = "yyyy/MM/dd HH:mm:ss";
 
         public PostgreSQLDateTime(int AID, string AName) : base(AID, AName) { }
+
+		public override bool OrdersAsEngine { get { return true; } }
 		
 		private string FDateTimeFormat = CDateTimeFormat;
 		public string DateTimeFormat
@@ -232,6 +240,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 		public const string CDateFormat = "yyyy/MM/dd";
 
         public PostgreSQLDate(int AID, string AName) : base(AID, AName) { }
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		private string FDateFormat = CDateFormat;
 		public string DateFormat
@@ -289,6 +299,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 		public const string CTimeFormat = "HH:mm:ss";
 		
 		public PostgreSQLTime(int AID, string AName) : base(AID, AName) {}
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		private string FTimeFormat = CTimeFormat;
 		public string TimeFormat
@@ -353,6 +365,8 @@ namespace Alphora.Dataphor.DAE.Device.PGSQL
 	public class PostgreSQLGuid : SQLScalarType
 	{
 		public PostgreSQLGuid(int AID, string AName) : base(AID, AName) { }
+
+		public override bool OrdersAsEngine { get { return true; } }
 
 		public override string ToLiteral(IValueManager AManager, object AValue)
 		{
