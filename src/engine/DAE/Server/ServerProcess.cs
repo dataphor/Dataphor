@@ -1996,12 +1996,14 @@ namespace Alphora.Dataphor.DAE.Server
 					// Only now is the definition of everything the level altered back as it was, so this is where a device
 					// that derives state from it brings that state back into step (see Schema.DeviceSession.AfterCatalogRollback).
 					// Called whether or not the catalog device session held the level: a device that finds its state already
-					// matching the definition has nothing to do.
+					// matching the definition has nothing to do. A session no longer in DeviceSessions was disposed by the catalog's
+					// undo, which stops a device the level created: that device is gone, and has no state to bring into step.
 					foreach (Schema.DeviceSession deviceSession in rolledBackDeviceSessions)
 					{
 						try
 						{
-							deviceSession.AfterCatalogRollback();
+							if (DeviceSessions.Contains(deviceSession))
+								deviceSession.AfterCatalogRollback();
 						}
 						catch (Exception E)
 						{
