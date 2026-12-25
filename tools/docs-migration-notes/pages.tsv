@@ -419,3 +419,4 @@ docs/migration-notes/extensions-engine/value-ownership.md	f871fb877d33	`Alphora.
 docs/migration-notes/d4-language/printed-and-scripted-d4.md	6e033e900dde	An operator whose body is replaced with `alter
 docs/migration-notes/extensions-catalog.md	b3cd3535b9c7	`CatalogDeviceSession.AlterOperator(Schema.Operator, Schema.Operator)` and `AlterOperatorBlockNode(Schema.OperatorBlock, PlanNode)` are removed, with
 docs/migration-notes/d4-language.md	acd41165c6d7	The names in a stored operator mean the same
+docs/migration-notes/d4-language/comparing-and-ordering-values.md	c0e714e13f96	`FindNearest` lands on the nearest row in

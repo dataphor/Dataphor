@@ -147,5 +147,65 @@ namespace Alphora.Dataphor.DAE.Server.Tests
 				"
 			);
 		}
+
+		/// <summary>
+		/// A search lands on the same row wherever the cursor stood before it. The key searched for falls between two of the
+		/// tree's data nodes (100 rows fill one, which then splits after the 50th), so the search steps from one node to the next.
+		/// </summary>
+		[Test]
+		public void ASearchLandsOnTheSameRowFromEitherEnd()
+		{
+			ExecuteScript
+			(
+				@"
+					create table TestSearchFromAnEnd { ID : Integer, key { ID }, order { ID desc } };
+					begin
+						for var LI : Integer := 1 to 150 do
+							insert row { LI * 10 ID } into TestSearchFromAnEnd;
+						var LFound : String := '';
+						var LUp : cursor(typeof(TestSearchFromAnEnd)) :=
+							cursor(TestSearchFromAnEnd order by { ID } capabilities { navigable, backwardsnavigable, searchable });
+						LUp.FindNearest(row { 505 ID });
+						LFound := LFound + LUp.Select().ID.ToString() + ' ';
+						LUp.Last();
+						LUp.FindNearest(row { 505 ID });
+						LFound := LFound + LUp.Select().ID.ToString() + ' ';
+						LUp.Close();
+						var LDown : cursor(typeof(TestSearchFromAnEnd)) :=
+							cursor(TestSearchFromAnEnd order by { ID desc } capabilities { navigable, backwardsnavigable, searchable });
+						LDown.FindNearest(row { 505 ID });
+						LFound := LFound + LDown.Select().ID.ToString() + ' ';
+						LDown.Last();
+						LDown.FindNearest(row { 505 ID });
+						LFound := LFound + LDown.Select().ID.ToString();
+						LDown.Close();
+						if LFound <> '510 510 500 500' then
+							raise Error('The searches found ' + LFound);
+					end;
+				"
+			);
+		}
+
+		/// <summary>A search reads each value of the row it is given by name, so the row's columns can be in any order.</summary>
+		[Test]
+		public void ASearchTakesItsRowsColumnsInAnyOrder()
+		{
+			ExecuteScript
+			(
+				@"
+					create table TestSearchByName { A : Integer, B : Integer, C : Integer { nil }, key { A, B, C } };
+					insert table { row { 1 A, 1 B, 1 C }, row { 2 A, 1 B, 1 C }, row { 3 A, 1 B, 1 C } } into TestSearchByName;
+					begin
+						var LC : cursor(typeof(TestSearchByName)) :=
+							cursor(TestSearchByName browse by { A, B, C asc include nil } capabilities { navigable, backwardsnavigable, bookmarkable, searchable });
+						LC.FindNearest(row { nil as Integer C, 2 A, 1 B });
+						var LFound : String := if LC.BOF() then 'the start' else LC.Select().A.ToString();
+						LC.Close();
+						if LFound <> '2' then
+							raise Error('The search found ' + LFound);
+					end;
+				"
+			);
+		}
 	}
 }

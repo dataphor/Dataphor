@@ -991,9 +991,8 @@ namespace Alphora.Dataphor.DAE.Runtime.Instructions
 		/// really came through is not decided here but by looking at the compiled variant (KeepsDeviceSequence).
 		/// </para>
 		/// <para>
-		/// NOTE: a source with any other operator above the device's part is read whole when it is opened. If lists over a
-		/// projection or a view turn out slow to open, those two can be passed as well: a projection where it keeps a key, and
-		/// a view by emitting the expression it is written over in place of its name.
+		/// A source with any other operator above the device's part is read whole when it is opened
+		/// (a-list-over-a-view-reads-its-whole-source-on-opening).
 		/// </para>
 		/// </remarks>
 		private static Expression InsertBeneathEngine(TableNode node, Expression expression, string[] columnNames, Func<Expression, string[], Expression> insertion)

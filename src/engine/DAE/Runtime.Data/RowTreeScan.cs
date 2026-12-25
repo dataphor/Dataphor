@@ -775,6 +775,10 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 				SetIndexNode(indexNode);
 				_entryNumber = entryNumber;
 
+				// Cleared before the step below, which would otherwise take the position the scan is leaving for the one it is stepping from.
+				_bOF = false;
+				_eOF = false;
+
 				if (_entryNumber >= _indexNode.Node.EntryCount)
 				{
 					InternalNext();
@@ -783,11 +787,6 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 						InternalLast();
 						InternalPrior();
 					}
-				}
-				else
-				{
-					_bOF = false;
-					_eOF = false;
 				}
 
 				return result;

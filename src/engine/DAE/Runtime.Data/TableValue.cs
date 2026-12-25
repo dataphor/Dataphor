@@ -955,7 +955,7 @@ namespace Alphora.Dataphor.DAE.Runtime.Data
 						if (isNull && key.HasValue(columnIndex))
 							return null;
 							
-						if (!key.HasValue(index))
+						if (!key.HasValue(columnIndex))
 							isNull = true;
 					}
 					else
